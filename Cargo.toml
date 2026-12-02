@@ -2,20 +2,30 @@
 default-members = [
     "arena",
     "diagnostics",
+    "emu/*",
+    "ir/asm",
     "ir/hir",
     "ir/oir",
+    "fe/asm/*",
     "fe/c/*",
+    "fe/gas/*",
     "be/debug/*",
+    "be/asm/*",
     "be/object/*",
     "utils",
 ]
 members = [
     "arena",
     "diagnostics",
+    "emu/*",
+    "ir/asm",
     "ir/hir",
     "ir/oir",
+    "fe/asm/*",
     "fe/c/*",
+    "fe/gas/*",
     "be/debug/*",
+    "be/asm/*",
     "be/object/*",
     "utils",
 ]
@@ -23,18 +33,15 @@ resolver = "3"
 
 [workspace.package]
 authors = ["Brian Heineman <brian.heineman@gmail.com>"]
-categories = ["development-tools"]
 edition = "2024"
-keywords = ["parse", "lexer"]
 license = "Apache-2.0 OR MIT"
 repository = "https://github.com/theseus-rs/stratum"
-rust-version = "1.95.0"
+rust-version = "1.100.1"
 version = "0.1.0"
 
 [workspace.dependencies]
-bitflags = { version = "2.13.0", default-features = false }
-hashbrown = { version = "0.17.1", default-features = false, features = ["allocator-api2"] }
-rustc-hash = { version = "2.1.2", default-features = false }
+hashbrown = { version = "0.17.2", default-features = false, features = ["allocator-api2"] }
+rustc-hash = { version = "2.1.3", default-features = false }
 stratum_arena = { path = "arena", version = "0.1.0" }
 stratum_c_ast = { path = "fe/c/ast", version = "0.1.0" }
 stratum_c_bridge = { path = "fe/c/bridge", version = "0.1.0" }
@@ -44,6 +51,181 @@ stratum_c_preprocessor = { path = "fe/c/preprocessor", version = "0.1.0" }
 stratum_c_sema = { path = "fe/c/sema", version = "0.1.0" }
 stratum_diagnostics = { path = "diagnostics", version = "0.1.0" }
 stratum_elf = { path = "be/object/elf", version = "0.1.0" }
+stratum_emu = { path = "emu/core", version = "0.1.0" }
+stratum_gas = { path = "fe/gas/pipeline", version = "0.1.0" }
+stratum_gas_aarch64 = { path = "fe/gas/aarch64", version = "0.1.0" }
+stratum_gas_alpha = { path = "fe/gas/alpha", version = "0.1.0" }
+stratum_gas_arc = { path = "fe/gas/arc", version = "0.1.0" }
+stratum_gas_arm = { path = "fe/gas/arm", version = "0.1.0" }
+stratum_gas_as = { path = "fe/gas/as", version = "0.1.0" }
+stratum_gas_avr = { path = "fe/gas/avr", version = "0.1.0" }
+stratum_gas_bfin = { path = "fe/gas/bfin", version = "0.1.0" }
+stratum_gas_bpf = { path = "fe/gas/bpf", version = "0.1.0" }
+stratum_gas_cr16 = { path = "fe/gas/cr16", version = "0.1.0" }
+stratum_gas_cris = { path = "fe/gas/cris", version = "0.1.0" }
+stratum_gas_crx = { path = "fe/gas/crx", version = "0.1.0" }
+stratum_gas_csky = { path = "fe/gas/csky", version = "0.1.0" }
+stratum_gas_d10v = { path = "fe/gas/d10v", version = "0.1.0" }
+stratum_gas_d30v = { path = "fe/gas/d30v", version = "0.1.0" }
+stratum_gas_dlx = { path = "fe/gas/dlx", version = "0.1.0" }
+stratum_gas_epiphany = { path = "fe/gas/epiphany", version = "0.1.0" }
+stratum_gas_fr30 = { path = "fe/gas/fr30", version = "0.1.0" }
+stratum_gas_frv = { path = "fe/gas/frv", version = "0.1.0" }
+stratum_gas_ft32 = { path = "fe/gas/ft32", version = "0.1.0" }
+stratum_gas_h8300 = { path = "fe/gas/h8300", version = "0.1.0" }
+stratum_gas_ip2k = { path = "fe/gas/ip2k", version = "0.1.0" }
+stratum_gas_iq2000 = { path = "fe/gas/iq2000", version = "0.1.0" }
+stratum_gas_kvx = { path = "fe/gas/kvx", version = "0.1.0" }
+stratum_gas_lm32 = { path = "fe/gas/lm32", version = "0.1.0" }
+stratum_gas_m32c = { path = "fe/gas/m32c", version = "0.1.0" }
+stratum_gas_m32r = { path = "fe/gas/m32r", version = "0.1.0" }
+stratum_gas_m68hc11 = { path = "fe/gas/m68hc11", version = "0.1.0" }
+stratum_gas_mcore = { path = "fe/gas/mcore", version = "0.1.0" }
+stratum_gas_mep = { path = "fe/gas/mep", version = "0.1.0" }
+stratum_gas_metag = { path = "fe/gas/metag", version = "0.1.0" }
+stratum_gas_microblaze = { path = "fe/gas/microblaze", version = "0.1.0" }
+stratum_gas_mn10200 = { path = "fe/gas/mn10200", version = "0.1.0" }
+stratum_gas_mn10300 = { path = "fe/gas/mn10300", version = "0.1.0" }
+stratum_gas_mt = { path = "fe/gas/mt", version = "0.1.0" }
+stratum_gas_ns32k = { path = "fe/gas/ns32k", version = "0.1.0" }
+stratum_gas_or1k = { path = "fe/gas/or1k", version = "0.1.0" }
+stratum_gas_pru = { path = "fe/gas/pru", version = "0.1.0" }
+stratum_gas_rl78 = { path = "fe/gas/rl78", version = "0.1.0" }
+stratum_gas_rx = { path = "fe/gas/rx", version = "0.1.0" }
+stratum_gas_s12z = { path = "fe/gas/s12z", version = "0.1.0" }
+stratum_gas_spu = { path = "fe/gas/spu", version = "0.1.0" }
+stratum_gas_tic30 = { path = "fe/gas/tic30", version = "0.1.0" }
+stratum_gas_tic4x = { path = "fe/gas/tic4x", version = "0.1.0" }
+stratum_gas_tic54x = { path = "fe/gas/tic54x", version = "0.1.0" }
+stratum_gas_lexer = { path = "fe/gas/lexer", version = "0.1.0" }
+stratum_gas_cfi = { path = "fe/gas/cfi", version = "0.1.0" }
+stratum_gas_conditionals = { path = "fe/gas/conditionals", version = "0.1.0" }
+stratum_gas_directives = { path = "fe/gas/directives", version = "0.1.0" }
+stratum_gas_emit = { path = "fe/gas/emit", version = "0.1.0" }
+stratum_gas_expr = { path = "fe/gas/expr", version = "0.1.0" }
+stratum_gas_golden = { path = "fe/gas/golden", version = "0.1.0" }
+stratum_gas_harness = { path = "fe/gas/harness", version = "0.1.0" }
+stratum_gas_hppa = { path = "fe/gas/hppa", version = "0.1.0" }
+stratum_gas_ia64 = { path = "fe/gas/ia64", version = "0.1.0" }
+stratum_gas_layout = { path = "fe/gas/layout", version = "0.1.0" }
+stratum_gas_loongarch = { path = "fe/gas/loongarch", version = "0.1.0" }
+stratum_gas_macros = { path = "fe/gas/macros", version = "0.1.0" }
+stratum_gas_m68k = { path = "fe/gas/m68k", version = "0.1.0" }
+stratum_gas_mips = { path = "fe/gas/mips", version = "0.1.0" }
+stratum_gas_mmix = { path = "fe/gas/mmix", version = "0.1.0" }
+stratum_gas_moxie = { path = "fe/gas/moxie", version = "0.1.0" }
+stratum_gas_msp430 = { path = "fe/gas/msp430", version = "0.1.0" }
+stratum_gas_pdp11 = { path = "fe/gas/pdp11", version = "0.1.0" }
+stratum_gas_pj = { path = "fe/gas/pj", version = "0.1.0" }
+stratum_gas_ppc = { path = "fe/gas/ppc", version = "0.1.0" }
+stratum_gas_riscv = { path = "fe/gas/riscv", version = "0.1.0" }
+stratum_gas_s390 = { path = "fe/gas/s390", version = "0.1.0" }
+stratum_gas_sh = { path = "fe/gas/sh", version = "0.1.0" }
+stratum_gas_sparc = { path = "fe/gas/sparc", version = "0.1.0" }
+stratum_gas_symbols = { path = "fe/gas/symbols", version = "0.1.0" }
+stratum_gas_wasm = { path = "fe/gas/wasm", version = "0.1.0" }
+stratum_gas_x86 = { path = "fe/gas/x86", version = "0.1.0" }
+stratum_gas_xtensa = { path = "fe/gas/xtensa", version = "0.1.0" }
+stratum_gas_z80 = { path = "fe/gas/z80", version = "0.1.0" }
+stratum_gas_tic6x = { path = "fe/gas/tic6x", version = "0.1.0" }
+stratum_gas_tilegx = { path = "fe/gas/tilegx", version = "0.1.0" }
+stratum_gas_tilepro = { path = "fe/gas/tilepro", version = "0.1.0" }
+stratum_gas_v850 = { path = "fe/gas/v850", version = "0.1.0" }
+stratum_gas_vax = { path = "fe/gas/vax", version = "0.1.0" }
+stratum_gas_visium = { path = "fe/gas/visium", version = "0.1.0" }
+stratum_gas_xgate = { path = "fe/gas/xgate", version = "0.1.0" }
+stratum_gas_xstormy16 = { path = "fe/gas/xstormy16", version = "0.1.0" }
+stratum_gas_z8k = { path = "fe/gas/z8k", version = "0.1.0" }
+stratum_gas_nds32 = { path = "fe/gas/nds32", version = "0.1.0" }
+stratum_gas_nios2 = { path = "fe/gas/nios2", version = "0.1.0" }
+stratum_gas_score = { path = "fe/gas/score", version = "0.1.0" }
+stratum_asm = { path = "ir/asm", version = "0.1.0" }
+stratum_asm_aarch64 = { path = "be/asm/aarch64", version = "0.1.0" }
+stratum_asm_alpha = { path = "be/asm/alpha", version = "0.1.0" }
+stratum_asm_arc = { path = "be/asm/arc", version = "0.1.0" }
+stratum_asm_arm = { path = "be/asm/arm", version = "0.1.0" }
+stratum_asm_avr = { path = "be/asm/avr", version = "0.1.0" }
+stratum_asm_bfin = { path = "be/asm/bfin", version = "0.1.0" }
+stratum_asm_bpf = { path = "be/asm/bpf", version = "0.1.0" }
+stratum_asm_cr16 = { path = "be/asm/cr16", version = "0.1.0" }
+stratum_asm_cris = { path = "be/asm/cris", version = "0.1.0" }
+stratum_asm_crx = { path = "be/asm/crx", version = "0.1.0" }
+stratum_asm_csky = { path = "be/asm/csky", version = "0.1.0" }
+stratum_asm_d10v = { path = "be/asm/d10v", version = "0.1.0" }
+stratum_asm_d30v = { path = "be/asm/d30v", version = "0.1.0" }
+stratum_asm_dlx = { path = "be/asm/dlx", version = "0.1.0" }
+stratum_asm_epiphany = { path = "be/asm/epiphany", version = "0.1.0" }
+stratum_asm_fr30 = { path = "be/asm/fr30", version = "0.1.0" }
+stratum_asm_frv = { path = "be/asm/frv", version = "0.1.0" }
+stratum_asm_ft32 = { path = "be/asm/ft32", version = "0.1.0" }
+stratum_asm_h8300 = { path = "be/asm/h8300", version = "0.1.0" }
+stratum_asm_hexagon = { path = "be/asm/hexagon", version = "0.1.0" }
+stratum_asm_i8085 = { path = "be/asm/i8085", version = "0.1.0" }
+stratum_asm_ia64 = { path = "be/asm/ia64", version = "0.1.0" }
+stratum_asm_ip2k = { path = "be/asm/ip2k", version = "0.1.0" }
+stratum_asm_iq2000 = { path = "be/asm/iq2000", version = "0.1.0" }
+stratum_asm_kvx = { path = "be/asm/kvx", version = "0.1.0" }
+stratum_asm_lm32 = { path = "be/asm/lm32", version = "0.1.0" }
+stratum_asm_m32c = { path = "be/asm/m32c", version = "0.1.0" }
+stratum_asm_m32r = { path = "be/asm/m32r", version = "0.1.0" }
+stratum_asm_m68hc11 = { path = "be/asm/m68hc11", version = "0.1.0" }
+stratum_asm_mcore = { path = "be/asm/mcore", version = "0.1.0" }
+stratum_asm_mep = { path = "be/asm/mep", version = "0.1.0" }
+stratum_asm_metag = { path = "be/asm/metag", version = "0.1.0" }
+stratum_asm_microblaze = { path = "be/asm/microblaze", version = "0.1.0" }
+stratum_asm_mn10200 = { path = "be/asm/mn10200", version = "0.1.0" }
+stratum_asm_mn10300 = { path = "be/asm/mn10300", version = "0.1.0" }
+stratum_asm_mt = { path = "be/asm/mt", version = "0.1.0" }
+stratum_asm_loongarch = { path = "be/asm/loongarch", version = "0.1.0" }
+stratum_asm_m6800 = { path = "be/asm/m6800", version = "0.1.0" }
+stratum_asm_m6805 = { path = "be/asm/m6805", version = "0.1.0" }
+stratum_asm_m6809 = { path = "be/asm/m6809", version = "0.1.0" }
+stratum_asm_m68k = { path = "be/asm/m68k", version = "0.1.0" }
+stratum_asm_mips = { path = "be/asm/mips", version = "0.1.0" }
+stratum_asm_mmix = { path = "be/asm/mmix", version = "0.1.0" }
+stratum_asm_moxie = { path = "be/asm/moxie", version = "0.1.0" }
+stratum_asm_mcs48 = { path = "be/asm/mcs48", version = "0.1.0" }
+stratum_asm_mcs51 = { path = "be/asm/mcs51", version = "0.1.0" }
+stratum_asm_mos6502 = { path = "be/asm/mos6502", version = "0.1.0" }
+stratum_asm_msp430 = { path = "be/asm/msp430", version = "0.1.0" }
+stratum_asm_parisc = { path = "be/asm/parisc", version = "0.1.0" }
+stratum_asm_pdp11 = { path = "be/asm/pdp11", version = "0.1.0" }
+stratum_asm_pj = { path = "be/asm/pj", version = "0.1.0" }
+stratum_asm_powerpc = { path = "be/asm/powerpc", version = "0.1.0" }
+stratum_asm_riscv = { path = "be/asm/riscv", version = "0.1.0" }
+stratum_asm_sparc = { path = "be/asm/sparc", version = "0.1.0" }
+stratum_asm_systemz = { path = "be/asm/systemz", version = "0.1.0" }
+stratum_asm_superh = { path = "be/asm/superh", version = "0.1.0" }
+stratum_asm_targets = { path = "be/asm/targets", version = "0.1.0" }
+stratum_asm_parser = { path = "fe/asm/parser", version = "0.1.0" }
+stratum_asm_sema = { path = "fe/asm/sema", version = "0.1.0" }
+stratum_asm_wasm = { path = "be/asm/wasm", version = "0.1.0" }
+stratum_asm_wdc65816 = { path = "be/asm/wdc65816", version = "0.1.0" }
+stratum_asm_x86 = { path = "be/asm/x86", version = "0.1.0" }
+stratum_asm_xtensa = { path = "be/asm/xtensa", version = "0.1.0" }
+stratum_asm_z80 = { path = "be/asm/z80", version = "0.1.0" }
+stratum_asm_nds32 = { path = "be/asm/nds32", version = "0.1.0" }
+stratum_asm_nios2 = { path = "be/asm/nios2", version = "0.1.0" }
+stratum_asm_ns32k = { path = "be/asm/ns32k", version = "0.1.0" }
+stratum_asm_or1k = { path = "be/asm/or1k", version = "0.1.0" }
+stratum_asm_pru = { path = "be/asm/pru", version = "0.1.0" }
+stratum_asm_rl78 = { path = "be/asm/rl78", version = "0.1.0" }
+stratum_asm_rx = { path = "be/asm/rx", version = "0.1.0" }
+stratum_asm_s12z = { path = "be/asm/s12z", version = "0.1.0" }
+stratum_asm_score = { path = "be/asm/score", version = "0.1.0" }
+stratum_asm_spu = { path = "be/asm/spu", version = "0.1.0" }
+stratum_asm_tic30 = { path = "be/asm/tic30", version = "0.1.0" }
+stratum_asm_tic4x = { path = "be/asm/tic4x", version = "0.1.0" }
+stratum_asm_tic54x = { path = "be/asm/tic54x", version = "0.1.0" }
+stratum_asm_tic6x = { path = "be/asm/tic6x", version = "0.1.0" }
+stratum_asm_tilegx = { path = "be/asm/tilegx", version = "0.1.0" }
+stratum_asm_tilepro = { path = "be/asm/tilepro", version = "0.1.0" }
+stratum_asm_v850 = { path = "be/asm/v850", version = "0.1.0" }
+stratum_asm_vax = { path = "be/asm/vax", version = "0.1.0" }
+stratum_asm_visium = { path = "be/asm/visium", version = "0.1.0" }
+stratum_asm_xgate = { path = "be/asm/xgate", version = "0.1.0" }
+stratum_asm_xstormy16 = { path = "be/asm/xstormy16", version = "0.1.0" }
+stratum_asm_z8k = { path = "be/asm/z8k", version = "0.1.0" }
 stratum_hir = { path = "ir/hir", version = "0.1.0" }
 stratum_macho = { path = "be/object/macho", version = "0.1.0" }
 stratum_oir = { path = "ir/oir", version = "0.1.0" }
@@ -53,24 +235,92 @@ stratum_wasm = { path = "be/object/wasm", version = "0.1.0" }
 
 [workspace.lints.rust]
 missing_debug_implementations = "deny"
+missing_docs = "deny"
 unsafe_code = "deny"
 unexpected_cfgs = { level = "deny", check-cfg = ['cfg(coverage)'] }
 unused_qualifications = "deny"
 warnings = "deny"
 
+[workspace.lints.rustdoc]
+bare_urls = "deny"
+broken_intra_doc_links = "deny"
+invalid_codeblock_attributes = "deny"
+missing_crate_level_docs = "deny"
+private_intra_doc_links = "deny"
+
 [workspace.lints.clippy]
+all = { level = "deny", priority = -1 }
+cargo = { level = "deny", priority = -1 }
+nursery = { level = "deny", priority = -1 }
 pedantic = { level = "deny", priority = -1 }
-allow_attributes = "deny"
-expect_used = "deny"
-fallible_impl_from = "deny"
-indexing_slicing = "deny"
-panic = "deny"
-panic_in_result_fn = "deny"
-todo = "deny"
-unreachable = "deny"
-unimplemented = "deny"
-unwrap_in_result = "deny"
-unwrap_used = "deny"
+restriction = { level = "deny", priority = -1 }
+# Explicitly allowed lints (not currently passing)
+absolute_paths = "allow" # Qualified paths like `core::fmt::Result` are often clearer than imports
+arbitrary_source_item_ordering = "allow" # Logical grouping of items is preferred over strict alphabetical order
+arithmetic_side_effects = "allow" # Standard arithmetic is pervasive in assemblers, IR, and emulators
+as_conversions = "allow" # Lossless/truncation/sign/wrap/precision casts are already checked by pedantic
+assertions_on_result_states = "allow" # `assert!(r.is_ok())` / `assert!(r.is_err())` are idiomatic in tests
+big_endian_bytes = "allow" # Big-endian encoding is required by target ISAs and object formats
+blanket_clippy_restriction_lints = "allow" # Required to opt into `restriction` by default and opt out explicitly
+cognitive_complexity = "allow" # ISA decoders/encoders and parsers naturally have high branch counts
+decimal_literal_representation = "allow" # Decimal constants are sometimes clearer than hex in specs/tables
+default_numeric_fallback = "allow" # Unconstrained integer/float literals are standard Rust ergonomics
+definition_in_module_root = "allow" # Module-root items and tests are idiomatic in this workspace
+doc_include_without_cfg = "allow" # README inclusion in docs does not need `#[cfg(doc)]`
+doc_paragraphs_missing_punctuation = "allow" # Short doc fragments and table captions omit trailing periods
+else_if_without_else = "allow" # Exhaustive trailing `else` blocks add noise when fallthrough is intentional
+error_impl_error = "allow" # Naming a crate's primary error type `Error` is standard Rust convention
+exhaustive_enums = "allow" # Internal and ISA enums are intentionally exhaustive for pattern matching
+exhaustive_structs = "allow" # Data structs are intentionally constructible with all fields
+field_scoped_visibility_modifiers = "allow" # `pub(crate)` / `pub(super)` fields are intentional encapsulation
+float_arithmetic = "allow" # Floating-point arithmetic is required by ISA emulators and float parsing
+get_unwrap = "allow" # Conflicts with `indexing_slicing = "deny"` when using `.get().unwrap()` in tests
+host_endian_bytes = "allow" # Native-endian conversions are used intentionally where host order applies
+if_then_some_else_none = "allow" # `if ... { Some(...) } else { None }` is often clearer than `.then()`
+impl_trait_in_params = "allow" # `impl Trait` parameters are idiomatic Rust
+implicit_return = "allow" # Idiomatic Rust omits `return` on tail expressions (conflicts with `needless_return`)
+inline_modules = "allow" # Inline `#[cfg(test)] mod tests` and small helper modules are idiomatic
+inline_trait_bounds = "allow" # Inline generic bounds are concise and idiomatic for short signatures
+integer_division = "allow" # Truncating integer division is expected in compiler/emulator calculations
+integer_division_remainder_used = "allow" # Division and remainder are routine in alignment and ISA math
+let_underscore_untyped = "allow" # Type annotations on `let _ = ...` add noise without safety benefit
+little_endian_bytes = "allow" # Little-endian encoding is required by target ISAs and object formats
+map_err_ignore = "allow" # Discarding low-level error details when mapping to domain errors is intentional
+min_ident_chars = "allow" # Short names (`i`, `r`, `pc`, `sp`, `a`, `b`) are standard in compilers/ISAs
+missing_assert_message = "allow" # Test assertions are frequently self-explanatory without custom messages
+missing_asserts_for_indexing = "allow" # Indexing is already guarded by `indexing_slicing = "deny"` + `#[expect]`
+missing_const_for_fn = "allow" # Making public fns `const` is a SemVer commitment and high-churn in nursery
+missing_docs_in_private_items = "allow" # Private implementation helpers do not all require rustdoc comments
+missing_inline_in_public_items = "allow" # Manual `#[inline]` on every public item hurts compile time and readability
+missing_trait_methods = "allow" # Relying on defaulted trait methods is standard Rust
+module_name_repetitions = "allow" # Repeating module context in type names improves clarity at call sites
+modulo_arithmetic = "allow" # Standard `%` remainder is routine in alignment and ISA math
+multiple_inherent_impl = "allow" # Splitting inherent `impl` blocks by concern improves file organization
+non_ascii_literal = "allow" # Non-ASCII literals are needed for UTF-8 tests and diagnostic formatting
+option_if_let_else = "allow" # `if let` / `match` is often more readable and borrow-friendly than `map_or_else`
+partial_pub_fields = "allow" # Mixing public and private fields is intentional encapsulation
+pattern_type_mismatch = "allow" # Match ergonomics on references are idiomatic Rust
+precedence_bits = "allow" # Bitwise operator precedence is familiar in ISA/encoding code
+pub_use = "allow" # Re-exports via `pub use` are used to define clean crate APIs
+pub_with_shorthand = "allow" # `pub(crate)` / `pub(super)` shorthand is idiomatic (conflicts with `pub_without_shorthand`)
+question_mark_used = "allow" # The `?` operator is fundamental idiomatic Rust error propagation
+redundant_pub_crate = "allow" # Nursery lint with well-known false positives around re-exports
+rest_pattern_accessible_field = "allow" # Using `..` to ignore irrelevant struct fields in patterns is intentional
+return_and_then = "allow" # Returning `Option::and_then` / `Result::and_then` is idiomatic
+semicolon_outside_block = "allow" # Conflicts with `semicolon_inside_block`
+separated_literal_suffix = "allow" # Conflicts with `unseparated_literal_suffix`
+shadow_reuse = "allow" # Rebinding transformed values with the same name is idiomatic Rust
+shadow_same = "allow" # Rebinding references/values with the same name is idiomatic Rust
+shadow_unrelated = "allow" # Reusing local loop/temp variable names in long functions and tests is routine
+single_call_fn = "allow" # Factoring readable helper functions called once is good engineering practice
+single_char_lifetime_names = "allow" # Short lifetimes like `'a` are standard idiomatic Rust
+str_to_string = "allow" # `.to_string()` on `&str` is ubiquitous and equally clear as `.to_owned()`
+tests_outside_test_module = "allow" # Integration tests and top-level test helpers live outside `mod tests`
+unneeded_field_pattern = "allow" # Naming ignored fields explicitly can aid readability in match arms
+unseparated_literal_suffix = "allow" # Conflicts with `separated_literal_suffix`
+unused_trait_names = "allow" # Importing traits by name rather than `as _` is standard Rust style
+use_debug = "allow" # `{:?}` formatting is used intentionally in diagnostics, emulators, and tests
+wildcard_enum_match_arm = "allow" # Wildcard arms are intentional when handling subsets of large ISA/opcode enums
 
 [profile.release]
 codegen-units = 1
@@ -80,7 +330,16 @@ panic = "abort"
 
 [profile.release-tests]
 inherits = "release"
+codegen-units = 16
 debug-assertions = true
+lto = false
+opt-level = 2
+
+[profile.coverage]
+inherits = "test"
+incremental = false
+lto = false
+opt-level = 0
 
 # The profile that 'dist' will build with
 [profile.dist]

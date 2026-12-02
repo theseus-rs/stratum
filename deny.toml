@@ -1,16 +1,9 @@
 # Documentation for this configuration file can be found here
 # https://embarkstudios.github.io/cargo-deny/checks/cfg.html
 
+# Evaluate all targets across the workspace (including cross-compilation release targets).
 [graph]
-targets = [
-    { triple = "aarch64-apple-darwin" },
-    { triple = "aarch64-unknown-linux-gnu" },
-    { triple = "aarch64-unknown-linux-musl" },
-    { triple = "x86_64-apple-darwin" },
-    { triple = "x86_64-pc-windows-msvc" },
-    { triple = "x86_64-unknown-linux-gnu" },
-    { triple = "x86_64-unknown-linux-musl" },
-]
+all-features = true
 
 # https://embarkstudios.github.io/cargo-deny/checks/licenses/cfg.html
 [licenses]
@@ -23,4 +16,5 @@ allow = [
 [bans]
 multiple-versions = "deny"
 wildcards = "deny"
+allow-wildcard-paths = true
 deny = []

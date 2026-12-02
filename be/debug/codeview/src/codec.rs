@@ -8,7 +8,7 @@ use crate::table::{DebugTable, FuncEntry, LineEntry};
 use stratum_oir::{ByteReader, ByteWriter, Endianness, Error, Result};
 
 extern crate alloc;
-use alloc::borrow::ToOwned;
+use alloc::collections::{BTreeMap, BTreeSet};
 use alloc::string::{String, ToString};
 use alloc::vec::Vec;
 
@@ -35,9 +35,10 @@ fn writer() -> ByteWriter {
 
 /// Encodes `table` into a `CodeView` `C13` debug blob.
 ///
-/// The emitted C13 stream contains `DEBUG_S_STRINGTABLE`, `DEBUG_S_FILECHKSMS`,
+/// The emitted `C13` stream contains `DEBUG_S_STRINGTABLE`, `DEBUG_S_FILECHKSMS`,
 /// `DEBUG_S_LINES`, and `DEBUG_S_SYMBOLS` subsections. Procedures are represented with
-/// `S_GPROC32`/`S_FRAMEPROC`/`S_END` records and no full PDB type stream (`T_NOTYPE`).
+/// `S_GPROC32`/`S_FRAMEPROC`/`S_END` records and no full PDB type stream (`T_NOTYPE`). Pair with
+/// [`decode`] for deterministic round-trips.
 ///
 /// # Errors
 ///
@@ -47,33 +48,79 @@ pub fn encode(table: &DebugTable) -> Result<Vec<u8>> {
     let files = collect_files(&table.lines)?;
     let strings = build_string_table(&files)?;
     let checksums = build_file_checksums(&files)?;
-    let lines = build_lines_payload(&table.lines, &files)?;
     let syms = build_symbols_payload(&table.funcs)?;
 
     let mut w = writer();
     w.write_u32(CV_SIGNATURE_C13);
     emit_subsection(&mut w, DEBUG_S_STRINGTABLE, &strings)?;
     emit_subsection(&mut w, DEBUG_S_FILECHKSMS, &checksums)?;
-    emit_subsection(&mut w, DEBUG_S_LINES, &lines)?;
+    emit_line_subsections(&mut w, &table.lines, &files)?;
     emit_subsection(&mut w, DEBUG_S_SYMBOLS, &syms)?;
     w.finish()
+}
+
+fn emit_line_subsections(
+    w: &mut ByteWriter,
+    lines: &[LineEntry],
+    files: &[FileMapEntry],
+) -> Result<()> {
+    if lines.is_empty() {
+        return emit_subsection(w, DEBUG_S_LINES, &build_lines_payload(lines, files)?);
+    }
+    let mut first = 0usize;
+    for next in 1..lines.len() {
+        let previous = lines
+            .get(next.saturating_sub(1))
+            .ok_or(Error::Malformed("missing previous line row"))?;
+        let previous_end = previous
+            .address
+            .checked_add(previous.length)
+            .ok_or(Error::ValueOutOfRange("line address range"))?;
+        if lines
+            .get(next)
+            .ok_or(Error::Malformed("missing line row"))?
+            .address
+            != previous_end
+        {
+            let run = lines
+                .get(first..next)
+                .ok_or(Error::Malformed("line range"))?;
+            let payload = build_lines_payload(run, files)?;
+            emit_subsection(w, DEBUG_S_LINES, &payload)?;
+            first = next;
+        }
+    }
+    let last = lines
+        .last()
+        .ok_or(Error::Malformed("missing final line row"))?;
+    last.address
+        .checked_add(last.length)
+        .ok_or(Error::ValueOutOfRange("line address range"))?;
+    emit_subsection(
+        w,
+        DEBUG_S_LINES,
+        &build_lines_payload(
+            lines
+                .get(first..)
+                .ok_or(Error::Malformed("final line range"))?,
+            files,
+        )?,
+    )
 }
 
 fn emit_subsection(w: &mut ByteWriter, kind: u32, payload: &[u8]) -> Result<()> {
     w.write_u32(kind);
     w.write_u32(u32_of_usize(payload.len(), "subsection")?);
     w.write_bytes(payload);
-    w.align_to(SUBSECTION_ALIGN);
+    w.align_to(SUBSECTION_ALIGN)?;
     Ok(())
 }
 
 fn collect_files(lines: &[LineEntry]) -> Result<Vec<FileMapEntry>> {
     let mut files = Vec::new();
+    let mut seen = BTreeSet::new();
     for line in lines {
-        if files
-            .iter()
-            .all(|entry: &FileMapEntry| entry.file != line.file)
-        {
+        if seen.insert(line.file) {
             files.push(FileMapEntry {
                 file: line.file,
                 string_offset: 0,
@@ -124,11 +171,13 @@ fn build_file_checksums(files: &[FileMapEntry]) -> Result<Vec<u8>> {
     for file in files {
         w.write_u32(file.string_offset);
         w.write_u8(
-            u8::try_from(CHECKSUM_SIZE_MD5).map_err(|_| Error::ValueOutOfRange("checksum"))?,
+            u8::try_from(CHECKSUM_SIZE_MD5)
+                .ok()
+                .ok_or(Error::ValueOutOfRange("checksum"))?,
         );
         w.write_u8(CHECKSUM_KIND_MD5);
-        w.write_zeros(CHECKSUM_SIZE_MD5);
-        w.align_to(SUBSECTION_ALIGN);
+        w.write_zeros(CHECKSUM_SIZE_MD5)?;
+        w.align_to(SUBSECTION_ALIGN)?;
     }
     w.finish()
 }
@@ -136,19 +185,42 @@ fn build_file_checksums(files: &[FileMapEntry]) -> Result<Vec<u8>> {
 fn build_lines_payload(lines: &[LineEntry], files: &[FileMapEntry]) -> Result<Vec<u8>> {
     let mut w = writer();
     let base = lines.iter().map(|line| line.address).min().unwrap_or(0);
-    let end = lines
-        .iter()
-        .map(|line| line.address.saturating_add(line.length))
-        .max()
-        .unwrap_or(base);
+    let mut end = base;
+    for line in lines {
+        end = end.max(
+            line.address
+                .checked_add(line.length)
+                .ok_or(Error::ValueOutOfRange("line address range"))?,
+        );
+    }
     w.write_u32(u32_of_u64(base, "line base address")?);
     w.write_u16(SEGMENT_ONE);
     w.write_u16(LF_HAVE_COLUMNS);
     w.write_u32(u32_of_u64(end.saturating_sub(base), "line code size")?);
 
-    for file in files {
-        let count = lines.iter().filter(|line| line.file == file.file).count();
-        w.write_u32(file.checksum_offset);
+    let checksum_offsets: BTreeMap<u32, u32> = files
+        .iter()
+        .map(|file| (file.file, file.checksum_offset))
+        .collect();
+    let mut first = 0usize;
+    while first < lines.len() {
+        let file = lines
+            .get(first)
+            .ok_or(Error::Malformed("missing line row"))?
+            .file;
+        let mut end = first.saturating_add(1);
+        while lines.get(end).is_some_and(|line| line.file == file) {
+            end = end.saturating_add(1);
+        }
+        let file_lines = lines
+            .get(first..end)
+            .ok_or(Error::Malformed("line file group"))?;
+        let count = file_lines.len();
+        w.write_u32(
+            *checksum_offsets
+                .get(&file)
+                .ok_or(Error::Malformed("missing line file checksum"))?,
+        );
         w.write_u32(u32_of_usize(count, "line count")?);
         let block_size = 12usize
             .checked_add(
@@ -158,14 +230,15 @@ fn build_lines_payload(lines: &[LineEntry], files: &[FileMapEntry]) -> Result<Ve
             )
             .ok_or(Error::ValueOutOfRange("line block"))?;
         w.write_u32(u32_of_usize(block_size, "line block")?);
-        for line in lines.iter().filter(|line| line.file == file.file) {
+        for line in file_lines {
             w.write_u32(line_offset(line.address.saturating_sub(base))?);
             w.write_u32(line_flags(line.start, line.end)?);
         }
-        for line in lines.iter().filter(|line| line.file == file.file) {
+        for line in file_lines {
             w.write_u16(u16_of_u32(line.start, "start column")?);
             w.write_u16(u16_of_u32(line.end, "end column")?);
         }
+        first = end;
     }
     w.finish()
 }
@@ -178,7 +251,9 @@ fn line_flags(start: u32, end: u32) -> Result<u32> {
     if start > LINE_START_MASK {
         return Err(Error::ValueOutOfRange("line start"));
     }
-    let delta = end.saturating_sub(start);
+    let delta = end
+        .checked_sub(start)
+        .ok_or(Error::ValueOutOfRange("line end"))?;
     if delta > LINE_DELTA_MAX {
         return Err(Error::ValueOutOfRange("line delta"));
     }
@@ -232,11 +307,14 @@ fn emit_symbol_record(w: &mut ByteWriter, kind: u16, payload: &[u8]) -> Result<(
     w.write_u16(u16_of_usize(record_len, "symbol record")?);
     w.write_u16(kind);
     w.write_bytes(payload);
-    w.align_to(SUBSECTION_ALIGN);
+    w.align_to(SUBSECTION_ALIGN)?;
     Ok(())
 }
 
-/// Decodes a `CodeView` `C13` debug blob into a [`DebugTable`].
+/// Decodes a `CodeView` `C13` debug blob produced by [`encode`] into a [`DebugTable`].
+///
+/// Parses `DEBUG_S_STRINGTABLE`, `DEBUG_S_FILECHKSMS`, `DEBUG_S_LINES`, and `DEBUG_S_SYMBOLS`
+/// subsections into [`LineEntry`] and [`FuncEntry`] rows.
 ///
 /// # Errors
 ///
@@ -249,19 +327,37 @@ pub fn decode(bytes: &[u8]) -> Result<DebugTable> {
     }
 
     let mut table = DebugTable::new();
-    let mut strings = Vec::new();
+    let mut strings: &[u8] = &[];
     let mut checksums = Vec::new();
     while r.remaining() >= 8 {
         let kind = r.read_u32()?;
-        let len = usize::try_from(r.read_u32()?).map_err(|_| Error::Malformed("subsection len"))?;
-        let payload = r.read_bytes(len)?.to_vec();
+        let len = usize::try_from(r.read_u32()?)
+            .ok()
+            .ok_or(Error::Malformed("subsection len"))?;
+        let payload = r.read_bytes(len)?;
         let pad = (SUBSECTION_ALIGN - (len % SUBSECTION_ALIGN)) % SUBSECTION_ALIGN;
         r.skip(pad)?;
         match kind {
             DEBUG_S_STRINGTABLE => strings = payload,
-            DEBUG_S_FILECHKSMS => checksums = decode_checksums(&payload, &strings)?,
-            DEBUG_S_LINES => table.lines = decode_lines(&payload, &checksums)?,
-            DEBUG_S_SYMBOLS => table.funcs = decode_symbols(&payload)?,
+            DEBUG_S_FILECHKSMS => checksums = decode_checksums(payload, strings)?,
+            DEBUG_S_LINES => {
+                let decoded = decode_lines(payload, &checksums)?;
+                table
+                    .lines
+                    .try_reserve_exact(decoded.len())
+                    .ok()
+                    .ok_or(Error::ValueOutOfRange("line count"))?;
+                table.lines.extend(decoded);
+            }
+            DEBUG_S_SYMBOLS => {
+                let decoded = decode_symbols(payload)?;
+                table
+                    .funcs
+                    .try_reserve_exact(decoded.len())
+                    .ok()
+                    .ok_or(Error::ValueOutOfRange("function count"))?;
+                table.funcs.extend(decoded);
+            }
             _ => {}
         }
     }
@@ -282,13 +378,19 @@ fn decode_checksums(payload: &[u8], strings: &[u8]) -> Result<Vec<(u32, u32)>> {
         r.skip(checksum_len)?;
         let pad = (SUBSECTION_ALIGN - ((6 + checksum_len) % SUBSECTION_ALIGN)) % SUBSECTION_ALIGN;
         r.skip(pad)?;
+        checksums
+            .try_reserve(1)
+            .ok()
+            .ok_or(Error::ValueOutOfRange("checksum count"))?;
         checksums.push((record_offset, file_id_from_string(strings, string_offset)?));
     }
     Ok(checksums)
 }
 
 fn file_id_from_string(strings: &[u8], offset: u32) -> Result<u32> {
-    let start = usize::try_from(offset).map_err(|_| Error::ValueOutOfRange("string offset"))?;
+    let start = usize::try_from(offset)
+        .ok()
+        .ok_or(Error::ValueOutOfRange("string offset"))?;
     let tail = strings.get(start..).ok_or(Error::UnexpectedEof {
         offset: start,
         needed: 1,
@@ -318,9 +420,12 @@ fn decode_lines(payload: &[u8], checksums: &[(u32, u32)]) -> Result<Vec<LineEntr
     let mut lines = Vec::new();
     while !r.is_empty() {
         let file_checksum = r.read_u32()?;
-        let count = usize::try_from(r.read_u32()?).map_err(|_| Error::Malformed("line count"))?;
-        let block_size =
-            usize::try_from(r.read_u32()?).map_err(|_| Error::Malformed("block size"))?;
+        let count = usize::try_from(r.read_u32()?)
+            .ok()
+            .ok_or(Error::Malformed("line count"))?;
+        let block_size = usize::try_from(r.read_u32()?)
+            .ok()
+            .ok_or(Error::Malformed("block size"))?;
         let expected = 12usize
             .checked_add(
                 count
@@ -331,8 +436,20 @@ fn decode_lines(payload: &[u8], checksums: &[(u32, u32)]) -> Result<Vec<LineEntr
         if block_size != expected {
             return Err(Error::Malformed("line block size"));
         }
+        let row_bytes = expected.saturating_sub(12);
+        if row_bytes > r.remaining() {
+            return Err(Error::UnexpectedEof {
+                offset: r.position(),
+                needed: row_bytes,
+                len: payload.len(),
+            });
+        }
         let file = checksum_file(checksums, file_checksum)?;
-        let mut decoded = Vec::with_capacity(count);
+        let mut decoded = Vec::new();
+        decoded
+            .try_reserve_exact(count)
+            .ok()
+            .ok_or(Error::ValueOutOfRange("line count"))?;
         for _ in 0..count {
             let offset = r.read_u32()?;
             let raw_flags = r.read_u32()?;
@@ -360,8 +477,9 @@ fn decode_lines(payload: &[u8], checksums: &[(u32, u32)]) -> Result<Vec<LineEntr
 
 fn checksum_file(checksums: &[(u32, u32)], offset: u32) -> Result<u32> {
     checksums
-        .iter()
-        .find_map(|(checksum_offset, file)| (*checksum_offset == offset).then_some(*file))
+        .binary_search_by_key(&offset, |(checksum_offset, _)| *checksum_offset)
+        .ok()
+        .and_then(|index| checksums.get(index).map(|(_, file)| *file))
         .ok_or(Error::Malformed("line file checksum offset"))
 }
 
@@ -386,11 +504,15 @@ fn decode_symbols(payload: &[u8]) -> Result<Vec<FuncEntry>> {
         }
         let kind = r.read_u16()?;
         let data_len = len.saturating_sub(2);
-        let data = r.read_bytes(data_len)?.to_vec();
+        let data = r.read_bytes(data_len)?;
         let pad = (SUBSECTION_ALIGN - ((len + 2) % SUBSECTION_ALIGN)) % SUBSECTION_ALIGN;
         r.skip(pad)?;
         if kind == S_GPROC32 {
-            funcs.push(decode_gproc32(&data)?);
+            funcs
+                .try_reserve(1)
+                .ok()
+                .ok_or(Error::ValueOutOfRange("function count"))?;
+            funcs.push(decode_gproc32(data)?);
         } else if kind == S_FRAMEPROC && data_len != FRAMEPROC_BYTES {
             return Err(Error::Malformed("frameproc size"));
         }
@@ -428,9 +550,17 @@ fn read_c_string(bytes: &[u8], offset: usize) -> Result<String> {
         .position(|byte| *byte == 0)
         .ok_or(Error::Malformed("unterminated symbol name"))?;
     let raw = tail.get(0..len).ok_or(Error::Malformed("symbol name"))?;
-    core::str::from_utf8(raw)
-        .map(ToOwned::to_owned)
-        .map_err(|_| Error::Malformed("symbol name utf8"))
+    let text = core::str::from_utf8(raw).map_err(|_| Error::Malformed("symbol name utf8"))?;
+    let mut name = String::new();
+    reserve_string(&mut name, text.len(), "symbol name")?;
+    name.push_str(text);
+    Ok(name)
+}
+
+fn reserve_string(value: &mut String, additional: usize, what: &'static str) -> Result<()> {
+    value
+        .try_reserve_exact(additional)
+        .map_err(|_| Error::ValueOutOfRange(what))
 }
 
 fn u32_of_usize(value: usize, what: &'static str) -> Result<u32> {
@@ -459,11 +589,13 @@ fn u16_of_u32(value: u32, what: &'static str) -> Result<u16> {
 
 #[cfg(test)]
 mod tests {
+    use super::String;
+    use super::alloc::vec::Vec;
     use super::{
-        align4_u32, collect_files, decode_symbols, line_flags, line_offset, read_c_string,
-        u16_of_u32, u16_of_usize, u32_of_usize,
+        align4_u32, collect_files, decode_symbols, emit_line_subsections, encode, line_flags,
+        line_offset, read_c_string, reserve_string, u16_of_u32, u16_of_usize, u32_of_usize, writer,
     };
-    use crate::table::LineEntry;
+    use crate::table::{DebugTable, LineEntry};
 
     #[test]
     fn conversion_helpers_reject_unrepresentable_values() {
@@ -474,6 +606,7 @@ mod tests {
         assert!(u16_of_usize(usize::from(u16::MAX) + 1, "usize").is_err());
         assert!(u16_of_u32(u32::from(u16::MAX) + 1, "u32").is_err());
         assert!(align4_u32(usize::MAX).is_err());
+        assert!(reserve_string(&mut String::new(), usize::MAX, "string").is_err());
     }
 
     #[test]
@@ -500,5 +633,32 @@ mod tests {
 
         assert!(read_c_string(b"x\0", 3).is_err());
         assert!(decode_symbols(&[1, 0]).is_err());
+    }
+
+    #[test]
+    fn discontinuous_line_runs_emit_separate_subsections() {
+        let table = DebugTable {
+            lines: Vec::from([
+                LineEntry {
+                    file: 1,
+                    start: 1,
+                    end: 2,
+                    address: 0x10,
+                    length: 2,
+                },
+                LineEntry {
+                    file: 1,
+                    start: 2,
+                    end: 3,
+                    address: 0x20,
+                    length: 1,
+                },
+            ]),
+            funcs: Vec::new(),
+        };
+        assert_ne!(encode(&table).unwrap(), [] as [u8; 0]);
+
+        let mut output = writer();
+        assert!(emit_line_subsections(&mut output, &table.lines, &[]).is_err());
     }
 }

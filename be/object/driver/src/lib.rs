@@ -13,9 +13,13 @@ use stratum_oir::{BinaryFormat, Error, ObjectModule, OirBridge, Result};
 use stratum_pe::Pe;
 use stratum_wasm::Wasm;
 
-/// Detects the binary container format of `bytes` from its leading magic bytes.
+/// Detects the [`BinaryFormat`] of `bytes` from its leading magic bytes.
 ///
-/// Returns `None` when the prefix matches none of the supported formats.
+/// Recognises ELF (`\x7FELF`), 64- and 32-bit little-endian Mach-O (`\xCF\xFA\xED\xFE` and
+/// `\xCE\xFA\xED\xFE`), PE/COFF (`MZ`), and WebAssembly (`\0asm`). Returns `None` when the
+/// prefix matches none of the supported formats.
+///
+/// Use [`read`] to sniff and parse in a single step.
 #[must_use]
 pub fn sniff(bytes: &[u8]) -> Option<BinaryFormat> {
     match bytes {
@@ -27,11 +31,15 @@ pub fn sniff(bytes: &[u8]) -> Option<BinaryFormat> {
     }
 }
 
-/// Reads `bytes` into an [`ObjectModule`], selecting the codec via [`sniff`].
+/// Reads `bytes` into an [`ObjectModule`], selecting the concrete [`OirBridge`] codec via
+/// [`sniff`].
+///
+/// Dispatches to `stratum_elf`, `stratum_macho`, `stratum_pe`, or `stratum_wasm` based on the
+/// detected [`BinaryFormat`]. Pair with [`write()`] for format-neutral round-trips.
 ///
 /// # Errors
 ///
-/// Returns [`Error::BadMagic`] if the format cannot be recognised, or the codec's error
+/// Returns [`Error::BadMagic`] if the format cannot be recognised, or the underlying codec's error
 /// if parsing fails.
 pub fn read(bytes: &[u8]) -> Result<ObjectModule> {
     match sniff(bytes).ok_or(Error::BadMagic)? {
@@ -42,11 +50,15 @@ pub fn read(bytes: &[u8]) -> Result<ObjectModule> {
     }
 }
 
-/// Writes `module` to bytes, selecting the codec from [`ObjectModule::format`].
+/// Writes `module` to bytes, selecting the concrete [`OirBridge`] codec from
+/// [`ObjectModule::format`].
+///
+/// Dispatches to `stratum_elf`, `stratum_macho`, `stratum_pe`, or `stratum_wasm`. Pair with
+/// [`read`] for format-neutral round-trips.
 ///
 /// # Errors
 ///
-/// Returns the codec's error if serialisation fails.
+/// Returns the underlying codec's error if serialisation fails.
 pub fn write(module: &ObjectModule) -> Result<Vec<u8>> {
     match module.format() {
         BinaryFormat::Elf => Elf.write(module),

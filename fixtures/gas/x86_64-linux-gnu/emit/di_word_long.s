@@ -1,0 +1,4 @@
+.data
+.word 0x1234, 0xabcd
+.long 0xdeadbeef
+.int 42

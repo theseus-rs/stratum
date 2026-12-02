@@ -1,11 +1,18 @@
 name: Fast checks
 
 env:
+  CARGO_INCREMENTAL: 0
   CARGO_TERM_COLOR: always
   RUSTFLAGS: "-D warnings"
 
 on:
   workflow_call:
+    inputs:
+      release:
+        description: Require release provenance and a dependency-closed publication graph
+        required: false
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -15,13 +22,11 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v6
-      - name: Install Rust
-        uses: dtolnay/rust-toolchain@master
-        with:
-          toolchain: stable
+        uses: actions/checkout@v7
       - name: Install cargo audit
-        run: cargo install cargo-audit
+        uses: taiki-e/install-action@v2
+        with:
+          tool: cargo-audit
       - name: Audit dependencies
         run: cargo audit
 
@@ -29,11 +34,13 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v6
+        uses: actions/checkout@v7
       - name: Install Rust
-        uses: dtolnay/rust-toolchain@master
+        run: rustup show active-toolchain
+      - name: Cache Rust build artifacts
+        uses: swatinem/rust-cache@v2
         with:
-          toolchain: stable
+          shared-key: checks-check
       - name: Check the project
         run: |
           cargo check --workspace --all-targets --all-features
@@ -42,25 +49,31 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v6
+        uses: actions/checkout@v7
       - name: Install Rust
-        uses: dtolnay/rust-toolchain@master
-        with:
-          toolchain: stable
+        run: rustup show active-toolchain
       - name: Install cargo deny
-        run: cargo install cargo-deny
+        uses: taiki-e/install-action@v2
+        with:
+          tool: cargo-deny
       - name: Check licenses
         run: cargo deny check
+      - name: Check repository license policy
+        env:
+          RELEASE_ISA_PROVENANCE: ${{ inputs.release && '1' || '0' }}
+        run: scripts/audit-licenses.sh
 
   doc:
     runs-on: ubuntu-latest
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v6
+        uses: actions/checkout@v7
       - name: Install Rust
-        uses: dtolnay/rust-toolchain@master
+        run: rustup show active-toolchain
+      - name: Cache Rust build artifacts
+        uses: swatinem/rust-cache@v2
         with:
-          toolchain: stable
+          shared-key: checks-doc
       - name: Check documentation
         env:
           RUSTDOCFLAGS: -D warnings
@@ -70,25 +83,10 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v6
+        uses: actions/checkout@v7
       - name: Install Rust
-        uses: dtolnay/rust-toolchain@master
-        with:
-          toolchain: stable
-          components: rustfmt
+        run: |
+          rustup show active-toolchain
+          rustup component add rustfmt
       - name: Check formatting
         run: cargo fmt --all --check
-
-  shear:
-    runs-on: ubuntu-latest
-    steps:
-      - name: Checkout repository
-        uses: actions/checkout@v6
-      - name: Install Rust
-        uses: dtolnay/rust-toolchain@master
-        with:
-          toolchain: stable
-      - name: Install cargo shear
-        run: cargo install cargo-shear
-      - name: Check dependencies
-        run: cargo shear

@@ -35,7 +35,11 @@ const ABBREV_SUBPROGRAM: u64 = 2;
 const ABBREV_BASE_TYPE: u64 = 3;
 const ABBREV_VARIABLE: u64 = 4;
 
-/// Standard DWARF sections emitted by this codec.
+/// Standard DWARF v5 section payloads emitted by [`encode_sections`] and consumed by
+/// [`decode_sections`].
+///
+/// Use [`encode`] and [`decode`] to serialize or parse all five sections together in a single
+/// deterministic package.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct DwarfSections {
     /// `.debug_abbrev` payload.
@@ -54,7 +58,42 @@ fn writer() -> ByteWriter {
     ByteWriter::new(Endianness::Little)
 }
 
-/// Encodes `table` into a deterministic package of standard DWARF sections.
+fn copy_bytes(bytes: &[u8], what: &'static str) -> Result<Vec<u8>> {
+    let mut out = Vec::new();
+    reserve_bytes(&mut out, bytes.len(), what)?;
+    out.extend_from_slice(bytes);
+    Ok(out)
+}
+
+fn copy_string(bytes: &[u8], what: &'static str) -> Result<String> {
+    let text = core::str::from_utf8(bytes)
+        .ok()
+        .ok_or(Error::Malformed("utf8 debug string"))?;
+    let mut out = String::new();
+    reserve_string(&mut out, text.len(), what)?;
+    out.push_str(text);
+    Ok(out)
+}
+
+fn reserve_bytes(value: &mut Vec<u8>, additional: usize, what: &'static str) -> Result<()> {
+    value
+        .try_reserve_exact(additional)
+        .ok()
+        .ok_or(Error::ValueOutOfRange(what))
+}
+
+fn reserve_string(value: &mut String, additional: usize, what: &'static str) -> Result<()> {
+    value
+        .try_reserve_exact(additional)
+        .ok()
+        .ok_or(Error::ValueOutOfRange(what))
+}
+
+/// Encodes `table` into a deterministic package of standard DWARF v5 sections.
+///
+/// Packages the five section payloads produced by [`encode_sections`] (`.debug_abbrev`,
+/// `.debug_info`, `.debug_line`, `.debug_str`, and `.debug_aranges`) into one byte vector that
+/// round-trips through [`decode`].
 ///
 /// # Errors
 ///
@@ -64,7 +103,10 @@ pub fn encode(table: &DebugTable) -> Result<Vec<u8>> {
     package_sections(&sections)
 }
 
-/// Encodes `table` into individual DWARF section payloads.
+/// Encodes `table` into individual DWARF v5 section payloads ([`DwarfSections`]).
+///
+/// Pair with [`decode_sections`] when embedding individual `.debug_*` sections directly into an
+/// object container, or use [`encode`] for a single packaged blob.
 ///
 /// # Errors
 ///
@@ -84,7 +126,9 @@ pub fn encode_sections(table: &DebugTable) -> Result<DwarfSections> {
     })
 }
 
-/// Decodes a DWARF section package produced by [`encode`] into a [`DebugTable`].
+/// Decodes a DWARF v5 section package produced by [`encode`] into a [`DebugTable`].
+///
+/// Unpacks the packaged [`DwarfSections`] and delegates to [`decode_sections`].
 ///
 /// # Errors
 ///
@@ -141,8 +185,10 @@ fn unpackage_sections(bytes: &[u8]) -> Result<DwarfSections> {
     let mut sections = DwarfSections::default();
     for _ in 0..count {
         let id = r.read_u8()?;
-        let len = usize::try_from(r.read_u32()?).map_err(|_| Error::Malformed("section len"))?;
-        let payload = r.read_bytes(len)?.to_vec();
+        let len = usize::try_from(r.read_u32()?)
+            .ok()
+            .ok_or(Error::Malformed("section len"))?;
+        let payload = copy_bytes(r.read_bytes(len)?, "dwarf section")?;
         match id {
             SECTION_ABBREV => sections.abbrev = payload,
             SECTION_INFO => sections.info = payload,
@@ -425,14 +471,16 @@ fn build_aranges(table: &DebugTable) -> Result<Vec<u8>> {
     w.write_u32(0); // `.debug_info` offset
     w.write_u8(ADDRESS_SIZE);
     w.write_u8(0); // segment size
-    w.write_zeros(padding);
+    w.write_zeros(padding)?;
     w.write_bytes(&entries);
     w.finish()
 }
 
 fn decode_line(bytes: &[u8]) -> Result<Vec<LineEntry>> {
     let mut r = ByteReader::new(bytes, Endianness::Little);
-    let unit_length = usize::try_from(r.read_u32()?).map_err(|_| Error::Malformed("unit len"))?;
+    let unit_length = usize::try_from(r.read_u32()?)
+        .ok()
+        .ok_or(Error::Malformed("unit len"))?;
     let unit_end = r
         .position()
         .checked_add(unit_length)
@@ -453,8 +501,9 @@ fn decode_line(bytes: &[u8]) -> Result<Vec<LineEntry>> {
     if r.read_u8()? != 0 {
         return Err(Error::Malformed("unsupported segment selector"));
     }
-    let header_length =
-        usize::try_from(r.read_u32()?).map_err(|_| Error::Malformed("header len"))?;
+    let header_length = usize::try_from(r.read_u32()?)
+        .ok()
+        .ok_or(Error::Malformed("header len"))?;
     let program_start = r
         .position()
         .checked_add(header_length)
@@ -506,19 +555,22 @@ fn decode_line_program(r: &mut ByteReader<'_>, unit_end: usize) -> Result<Vec<Li
                     length: 0,
                     file: regs.file,
                     start: u32::try_from(regs.line.max(0))
-                        .map_err(|_| Error::Malformed("line value"))?,
+                        .ok()
+                        .ok_or(Error::Malformed("line value"))?,
                     end: regs.column,
                 });
             }
             DW_LNS_ADVANCE_PC => regs.address = regs.address.saturating_add(r.read_uleb128()?),
             DW_LNS_ADVANCE_LINE => regs.line = regs.line.saturating_add(r.read_sleb128()?),
             DW_LNS_SET_FILE => {
-                regs.file =
-                    u32::try_from(r.read_uleb128()?).map_err(|_| Error::Malformed("file index"))?;
+                regs.file = u32::try_from(r.read_uleb128()?)
+                    .ok()
+                    .ok_or(Error::Malformed("file index"))?;
             }
             DW_LNS_SET_COLUMN => {
-                regs.column =
-                    u32::try_from(r.read_uleb128()?).map_err(|_| Error::Malformed("column"))?;
+                regs.column = u32::try_from(r.read_uleb128()?)
+                    .ok()
+                    .ok_or(Error::Malformed("column"))?;
             }
             _ => return Err(Error::Malformed("unexpected line opcode")),
         }
@@ -533,7 +585,9 @@ fn decode_extended_line(
     pending: &mut Option<LineEntry>,
     lines: &mut Vec<LineEntry>,
 ) -> Result<()> {
-    let len = usize::try_from(r.read_uleb128()?).map_err(|_| Error::Malformed("ext len"))?;
+    let len = usize::try_from(r.read_uleb128()?)
+        .ok()
+        .ok_or(Error::Malformed("ext len"))?;
     let ext_end = r
         .position()
         .checked_add(len)
@@ -555,6 +609,10 @@ fn decode_extended_line(
             }
             if let Some(mut entry) = pending.take() {
                 entry.length = regs.address.saturating_sub(entry.address);
+                lines
+                    .try_reserve(1)
+                    .ok()
+                    .ok_or(Error::ValueOutOfRange("line count"))?;
                 lines.push(entry);
             }
             *regs = Registers::reset();
@@ -568,7 +626,9 @@ fn decode_extended_line(
 
 fn decode_info(info: &[u8], strings: &[u8]) -> Result<Vec<FuncEntry>> {
     let mut r = ByteReader::new(info, Endianness::Little);
-    let unit_length = usize::try_from(r.read_u32()?).map_err(|_| Error::Malformed("info len"))?;
+    let unit_length = usize::try_from(r.read_u32()?)
+        .ok()
+        .ok_or(Error::Malformed("info len"))?;
     let unit_end = r
         .position()
         .checked_add(unit_length)
@@ -619,6 +679,10 @@ fn decode_info(info: &[u8], strings: &[u8]) -> Result<Vec<FuncEntry>> {
                 let name_offset = r.read_u32()?;
                 let address = r.read_u64()?;
                 let length = r.read_u64()?;
+                funcs
+                    .try_reserve(1)
+                    .ok()
+                    .ok_or(Error::ValueOutOfRange("function count"))?;
                 funcs.push(FuncEntry {
                     address,
                     length,
@@ -635,7 +699,9 @@ fn decode_info(info: &[u8], strings: &[u8]) -> Result<Vec<FuncEntry>> {
 }
 
 fn read_strp(strings: &[u8], offset: u32) -> Result<String> {
-    let start = usize::try_from(offset).map_err(|_| Error::Malformed("strp offset"))?;
+    let start = usize::try_from(offset)
+        .ok()
+        .ok_or(Error::Malformed("strp offset"))?;
     let tail = strings.get(start..).ok_or(Error::UnexpectedEof {
         offset: start,
         needed: 1,
@@ -648,19 +714,23 @@ fn read_strp(strings: &[u8], offset: u32) -> Result<String> {
     let raw = tail
         .get(..len)
         .ok_or(Error::Malformed("debug string slice"))?;
-    String::from_utf8(raw.to_vec()).map_err(|_| Error::Malformed("utf8 debug string"))
+    copy_string(raw, "debug string")
 }
 
 fn u32_len(value: usize, what: &'static str) -> Result<u32> {
-    u32::try_from(value).map_err(|_| Error::ValueOutOfRange(what))
+    u32::try_from(value)
+        .ok()
+        .ok_or(Error::ValueOutOfRange(what))
 }
 
 #[cfg(test)]
 mod tests {
-    use super::u32_len;
+    use super::{String, Vec, reserve_bytes, reserve_string, u32_len};
 
     #[test]
     fn u32_len_rejects_values_that_do_not_fit() {
         assert!(u32_len(usize::MAX, "length").is_err());
+        assert!(reserve_bytes(&mut Vec::new(), usize::MAX, "bytes").is_err());
+        assert!(reserve_string(&mut String::new(), usize::MAX, "string").is_err());
     }
 }

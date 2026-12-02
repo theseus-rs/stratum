@@ -2,13 +2,15 @@
 name = "stratum_c_lexer"
 description = "Dialect-aware C lexer producing preprocessing tokens for Stratum"
 authors.workspace = true
-categories.workspace = true
+categories = ["compilers", "parsing", "no-std"]
 edition.workspace = true
-keywords.workspace = true
+keywords = ["c", "lexer", "tokenizer", "compiler", "stratum"]
 license.workspace = true
 repository.workspace = true
 rust-version.workspace = true
 version.workspace = true
+readme = "README.md"
+documentation = "https://docs.rs/stratum_c_lexer"
 
 [dependencies]
 stratum_arena.workspace = true

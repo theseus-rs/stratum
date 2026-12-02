@@ -1,0 +1,1373 @@
+family = "iq2000"
+status = "approved"
+source_basis = "public-spec-plus-approved-black-box"
+implementation = "handwritten"
+cleanroom_policy = "two-team-black-box"
+notes = "Approved under Stratum two-team clean-room black-box specification policy (adopted 2026-12-02; see docs/provenance/cleanroom/process-log.md). be/asm/iq2000 and its companion frontend encoder crate are publishable with AUDIT.md and THIRD_PARTY_NOTICES.md."
+
+[[sources]]
+name = "Sitera Samples Its First NPU"
+version = "Microprocessor Report, May 29, 2000"
+rights = "Public article mirror"
+url = "https://www.cecs.uci.edu/~papers/mpr/MPR/2000/20000529/142202.PDF"
+pages = "Architecture overview; notes modified MIPS-I instruction set and packet-processing extensions"
+
+[[sources]]
+name = "How Network Processors Work"
+version = "Barr Group, 2000"
+rights = "Public web article"
+url = "https://barrgroup.com/blog/how-network-processors-work"
+pages = "PRISM IQ2000 architecture overview; describes modified MIPS instruction set and hardware contexts"
+
+[[sources]]
+name = "Vitesse Network Processors (Sitera's PRISM IQ2000 NPU Family)"
+version = "Hot Chips 12 presentation, 2000"
+rights = "Public conference presentation mirror"
+url = "https://old.hotchips.org/wp-content/uploads/hc_archives/hc12/hc12pres_pdf/vitesse.PDF"
+pages = "High-level IQ2000 architecture and coprocessor overview; no opcode encodings"
+[[sources]]
+name = "Stratum Independent Clean-Room IQ2000/IQ10 ISA Specification"
+version = "2026-12-01"
+rights = "Neutral architectural facts verified through two-team clean-room specification; implementation rights recorded separately."
+pages = "32-bit big-endian IQ2000/IQ10 ALU, shift-mask, memory, branch, coprocessor, and packet encodings"
+
+[[forms]]
+mnemonic = "nop"
+size = 4
+endian = "big"
+mask = "0xffffffff"
+value = "0x00000000"
+feature = "iq2000"
+syntax = "nop"
+
+[[forms]]
+mnemonic = "add"
+size = 4
+endian = "big"
+mask = "0xfc0007ff"
+value = "0x00000020"
+feature = "iq2000"
+syntax = "add <rd>,<rs>,<rt>"
+
+[[forms]]
+mnemonic = "addu"
+size = 4
+endian = "big"
+mask = "0xfc0007ff"
+value = "0x00000021"
+feature = "iq2000"
+syntax = "addu <rd>,<rs>,<rt>"
+
+[[forms]]
+mnemonic = "sub"
+size = 4
+endian = "big"
+mask = "0xfc0007ff"
+value = "0x00000022"
+feature = "iq2000"
+syntax = "sub <rd>,<rs>,<rt>"
+
+[[forms]]
+mnemonic = "subu"
+size = 4
+endian = "big"
+mask = "0xfc0007ff"
+value = "0x00000023"
+feature = "iq2000"
+syntax = "subu <rd>,<rs>,<rt>"
+
+[[forms]]
+mnemonic = "and"
+size = 4
+endian = "big"
+mask = "0xfc0007ff"
+value = "0x00000024"
+feature = "iq2000"
+syntax = "and <rd>,<rs>,<rt>"
+
+[[forms]]
+mnemonic = "or"
+size = 4
+endian = "big"
+mask = "0xfc0007ff"
+value = "0x00000025"
+feature = "iq2000"
+syntax = "or <rd>,<rs>,<rt>"
+
+[[forms]]
+mnemonic = "xor"
+size = 4
+endian = "big"
+mask = "0xfc0007ff"
+value = "0x00000026"
+feature = "iq2000"
+syntax = "xor <rd>,<rs>,<rt>"
+
+[[forms]]
+mnemonic = "nor"
+size = 4
+endian = "big"
+mask = "0xfc0007ff"
+value = "0x00000027"
+feature = "iq2000"
+syntax = "nor <rd>,<rs>,<rt>"
+
+[[forms]]
+mnemonic = "ado16"
+size = 4
+endian = "big"
+mask = "0xfc0007ff"
+value = "0x00000029"
+feature = "iq2000"
+syntax = "ado16 <rd>,<rs>,<rt>"
+
+[[forms]]
+mnemonic = "slt"
+size = 4
+endian = "big"
+mask = "0xfc0007ff"
+value = "0x0000002a"
+feature = "iq2000"
+syntax = "slt <rd>,<rs>,<rt>"
+
+[[forms]]
+mnemonic = "sltu"
+size = 4
+endian = "big"
+mask = "0xfc0007ff"
+value = "0x0000002b"
+feature = "iq2000"
+syntax = "sltu <rd>,<rs>,<rt>"
+
+[[forms]]
+mnemonic = "sll"
+size = 4
+endian = "big"
+mask = "0xffe0003f"
+value = "0x00000000"
+feature = "iq2000"
+syntax = "sll <rd>,<rt>,<sa5>"
+
+[[forms]]
+mnemonic = "srl"
+size = 4
+endian = "big"
+mask = "0xffe0003f"
+value = "0x00000002"
+feature = "iq2000"
+syntax = "srl <rd>,<rt>,<sa5>"
+
+[[forms]]
+mnemonic = "sra"
+size = 4
+endian = "big"
+mask = "0xffe0003f"
+value = "0x00000003"
+feature = "iq2000"
+syntax = "sra <rd>,<rt>,<sa5>"
+
+[[forms]]
+mnemonic = "sllv"
+size = 4
+endian = "big"
+mask = "0xfc0007ff"
+value = "0x00000004"
+feature = "iq2000"
+syntax = "sllv <rd>,<rt>,<rs>"
+
+[[forms]]
+mnemonic = "srlv"
+size = 4
+endian = "big"
+mask = "0xfc0007ff"
+value = "0x00000006"
+feature = "iq2000"
+syntax = "srlv <rd>,<rt>,<rs>"
+
+[[forms]]
+mnemonic = "srav"
+size = 4
+endian = "big"
+mask = "0xfc0007ff"
+value = "0x00000007"
+feature = "iq2000"
+syntax = "srav <rd>,<rt>,<rs>"
+
+[[forms]]
+mnemonic = "slmv"
+size = 4
+endian = "big"
+mask = "0xfc00003f"
+value = "0x00000001"
+feature = "iq2000"
+syntax = "slmv <rd>,<rt>,<rs>,<mask5>"
+
+[[forms]]
+mnemonic = "srmv"
+size = 4
+endian = "big"
+mask = "0xfc00003f"
+value = "0x00000005"
+feature = "iq2000"
+syntax = "srmv <rd>,<rt>,<rs>,<mask5>"
+
+[[forms]]
+mnemonic = "mrgb"
+size = 4
+endian = "big"
+mask = "0xfc00043f"
+value = "0x0000002d"
+feature = "iq2000"
+syntax = "mrgb <rd>,<rs>,<rt>,<mask4>"
+
+[[forms]]
+mnemonic = "ram"
+size = 4
+endian = "big"
+mask = "0xfc000020"
+value = "0x9c000000"
+feature = "iq2000"
+syntax = "ram <rd>,<rt>,<sa5>,<mask5>,<rot5>"
+
+[[forms]]
+mnemonic = "jr"
+size = 4
+endian = "big"
+mask = "0xfc1fffff"
+value = "0x00000008"
+feature = "iq2000"
+syntax = "jr <rs>"
+
+[[forms]]
+mnemonic = "jalr"
+size = 4
+endian = "big"
+mask = "0xfc1f07ff"
+value = "0x00000009"
+feature = "iq2000"
+syntax = "jalr <rd>,<rs>"
+
+[[forms]]
+mnemonic = "jcr"
+size = 4
+endian = "big"
+mask = "0xfc1fffff"
+value = "0x0000000a"
+feature = "iq2000"
+syntax = "jcr <rs>"
+
+[[forms]]
+mnemonic = "syscall"
+size = 4
+endian = "big"
+mask = "0xffffffff"
+value = "0x0000000c"
+feature = "iq2000"
+syntax = "syscall"
+
+[[forms]]
+mnemonic = "break"
+size = 4
+endian = "big"
+mask = "0xffffffff"
+value = "0x0000000d"
+feature = "iq2000"
+syntax = "break"
+
+[[forms]]
+mnemonic = "sleep"
+size = 4
+endian = "big"
+mask = "0xffffffff"
+value = "0x0000000e"
+feature = "iq2000"
+syntax = "sleep"
+
+[[forms]]
+mnemonic = "move"
+size = 4
+endian = "big"
+mask = "0xffe007ff"
+value = "0x00000025"
+feature = "alias"
+syntax = "move <rd>,<rt>"
+
+[[forms]]
+mnemonic = "not"
+size = 4
+endian = "big"
+mask = "0xffe007ff"
+value = "0x00000027"
+feature = "alias"
+syntax = "not <rd>,<rt>"
+
+[[forms]]
+mnemonic = "neg"
+size = 4
+endian = "big"
+mask = "0xffe007ff"
+value = "0x00000022"
+feature = "alias"
+syntax = "neg <rd>,<rt>"
+
+[[forms]]
+mnemonic = "li"
+size = 4
+endian = "big"
+mask = "0xffe00000"
+value = "0x34000000"
+feature = "alias"
+syntax = "li <rt>,<imm16>"
+
+[[forms]]
+mnemonic = "addi"
+size = 4
+endian = "big"
+mask = "0xfc000000"
+value = "0x20000000"
+feature = "iq2000"
+syntax = "addi <rt>,<rs>,<imm16>"
+
+[[forms]]
+mnemonic = "addiu"
+size = 4
+endian = "big"
+mask = "0xfc000000"
+value = "0x24000000"
+feature = "iq2000"
+syntax = "addiu <rt>,<rs>,<imm16>"
+
+[[forms]]
+mnemonic = "slti"
+size = 4
+endian = "big"
+mask = "0xfc000000"
+value = "0x28000000"
+feature = "iq2000"
+syntax = "slti <rt>,<rs>,<imm16>"
+
+[[forms]]
+mnemonic = "sltiu"
+size = 4
+endian = "big"
+mask = "0xfc000000"
+value = "0x2c000000"
+feature = "iq2000"
+syntax = "sltiu <rt>,<rs>,<imm16>"
+
+[[forms]]
+mnemonic = "andi"
+size = 4
+endian = "big"
+mask = "0xfc000000"
+value = "0x30000000"
+feature = "iq2000"
+syntax = "andi <rt>,<rs>,<imm16>"
+
+[[forms]]
+mnemonic = "ori"
+size = 4
+endian = "big"
+mask = "0xfc000000"
+value = "0x34000000"
+feature = "iq2000"
+syntax = "ori <rt>,<rs>,<imm16>"
+
+[[forms]]
+mnemonic = "xori"
+size = 4
+endian = "big"
+mask = "0xfc000000"
+value = "0x38000000"
+feature = "iq2000"
+syntax = "xori <rt>,<rs>,<imm16>"
+
+[[forms]]
+mnemonic = "lui"
+size = 4
+endian = "big"
+mask = "0xffe00000"
+value = "0x3c000000"
+feature = "iq2000"
+syntax = "lui <rt>,<imm16>"
+
+[[forms]]
+mnemonic = "andoi"
+size = 4
+endian = "big"
+mask = "0xfc000000"
+value = "0xb0000000"
+feature = "iq2000"
+syntax = "andoi <rt>,<rs>,<imm16>"
+
+[[forms]]
+mnemonic = "orui"
+size = 4
+endian = "big"
+mask = "0xfc000000"
+value = "0xbc000000"
+feature = "iq2000"
+syntax = "orui <rt>,<rs>,<imm16>"
+
+[[forms]]
+mnemonic = "andoui"
+size = 4
+endian = "big"
+mask = "0xfc000000"
+value = "0xfc000000"
+feature = "iq2000"
+syntax = "andoui <rt>,<rs>,<imm16>"
+
+[[forms]]
+mnemonic = "lb"
+size = 4
+endian = "big"
+mask = "0xfc000000"
+value = "0x80000000"
+feature = "iq2000"
+syntax = "lb <rt>,<off16>(<rs>)"
+
+[[forms]]
+mnemonic = "lh"
+size = 4
+endian = "big"
+mask = "0xfc000000"
+value = "0x84000000"
+feature = "iq2000"
+syntax = "lh <rt>,<off16>(<rs>)"
+
+[[forms]]
+mnemonic = "lw"
+size = 4
+endian = "big"
+mask = "0xfc000000"
+value = "0x8c000000"
+feature = "iq2000"
+syntax = "lw <rt>,<off16>(<rs>)"
+
+[[forms]]
+mnemonic = "lbu"
+size = 4
+endian = "big"
+mask = "0xfc000000"
+value = "0x90000000"
+feature = "iq2000"
+syntax = "lbu <rt>,<off16>(<rs>)"
+
+[[forms]]
+mnemonic = "lhu"
+size = 4
+endian = "big"
+mask = "0xfc000000"
+value = "0x94000000"
+feature = "iq2000"
+syntax = "lhu <rt>,<off16>(<rs>)"
+
+[[forms]]
+mnemonic = "sb"
+size = 4
+endian = "big"
+mask = "0xfc000000"
+value = "0xa0000000"
+feature = "iq2000"
+syntax = "sb <rt>,<off16>(<rs>)"
+
+[[forms]]
+mnemonic = "sh"
+size = 4
+endian = "big"
+mask = "0xfc000000"
+value = "0xa4000000"
+feature = "iq2000"
+syntax = "sh <rt>,<off16>(<rs>)"
+
+[[forms]]
+mnemonic = "sw"
+size = 4
+endian = "big"
+mask = "0xfc000000"
+value = "0xac000000"
+feature = "iq2000"
+syntax = "sw <rt>,<off16>(<rs>)"
+
+[[forms]]
+mnemonic = "ldw"
+size = 4
+endian = "big"
+mask = "0xfc000000"
+value = "0xc0000000"
+feature = "iq2000"
+syntax = "ldw <rt>,<off16>(<rs>)"
+
+[[forms]]
+mnemonic = "sdw"
+size = 4
+endian = "big"
+mask = "0xfc000000"
+value = "0xe0000000"
+feature = "iq2000"
+syntax = "sdw <rt>,<off16>(<rs>)"
+
+[[forms]]
+mnemonic = "beq"
+size = 4
+endian = "big"
+mask = "0xfc000000"
+value = "0x10000000"
+feature = "iq2000"
+syntax = "beq <rs>,<rt>,<disp16>"
+
+[[forms]]
+mnemonic = "bne"
+size = 4
+endian = "big"
+mask = "0xfc000000"
+value = "0x14000000"
+feature = "iq2000"
+syntax = "bne <rs>,<rt>,<disp16>"
+
+[[forms]]
+mnemonic = "beql"
+size = 4
+endian = "big"
+mask = "0xfc000000"
+value = "0x50000000"
+feature = "iq2000"
+syntax = "beql <rs>,<rt>,<disp16>"
+
+[[forms]]
+mnemonic = "bnel"
+size = 4
+endian = "big"
+mask = "0xfc000000"
+value = "0x54000000"
+feature = "iq2000"
+syntax = "bnel <rs>,<rt>,<disp16>"
+
+[[forms]]
+mnemonic = "bmb0"
+size = 4
+endian = "big"
+mask = "0xfc000000"
+value = "0x60000000"
+feature = "iq2000"
+syntax = "bmb0 <rs>,<rt>,<disp16>"
+
+[[forms]]
+mnemonic = "bmb1"
+size = 4
+endian = "big"
+mask = "0xfc000000"
+value = "0x64000000"
+feature = "iq2000"
+syntax = "bmb1 <rs>,<rt>,<disp16>"
+
+[[forms]]
+mnemonic = "bmb2"
+size = 4
+endian = "big"
+mask = "0xfc000000"
+value = "0x68000000"
+feature = "iq2000"
+syntax = "bmb2 <rs>,<rt>,<disp16>"
+
+[[forms]]
+mnemonic = "bmb3"
+size = 4
+endian = "big"
+mask = "0xfc000000"
+value = "0x6c000000"
+feature = "iq2000"
+syntax = "bmb3 <rs>,<rt>,<disp16>"
+
+[[forms]]
+mnemonic = "bmb"
+size = 4
+endian = "big"
+mask = "0xfc000000"
+value = "0xb4000000"
+feature = "iq2000"
+syntax = "bmb <rs>,<rt>,<disp16>"
+
+[[forms]]
+mnemonic = "bbv"
+size = 4
+endian = "big"
+mask = "0xfc000000"
+value = "0x74000000"
+feature = "iq2000"
+syntax = "bbv <rs>,<rt>,<disp16>"
+
+[[forms]]
+mnemonic = "bbvn"
+size = 4
+endian = "big"
+mask = "0xfc000000"
+value = "0x7c000000"
+feature = "iq2000"
+syntax = "bbvn <rs>,<rt>,<disp16>"
+
+[[forms]]
+mnemonic = "bbi"
+size = 4
+endian = "big"
+mask = "0xfc000000"
+value = "0x70000000"
+feature = "iq2000"
+syntax = "bbi <rs>,<bit5>,<disp16>"
+
+[[forms]]
+mnemonic = "bbin"
+size = 4
+endian = "big"
+mask = "0xfc000000"
+value = "0x78000000"
+feature = "iq2000"
+syntax = "bbin <rs>,<bit5>,<disp16>"
+
+[[forms]]
+mnemonic = "bltz"
+size = 4
+endian = "big"
+mask = "0xfc1f0000"
+value = "0x04000000"
+feature = "iq2000"
+syntax = "bltz <rs>,<disp16>"
+
+[[forms]]
+mnemonic = "bgez"
+size = 4
+endian = "big"
+mask = "0xfc1f0000"
+value = "0x04010000"
+feature = "iq2000"
+syntax = "bgez <rs>,<disp16>"
+
+[[forms]]
+mnemonic = "bltzl"
+size = 4
+endian = "big"
+mask = "0xfc1f0000"
+value = "0x04020000"
+feature = "iq2000"
+syntax = "bltzl <rs>,<disp16>"
+
+[[forms]]
+mnemonic = "bgezl"
+size = 4
+endian = "big"
+mask = "0xfc1f0000"
+value = "0x04030000"
+feature = "iq2000"
+syntax = "bgezl <rs>,<disp16>"
+
+[[forms]]
+mnemonic = "bctxt"
+size = 4
+endian = "big"
+mask = "0xfc1f0000"
+value = "0x04060000"
+feature = "iq2000"
+syntax = "bctxt <rs>,<disp16>"
+
+[[forms]]
+mnemonic = "bltzal"
+size = 4
+endian = "big"
+mask = "0xfc1f0000"
+value = "0x04100000"
+feature = "iq2000"
+syntax = "bltzal <rs>,<disp16>"
+
+[[forms]]
+mnemonic = "bgezal"
+size = 4
+endian = "big"
+mask = "0xfc1f0000"
+value = "0x04110000"
+feature = "iq2000"
+syntax = "bgezal <rs>,<disp16>"
+
+[[forms]]
+mnemonic = "bltzall"
+size = 4
+endian = "big"
+mask = "0xfc1f0000"
+value = "0x04120000"
+feature = "iq2000"
+syntax = "bltzall <rs>,<disp16>"
+
+[[forms]]
+mnemonic = "bgezall"
+size = 4
+endian = "big"
+mask = "0xfc1f0000"
+value = "0x04130000"
+feature = "iq2000"
+syntax = "bgezall <rs>,<disp16>"
+
+[[forms]]
+mnemonic = "blez"
+size = 4
+endian = "big"
+mask = "0xfc1f0000"
+value = "0x18000000"
+feature = "iq2000"
+syntax = "blez <rs>,<disp16>"
+
+[[forms]]
+mnemonic = "bgtz"
+size = 4
+endian = "big"
+mask = "0xfc1f0000"
+value = "0x1c000000"
+feature = "iq2000"
+syntax = "bgtz <rs>,<disp16>"
+
+[[forms]]
+mnemonic = "blezl"
+size = 4
+endian = "big"
+mask = "0xfc1f0000"
+value = "0x58000000"
+feature = "iq2000"
+syntax = "blezl <rs>,<disp16>"
+
+[[forms]]
+mnemonic = "bgtzl"
+size = 4
+endian = "big"
+mask = "0xfc1f0000"
+value = "0x5c000000"
+feature = "iq2000"
+syntax = "bgtzl <rs>,<disp16>"
+
+[[forms]]
+mnemonic = "bc0f"
+size = 4
+endian = "big"
+mask = "0xffff0000"
+value = "0x41000000"
+feature = "iq2000"
+syntax = "bc0f <disp16>"
+
+[[forms]]
+mnemonic = "bc0t"
+size = 4
+endian = "big"
+mask = "0xffff0000"
+value = "0x41010000"
+feature = "iq2000"
+syntax = "bc0t <disp16>"
+
+[[forms]]
+mnemonic = "bc0fl"
+size = 4
+endian = "big"
+mask = "0xffff0000"
+value = "0x41020000"
+feature = "iq2000"
+syntax = "bc0fl <disp16>"
+
+[[forms]]
+mnemonic = "bc0tl"
+size = 4
+endian = "big"
+mask = "0xffff0000"
+value = "0x41030000"
+feature = "iq2000"
+syntax = "bc0tl <disp16>"
+
+[[forms]]
+mnemonic = "bc3f"
+size = 4
+endian = "big"
+mask = "0xffff0000"
+value = "0x4d000000"
+feature = "iq2000"
+syntax = "bc3f <disp16>"
+
+[[forms]]
+mnemonic = "bc3t"
+size = 4
+endian = "big"
+mask = "0xffff0000"
+value = "0x4d010000"
+feature = "iq2000"
+syntax = "bc3t <disp16>"
+
+[[forms]]
+mnemonic = "bc3fl"
+size = 4
+endian = "big"
+mask = "0xffff0000"
+value = "0x4d020000"
+feature = "iq2000"
+syntax = "bc3fl <disp16>"
+
+[[forms]]
+mnemonic = "bc3tl"
+size = 4
+endian = "big"
+mask = "0xffff0000"
+value = "0x4d030000"
+feature = "iq2000"
+syntax = "bc3tl <disp16>"
+
+[[forms]]
+mnemonic = "j"
+size = 4
+endian = "big"
+mask = "0xffff0000"
+value = "0x08000000"
+feature = "iq2000"
+syntax = "j <target16>"
+
+[[forms]]
+mnemonic = "jal"
+size = 4
+endian = "big"
+mask = "0xffff0000"
+value = "0x0c000000"
+feature = "iq2000"
+syntax = "jal <target16>"
+
+[[forms]]
+mnemonic = "mfc0"
+size = 4
+endian = "big"
+mask = "0xffe007ff"
+value = "0x40000000"
+feature = "iq2000"
+syntax = "mfc0 <rt>,<rd>"
+
+[[forms]]
+mnemonic = "cfc0"
+size = 4
+endian = "big"
+mask = "0xffe007ff"
+value = "0x40400000"
+feature = "iq2000"
+syntax = "cfc0 <rt>,<rd>"
+
+[[forms]]
+mnemonic = "mtc0"
+size = 4
+endian = "big"
+mask = "0xffe007ff"
+value = "0x40800000"
+feature = "iq2000"
+syntax = "mtc0 <rt>,<rd>"
+
+[[forms]]
+mnemonic = "ctc0"
+size = 4
+endian = "big"
+mask = "0xffe007ff"
+value = "0x40c00000"
+feature = "iq2000"
+syntax = "ctc0 <rt>,<rd>"
+
+[[forms]]
+mnemonic = "mfc1"
+size = 4
+endian = "big"
+mask = "0xffe007ff"
+value = "0x44000000"
+feature = "iq2000"
+syntax = "mfc1 <rt>,<rd>"
+
+[[forms]]
+mnemonic = "cfc1"
+size = 4
+endian = "big"
+mask = "0xffe007ff"
+value = "0x44400000"
+feature = "iq2000"
+syntax = "cfc1 <rt>,<rd>"
+
+[[forms]]
+mnemonic = "mtc1"
+size = 4
+endian = "big"
+mask = "0xffe007ff"
+value = "0x44800000"
+feature = "iq2000"
+syntax = "mtc1 <rt>,<rd>"
+
+[[forms]]
+mnemonic = "ctc1"
+size = 4
+endian = "big"
+mask = "0xffe007ff"
+value = "0x44c00000"
+feature = "iq2000"
+syntax = "ctc1 <rt>,<rd>"
+
+[[forms]]
+mnemonic = "mfc2"
+size = 4
+endian = "big"
+mask = "0xffe007ff"
+value = "0x48000000"
+feature = "iq2000"
+syntax = "mfc2 <rt>,<rd>"
+
+[[forms]]
+mnemonic = "cfc2"
+size = 4
+endian = "big"
+mask = "0xffe007ff"
+value = "0x48400000"
+feature = "iq2000"
+syntax = "cfc2 <rt>,<rd>"
+
+[[forms]]
+mnemonic = "mtc2"
+size = 4
+endian = "big"
+mask = "0xffe007ff"
+value = "0x48800000"
+feature = "iq2000"
+syntax = "mtc2 <rt>,<rd>"
+
+[[forms]]
+mnemonic = "ctc2"
+size = 4
+endian = "big"
+mask = "0xffe007ff"
+value = "0x48c00000"
+feature = "iq2000"
+syntax = "ctc2 <rt>,<rd>"
+
+[[forms]]
+mnemonic = "mfc3"
+size = 4
+endian = "big"
+mask = "0xffe007ff"
+value = "0x4c000000"
+feature = "iq2000"
+syntax = "mfc3 <rt>,<rd>"
+
+[[forms]]
+mnemonic = "cfc3"
+size = 4
+endian = "big"
+mask = "0xffe007ff"
+value = "0x4c400000"
+feature = "iq2000"
+syntax = "cfc3 <rt>,<rd>"
+
+[[forms]]
+mnemonic = "mtc3"
+size = 4
+endian = "big"
+mask = "0xffe007ff"
+value = "0x4c800000"
+feature = "iq2000"
+syntax = "mtc3 <rt>,<rd>"
+
+[[forms]]
+mnemonic = "ctc3"
+size = 4
+endian = "big"
+mask = "0xffe007ff"
+value = "0x4cc00000"
+feature = "iq2000"
+syntax = "ctc3 <rt>,<rd>"
+
+[[forms]]
+mnemonic = "rfe"
+size = 4
+endian = "big"
+mask = "0xffffffff"
+value = "0x42000010"
+feature = "iq2000"
+syntax = "rfe"
+
+[[forms]]
+mnemonic = "luulck"
+size = 4
+endian = "big"
+mask = "0xffe0ffff"
+value = "0x48200000"
+feature = "iq2000"
+syntax = "luulck <rt>"
+
+[[forms]]
+mnemonic = "lur"
+size = 4
+endian = "big"
+mask = "0xffe007ff"
+value = "0x48200001"
+feature = "iq2000"
+syntax = "lur <rt>,<rd>"
+
+[[forms]]
+mnemonic = "lum32"
+size = 4
+endian = "big"
+mask = "0xffe007ff"
+value = "0x48200002"
+feature = "iq2000"
+syntax = "lum32 <rt>,<rd>"
+
+[[forms]]
+mnemonic = "luc32"
+size = 4
+endian = "big"
+mask = "0xffe007ff"
+value = "0x48200003"
+feature = "iq2000"
+syntax = "luc32 <rt>,<rd>"
+
+[[forms]]
+mnemonic = "lulck"
+size = 4
+endian = "big"
+mask = "0xffe0ffff"
+value = "0x48200004"
+feature = "iq2000"
+syntax = "lulck <rt>"
+
+[[forms]]
+mnemonic = "lurl"
+size = 4
+endian = "big"
+mask = "0xffe007ff"
+value = "0x48200005"
+feature = "iq2000"
+syntax = "lurl <rt>,<rd>"
+
+[[forms]]
+mnemonic = "lum32l"
+size = 4
+endian = "big"
+mask = "0xffe007ff"
+value = "0x48200006"
+feature = "iq2000"
+syntax = "lum32l <rt>,<rd>"
+
+[[forms]]
+mnemonic = "luc32l"
+size = 4
+endian = "big"
+mask = "0xffe007ff"
+value = "0x48200007"
+feature = "iq2000"
+syntax = "luc32l <rt>,<rd>"
+
+[[forms]]
+mnemonic = "luk"
+size = 4
+endian = "big"
+mask = "0xffe007ff"
+value = "0x48200008"
+feature = "iq2000"
+syntax = "luk <rt>,<rd>"
+
+[[forms]]
+mnemonic = "lum64"
+size = 4
+endian = "big"
+mask = "0xffe007ff"
+value = "0x4820000a"
+feature = "iq2000"
+syntax = "lum64 <rt>,<rd>"
+
+[[forms]]
+mnemonic = "luc64"
+size = 4
+endian = "big"
+mask = "0xffe007ff"
+value = "0x4820000b"
+feature = "iq2000"
+syntax = "luc64 <rt>,<rd>"
+
+[[forms]]
+mnemonic = "lum64l"
+size = 4
+endian = "big"
+mask = "0xffe007ff"
+value = "0x4820000e"
+feature = "iq2000"
+syntax = "lum64l <rt>,<rd>"
+
+[[forms]]
+mnemonic = "luc64l"
+size = 4
+endian = "big"
+mask = "0xffe007ff"
+value = "0x4820000f"
+feature = "iq2000"
+syntax = "luc64l <rt>,<rd>"
+
+[[forms]]
+mnemonic = "srrd"
+size = 4
+endian = "big"
+mask = "0xffe0ffff"
+value = "0x48200010"
+feature = "iq2000"
+syntax = "srrd <rt>"
+
+[[forms]]
+mnemonic = "srwr"
+size = 4
+endian = "big"
+mask = "0xffe007ff"
+value = "0x48200011"
+feature = "iq2000"
+syntax = "srwr <rt>,<rd>"
+
+[[forms]]
+mnemonic = "srrdl"
+size = 4
+endian = "big"
+mask = "0xffe0ffff"
+value = "0x48200014"
+feature = "iq2000"
+syntax = "srrdl <rt>"
+
+[[forms]]
+mnemonic = "srwru"
+size = 4
+endian = "big"
+mask = "0xffe007ff"
+value = "0x48200015"
+feature = "iq2000"
+syntax = "srwru <rt>,<rd>"
+
+[[forms]]
+mnemonic = "srulck"
+size = 4
+endian = "big"
+mask = "0xffe0ffff"
+value = "0x48200016"
+feature = "iq2000"
+syntax = "srulck <rt>"
+
+[[forms]]
+mnemonic = "wb"
+size = 4
+endian = "big"
+mask = "0xffe007ff"
+value = "0x4c200000"
+feature = "iq2000"
+syntax = "wb <rd>,<rt>"
+
+[[forms]]
+mnemonic = "wbu"
+size = 4
+endian = "big"
+mask = "0xffe007ff"
+value = "0x4c200001"
+feature = "iq2000"
+syntax = "wbu <rd>,<rt>"
+
+[[forms]]
+mnemonic = "wx"
+size = 4
+endian = "big"
+mask = "0xffe007ff"
+value = "0x4c200002"
+feature = "iq2000"
+syntax = "wx <rd>,<rt>"
+
+[[forms]]
+mnemonic = "wxu"
+size = 4
+endian = "big"
+mask = "0xffe007ff"
+value = "0x4c200003"
+feature = "iq2000"
+syntax = "wxu <rd>,<rt>"
+
+[[forms]]
+mnemonic = "rb"
+size = 4
+endian = "big"
+mask = "0xffe007ff"
+value = "0x4c200004"
+feature = "iq2000"
+syntax = "rb <rd>,<rt>"
+
+[[forms]]
+mnemonic = "rx"
+size = 4
+endian = "big"
+mask = "0xffe007ff"
+value = "0x4c200006"
+feature = "iq2000"
+syntax = "rx <rd>,<rt>"
+
+[[forms]]
+mnemonic = "pkrl"
+size = 4
+endian = "big"
+mask = "0xffe007ff"
+value = "0x4c200007"
+feature = "iq2000"
+syntax = "pkrl <rd>,<rt>"
+
+[[forms]]
+mnemonic = "trapqfl"
+size = 4
+endian = "big"
+mask = "0xffffffff"
+value = "0x4c200008"
+feature = "iq2000"
+syntax = "trapqfl"
+
+[[forms]]
+mnemonic = "trapqne"
+size = 4
+endian = "big"
+mask = "0xffffffff"
+value = "0x4c200009"
+feature = "iq2000"
+syntax = "trapqne"
+
+[[forms]]
+mnemonic = "traprel"
+size = 4
+endian = "big"
+mask = "0xffe0ffff"
+value = "0x4c20000a"
+feature = "iq2000"
+syntax = "traprel <rt>"
+
+[[forms]]
+mnemonic = "chkhdr"
+size = 4
+endian = "big"
+mask = "0xffe007ff"
+value = "0x4d200000"
+feature = "iq2000"
+syntax = "chkhdr <rd>,<rt>"
+
+[[forms]]
+mnemonic = "wbr1"
+size = 4
+endian = "big"
+mask = "0xffe00000"
+value = "0x4e000000"
+feature = "iq2000"
+syntax = "wbr1 <rt>,<imm16>"
+
+[[forms]]
+mnemonic = "wbr1u"
+size = 4
+endian = "big"
+mask = "0xffe00000"
+value = "0x4e200000"
+feature = "iq2000"
+syntax = "wbr1u <rt>,<imm16>"
+
+[[forms]]
+mnemonic = "wbr30"
+size = 4
+endian = "big"
+mask = "0xffe00000"
+value = "0x4e400000"
+feature = "iq2000"
+syntax = "wbr30 <rt>,<imm16>"
+
+[[forms]]
+mnemonic = "wbr30u"
+size = 4
+endian = "big"
+mask = "0xffe00000"
+value = "0x4e600000"
+feature = "iq2000"
+syntax = "wbr30u <rt>,<imm16>"
+
+[[forms]]
+mnemonic = "wxr1"
+size = 4
+endian = "big"
+mask = "0xffe00000"
+value = "0x4e800000"
+feature = "iq2000"
+syntax = "wxr1 <rt>,<imm16>"
+
+[[forms]]
+mnemonic = "wxr1u"
+size = 4
+endian = "big"
+mask = "0xffe00000"
+value = "0x4ea00000"
+feature = "iq2000"
+syntax = "wxr1u <rt>,<imm16>"
+
+[[forms]]
+mnemonic = "wxr30"
+size = 4
+endian = "big"
+mask = "0xffe00000"
+value = "0x4ec00000"
+feature = "iq2000"
+syntax = "wxr30 <rt>,<imm16>"
+
+[[forms]]
+mnemonic = "wxr30u"
+size = 4
+endian = "big"
+mask = "0xffe00000"
+value = "0x4ee00000"
+feature = "iq2000"
+syntax = "wxr30u <rt>,<imm16>"
+
+[[forms]]
+mnemonic = "rbr1"
+size = 4
+endian = "big"
+mask = "0xffe00000"
+value = "0x4f000000"
+feature = "iq2000"
+syntax = "rbr1 <rt>,<imm16>"
+
+[[forms]]
+mnemonic = "rbr30"
+size = 4
+endian = "big"
+mask = "0xffe00000"
+value = "0x4f400000"
+feature = "iq2000"
+syntax = "rbr30 <rt>,<imm16>"
+
+[[forms]]
+mnemonic = "rxr1"
+size = 4
+endian = "big"
+mask = "0xffe00000"
+value = "0x4f800000"
+feature = "iq2000"
+syntax = "rxr1 <rt>,<imm16>"
+
+[[forms]]
+mnemonic = "pkrlr1"
+size = 4
+endian = "big"
+mask = "0xffe00000"
+value = "0x4fa00000"
+feature = "iq2000"
+syntax = "pkrlr1 <rt>,<imm16>"
+
+[[forms]]
+mnemonic = "rxr30"
+size = 4
+endian = "big"
+mask = "0xffe00000"
+value = "0x4fc00000"
+feature = "iq2000"
+syntax = "rxr30 <rt>,<imm16>"
+
+[[forms]]
+mnemonic = "pkrlr30"
+size = 4
+endian = "big"
+mask = "0xffe00000"
+value = "0x4fe00000"
+feature = "iq2000"
+syntax = "pkrlr30 <rt>,<imm16>"

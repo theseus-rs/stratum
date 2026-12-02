@@ -34,10 +34,16 @@ pub use debug::{
 pub use error::{Error, Result};
 pub use linkage::{Export, Import};
 pub use model::{
-    FormatFacts, ObjectModule, RelocationId, Section, SectionFlags, SectionId, SectionKind,
-    Segment, SymbolBinding, SymbolEntry, SymbolFlags, SymbolId, SymbolKind, WasmFacts, WasmSection,
+    ElfFacts, ElfSectionAttributesFact, ElfSectionGroupFact, ElfSectionTypeFact, FormatFacts,
+    ObjectKind, ObjectModule, RelocationId, Section, SectionFlags, SectionId, SectionKind, Segment,
+    SymbolBinding, SymbolEntry, SymbolFlags, SymbolId, SymbolKind, SymbolVisibility, TlsTemplate,
+    WasmFacts, WasmSection,
 };
 pub use reloc::{RelocKind, Relocation};
-pub use target::{Architecture, BinaryFormat, Endianness, PtrWidth, TargetSpec};
+pub use target::{
+    Architecture, BinaryFormat, ELF_EF_ARC_CPU_ARCV2HS, ELF_EF_AVR_ARCH_AVR2, ELF_EF_AVR_ARCH_AVR3,
+    ELF_EF_AVR_ARCH_AVR5, ELF_EF_KVX_KV3_V1_64, ELF_EF_KVX_KV3_V2_64, Endianness, PtrWidth,
+    TargetSpec,
+};
 
 pub use stratum_arena::Symbol;

@@ -1,3 +1,5 @@
+//! Integration tests (`malformed`) for `stratum_codeview`.
+
 use stratum_codeview::{DebugTable, FuncEntry, LineEntry, decode, encode};
 use stratum_oir::{ByteWriter, Endianness, Error, Result};
 
@@ -22,7 +24,7 @@ fn emit_subsection(writer: &mut ByteWriter, kind: u32, payload: &[u8]) -> Result
         u32::try_from(payload.len()).map_err(|_| Error::ValueOutOfRange("payload length"))?,
     );
     writer.write_bytes(payload);
-    writer.align_to(4);
+    writer.align_to(4)?;
     Ok(())
 }
 
@@ -43,7 +45,7 @@ fn checksum_payload(string_offset: u32) -> Result<Vec<u8>> {
     checksums.write_u32(string_offset);
     checksums.write_u8(0);
     checksums.write_u8(0);
-    checksums.align_to(4);
+    checksums.align_to(4)?;
     finish(checksums)
 }
 
@@ -184,6 +186,93 @@ fn encode_round_trips_duplicate_file_rows() {
 }
 
 #[test]
+fn encode_round_trips_interleaved_file_rows_in_address_order() {
+    let table = DebugTable {
+        lines: vec![
+            LineEntry {
+                address: 0,
+                length: 4,
+                file: 7,
+                start: 1,
+                end: 2,
+            },
+            LineEntry {
+                address: 4,
+                length: 4,
+                file: 8,
+                start: 2,
+                end: 3,
+            },
+            LineEntry {
+                address: 8,
+                length: 4,
+                file: 7,
+                start: 3,
+                end: 4,
+            },
+        ],
+        funcs: Vec::new(),
+    };
+
+    assert_eq!(decode(&encode(&table).unwrap()).unwrap(), table);
+}
+
+#[test]
+fn encode_round_trips_discontiguous_line_ranges() {
+    let table = DebugTable {
+        lines: vec![
+            LineEntry {
+                address: 0,
+                length: 4,
+                file: 7,
+                start: 1,
+                end: 2,
+            },
+            LineEntry {
+                address: 8,
+                length: 3,
+                file: 8,
+                start: 2,
+                end: 3,
+            },
+        ],
+        funcs: Vec::new(),
+    };
+
+    assert_eq!(decode(&encode(&table).unwrap()).unwrap(), table);
+}
+
+#[test]
+fn decode_appends_multiple_line_subsections() {
+    let line = line_payload(LF_HAVE_COLUMNS, 1, 24).unwrap();
+    let bytes = codeview_with_sections(&[
+        (DEBUG_S_STRINGTABLE, strings_payload(b"file:0").unwrap()),
+        (DEBUG_S_FILECHKSMS, checksum_payload(1).unwrap()),
+        (DEBUG_S_LINES, line.clone()),
+        (DEBUG_S_LINES, line),
+    ])
+    .unwrap();
+
+    assert_eq!(decode(&bytes).unwrap().lines.len(), 2);
+}
+
+#[test]
+fn encode_rejects_reversed_source_span() {
+    let table = DebugTable {
+        lines: vec![LineEntry {
+            address: 0,
+            length: 1,
+            file: 0,
+            start: 2,
+            end: 1,
+        }],
+        funcs: Vec::new(),
+    };
+
+    assert!(encode(&table).is_err());
+}
+
+#[test]
 fn decode_ignores_unknown_subsections() {
     let bytes = codeview_with_sections(&[(0xFFFF, Vec::new())]).unwrap();
     let decoded = decode(&bytes).unwrap();
@@ -203,6 +292,23 @@ fn decode_rejects_bad_line_block_size() {
 }
 
 #[test]
+fn decode_rejects_huge_line_count_before_allocating() {
+    const COUNT: u32 = 300_000_000;
+    const BLOCK_SIZE: u32 = 12 + COUNT * 12;
+    let bytes = codeview_with_sections(&[
+        (DEBUG_S_STRINGTABLE, strings_payload(b"file:0").unwrap()),
+        (DEBUG_S_FILECHKSMS, checksum_payload(1).unwrap()),
+        (
+            DEBUG_S_LINES,
+            line_payload(LF_HAVE_COLUMNS, COUNT, BLOCK_SIZE).unwrap(),
+        ),
+    ])
+    .unwrap();
+
+    assert!(matches!(decode(&bytes), Err(Error::UnexpectedEof { .. })));
+}
+
+#[test]
 fn decode_accepts_empty_column_line_block() {
     let bytes = codeview_with_sections(&[
         (DEBUG_S_STRINGTABLE, strings_payload(b"file:0").unwrap()),
@@ -212,7 +318,7 @@ fn decode_accepts_empty_column_line_block() {
     .unwrap();
 
     let decoded = decode(&bytes).unwrap();
-    assert!(decoded.lines.is_empty());
+    assert_eq!(decoded.lines, []);
 }
 
 #[test]
@@ -233,7 +339,7 @@ fn decode_rejects_wrong_frameproc_size() {
     let mut symbols = ByteWriter::new(Endianness::Little);
     symbols.write_u16(2);
     symbols.write_u16(S_FRAMEPROC);
-    symbols.align_to(4);
+    symbols.align_to(4).unwrap();
     let bytes = codeview_with_sections(&[(DEBUG_S_SYMBOLS, finish(symbols).unwrap())]).unwrap();
 
     assert!(decode(&bytes).is_err());
@@ -244,8 +350,8 @@ fn decode_rejects_short_gproc32_record() {
     let mut symbols = ByteWriter::new(Endianness::Little);
     symbols.write_u16(2 + 34);
     symbols.write_u16(S_GPROC32);
-    symbols.write_zeros(34);
-    symbols.align_to(4);
+    symbols.write_zeros(34).unwrap();
+    symbols.align_to(4).unwrap();
     let bytes = codeview_with_sections(&[(DEBUG_S_SYMBOLS, finish(symbols).unwrap())]).unwrap();
 
     assert!(decode(&bytes).is_err());
@@ -254,9 +360,9 @@ fn decode_rejects_short_gproc32_record() {
 #[test]
 fn decode_rejects_unterminated_symbol_name() {
     let mut payload = ByteWriter::new(Endianness::Little);
-    payload.write_zeros(12);
+    payload.write_zeros(12).unwrap();
     payload.write_u32(1);
-    payload.write_zeros(12);
+    payload.write_zeros(12).unwrap();
     payload.write_u32(0x1000);
     payload.write_u16(1);
     payload.write_u8(0);
@@ -267,7 +373,7 @@ fn decode_rejects_unterminated_symbol_name() {
     symbols.write_u16(u16::try_from(data.len() + 2).unwrap());
     symbols.write_u16(S_GPROC32);
     symbols.write_bytes(&data);
-    symbols.align_to(4);
+    symbols.align_to(4).unwrap();
     let bytes = codeview_with_sections(&[(DEBUG_S_SYMBOLS, finish(symbols).unwrap())]).unwrap();
 
     assert!(decode(&bytes).is_err());
@@ -276,9 +382,9 @@ fn decode_rejects_unterminated_symbol_name() {
 #[test]
 fn decode_rejects_invalid_utf8_symbol_name() {
     let mut payload = ByteWriter::new(Endianness::Little);
-    payload.write_zeros(12);
+    payload.write_zeros(12).unwrap();
     payload.write_u32(1);
-    payload.write_zeros(12);
+    payload.write_zeros(12).unwrap();
     payload.write_u32(0x1000);
     payload.write_u16(1);
     payload.write_u8(0);
@@ -289,7 +395,7 @@ fn decode_rejects_invalid_utf8_symbol_name() {
     symbols.write_u16(u16::try_from(data.len() + 2).unwrap());
     symbols.write_u16(S_GPROC32);
     symbols.write_bytes(&data);
-    symbols.align_to(4);
+    symbols.align_to(4).unwrap();
     let bytes = codeview_with_sections(&[(DEBUG_S_SYMBOLS, finish(symbols).unwrap())]).unwrap();
 
     assert!(decode(&bytes).is_err());
@@ -326,6 +432,20 @@ fn decode_rejects_bad_string_table_entry() {
     .unwrap();
 
     assert!(decode(&bytes).is_err());
+}
+
+#[test]
+fn decode_rejects_non_numeric_file_string_id() {
+    let bytes = codeview_with_sections(&[
+        (DEBUG_S_STRINGTABLE, strings_payload(b"file:abc").unwrap()),
+        (DEBUG_S_FILECHKSMS, checksum_payload(1).unwrap()),
+    ])
+    .unwrap();
+
+    assert!(matches!(
+        decode(&bytes),
+        Err(Error::Malformed("file string id"))
+    ));
 }
 
 #[test]

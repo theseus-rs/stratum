@@ -1,0 +1,783 @@
+family = "nios2"
+status = "approved"
+source_basis = "approved-black-box"
+implementation = "handwritten"
+cleanroom_policy = "two-team-black-box"
+notes = "Approved under Stratum two-team clean-room black-box specification policy (see docs/provenance/cleanroom/process-log.md). be/asm/nios2 and its companion frontend encoder crate are publishable with AUDIT.md and THIRD_PARTY_NOTICES.md."
+
+[[sources]]
+name = "Stratum Independent Two-Team Clean-Room Altera/Intel Nios II Classic Specification"
+version = "2026-12-04"
+rights = "Neutral architectural facts verified through Stratum two-team clean-room specification (publishable with AUDIT.md and THIRD_PARTY_NOTICES.md); implementation rights recorded separately."
+pages = "Nios II Classic 32-bit bi-endian R-type, I-type, and J-type instruction encodings covering ALU, shifts, memory, cache, branches, jumps, control registers, and system instructions"
+
+[[sources]]
+name = "Compiled External qemu-nios2 Black-Box Execution Oracle"
+version = "8.2.2"
+rights = "External compiled black-box execution oracle used solely across the clean-room boundary; zero oracle source code read or incorporated."
+pages = "Black-box execution verification of nios2 32-bit little-endian instruction semantics via qemu-nios2"
+
+[[forms]]
+mnemonic = "nop"
+size = 4
+endian = "target"
+mask = "0xffffffff"
+value = "0x0001883a"
+feature = "nios2"
+syntax = "nop"
+
+[[forms]]
+mnemonic = "ret"
+size = 4
+endian = "target"
+mask = "0xffffffff"
+value = "0xf800283a"
+feature = "nios2"
+syntax = "ret"
+
+[[forms]]
+mnemonic = "eret"
+size = 4
+endian = "target"
+mask = "0xffffffff"
+value = "0xef80083a"
+feature = "nios2"
+syntax = "eret"
+
+[[forms]]
+mnemonic = "bret"
+size = 4
+endian = "target"
+mask = "0xffffffff"
+value = "0xf000483a"
+feature = "nios2"
+syntax = "bret"
+
+[[forms]]
+mnemonic = "flushp"
+size = 4
+endian = "target"
+mask = "0xffffffff"
+value = "0x0000203a"
+feature = "nios2"
+syntax = "flushp"
+
+[[forms]]
+mnemonic = "sync"
+size = 4
+endian = "target"
+mask = "0xffffffff"
+value = "0x0001b03a"
+feature = "nios2"
+syntax = "sync"
+
+[[forms]]
+mnemonic = "rol"
+size = 4
+endian = "target"
+mask = "0x0001ffff"
+value = "0x0000183a"
+feature = "nios2"
+syntax = "rol <rc>,<ra>,<rb>"
+
+[[forms]]
+mnemonic = "nor"
+size = 4
+endian = "target"
+mask = "0x0001ffff"
+value = "0x0000303a"
+feature = "nios2"
+syntax = "nor <rc>,<ra>,<rb>"
+
+[[forms]]
+mnemonic = "mulxuu"
+size = 4
+endian = "target"
+mask = "0x0001ffff"
+value = "0x0000383a"
+feature = "nios2"
+syntax = "mulxuu <rc>,<ra>,<rb>"
+
+[[forms]]
+mnemonic = "cmpge"
+size = 4
+endian = "target"
+mask = "0x0001ffff"
+value = "0x0000403a"
+feature = "nios2"
+syntax = "cmpge <rc>,<ra>,<rb>"
+
+[[forms]]
+mnemonic = "ror"
+size = 4
+endian = "target"
+mask = "0x0001ffff"
+value = "0x0000583a"
+feature = "nios2"
+syntax = "ror <rc>,<ra>,<rb>"
+
+[[forms]]
+mnemonic = "and"
+size = 4
+endian = "target"
+mask = "0x0001ffff"
+value = "0x0000703a"
+feature = "nios2"
+syntax = "and <rc>,<ra>,<rb>"
+
+[[forms]]
+mnemonic = "cmplt"
+size = 4
+endian = "target"
+mask = "0x0001ffff"
+value = "0x0000803a"
+feature = "nios2"
+syntax = "cmplt <rc>,<ra>,<rb>"
+
+[[forms]]
+mnemonic = "sll"
+size = 4
+endian = "target"
+mask = "0x0001ffff"
+value = "0x0000983a"
+feature = "nios2"
+syntax = "sll <rc>,<ra>,<rb>"
+
+[[forms]]
+mnemonic = "or"
+size = 4
+endian = "target"
+mask = "0x0001ffff"
+value = "0x0000b03a"
+feature = "nios2"
+syntax = "or <rc>,<ra>,<rb>"
+
+[[forms]]
+mnemonic = "mulxsu"
+size = 4
+endian = "target"
+mask = "0x0001ffff"
+value = "0x0000b83a"
+feature = "nios2"
+syntax = "mulxsu <rc>,<ra>,<rb>"
+
+[[forms]]
+mnemonic = "cmpne"
+size = 4
+endian = "target"
+mask = "0x0001ffff"
+value = "0x0000c03a"
+feature = "nios2"
+syntax = "cmpne <rc>,<ra>,<rb>"
+
+[[forms]]
+mnemonic = "srl"
+size = 4
+endian = "target"
+mask = "0x0001ffff"
+value = "0x0000d83a"
+feature = "nios2"
+syntax = "srl <rc>,<ra>,<rb>"
+
+[[forms]]
+mnemonic = "xor"
+size = 4
+endian = "target"
+mask = "0x0001ffff"
+value = "0x0000f03a"
+feature = "nios2"
+syntax = "xor <rc>,<ra>,<rb>"
+
+[[forms]]
+mnemonic = "mulxss"
+size = 4
+endian = "target"
+mask = "0x0001ffff"
+value = "0x0000f83a"
+feature = "nios2"
+syntax = "mulxss <rc>,<ra>,<rb>"
+
+[[forms]]
+mnemonic = "cmpeq"
+size = 4
+endian = "target"
+mask = "0x0001ffff"
+value = "0x0001003a"
+feature = "nios2"
+syntax = "cmpeq <rc>,<ra>,<rb>"
+
+[[forms]]
+mnemonic = "divu"
+size = 4
+endian = "target"
+mask = "0x0001ffff"
+value = "0x0001203a"
+feature = "nios2"
+syntax = "divu <rc>,<ra>,<rb>"
+
+[[forms]]
+mnemonic = "div"
+size = 4
+endian = "target"
+mask = "0x0001ffff"
+value = "0x0001283a"
+feature = "nios2"
+syntax = "div <rc>,<ra>,<rb>"
+
+[[forms]]
+mnemonic = "mul"
+size = 4
+endian = "target"
+mask = "0x0001ffff"
+value = "0x0001383a"
+feature = "nios2"
+syntax = "mul <rc>,<ra>,<rb>"
+
+[[forms]]
+mnemonic = "cmpgeu"
+size = 4
+endian = "target"
+mask = "0x0001ffff"
+value = "0x0001403a"
+feature = "nios2"
+syntax = "cmpgeu <rc>,<ra>,<rb>"
+
+[[forms]]
+mnemonic = "cmpltu"
+size = 4
+endian = "target"
+mask = "0x0001ffff"
+value = "0x0001803a"
+feature = "nios2"
+syntax = "cmpltu <rc>,<ra>,<rb>"
+
+[[forms]]
+mnemonic = "add"
+size = 4
+endian = "target"
+mask = "0x0001ffff"
+value = "0x0001883a"
+feature = "nios2"
+syntax = "add <rc>,<ra>,<rb>"
+
+[[forms]]
+mnemonic = "sub"
+size = 4
+endian = "target"
+mask = "0x0001ffff"
+value = "0x0001c83a"
+feature = "nios2"
+syntax = "sub <rc>,<ra>,<rb>"
+
+[[forms]]
+mnemonic = "sra"
+size = 4
+endian = "target"
+mask = "0x0001ffff"
+value = "0x0001d83a"
+feature = "nios2"
+syntax = "sra <rc>,<ra>,<rb>"
+
+[[forms]]
+mnemonic = "roli"
+size = 4
+endian = "target"
+mask = "0x07c1f83f"
+value = "0x0000103a"
+feature = "nios2"
+syntax = "roli <rc>,<ra>,<imm5>"
+
+[[forms]]
+mnemonic = "slli"
+size = 4
+endian = "target"
+mask = "0x07c1f83f"
+value = "0x0000903a"
+feature = "nios2"
+syntax = "slli <rc>,<ra>,<imm5>"
+
+[[forms]]
+mnemonic = "srli"
+size = 4
+endian = "target"
+mask = "0x07c1f83f"
+value = "0x0000d03a"
+feature = "nios2"
+syntax = "srli <rc>,<ra>,<imm5>"
+
+[[forms]]
+mnemonic = "srai"
+size = 4
+endian = "target"
+mask = "0x07c1f83f"
+value = "0x0001d03a"
+feature = "nios2"
+syntax = "srai <rc>,<ra>,<imm5>"
+
+[[forms]]
+mnemonic = "trap"
+size = 4
+endian = "target"
+mask = "0xfffff83f"
+value = "0x003b683a"
+feature = "nios2"
+syntax = "trap <imm5>"
+
+[[forms]]
+mnemonic = "break"
+size = 4
+endian = "target"
+mask = "0xfffff83f"
+value = "0x003da03a"
+feature = "nios2"
+syntax = "break <imm5>"
+
+[[forms]]
+mnemonic = "jmp"
+size = 4
+endian = "target"
+mask = "0x07ffffff"
+value = "0x0000683a"
+feature = "nios2"
+syntax = "jmp <ra>"
+
+[[forms]]
+mnemonic = "callr"
+size = 4
+endian = "target"
+mask = "0x07ffffff"
+value = "0x003ee83a"
+feature = "nios2"
+syntax = "callr <ra>"
+
+[[forms]]
+mnemonic = "flushi"
+size = 4
+endian = "target"
+mask = "0x07ffffff"
+value = "0x0000603a"
+feature = "nios2"
+syntax = "flushi <ra>"
+
+[[forms]]
+mnemonic = "initi"
+size = 4
+endian = "target"
+mask = "0x07ffffff"
+value = "0x0001483a"
+feature = "nios2"
+syntax = "initi <ra>"
+
+[[forms]]
+mnemonic = "nextpc"
+size = 4
+endian = "target"
+mask = "0xffc1ffff"
+value = "0x0000e03a"
+feature = "nios2"
+syntax = "nextpc <rc>"
+
+[[forms]]
+mnemonic = "rdctl"
+size = 4
+endian = "target"
+mask = "0xffc1f83f"
+value = "0x0001303a"
+feature = "nios2"
+syntax = "rdctl <rc>,<ctl>"
+
+[[forms]]
+mnemonic = "wrctl"
+size = 4
+endian = "target"
+mask = "0x07fff83f"
+value = "0x0001703a"
+feature = "nios2"
+syntax = "wrctl <ctl>,<ra>"
+
+[[forms]]
+mnemonic = "addi"
+size = 4
+endian = "target"
+mask = "0x0000003f"
+value = "0x00000004"
+feature = "nios2"
+syntax = "addi <rb>,<ra>,<imm16>"
+
+[[forms]]
+mnemonic = "cmpgei"
+size = 4
+endian = "target"
+mask = "0x0000003f"
+value = "0x00000008"
+feature = "nios2"
+syntax = "cmpgei <rb>,<ra>,<imm16>"
+
+[[forms]]
+mnemonic = "andi"
+size = 4
+endian = "target"
+mask = "0x0000003f"
+value = "0x0000000c"
+feature = "nios2"
+syntax = "andi <rb>,<ra>,<imm16>"
+
+[[forms]]
+mnemonic = "cmplti"
+size = 4
+endian = "target"
+mask = "0x0000003f"
+value = "0x00000010"
+feature = "nios2"
+syntax = "cmplti <rb>,<ra>,<imm16>"
+
+[[forms]]
+mnemonic = "ori"
+size = 4
+endian = "target"
+mask = "0x0000003f"
+value = "0x00000014"
+feature = "nios2"
+syntax = "ori <rb>,<ra>,<imm16>"
+
+[[forms]]
+mnemonic = "cmpnei"
+size = 4
+endian = "target"
+mask = "0x0000003f"
+value = "0x00000018"
+feature = "nios2"
+syntax = "cmpnei <rb>,<ra>,<imm16>"
+
+[[forms]]
+mnemonic = "xori"
+size = 4
+endian = "target"
+mask = "0x0000003f"
+value = "0x0000001c"
+feature = "nios2"
+syntax = "xori <rb>,<ra>,<imm16>"
+
+[[forms]]
+mnemonic = "cmpeqi"
+size = 4
+endian = "target"
+mask = "0x0000003f"
+value = "0x00000020"
+feature = "nios2"
+syntax = "cmpeqi <rb>,<ra>,<imm16>"
+
+[[forms]]
+mnemonic = "muli"
+size = 4
+endian = "target"
+mask = "0x0000003f"
+value = "0x00000024"
+feature = "nios2"
+syntax = "muli <rb>,<ra>,<imm16>"
+
+[[forms]]
+mnemonic = "cmpgeui"
+size = 4
+endian = "target"
+mask = "0x0000003f"
+value = "0x00000028"
+feature = "nios2"
+syntax = "cmpgeui <rb>,<ra>,<imm16>"
+
+[[forms]]
+mnemonic = "andhi"
+size = 4
+endian = "target"
+mask = "0x0000003f"
+value = "0x0000002c"
+feature = "nios2"
+syntax = "andhi <rb>,<ra>,<imm16>"
+
+[[forms]]
+mnemonic = "cmpltui"
+size = 4
+endian = "target"
+mask = "0x0000003f"
+value = "0x00000030"
+feature = "nios2"
+syntax = "cmpltui <rb>,<ra>,<imm16>"
+
+[[forms]]
+mnemonic = "orhi"
+size = 4
+endian = "target"
+mask = "0x0000003f"
+value = "0x00000034"
+feature = "nios2"
+syntax = "orhi <rb>,<ra>,<imm16>"
+
+[[forms]]
+mnemonic = "xorhi"
+size = 4
+endian = "target"
+mask = "0x0000003f"
+value = "0x0000003c"
+feature = "nios2"
+syntax = "xorhi <rb>,<ra>,<imm16>"
+
+[[forms]]
+mnemonic = "ldbu"
+size = 4
+endian = "target"
+mask = "0x0000003f"
+value = "0x00000003"
+feature = "nios2"
+syntax = "ldbu <rb>,<imm16>(<ra>)"
+
+[[forms]]
+mnemonic = "stb"
+size = 4
+endian = "target"
+mask = "0x0000003f"
+value = "0x00000005"
+feature = "nios2"
+syntax = "stb <rb>,<imm16>(<ra>)"
+
+[[forms]]
+mnemonic = "ldb"
+size = 4
+endian = "target"
+mask = "0x0000003f"
+value = "0x00000007"
+feature = "nios2"
+syntax = "ldb <rb>,<imm16>(<ra>)"
+
+[[forms]]
+mnemonic = "ldhu"
+size = 4
+endian = "target"
+mask = "0x0000003f"
+value = "0x0000000b"
+feature = "nios2"
+syntax = "ldhu <rb>,<imm16>(<ra>)"
+
+[[forms]]
+mnemonic = "sth"
+size = 4
+endian = "target"
+mask = "0x0000003f"
+value = "0x0000000d"
+feature = "nios2"
+syntax = "sth <rb>,<imm16>(<ra>)"
+
+[[forms]]
+mnemonic = "ldh"
+size = 4
+endian = "target"
+mask = "0x0000003f"
+value = "0x0000000f"
+feature = "nios2"
+syntax = "ldh <rb>,<imm16>(<ra>)"
+
+[[forms]]
+mnemonic = "stw"
+size = 4
+endian = "target"
+mask = "0x0000003f"
+value = "0x00000015"
+feature = "nios2"
+syntax = "stw <rb>,<imm16>(<ra>)"
+
+[[forms]]
+mnemonic = "ldw"
+size = 4
+endian = "target"
+mask = "0x0000003f"
+value = "0x00000017"
+feature = "nios2"
+syntax = "ldw <rb>,<imm16>(<ra>)"
+
+[[forms]]
+mnemonic = "ldbuio"
+size = 4
+endian = "target"
+mask = "0x0000003f"
+value = "0x00000023"
+feature = "nios2"
+syntax = "ldbuio <rb>,<imm16>(<ra>)"
+
+[[forms]]
+mnemonic = "stbio"
+size = 4
+endian = "target"
+mask = "0x0000003f"
+value = "0x00000025"
+feature = "nios2"
+syntax = "stbio <rb>,<imm16>(<ra>)"
+
+[[forms]]
+mnemonic = "ldbio"
+size = 4
+endian = "target"
+mask = "0x0000003f"
+value = "0x00000027"
+feature = "nios2"
+syntax = "ldbio <rb>,<imm16>(<ra>)"
+
+[[forms]]
+mnemonic = "ldhuio"
+size = 4
+endian = "target"
+mask = "0x0000003f"
+value = "0x0000002b"
+feature = "nios2"
+syntax = "ldhuio <rb>,<imm16>(<ra>)"
+
+[[forms]]
+mnemonic = "sthio"
+size = 4
+endian = "target"
+mask = "0x0000003f"
+value = "0x0000002d"
+feature = "nios2"
+syntax = "sthio <rb>,<imm16>(<ra>)"
+
+[[forms]]
+mnemonic = "ldhio"
+size = 4
+endian = "target"
+mask = "0x0000003f"
+value = "0x0000002f"
+feature = "nios2"
+syntax = "ldhio <rb>,<imm16>(<ra>)"
+
+[[forms]]
+mnemonic = "stwio"
+size = 4
+endian = "target"
+mask = "0x0000003f"
+value = "0x00000035"
+feature = "nios2"
+syntax = "stwio <rb>,<imm16>(<ra>)"
+
+[[forms]]
+mnemonic = "ldwio"
+size = 4
+endian = "target"
+mask = "0x0000003f"
+value = "0x00000037"
+feature = "nios2"
+syntax = "ldwio <rb>,<imm16>(<ra>)"
+
+[[forms]]
+mnemonic = "initda"
+size = 4
+endian = "target"
+mask = "0x07c0003f"
+value = "0x00000013"
+feature = "nios2"
+syntax = "initda <imm16>(<ra>)"
+
+[[forms]]
+mnemonic = "flushda"
+size = 4
+endian = "target"
+mask = "0x07c0003f"
+value = "0x0000001b"
+feature = "nios2"
+syntax = "flushda <imm16>(<ra>)"
+
+[[forms]]
+mnemonic = "initd"
+size = 4
+endian = "target"
+mask = "0x07c0003f"
+value = "0x00000033"
+feature = "nios2"
+syntax = "initd <imm16>(<ra>)"
+
+[[forms]]
+mnemonic = "flushd"
+size = 4
+endian = "target"
+mask = "0x07c0003f"
+value = "0x0000003b"
+feature = "nios2"
+syntax = "flushd <imm16>(<ra>)"
+
+[[forms]]
+mnemonic = "br"
+size = 4
+endian = "target"
+mask = "0xffc0003f"
+value = "0x00000006"
+feature = "nios2"
+syntax = "br <disp16>"
+
+[[forms]]
+mnemonic = "bge"
+size = 4
+endian = "target"
+mask = "0x0000003f"
+value = "0x0000000e"
+feature = "nios2"
+syntax = "bge <ra>,<rb>,<disp16>"
+
+[[forms]]
+mnemonic = "blt"
+size = 4
+endian = "target"
+mask = "0x0000003f"
+value = "0x00000016"
+feature = "nios2"
+syntax = "blt <ra>,<rb>,<disp16>"
+
+[[forms]]
+mnemonic = "bne"
+size = 4
+endian = "target"
+mask = "0x0000003f"
+value = "0x0000001e"
+feature = "nios2"
+syntax = "bne <ra>,<rb>,<disp16>"
+
+[[forms]]
+mnemonic = "beq"
+size = 4
+endian = "target"
+mask = "0x0000003f"
+value = "0x00000026"
+feature = "nios2"
+syntax = "beq <ra>,<rb>,<disp16>"
+
+[[forms]]
+mnemonic = "bgeu"
+size = 4
+endian = "target"
+mask = "0x0000003f"
+value = "0x0000002e"
+feature = "nios2"
+syntax = "bgeu <ra>,<rb>,<disp16>"
+
+[[forms]]
+mnemonic = "bltu"
+size = 4
+endian = "target"
+mask = "0x0000003f"
+value = "0x00000036"
+feature = "nios2"
+syntax = "bltu <ra>,<rb>,<disp16>"
+
+[[forms]]
+mnemonic = "call"
+size = 4
+endian = "target"
+mask = "0x0000003f"
+value = "0x00000000"
+feature = "nios2"
+syntax = "call <target26>"
+
+[[forms]]
+mnemonic = "jmpi"
+size = 4
+endian = "target"
+mask = "0x0000003f"
+value = "0x00000001"
+feature = "nios2"
+syntax = "jmpi <target26>"

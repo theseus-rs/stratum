@@ -1,0 +1,68 @@
+# Stratum first-party M32C GAS instruction fixture
+# Independently authored Stratum test vectors; bytes captured offline from m32c-elf-as as a black-box oracle.
+# Format: hex bytes<TAB>GAS syntax
+de	nop
+00	brk
+df	rts
+9e	reit
+b203	wait
+88ae01	add.b:g #1, r0l
+c8b8	add.b r1l, r0l
+89ae0400	add.w:g #4, r0
+c9b8	add.w r1, r0
+88b108000000	add.l #8, r2r0
+0e01	sub.b #1, r0l
+c8ba	sub.b r1l, r0l
+0f0400	sub.w #4, r0
+c9ba	sub.w r1, r0
+4c0f	and.b #0x0f, r0l
+c8bd	and.b r1l, r0l
+89bfff00	and.w:g #0x00ff, r0
+c9bd	and.w r1, r0
+4410	or.b #0x10, r0l
+c8b5	or.b r1l, r0l
+450001	or.w #0x0100, r0
+c9b5	or.w r1, r0
+988e55	xor.b #0x55, r0l
+c8b9	xor.b r1l, r0l
+c9b9	xor.w r1, r0
+a89e	not.b r0l
+a99e	not.w r0
+a8af	neg.b r0l
+a9af	neg.w r0
+a89f	abs.b r0l
+a99f	abs.w r0
+98ae02	cmp.b:g #2, r0l
+c8b6	cmp.b r1l, r0l
+99ae1000	cmp.w:g #16, r0
+c9b6	cmp.w r1, r0
+042a	mov.b #0x2a, r0l
+c8bb	mov.b r1l, r0l
+888b	mov.b [a0], r0l
+c02b	mov.b r0l, [a0]
+053412	mov.w #0x1234, r0
+c9bb	mov.w r1, r0
+898b	mov.w [a0], r0
+998b04	mov.w 4[a0], r0
+c12b	mov.w r0, [a0]
+c32b04	mov.w r0, 4[a0]
+b8b104030201	mov.l #0x01020304, r2r0
+c89e	exts.b r0l
+c99e	exts.w r0
+01988b00	extz 0[a0], r0
+e881	shl.b #2, r0l
+e982	shl.w #3, r0
+f888	sha.b #-1, r0l
+f989	sha.w #-2, r0
+b8ae	rolc.b r0l
+a8ae	rorc.b r0l
+c8bc	mul.b r1l, r0l
+c9bc	mul.w r1, r0
+c8b4	mulu.b r1l, r0l
+c9b4	mulu.w r1, r0
+c88e	push.b r0l
+c98e	push.w r0
+b8af	pop.b r0l
+b9af	pop.w r0
+b001	pusha [a0]
+be04	int #1

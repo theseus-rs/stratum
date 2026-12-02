@@ -1,0 +1,55 @@
+# score instruction -> machine-code byte fixtures.
+# Generated offline from GNU as 2.47 (score-elf). Each line: HEXBYTES<TAB>INSTRUCTION.
+80008000	nop
+80439010	add r2, r3, r4
+80649412	addc r3, r4, r5
+80c7a014	sub r6, r7, r8
+812aac16	subc r9, r10, r11
+818db820	and r12, r13, r14
+81f0c422	or r15, r16, r17
+8253d026	xor r18, r19, r20
+82b6dc30	sll r21, r22, r23
+8319e834	srl r24, r25, r26
+837cf436	sra r27, r28, r29
+80859838	ror r4, r5, r6
+80e8a43c	rol r7, r8, r9
+f14bb007	max r10, r11, r12
+f1aebc06	min r13, r14, r15
+8211bc56	mv r16, r17
+82538024	not r18, r19
+8280d41e	neg r20, r21
+8480800a	addi r4, 5
+84a3ffe0	addi r5, -16
+84c3fff2	subi r6, 7
+84f8a468	ldi r7, 0x1234
+8513fffe	andi r8, 0xffff
+85348154	ori r9, 0x00aa
+a14bfff0	addri r10, r11, -8
+b18d8246	andri r12, r13, 0x123
+b5cffffe	orri r14, r15, 0x3fff
+82118c70	slli r16, r17, 3
+82539074	srli r18, r19, 4
+82959476	srai r20, r21, 5
+f0228c0c	bitrev r1, r2, r3
+f022800a	abs r1, r2
+f022800d	clz r1, r2
+80228058	extsb r1, r2
+8022805a	extsh r1, r2
+8022805c	extzb r1, r2
+8022805e	extzh r1, r2
+a022800a	subri r1, r2, -5
+80618819	cmp.c r1, r2
+84288015	cmpi.c r1, 10
+c0228004	lw r1, [r2, 4]
+c4648006	lh r3, [r4, 6]
+c8a68008	lhu r5, [r6, 8]
+cce8fff6	lb r7, [r8, -10]
+d92a800c	lbu r9, [r10, 12]
+d16cfff2	sw r11, [r12, -14]
+d5ae8010	sh r13, [r14, 16]
+ddf0ffee	sb r15, [r16, -18]
+98228001	mfcr r1, cr2
+98228000	mtcr r1, cr2
+80208850	mfsr r1, sr2
+8001bc08	br r1
+8001bc09	brl r1

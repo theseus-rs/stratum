@@ -1,3 +1,5 @@
+//! Integration tests (`malformed`) for `stratum_dwarf`.
+
 use stratum_dwarf::{
     DebugTable, DwarfSections, FuncEntry, LineEntry, decode, decode_sections, encode,
     encode_sections,
@@ -59,9 +61,16 @@ fn packaged_decode_rejects_trailing_bytes() {
 
 #[test]
 fn packaged_decode_rejects_missing_required_sections() {
-    let bytes = package(&[]).unwrap();
+    let sections = base_sections().unwrap();
 
-    assert!(decode(&bytes).is_err());
+    let missing_abbrev = package(&[]).unwrap();
+    assert!(decode(&missing_abbrev).is_err());
+
+    let missing_info = package(&[(1, sections.abbrev.clone())]).unwrap();
+    assert!(decode(&missing_info).is_err());
+
+    let missing_line = package(&[(1, sections.abbrev), (2, sections.info)]).unwrap();
+    assert!(decode(&missing_line).is_err());
 }
 
 #[test]
@@ -255,6 +264,54 @@ fn info_decode_rejects_die_that_runs_past_unit() {
     patch(&mut sections.info, 0, &34_u32.to_le_bytes()).unwrap();
 
     assert!(decode_sections(&sections).is_err());
+}
+
+#[test]
+fn info_decode_rejects_invalid_utf8_debug_string() {
+    let mut sections = encode_sections(&sample_table()).unwrap();
+    let pos = sections
+        .strings
+        .windows(4)
+        .position(|window| window == b"main")
+        .unwrap();
+    *sections.strings.get_mut(pos).unwrap() = 0xff;
+
+    assert!(matches!(
+        decode_sections(&sections),
+        Err(Error::Malformed("utf8 debug string"))
+    ));
+}
+
+#[test]
+fn line_decode_rejects_out_of_range_line_file_and_column() {
+    // 0x1_0000_0000 encoded as both ULEB128 and positive SLEB128.
+    let overflow_leb = [0x80, 0x80, 0x80, 0x80, 0x10];
+
+    let mut line_prog = vec![3]; // DW_LNS_ADVANCE_LINE
+    line_prog.extend_from_slice(&overflow_leb);
+    line_prog.push(1); // DW_LNS_COPY
+    let mut sections = base_sections().unwrap();
+    sections.line = line_section(&line_prog).unwrap();
+    assert!(matches!(
+        decode_sections(&sections),
+        Err(Error::Malformed("line value"))
+    ));
+
+    let mut file_prog = vec![4]; // DW_LNS_SET_FILE
+    file_prog.extend_from_slice(&overflow_leb);
+    sections.line = line_section(&file_prog).unwrap();
+    assert!(matches!(
+        decode_sections(&sections),
+        Err(Error::Malformed("file index"))
+    ));
+
+    let mut col_prog = vec![5]; // DW_LNS_SET_COLUMN
+    col_prog.extend_from_slice(&overflow_leb);
+    sections.line = line_section(&col_prog).unwrap();
+    assert!(matches!(
+        decode_sections(&sections),
+        Err(Error::Malformed("column"))
+    ));
 }
 
 fn sample_table() -> DebugTable {

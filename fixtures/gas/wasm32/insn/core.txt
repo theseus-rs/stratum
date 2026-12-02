@@ -1,0 +1,43 @@
+# Captured offline from wasm32-unknown-elf-as as a black-box byte oracle.
+# Bytes are extracted from the .text section of elf32-wasm32 objects.
+# GAS's legacy br_table spelling is intentionally excluded because it omits the standard table
+# count field modeled by the Stratum WebAssembly backend.
+00	unreachable
+01	nop
+0240	block []
+037f	loop [i]
+047e	if [l]
+05	else
+0b	end
+0c02	br 2
+0d03	br_if 3
+1007	call 7
+110100	call_indirect 1 0
+1a	drop
+1b	select
+2003	get_local 3
+2104	set_local 4
+2205	tee_local 5
+2306	get_global 6
+2407	set_global 7
+280210	i32.load a=2 16
+290320	i64.load a=3 32
+38020c	f32.store a=2 12
+3a0001	i32.store8 a=0 1
+3f00	current_memory 0
+4000	grow_memory 0
+412a	i32.const 42
+417f	i32.const -1
+427f	i64.const -1
+430000803f	f32.const 1.0
+44000000000000f03f	f64.const 1.0
+45	i32.eqz
+6a	i32.add
+7e	i64.mul
+91	f32.sqrt
+a6	f64.copysign
+a7	i32.wrap/i64
+a8	i32.trunc_s/f32
+ad	i64.extend_u/i32
+bb	f64.promote/f32
+bc	i32.reinterpret/f32

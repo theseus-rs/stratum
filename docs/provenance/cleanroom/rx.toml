@@ -1,0 +1,72 @@
+family = "rx"
+status = "approved"
+source_basis = "approved-black-box"
+implementation = "handwritten"
+cleanroom_policy = "two-team-black-box"
+notes = "Approved under Stratum two-team clean-room black-box specification policy (see docs/provenance/cleanroom/process-log.md). be/asm/rx and its companion frontend encoder crate are publishable with AUDIT.md and THIRD_PARTY_NOTICES.md."
+
+[[sources]]
+name = "Stratum Independent Two-Team Clean-Room Renesas RX Specification"
+version = "2026-12-04"
+rights = "Neutral architectural facts verified through Stratum two-team clean-room specification (publishable with AUDIT.md and THIRD_PARTY_NOTICES.md); implementation rights recorded separately."
+pages = "Renesas RX variable-length instruction stream encodings covering compact short-immediate forms, 2-/3-byte register ALU and moves, shifts, memory loads/stores, branches, and control instructions"
+
+[[sources]]
+name = "Compiled External rx-elf-as Black-Box Oracle"
+version = "2.47.20260726"
+rights = "External compiled black-box assembler oracle used solely via deliberate machine-code output probing across the clean-room boundary; zero oracle source code read or incorporated."
+pages = "Black-box byte-emission probing of rx instruction encodings, widths, endianness, and operand field masks via rx-elf-as"
+
+[[forms]]
+mnemonic = "nop"
+size = 1
+endian = "little"
+mask = "0xff"
+value = "0x03"
+feature = "base"
+syntax = "nop"
+
+[[forms]]
+mnemonic = "rts"
+size = 1
+endian = "little"
+mask = "0xff"
+value = "0x02"
+feature = "base"
+syntax = "rts"
+
+[[forms]]
+mnemonic = "add"
+size = 2
+endian = "little"
+mask = "0x00ff"
+value = "0x004b"
+feature = "base"
+syntax = "add <rs>,<rd>"
+
+[[forms]]
+mnemonic = "sub"
+size = 2
+endian = "little"
+mask = "0x00ff"
+value = "0x0043"
+feature = "base"
+syntax = "sub <rs>,<rd>"
+
+[[forms]]
+mnemonic = "mov.l"
+size = 2
+endian = "little"
+mask = "0x00ff"
+value = "0x00ef"
+feature = "base"
+syntax = "mov.l <rs>,<rd>"
+
+[[forms]]
+mnemonic = "mov.l"
+size = 2
+endian = "little"
+mask = "0x00ff"
+value = "0x0066"
+feature = "base"
+syntax = "mov.l #<uimm4>,<rd>"

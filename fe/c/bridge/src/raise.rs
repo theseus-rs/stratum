@@ -23,12 +23,13 @@ use stratum_hir::{
     Qualifiers,
 };
 
-/// Raises the whole module held in `hir` into a string of C source.
+/// Raises the whole [`HirNode::Module`] held in `hir` ([`HirContext`]) into a string of
+/// equivalent C source text.
 ///
 /// # Errors
 ///
-/// Returns an error if `hir` has no module root, if a symbol cannot be resolved, or if an HIR
-/// node is encountered in a position it cannot legally occupy.
+/// Returns an [`Error`] if `hir` has no module root, if a symbol cannot be resolved, or if an
+/// HIR node is encountered in a position it cannot legally occupy.
 pub fn raise(hir: &HirContext) -> Result<String> {
     let raiser = Raiser { hir };
     let Some(root) = hir.root() else {
@@ -194,7 +195,7 @@ impl Raiser<'_> {
             HirType::Pointer(pointee) => self.declare_inner(*pointee, format!("*{inner}"), true),
             HirType::Array { element, length } => {
                 let inner = paren_if(from_pointer, inner);
-                let len = length.map(|n| n.to_string()).unwrap_or_default();
+                let len = length.map_or_default(|n| n.to_string());
                 self.declare_inner(*element, format!("{inner}[{len}]"), false)
             }
             HirType::Function {
@@ -607,6 +608,10 @@ fn c_string(s: &str) -> String {
             '\r' => out.push_str("\\r"),
             c if (' '..='~').contains(&c) => out.push(c),
             c => {
+                #[expect(
+                    clippy::let_underscore_must_use,
+                    reason = "fmt::Write for String is infallible"
+                )]
                 let _ = write!(out, "\\x{:x}", c as u32);
             }
         }
@@ -1609,5 +1614,27 @@ mod tests {
         module(&mut hir, vec![func]);
 
         assert_eq!(raise(&hir).unwrap(), "int f(int);");
+    }
+
+    #[test]
+    fn raises_false_bool_literal() {
+        let mut hir = HirContext::new();
+        let bool_ty = hir.alloc_type(HirType::Bool).unwrap();
+        let name = hir.intern("flag").unwrap();
+        let false_lit = hir.alloc(HirNode::BoolLiteral(false), span()).unwrap();
+        let var = hir
+            .alloc(
+                HirNode::Var {
+                    name,
+                    ty: bool_ty,
+                    flags: DeclFlags::default(),
+                    init: Some(HirInit::Expr(false_lit)),
+                },
+                span(),
+            )
+            .unwrap();
+        module(&mut hir, vec![var]);
+
+        assert_eq!(raise(&hir).unwrap(), "_Bool flag = false;");
     }
 }

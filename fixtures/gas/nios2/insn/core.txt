@@ -1,0 +1,52 @@
+# nios2 instruction -> machine-code byte fixtures.
+# Verified offline against compiled nios2 black-box oracle output. Each line: HEXBYTES<TAB>INSTRUCTION.
+3a880100	nop
+3a88c910	add r4, r2, r3
+3ac8cb20	sub r5, r4, r3
+3a704c21	and r6, r4, r5
+3ab04e21	or r7, r4, r5
+3af05021	xor r8, r4, r5
+3a305221	nor r9, r4, r5
+3a385521	mul r10, r4, r5
+3a98c810	sll r4, r2, r3
+3ad8c810	srl r4, r2, r3
+3ad8c910	sra r4, r2, r3
+fa900810	slli r4, r2, 3
+3ad10810	srli r4, r2, 4
+7ad10910	srai r4, r2, 5
+7a100810	roli r4, r2, 1
+3a00c910	cmpeq r4, r2, r3
+3ac0c810	cmpne r4, r2, r3
+3a80c810	cmplt r4, r2, r3
+3a40c810	cmpge r4, r2, r3
+3a80c910	cmpltu r4, r2, r3
+3a40c910	cmpgeu r4, r2, r3
+3a880928	mov r4, r5
+840a0001	movi r4, 42
+148d0401	movui r4, 0x1234
+349e1501	movhi r4, 0x5678
+04fe3f29	addi r4, r5, -8
+04fe3f29	subi r4, r5, 8
+cc3f0029	andi r4, r5, 0xff
+54150029	ori r4, r5, 0x55
+9c2a0029	xori r4, r5, 0xaa
+170000d9	ldw r4, 0(sp)
+15ff3fd9	stw r4, -4(sp)
+07010029	ldb r4, 4(r5)
+03010029	ldbu r4, 4(r5)
+0f020029	ldh r4, 8(r5)
+0b020029	ldhu r4, 8(r5)
+05010029	stb r4, 4(r5)
+0d020029	sth r4, 8(r5)
+26024021	beq r4, r5, 8
+1eff7f21	bne r4, r5, -4
+16034021	blt r4, r5, 12
+0e034021	bge r4, r5, 12
+06040000	br 16
+00100000	call 0x100
+01200000	jmpi 0x200
+3a6800f8	jmp ra
+3ae83e20	callr r4
+3a2800f8	ret
+3ab00100	sync
+3a683b00	trap 0

@@ -1,0 +1,312 @@
+# Stratum first-party PicoJava instruction fixtures.
+# Expected bytes verified offline against the black-box GNU as oracle.
+# Format: HEXBYTES<TAB>INSTRUCTION
+00	nop
+01	aconst_null
+02	iconst_m1
+03	iconst_0
+04	iconst_1
+05	iconst_2
+06	iconst_3
+07	iconst_4
+08	iconst_5
+09	lconst_0
+0a	lconst_1
+0b	fconst_0
+0c	fconst_1
+0d	fconst_2
+0e	dconst_0
+0f	dconst_1
+1001	bipush 1
+10ff	bipush -1
+100c	bipush 12
+110100	sipush 256
+11fc18	sipush -1000
+1200	ldc
+130000	ldc_w
+140000	ldc2_w
+1501	iload 1
+1602	lload 2
+1703	fload 3
+1804	dload 4
+1905	aload 5
+1a	iload_0
+1b	iload_1
+1c	iload_2
+1d	iload_3
+1e	lload_0
+1f	lload_1
+20	lload_2
+21	lload_3
+22	fload_0
+23	fload_1
+24	fload_2
+25	fload_3
+26	dload_0
+27	dload_1
+28	dload_2
+29	dload_3
+2a	aload_0
+2b	aload_1
+2c	aload_2
+2d	aload_3
+2e	iaload
+2f	laload
+30	faload
+31	daload
+32	aaload
+33	baload
+34	caload
+35	saload
+3601	istore 1
+3702	lstore 2
+3803	fstore 3
+3904	dstore 4
+3a05	astore 5
+3b	istore_0
+3c	istore_1
+3d	istore_2
+3e	istore_3
+3f	lstore_0
+40	lstore_1
+41	lstore_2
+42	lstore_3
+43	fstore_0
+44	fstore_1
+45	fstore_2
+46	fstore_3
+47	dstore_0
+48	dstore_1
+49	dstore_2
+4a	dstore_3
+4b	astore_0
+4c	astore_1
+4d	astore_2
+4e	astore_3
+4f	iastore
+50	lastore
+51	fastore
+52	dastore
+53	aastore
+54	bastore
+55	castore
+56	sastore
+57	pop
+58	pop2
+59	dup
+5a	dup_x1
+5b	dup_x2
+5c	dup2
+5d	dup2_x1
+5e	dup2_x2
+5f	swap
+60	iadd
+61	ladd
+62	fadd
+63	dadd
+64	isub
+65	lsub
+66	fsub
+67	dsub
+68	imul
+69	lmul
+6a	fmul
+6b	dmul
+6c	idiv
+6d	ldiv
+6e	fdiv
+6f	ddiv
+70	irem
+71	lrem
+72	frem
+73	drem
+74	ineg
+75	lneg
+76	fneg
+77	dneg
+78	ishl
+79	lshl
+7a	ishr
+7b	lshr
+7c	iushr
+7d	lushr
+7e	iand
+7f	land
+80	ior
+81	lor
+82	ixor
+83	lxor
+840104	iinc 1,4
+85	i2l
+86	i2f
+87	i2d
+88	l2i
+89	l2f
+8a	l2d
+8b	f2i
+8c	f2l
+8d	f2d
+8e	d2i
+8f	d2l
+90	d2f
+91	i2b
+92	i2c
+93	i2s
+94	lcmp
+95	fcmpl
+96	fcmpg
+97	dcmpl
+98	dcmpg
+990000	ifeq 0
+9a0000	ifne 0
+9b0000	iflt 0
+9c0000	ifge 0
+9d0000	ifgt 0
+9e0000	ifle 0
+9f0000	if_icmpeq 0
+a00000	if_icmpne 0
+a10000	if_icmplt 0
+a20000	if_icmpge 0
+a30000	if_icmpgt 0
+a40000	if_icmple 0
+a50000	if_acmpeq 0
+a60000	if_acmpne 0
+a70000	goto 0
+a80000	jsr 0
+a901	ret 1
+ac	ireturn
+ad	lreturn
+ae	freturn
+af	dreturn
+b0	areturn
+b1	return
+b20001	getstatic 1
+b30002	putstatic 2
+b40003	getfield 3
+b50004	putfield 4
+b60005	invokevirtual 5
+b70006	invokespecial 6
+b80007	invokestatic 7
+b900080200	invokeinterface 8,2
+bb0000	new
+bc00	newarray
+bd0000	anewarray
+be	arraylength
+bf	athrow
+c00000	checkcast
+c10000	instanceof
+c2	monitorenter
+c3	monitorexit
+c5000000	multianewarray 0,0
+c60000	ifnull
+c70000	ifnonnull
+c800000000	goto_w 0
+c900000000	jsr_w 0
+ca0000	breakpoint
+cb01	ldc_quick 1
+cc0002	ldc_w_quick 2
+cd0003	ldc2_w_quick 3
+ce0001	getfield_quick 1
+cf0002	putfield_quick 2
+d00003	getfield2_quick 3
+d10004	putfield2_quick 4
+d20001	getstatic_quick 1
+d30002	putstatic_quick 2
+d40003	getstatic2_quick 3
+d50004	putstatic2_quick 4
+d60102	invokevirtual_quick 0x0102
+d70003	invokenonvirtual_quick 3
+d80004	invokesuper_quick 4
+d90005	invokestatic_quick 5
+da0006	invokeinterface_quick 6
+dd0001	new_quick 1
+de0002	anewarray_quick 2
+df0003	multianewarray_quick 3
+e00004	checkcast_quick 4
+e10005	instanceof_quick 5
+e30007	getfield_quick_w 7
+e40008	putfield_quick_w 8
+e5	nonnull_quick
+ed0010	sethi 16
+ee0102	load_word_index 1,2
+ef0102	load_short_index 1,2
+f00102	load_char_index 1,2
+f10102	load_byte_index 1,2
+f20102	load_ubyte_index 1,2
+f30102	store_word_index 1,2
+f50102	store_short_index 1,2
+f60102	store_byte_index 1,2
+ff00	load_ubyte
+ff01	load_byte
+ff02	load_char
+ff03	load_short
+ff04	load_word
+ff05	priv_ret_from_trap
+ff06	priv_read_dcache_tag
+ff07	priv_read_dcache_data
+ff0a	load_char_oe
+ff0b	load_short_oe
+ff0c	load_word_oe
+ff0d	return0
+ff0e	priv_read_icache_tag
+ff0f	priv_read_icache_data
+ff10	ncload_ubyte
+ff11	ncload_byte
+ff12	ncload_char
+ff13	ncload_short
+ff14	ncload_word
+ff15	iucmp
+ff16	priv_powerdown
+ff17	cache_invalidate
+ff1a	ncload_char_oe
+ff1b	ncload_short_oe
+ff1c	ncload_word_oe
+ff1d	return1
+ff1e	cache_flush
+ff1f	cache_index_flush
+ff20	store_byte
+ff22	store_short
+ff24	store_word
+ff25	soft_trap
+ff26	priv_write_dcache_tag
+ff27	priv_write_dcache_data
+ff2a	store_short_oe
+ff2c	store_word_oe
+ff2d	return2
+ff2e	priv_write_icache_tag
+ff2f	priv_write_icache_data
+ff30	ncstore_byte
+ff32	ncstore_short
+ff34	ncstore_word
+ff3e	zero_line
+ff36	priv_reset
+ff37	get_current_class
+ff3a	ncstore_short_oe
+ff3c	ncstore_word_oe
+ff3d	call
+ff44	priv_read_oplim
+ff40	read_pc
+ff41	read_vars
+ff42	read_frame
+ff43	read_optop
+ff46	priv_read_psr
+ff47	priv_read_trapbase
+ff5a	read_global0
+ff5b	read_global1
+ff5c	read_global2
+ff5d	read_global3
+ff58	priv_read_hcr
+ff59	priv_read_sc_bottom
+ff64	priv_write_oplim
+ff60	write_pc
+ff61	write_vars
+ff62	write_frame
+ff63	write_optop
+ff66	priv_write_psr
+ff67	priv_write_trapbase
+ff7a	write_global0
+ff7b	write_global1
+ff7c	write_global2
+ff7d	write_global3
+ff79	priv_write_sc_bottom
+110064ed0000	ipush 100

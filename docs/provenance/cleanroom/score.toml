@@ -1,0 +1,81 @@
+family = "score"
+status = "approved"
+source_basis = "approved-black-box"
+implementation = "handwritten"
+cleanroom_policy = "two-team-black-box"
+notes = "Approved under Stratum two-team clean-room black-box specification policy (see docs/provenance/cleanroom/process-log.md). be/asm/score and its companion frontend encoder crate are publishable with AUDIT.md and THIRD_PARTY_NOTICES.md."
+
+[[sources]]
+name = "Stratum Independent Two-Team Clean-Room Sunplus S+core7 (SCORE) Specification"
+version = "2026-12-04"
+rights = "Neutral architectural facts verified through Stratum two-team clean-room specification (publishable with AUDIT.md and THIRD_PARTY_NOTICES.md); implementation rights recorded separately."
+pages = "SCORE7 16-/32-bit bi-endian (default big-endian) instruction encodings covering 16-bit compact forms, three-register ALU, 14-/16-bit immediates, memory, branches, and system instructions"
+
+[[sources]]
+name = "Compiled External score-elf-as Black-Box Oracle"
+version = "2.47.20260726"
+rights = "External compiled black-box assembler oracle used solely via deliberate machine-code output probing across the clean-room boundary; zero oracle source code read or incorporated."
+pages = "Black-box byte-emission probing of score instruction encodings, widths, endianness, and operand field masks via score-elf-as"
+
+[[forms]]
+mnemonic = "nop!"
+size = 4
+endian = "big"
+mask = "0xffffffff"
+value = "0x00000000"
+feature = "base"
+syntax = "nop!"
+
+[[forms]]
+mnemonic = "br!"
+size = 4
+endian = "big"
+mask = "0xff0fffff"
+value = "0x0f040000"
+feature = "base"
+syntax = "br! <rb>"
+
+[[forms]]
+mnemonic = "add!"
+size = 4
+endian = "big"
+mask = "0xf00fffff"
+value = "0x20000000"
+feature = "base"
+syntax = "add! <rd>,<rs>"
+
+[[forms]]
+mnemonic = "add"
+size = 4
+endian = "big"
+mask = "0xfc0083ff"
+value = "0x80008010"
+feature = "base"
+syntax = "add <rd>,<ra>,<rb>"
+
+[[forms]]
+mnemonic = "sub"
+size = 4
+endian = "big"
+mask = "0xfc0083ff"
+value = "0x80008014"
+feature = "base"
+syntax = "sub <rd>,<ra>,<rb>"
+
+[[forms]]
+mnemonic = "ldi"
+size = 4
+endian = "big"
+mask = "0xfc1c8001"
+value = "0x84188000"
+feature = "base"
+syntax = "ldi <rd>,<simm16>"
+
+[[forms]]
+mnemonic = "lw"
+size = 4
+endian = "big"
+mask = "0xfc008000"
+value = "0xc0008000"
+feature = "base"
+syntax = "lw <rd>,[<ra>,<simm15>]"

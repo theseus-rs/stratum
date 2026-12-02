@@ -1,0 +1,16 @@
+family = "cr16"
+status = "public-mirror"
+implementation_usable = false
+retrieved = "2026-12-04"
+notes = "Converted to Tier 2 cleanroom-black-box (docs/provenance/cleanroom/cr16.toml). Historical third-party web archive mirrors of National Semiconductor CompactRISC CR16C documentation are prohibited under Stratum's Tier 1 official-host-only policy, so all CR16C implementation provenance is anchored in Tier 2 clean-room black-box verification against cr16-elf-as."
+
+[[sources]]
+title = "CompactRISC CR16C Programmer's Reference Manual"
+publisher = "National Semiconductor Corporation (archived mirror)"
+version = "Part 424521772-101, Revision 3.1, March 2002"
+url = "https://web.archive.org/web/20160304100000id_/http://www.national.com/appinfo/compactrisc/files/prog_16c.pdf"
+access = "archive"
+rights = "Copyright National Semiconductor Corporation; archived third-party mirror, excluded from Tier 1 implementation use."
+opcode_level = true
+use_for_implementation = false
+notes = "Excluded as a Tier 1 source due to archival mirror hosting; CR16 is maintained under Tier 2 cleanroom-black-box (docs/provenance/cleanroom/cr16.toml)."

@@ -1,0 +1,56 @@
+# Captured offline from csky-unknown-elf-as -mcpu=ck860f -mhard-float -EL as a black-box byte oracle.
+# Branch and high-immediate cases use normalized decoded operands in fixture text.
+0000	bkpt
+036c	nop
+00c02004	sync32
+00c0202c	trap32 3
+3412	.short 0x1234
+00c02004	.word 0xc0000420
+4960	addc16 r1,r2
+4860	addu16 r1,r2
+4a60	subu16 r1,r2
+4b6c	mov16 r1,r2
+0114	addi16 sp,sp,4
+2114	subi16 sp,sp,4
+0731	movi16 r1,7
+c33a	btsti16 r2,3
+d070	lsl16 r3,r4
+596d	xor16 r5,r6
+0104	br16 2
+0108	bt16 2
+010c	bf16 2
+00e80200	br32 4
+60e80200	bt32 4
+40e80200	bf32 4
+62c42100	addu32 r1,r2,r3
+c5c48400	subu32 r4,r5,r6
+28c52720	and32 r7,r8,r9
+8bc52a24	or32 r10,r11,r12
+eec54d24	xor32 r13,r14,r15
+62c42140	lsl32 r1,r2,r3
+65c44448	lsri32 r4,r5,3
+87c40649	rotli32 r6,r7,4
+01ea7b00	movi32 r1,123
+22ea3412	movih32 r2,0x12340000
+43e40300	addi32 r2,r3,4
+43e40310	subi32 r2,r3,4
+85e45520	andi32 r4,r5,0x55
+c7ecaa00	ori32 r6,r7,0xaa
+09e55a40	xori32 r8,r9,0x5a
+22d80100	ld32.b r1,(r2,1)
+64d80110	ld32.h r3,(r4,2)
+a6d80120	ld32.w r5,(r6,4)
+e8dc0300	st32.b r7,(r8,3)
+2add0310	st32.h r9,(r10,6)
+6cdd0220	st32.w r11,(r12,8)
+cfe80000	jmp32 r15
+efe80000	jsr32 r15
+62f40100	fadd.32 vr1,vr2,vr3
+c5f42400	fsub.32 vr4,vr5,vr6
+28f50702	fmul.32 vr7,vr8,vr9
+8bf50a03	fdiv.32 vr10,vr11,vr12
+02f48100	fmov.32 vr1,vr2
+04f4e300	fneg.32 vr3,vr4
+06f44503	fsqrt.32 vr5,vr6
+02f48100	fmovs vr1,vr2
+04f48208	fmovd vr2,vr4

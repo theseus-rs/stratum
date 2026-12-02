@@ -1,0 +1,68 @@
+# vax instruction -> machine-code byte fixtures.
+# Generated offline from GNU as 2.47 (vax-netbsdelf). Each line: HEXBYTES<TAB>INSTRUCTION.
+01	nop
+9450	clrb %r0
+945f	clrb %r15
+b450	clrw %r0
+b45f	clrw %r15
+d450	clrl %r0
+d451	clrl %r1
+d45f	clrl %r15
+d650	incl %r0
+d651	incl %r1
+d65f	incl %r15
+d750	decl %r0
+d751	decl %r1
+d75f	decl %r15
+d05051	movl %r0, %r1
+d05f50	movl %r15, %r0
+d0525f	movl %r2, %r15
+c05051	addl2 %r0, %r1
+c05f50	addl2 %r15, %r0
+c25051	subl2 %r0, %r1
+c25f50	subl2 %r15, %r0
+c85051	bisl2 %r0, %r1
+c85f50	bisl2 %r15, %r0
+cc5051	xorl2 %r0, %r1
+cc5f50	xorl2 %r15, %r0
+d550	tstl %r0
+d55f	tstl %r15
+dd50	pushl %r0
+dd5f	pushl %r15
+d00050	movl $0, %r0
+d00151	movl $1, %r1
+d03f52	movl $63, %r2
+d08f4000000053	movl $64, %r3
+d08fff00000054	movl $255, %r4
+d08f0001000055	movl $256, %r5
+d08fffffffff56	movl $-1, %r6
+d0a00451	movl 4(%r0), %r1
+d0a0fc51	movl -4(%r0), %r1
+d0c02c0151	movl 300(%r0), %r1
+d051a004	movl %r1, 4(%r0)
+c00150	addl2 $1, %r0
+c08f4000000050	addl2 $64, %r0
+c1505152	addl3 %r0, %r1, %r2
+c1015152	addl3 $1, %r1, %r2
+c1a0045152	addl3 4(%r0), %r1, %r2
+d4a004	clrl 4(%r0)
+d6a004	incl 4(%r0)
+dd01	pushl $1
+dda004	pushl 4(%r0)
+d15051	cmpl %r0, %r1
+d10150	cmpl $1, %r0
+d1a00451	cmpl 4(%r0), %r1
+1100	brb .+2
+1101	brb .+3
+11fd	brb .-1
+1300	beql .+2
+1203	bneq .+5
+1400	bgtr .+2
+1900	blss .+2
+312901	brw .+300
+c45051	mull2 %r0, %r1
+c5505152	mull3 %r0, %r1, %r2
+ca5051	bicl2 %r0, %r1
+78015051	ashl $1, %r0, %r1
+04	ret
+05	rsb

@@ -1,0 +1,21 @@
+[package]
+name = "stratum_gas_mt"
+description = "GNU as MT syntax adapter for Stratum"
+authors.workspace = true
+categories = ["compilers", "parsing", "no-std"]
+edition.workspace = true
+keywords = ["gas", "assembler", "assembly", "mt", "stratum"]
+license.workspace = true
+repository.workspace = true
+rust-version.workspace = true
+version.workspace = true
+readme = "README.md"
+documentation = "https://docs.rs/stratum_gas_mt"
+
+[dependencies]
+stratum_asm.workspace = true
+stratum_asm_mt.workspace = true
+stratum_oir.workspace = true
+
+[lints]
+workspace = true

@@ -2,13 +2,15 @@
 name = "stratum_wasm"
 description = "WebAssembly read/write codec mapping to and from the Stratum object model"
 authors.workspace = true
-categories.workspace = true
+categories = ["compilers", "encoding", "wasm", "no-std"]
 edition.workspace = true
-keywords.workspace = true
+keywords = ["wasm", "webassembly", "object-file", "codec", "stratum"]
 license.workspace = true
 repository.workspace = true
 rust-version.workspace = true
 version.workspace = true
+readme = "README.md"
+documentation = "https://docs.rs/stratum_wasm"
 
 [dependencies]
 stratum_oir.workspace = true

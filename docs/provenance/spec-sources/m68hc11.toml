@@ -1,0 +1,29 @@
+family = "m68hc11"
+status = "official"
+implementation_usable = true
+retrieved = "2026-12-04"
+notes = "Official NXP-hosted M68HC11RM.pdf (Rev. 6.1) provides base M68HC11 instruction encodings for be/asm/m68hc11, and official NXP-hosted S12XCPUV2.pdf (v02.05) Appendix A Table A-1 provides complete HCS12 (S12CPUV2) and HCS12X (S12XCPUV2) instruction encodings for fe/gas/m68hc11."
+
+[[sources]]
+title = "M68HC11 Reference Manual"
+publisher = "NXP Semiconductors / Freescale Semiconductor / Motorola"
+version = "Rev. 6.1, May 21, 2007; PDF SHA-256 37fa698066de1928c1eca5af7397516103eafe9ed0566530c8db021bffbb1218"
+url = "https://www.nxp.com/docs/en/reference-manual/M68HC11RM.pdf"
+sha256 = "37fa698066de1928c1eca5af7397516103eafe9ed0566530c8db021bffbb1218"
+access = "official"
+rights = "Copyrighted official vendor specification; copyright retained by NXP Semiconductors / Freescale / Motorola. Stratum records only uncopyrightable bare hardware encoding facts."
+opcode_level = true
+use_for_implementation = true
+notes = "Verified HTTP 200 application/pdf (7,658,085 bytes via Apple NSURLSession/nscurl). Section 6 covers CPU and addressing concepts; Appendix A contains complete M68HC11 instruction encodings."
+
+[[sources]]
+title = "S12XCPUV2 Reference Manual"
+publisher = "NXP Semiconductors / Freescale Semiconductor"
+version = "S12XCPUV2 v02.05, February 2006; ZIP SHA-256 f59cbf35b1dbadda31d04a1fa54e387e13ae57aedaac6b5acf53f7779201e287; PDF SHA-256 440be8feaa473b5f6691b7490304e140347587f5dc23bca629d832b49f77a8a4"
+url = "https://nxp.my.site.com/sfc/servlet.shepherd/document/download/06957000004mVt6AAE?operationContext=S1"
+sha256 = "440be8feaa473b5f6691b7490304e140347587f5dc23bca629d832b49f77a8a4"
+access = "official"
+rights = "Copyrighted official vendor specification; copyright retained by NXP Semiconductors / Freescale Semiconductor. Stratum records only uncopyrightable bare hardware encoding facts."
+opcode_level = true
+use_for_implementation = true
+notes = "Verified HTTP 200 ZIP (1,265,079 bytes) containing S12XCPUV2.pdf (1,965,170 bytes, 506 pages) from NXP Community/Salesforce asset download. Chapter 5, Chapter 6, and Appendix A Table A-1 document both HCS12 (S12CPUV2) and HCS12X (S12XCPUV2) encodings; standalone https://www.nxp.com/docs/en/reference-manual/S12CPUV2.pdf currently returns HTTP 404."

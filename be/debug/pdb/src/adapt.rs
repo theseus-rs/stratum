@@ -18,7 +18,11 @@ use alloc::vec::Vec;
 
 const GENERATED_FUNCTION_SYMBOL_KIND: u16 = 0;
 
-/// Builds a PDB model from the debug info attached to `module`.
+/// Builds a [`PdbFile`] model from the [`DebugInfo`] attached to `module`.
+///
+/// Adapts source files, compile units, line rows, functions, types, symbols, scopes, and PE/PDB
+/// identity records into a [`PdbFile`] ready for [`crate::write`]. Pair with [`apply_to_object`]
+/// for round-trips.
 ///
 /// # Errors
 ///
@@ -49,7 +53,11 @@ pub fn from_object(module: &ObjectModule) -> Result<PdbFile> {
     Ok(file)
 }
 
-/// Populates `module`'s debug info from a parsed PDB model.
+/// Populates `module`'s [`DebugInfo`] from a parsed [`PdbFile`] model.
+///
+/// Upserts the PDB external-debug-file identity and projects types, sources, compile units, lines,
+/// functions, symbols, and lexical scopes onto `module`. Pair with [`from_object`] for
+/// round-trips.
 ///
 /// # Errors
 ///
@@ -637,6 +645,19 @@ mod tests {
                 length: 4,
                 type_index: None,
                 raw: vec![0xcc],
+            });
+        pdb.modules
+            .get_mut(0)
+            .unwrap()
+            .symbols
+            .push(PdbSymbolRecord {
+                raw_kind: 0x1110,
+                kind: PdbSymbolKind::Function,
+                name: "raw_proc".to_string(),
+                address: 0x4100,
+                length: 8,
+                type_index: None,
+                raw: vec![0xdd],
             });
         assert_eq!(pdb.publics.len(), 1);
         assert!(pdb.modules.iter().any(|module| module.name == "unit-a"));

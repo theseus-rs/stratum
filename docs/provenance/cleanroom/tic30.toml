@@ -1,0 +1,72 @@
+family = "tic30"
+status = "approved"
+source_basis = "approved-black-box"
+implementation = "handwritten"
+cleanroom_policy = "two-team-black-box"
+notes = "Approved under Stratum two-team clean-room black-box specification policy (see docs/provenance/cleanroom/process-log.md). be/asm/tic30 and its companion frontend encoder crate are publishable with AUDIT.md and THIRD_PARTY_NOTICES.md."
+
+[[sources]]
+name = "Stratum Independent Two-Team Clean-Room Texas Instruments TMS320C3x (TIC30) Specification"
+version = "2026-12-04"
+rights = "Neutral architectural facts verified through Stratum two-team clean-room specification (publishable with AUDIT.md and THIRD_PARTY_NOTICES.md); implementation rights recorded separately."
+pages = "TMS320C30 32-bit DSP instruction encodings covering zero-, two-, and three-operand integer and floating-point ALU, indirect/direct memory, and control instructions"
+
+[[sources]]
+name = "Compiled External tic30-coff-as Black-Box Oracle"
+version = "2.47.20260726"
+rights = "External compiled black-box assembler oracle used solely via deliberate machine-code output probing across the clean-room boundary; zero oracle source code read or incorporated."
+pages = "Black-box byte-emission probing of tic30 instruction encodings, widths, endianness, and operand field masks via tic30-coff-as"
+
+[[forms]]
+mnemonic = "nop"
+size = 4
+endian = "big"
+mask = "0xffffffff"
+value = "0x0c800000"
+feature = "base"
+syntax = "nop"
+
+[[forms]]
+mnemonic = "rets"
+size = 4
+endian = "big"
+mask = "0xffffffff"
+value = "0x78800000"
+feature = "base"
+syntax = "rets"
+
+[[forms]]
+mnemonic = "addi"
+size = 4
+endian = "big"
+mask = "0xfff8fff8"
+value = "0x02000000"
+feature = "base"
+syntax = "addi <src>,<dst>"
+
+[[forms]]
+mnemonic = "subi"
+size = 4
+endian = "big"
+mask = "0xfff8fff8"
+value = "0x18000000"
+feature = "base"
+syntax = "subi <src>,<dst>"
+
+[[forms]]
+mnemonic = "ldi"
+size = 4
+endian = "big"
+mask = "0xfff80000"
+value = "0x08600000"
+feature = "base"
+syntax = "ldi <imm16>,<dst>"
+
+[[forms]]
+mnemonic = "addf"
+size = 4
+endian = "big"
+mask = "0xfff8fff8"
+value = "0x01800000"
+feature = "base"
+syntax = "addf <src>,<dst>"

@@ -1,0 +1,65 @@
+# Stratum first-party D10V GAS instruction fixture
+# Independently authored Stratum test vectors; bytes captured offline from d10v-elf-as as a black-box oracle.
+# Format: hex bytes<TAB>GAS syntax
+2f005e00	nop
+01125e00	add r1, r2
+2f001213	add a0, a1
+c1120008	add3 r1, r2, 8
+0124de00	addi r2, 4
+2f001248	add2w r2, r4
+00125e00	sub r1, r2
+2f001003	sub a0, r1
+0032de00	subi r3, 2
+06125e00	and r1, r2
+c612000f	and3 r1, r2, 0x0f
+04235e00	or r2, r3
+c4230010	or3 r2, r3, 0x10
+05345e00	xor r3, r4
+c5340005	xor3 r3, r4, 0x05
+2323de00	abs r2
+2f005607	abs a0
+2312de00	neg r1
+2321de00	not r2
+03125e00	cmp r1, r2
+2f001613	cmp a0, a1
+02125e00	cmpeq r1, r2
+2f001413	cmpeq a0, a1
+0314de00	cmpi r1, 4
+2011de00	ldi r1, 1
+202fde00	ldi r2, -1
+e0300100	ldi.l r3, 0x100
+20125e00	mv r1, r2
+2f005048	mv2w r2, r4
+2b015e00	mvtc r1, psw
+29275e00	mvfc r2, cr7
+2707de00	cpfg f0, c
+2717de00	cpfg f1, c
+2f002225	slli r1, 2
+2f002047	srli r2, 3
+2f002463	srai r3, 1
+2f002224	sll r1, r2
+2f002046	srl r2, r3
+2f002468	sra r3, r4
+2f002e24	mul r1, r2
+2f002a24	mac a0, r1, r2
+2f00524d	rac r2, a0, -2
+30125e00	ld r1, @r2
+3012de00	ld r1, @r2+
+f0120004	ld r1, @(4, r2)
+31245e00	ld2w r2, @r4
+f8120002	ldb r1, @(2, r2)
+f9120002	ldub r1, @(2, r2)
+34125e00	st r1, @r2
+361fde00	st r1, @-sp
+f4120004	st r1, @(4, r2)
+35245e00	st2w r2, @r4
+fc120002	stb r1, @(2, r2)
+24025e00	bra 4
+25825e00	brf0t 4
+25025e00	brf0f 4
+26015e00	jmp r1
+26825e00	jl r2
+2fa05e00	rte
+2f815e00	trap 1
+2fc05e00	wait
+2ff05e00	stop

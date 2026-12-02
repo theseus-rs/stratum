@@ -1,0 +1,21 @@
+[package]
+name = "stratum_gas_riscv"
+description = "GNU Assembler (GAS) compatible RISC-V operand parser and byte-identical instruction encoder for the Stratum assembly frontend"
+authors.workspace = true
+categories = ["compilers", "parsing", "no-std"]
+edition.workspace = true
+keywords = ["gas", "assembler", "assembly", "riscv", "stratum"]
+license.workspace = true
+repository.workspace = true
+rust-version.workspace = true
+version.workspace = true
+readme = "README.md"
+documentation = "https://docs.rs/stratum_gas_riscv"
+
+[dependencies]
+stratum_diagnostics.workspace = true
+stratum_gas_expr.workspace = true
+stratum_gas_lexer.workspace = true
+
+[lints]
+workspace = true

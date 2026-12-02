@@ -1,0 +1,7397 @@
+family = "xtensa"
+status = "approved"
+source_basis = "approved-black-box"
+implementation = "handwritten"
+cleanroom_policy = "two-team-black-box"
+notes = "Approved under Stratum two-team clean-room black-box specification policy (2026-12-04). All 24-bit and 16-bit code-density instruction masks, values, special registers, literal/PC-relative rules, windowed/loop/branch/ALU/shift/extui/FP forms, and operand bitfields are independently extracted and round-trip verified against the compiled external xtensa-linux-gnu-as 2.47.20260726 black-box oracle (with --no-transform to prevent 16-bit relaxation). Family-specific extensions: [elf], [registers], [tables]. Instruction words are bit-numbered LSB-first over fetch byte stream [b0, b1(, b2)] (W = b0 | (b1 << 8) | (b2 << 16)), while data sections follow target ELF endianness."
+
+[[sources]]
+name = "Stratum Independent Two-Team Clean-Room Xtensa Specification"
+version = "2026-12-04 (verified against compiled external xtensa-linux-gnu-as 2.47.20260726 black-box oracle)"
+rights = "Neutral architectural facts verified through Stratum two-team clean-room black-box specification (publishable with AUDIT.md and THIRD_PARTY_NOTICES.md); implementation rights recorded separately."
+pages = "Xtensa core 24-bit and 16-bit Code Density (*.n) encodings, special registers (sar, lbeg, lend, lcount, ps, epc1..7, etc.), windowed call/entry/movsp, l32r literal loading, loops, branches, ALU, shift/extui, boolean, and single-precision FP"
+
+[elf]
+machine = "EM_XTENSA (94)"
+class = "ELF32"
+endianness = ["little", "big"]
+observed_target_endian = "big"
+observed_elf_flags = "0x300"
+instruction_byte_stream = "Fetch-order bytes [b0, b1] (16-bit) and [b0, b1, b2] (24-bit) map to canonical LSB-first bit word W = b0 | (b1 << 8) | (b2 << 16) in both little- and big-endian configurations; op0 always occupies bits [3:0] of b0."
+relocations = { R_XTENSA_32 = 1, R_XTENSA_SLOT0_OP = 20 }
+
+[registers]
+ar = ["a0", "a1", "a2", "a3", "a4", "a5", "a6", "a7", "a8", "a9", "a10", "a11", "a12", "a13", "a14", "a15"]
+ar_aliases = { sp = "a1" }
+fr = ["f0", "f1", "f2", "f3", "f4", "f5", "f6", "f7", "f8", "f9", "f10", "f11", "f12", "f13", "f14", "f15"]
+br = ["b0", "b1", "b2", "b3", "b4", "b5", "b6", "b7", "b8", "b9", "b10", "b11", "b12", "b13", "b14", "b15"]
+sr = { lbeg = 0, lend = 1, lcount = 2, sar = 3, br = 4, litbase = 5, scompare1 = 12, acclo = 16, acchi = 17, m0 = 32, m1 = 33, m2 = 34, m3 = 35, windowbase = 72, windowstart = 73, ptevaddr = 83, rasid = 90, itlbcfg = 91, dtlbcfg = 92, ibreakenable = 96, ddr = 104, ibreaka0 = 128, ibreaka1 = 129, dbreaka0 = 144, dbreaka1 = 145, dbreakc0 = 160, dbreakc1 = 161, epc1 = 177, epc2 = 178, epc3 = 179, epc4 = 180, epc5 = 181, epc6 = 182, epc7 = 183, depc = 192, eps2 = 194, eps3 = 195, eps4 = 196, eps5 = 197, eps6 = 198, eps7 = 199, excsave1 = 209, excsave2 = 210, excsave3 = 211, excsave4 = 212, excsave5 = 213, excsave6 = 214, excsave7 = 215, cpenable = 224, interrupt = 226, intenable = 228, ps = 230, vecbase = 231, exccause = 232, debugcause = 233, ccount = 234, prid = 235, icount = 236, icountlevel = 237, excvaddr = 238, ccompare0 = 240, ccompare1 = 241, ccompare2 = 242, misc0 = 244, misc1 = 245, misc2 = 246, misc3 = 247 }
+ur = { threadptr = 231 }
+
+[tables]
+b4const = [-1, 1, 2, 3, 4, 5, 6, 7, 8, 10, 12, 16, 32, 64, 128, 256]
+b4constu = [32768, 65536, 2, 3, 4, 5, 6, 7, 8, 10, 12, 16, 32, 64, 128, 256]
+l32r_rule = "target = ((PC + 3) & ~3) + (sign_extend_16(imm16) << 2); imm16 is strictly negative (-65536..-1 -> byte offsets -262144..-4) when LITBASE is inactive"
+call_rule = "call0/call4/call8/call12 target = (PC & ~3) + (sign_extend_18(imm18) << 2) + 4"
+branch_rule = "PC-relative branches/jumps/loops compute target = PC + offset + 4 (where encoded field is offset)"
+
+[[forms]]
+mnemonic = "nop"
+size = 3
+endian = "target"
+mask = "0xffffff"
+value = "0x0020f0"
+feature = "core"
+syntax = "nop"
+
+[[forms]]
+mnemonic = "ret"
+size = 3
+endian = "target"
+mask = "0xffffff"
+value = "0x000080"
+feature = "core"
+syntax = "ret"
+
+[[forms]]
+mnemonic = "retw"
+size = 3
+endian = "target"
+mask = "0xffffff"
+value = "0x000090"
+feature = "core"
+syntax = "retw"
+
+[[forms]]
+mnemonic = "ill"
+size = 3
+endian = "target"
+mask = "0xffffff"
+value = "0x000000"
+feature = "core"
+syntax = "ill"
+
+[[forms]]
+mnemonic = "isync"
+size = 3
+endian = "target"
+mask = "0xffffff"
+value = "0x002000"
+feature = "core"
+syntax = "isync"
+
+[[forms]]
+mnemonic = "rsync"
+size = 3
+endian = "target"
+mask = "0xffffff"
+value = "0x002010"
+feature = "core"
+syntax = "rsync"
+
+[[forms]]
+mnemonic = "esync"
+size = 3
+endian = "target"
+mask = "0xffffff"
+value = "0x002020"
+feature = "core"
+syntax = "esync"
+
+[[forms]]
+mnemonic = "dsync"
+size = 3
+endian = "target"
+mask = "0xffffff"
+value = "0x002030"
+feature = "core"
+syntax = "dsync"
+
+[[forms]]
+mnemonic = "memw"
+size = 3
+endian = "target"
+mask = "0xffffff"
+value = "0x0020c0"
+feature = "core"
+syntax = "memw"
+
+[[forms]]
+mnemonic = "extw"
+size = 3
+endian = "target"
+mask = "0xffffff"
+value = "0x0020d0"
+feature = "core"
+syntax = "extw"
+
+[[forms]]
+mnemonic = "rfe"
+size = 3
+endian = "target"
+mask = "0xffffff"
+value = "0x003000"
+feature = "core"
+syntax = "rfe"
+
+[[forms]]
+mnemonic = "rfde"
+size = 3
+endian = "target"
+mask = "0xffffff"
+value = "0x003200"
+feature = "core"
+syntax = "rfde"
+
+[[forms]]
+mnemonic = "rfwo"
+size = 3
+endian = "target"
+mask = "0xffffff"
+value = "0x003400"
+feature = "core"
+syntax = "rfwo"
+
+[[forms]]
+mnemonic = "rfwu"
+size = 3
+endian = "target"
+mask = "0xffffff"
+value = "0x003500"
+feature = "core"
+syntax = "rfwu"
+
+[[forms]]
+mnemonic = "syscall"
+size = 3
+endian = "target"
+mask = "0xffffff"
+value = "0x005000"
+feature = "core"
+syntax = "syscall"
+
+[[forms]]
+mnemonic = "simcall"
+size = 3
+endian = "target"
+mask = "0xffffff"
+value = "0x005100"
+feature = "core"
+syntax = "simcall"
+
+[[forms]]
+mnemonic = "waiti"
+size = 3
+endian = "target"
+mask = "0xfff0ff"
+value = "0x007000"
+feature = "interrupt"
+syntax = "waiti <imm4>"
+
+[[forms.operands]]
+name = "imm4"
+kind = "immediate"
+bits = "11:8"
+signed = false
+minimum = 0
+maximum = 15
+
+[[forms.operands.fields]]
+instruction_lsb = 8
+value_lsb = 0
+width = 4
+
+[[forms]]
+mnemonic = "nop.n"
+size = 2
+endian = "target"
+mask = "0xffff"
+value = "0xf03d"
+feature = "density"
+syntax = "nop.n"
+
+[[forms]]
+mnemonic = "ret.n"
+size = 2
+endian = "target"
+mask = "0xffff"
+value = "0xf00d"
+feature = "density"
+syntax = "ret.n"
+
+[[forms]]
+mnemonic = "retw.n"
+size = 2
+endian = "target"
+mask = "0xffff"
+value = "0xf01d"
+feature = "density"
+syntax = "retw.n"
+
+[[forms]]
+mnemonic = "ill.n"
+size = 2
+endian = "target"
+mask = "0xffff"
+value = "0xf06d"
+feature = "density"
+syntax = "ill.n"
+
+[[forms]]
+mnemonic = "jx"
+size = 3
+endian = "target"
+mask = "0xfff0ff"
+value = "0x0000a0"
+feature = "core"
+syntax = "jx <s>"
+
+[[forms.operands]]
+name = "s"
+kind = "register"
+bits = "11:8"
+register_prefix = "a"
+register_class = "ar"
+
+[[forms.operands.fields]]
+instruction_lsb = 8
+value_lsb = 0
+width = 4
+
+[[forms]]
+mnemonic = "callx0"
+size = 3
+endian = "target"
+mask = "0xfff0ff"
+value = "0x0000c0"
+feature = "core"
+syntax = "callx0 <s>"
+
+[[forms.operands]]
+name = "s"
+kind = "register"
+bits = "11:8"
+register_prefix = "a"
+register_class = "ar"
+
+[[forms.operands.fields]]
+instruction_lsb = 8
+value_lsb = 0
+width = 4
+
+[[forms]]
+mnemonic = "callx4"
+size = 3
+endian = "target"
+mask = "0xfff0ff"
+value = "0x0000d0"
+feature = "core"
+syntax = "callx4 <s>"
+
+[[forms.operands]]
+name = "s"
+kind = "register"
+bits = "11:8"
+register_prefix = "a"
+register_class = "ar"
+
+[[forms.operands.fields]]
+instruction_lsb = 8
+value_lsb = 0
+width = 4
+
+[[forms]]
+mnemonic = "callx8"
+size = 3
+endian = "target"
+mask = "0xfff0ff"
+value = "0x0000e0"
+feature = "core"
+syntax = "callx8 <s>"
+
+[[forms.operands]]
+name = "s"
+kind = "register"
+bits = "11:8"
+register_prefix = "a"
+register_class = "ar"
+
+[[forms.operands.fields]]
+instruction_lsb = 8
+value_lsb = 0
+width = 4
+
+[[forms]]
+mnemonic = "callx12"
+size = 3
+endian = "target"
+mask = "0xfff0ff"
+value = "0x0000f0"
+feature = "core"
+syntax = "callx12 <s>"
+
+[[forms.operands]]
+name = "s"
+kind = "register"
+bits = "11:8"
+register_prefix = "a"
+register_class = "ar"
+
+[[forms.operands.fields]]
+instruction_lsb = 8
+value_lsb = 0
+width = 4
+
+[[forms]]
+mnemonic = "ssl"
+size = 3
+endian = "target"
+mask = "0xfff0ff"
+value = "0x401000"
+feature = "core"
+syntax = "ssl <s>"
+
+[[forms.operands]]
+name = "s"
+kind = "register"
+bits = "11:8"
+register_prefix = "a"
+register_class = "ar"
+
+[[forms.operands.fields]]
+instruction_lsb = 8
+value_lsb = 0
+width = 4
+
+[[forms]]
+mnemonic = "ssr"
+size = 3
+endian = "target"
+mask = "0xfff0ff"
+value = "0x400000"
+feature = "core"
+syntax = "ssr <s>"
+
+[[forms.operands]]
+name = "s"
+kind = "register"
+bits = "11:8"
+register_prefix = "a"
+register_class = "ar"
+
+[[forms.operands.fields]]
+instruction_lsb = 8
+value_lsb = 0
+width = 4
+
+[[forms]]
+mnemonic = "ssa8l"
+size = 3
+endian = "target"
+mask = "0xfff0ff"
+value = "0x402000"
+feature = "core"
+syntax = "ssa8l <s>"
+
+[[forms.operands]]
+name = "s"
+kind = "register"
+bits = "11:8"
+register_prefix = "a"
+register_class = "ar"
+
+[[forms.operands.fields]]
+instruction_lsb = 8
+value_lsb = 0
+width = 4
+
+[[forms]]
+mnemonic = "ssa8b"
+size = 3
+endian = "target"
+mask = "0xfff0ff"
+value = "0x403000"
+feature = "core"
+syntax = "ssa8b <s>"
+
+[[forms.operands]]
+name = "s"
+kind = "register"
+bits = "11:8"
+register_prefix = "a"
+register_class = "ar"
+
+[[forms.operands.fields]]
+instruction_lsb = 8
+value_lsb = 0
+width = 4
+
+[[forms]]
+mnemonic = "ssai"
+size = 3
+endian = "target"
+mask = "0xfff0ef"
+value = "0x404000"
+feature = "core"
+syntax = "ssai <sa>"
+
+[[forms.operands]]
+name = "sa"
+kind = "immediate"
+bits = "4, 11:8"
+signed = false
+minimum = 0
+maximum = 31
+
+[[forms.operands.fields]]
+instruction_lsb = 8
+value_lsb = 0
+width = 4
+
+[[forms.operands.fields]]
+instruction_lsb = 4
+value_lsb = 4
+width = 1
+
+[[forms]]
+mnemonic = "rotw"
+size = 3
+endian = "target"
+mask = "0xffff0f"
+value = "0x408000"
+feature = "windowed"
+syntax = "rotw <imm4>"
+
+[[forms.operands]]
+name = "imm4"
+kind = "immediate"
+bits = "7:4"
+signed = true
+minimum = -8
+maximum = 7
+
+[[forms.operands.fields]]
+instruction_lsb = 4
+value_lsb = 0
+width = 4
+
+[[forms]]
+mnemonic = "break"
+size = 3
+endian = "target"
+mask = "0xfff00f"
+value = "0x004000"
+feature = "debug"
+syntax = "break <imms>,<immt>"
+
+[[forms.operands]]
+name = "imms"
+kind = "immediate"
+bits = "11:8"
+signed = false
+minimum = 0
+maximum = 15
+
+[[forms.operands.fields]]
+instruction_lsb = 8
+value_lsb = 0
+width = 4
+
+[[forms.operands]]
+name = "immt"
+kind = "immediate"
+bits = "7:4"
+signed = false
+minimum = 0
+maximum = 15
+
+[[forms.operands.fields]]
+instruction_lsb = 4
+value_lsb = 0
+width = 4
+
+[[forms]]
+mnemonic = "break.n"
+size = 2
+endian = "target"
+mask = "0xf0ff"
+value = "0xf02d"
+feature = "density"
+syntax = "break.n <imms>"
+
+[[forms.operands]]
+name = "imms"
+kind = "immediate"
+bits = "11:8"
+signed = false
+minimum = 0
+maximum = 15
+
+[[forms.operands.fields]]
+instruction_lsb = 8
+value_lsb = 0
+width = 4
+
+[[forms]]
+mnemonic = "rsil"
+size = 3
+endian = "target"
+mask = "0xfff00f"
+value = "0x006000"
+feature = "interrupt"
+syntax = "rsil <t>,<imm4>"
+
+[[forms.operands]]
+name = "t"
+kind = "register"
+bits = "7:4"
+register_prefix = "a"
+register_class = "ar"
+
+[[forms.operands.fields]]
+instruction_lsb = 4
+value_lsb = 0
+width = 4
+
+[[forms.operands]]
+name = "imm4"
+kind = "immediate"
+bits = "11:8"
+signed = false
+minimum = 0
+maximum = 15
+
+[[forms.operands.fields]]
+instruction_lsb = 8
+value_lsb = 0
+width = 4
+
+[[forms]]
+mnemonic = "rfi"
+size = 3
+endian = "target"
+mask = "0xfff0ff"
+value = "0x003010"
+feature = "interrupt"
+syntax = "rfi <level>"
+
+[[forms.operands]]
+name = "level"
+kind = "immediate"
+bits = "11:8"
+signed = false
+minimum = 0
+maximum = 15
+
+[[forms.operands.fields]]
+instruction_lsb = 8
+value_lsb = 0
+width = 4
+
+[[forms]]
+mnemonic = "abs"
+size = 3
+endian = "target"
+mask = "0xff0f0f"
+value = "0x600100"
+feature = "core"
+syntax = "abs <r>,<s>"
+
+[[forms.operands]]
+name = "r"
+kind = "register"
+bits = "15:12"
+register_prefix = "a"
+register_class = "ar"
+
+[[forms.operands.fields]]
+instruction_lsb = 12
+value_lsb = 0
+width = 4
+
+[[forms.operands]]
+name = "s"
+kind = "register"
+bits = "7:4"
+register_prefix = "a"
+register_class = "ar"
+
+[[forms.operands.fields]]
+instruction_lsb = 4
+value_lsb = 0
+width = 4
+
+[[forms]]
+mnemonic = "neg"
+size = 3
+endian = "target"
+mask = "0xff0f0f"
+value = "0x600000"
+feature = "core"
+syntax = "neg <r>,<s>"
+
+[[forms.operands]]
+name = "r"
+kind = "register"
+bits = "15:12"
+register_prefix = "a"
+register_class = "ar"
+
+[[forms.operands.fields]]
+instruction_lsb = 12
+value_lsb = 0
+width = 4
+
+[[forms.operands]]
+name = "s"
+kind = "register"
+bits = "7:4"
+register_prefix = "a"
+register_class = "ar"
+
+[[forms.operands.fields]]
+instruction_lsb = 4
+value_lsb = 0
+width = 4
+
+[[forms]]
+mnemonic = "nsau"
+size = 3
+endian = "target"
+mask = "0xfff00f"
+value = "0x40f000"
+feature = "core"
+syntax = "nsau <r>,<s>"
+
+[[forms.operands]]
+name = "r"
+kind = "register"
+bits = "7:4"
+register_prefix = "a"
+register_class = "ar"
+
+[[forms.operands.fields]]
+instruction_lsb = 4
+value_lsb = 0
+width = 4
+
+[[forms.operands]]
+name = "s"
+kind = "register"
+bits = "11:8"
+register_prefix = "a"
+register_class = "ar"
+
+[[forms.operands.fields]]
+instruction_lsb = 8
+value_lsb = 0
+width = 4
+
+[[forms]]
+mnemonic = "movsp"
+size = 3
+endian = "target"
+mask = "0xfff00f"
+value = "0x001000"
+feature = "core"
+syntax = "movsp <r>,<s>"
+
+[[forms.operands]]
+name = "r"
+kind = "register"
+bits = "7:4"
+register_prefix = "a"
+register_class = "ar"
+
+[[forms.operands.fields]]
+instruction_lsb = 4
+value_lsb = 0
+width = 4
+
+[[forms.operands]]
+name = "s"
+kind = "register"
+bits = "11:8"
+register_prefix = "a"
+register_class = "ar"
+
+[[forms.operands.fields]]
+instruction_lsb = 8
+value_lsb = 0
+width = 4
+
+[[forms]]
+mnemonic = "sext"
+size = 3
+endian = "target"
+mask = "0xff000f"
+value = "0x230000"
+feature = "sext"
+syntax = "sext <r>,<s>,<imm>"
+
+[[forms.operands]]
+name = "r"
+kind = "register"
+bits = "15:12"
+register_prefix = "a"
+register_class = "ar"
+
+[[forms.operands.fields]]
+instruction_lsb = 12
+value_lsb = 0
+width = 4
+
+[[forms.operands]]
+name = "s"
+kind = "register"
+bits = "11:8"
+register_prefix = "a"
+register_class = "ar"
+
+[[forms.operands.fields]]
+instruction_lsb = 8
+value_lsb = 0
+width = 4
+
+[[forms.operands]]
+name = "imm"
+kind = "immediate"
+bits = "7:4"
+signed = false
+bias = 7
+minimum = 7
+maximum = 22
+
+[[forms.operands.fields]]
+instruction_lsb = 4
+value_lsb = 0
+width = 4
+
+[[forms]]
+mnemonic = "mov.n"
+size = 2
+endian = "target"
+mask = "0xf00f"
+value = "0x000d"
+feature = "density"
+syntax = "mov.n <t>,<s>"
+
+[[forms.operands]]
+name = "t"
+kind = "register"
+bits = "7:4"
+register_prefix = "a"
+register_class = "ar"
+
+[[forms.operands.fields]]
+instruction_lsb = 4
+value_lsb = 0
+width = 4
+
+[[forms.operands]]
+name = "s"
+kind = "register"
+bits = "11:8"
+register_prefix = "a"
+register_class = "ar"
+
+[[forms.operands.fields]]
+instruction_lsb = 8
+value_lsb = 0
+width = 4
+
+[[forms]]
+mnemonic = "sll"
+size = 3
+endian = "target"
+mask = "0xff00ff"
+value = "0xa10000"
+feature = "core"
+syntax = "sll <r>,<s>"
+
+[[forms.operands]]
+name = "r"
+kind = "register"
+bits = "15:12"
+register_prefix = "a"
+register_class = "ar"
+
+[[forms.operands.fields]]
+instruction_lsb = 12
+value_lsb = 0
+width = 4
+
+[[forms.operands]]
+name = "s"
+kind = "register"
+bits = "11:8"
+register_prefix = "a"
+register_class = "ar"
+
+[[forms.operands.fields]]
+instruction_lsb = 8
+value_lsb = 0
+width = 4
+
+[[forms]]
+mnemonic = "srl"
+size = 3
+endian = "target"
+mask = "0xff0f0f"
+value = "0x910000"
+feature = "core"
+syntax = "srl <r>,<s>"
+
+[[forms.operands]]
+name = "r"
+kind = "register"
+bits = "15:12"
+register_prefix = "a"
+register_class = "ar"
+
+[[forms.operands.fields]]
+instruction_lsb = 12
+value_lsb = 0
+width = 4
+
+[[forms.operands]]
+name = "s"
+kind = "register"
+bits = "7:4"
+register_prefix = "a"
+register_class = "ar"
+
+[[forms.operands.fields]]
+instruction_lsb = 4
+value_lsb = 0
+width = 4
+
+[[forms]]
+mnemonic = "sra"
+size = 3
+endian = "target"
+mask = "0xff0f0f"
+value = "0xb10000"
+feature = "core"
+syntax = "sra <r>,<s>"
+
+[[forms.operands]]
+name = "r"
+kind = "register"
+bits = "15:12"
+register_prefix = "a"
+register_class = "ar"
+
+[[forms.operands.fields]]
+instruction_lsb = 12
+value_lsb = 0
+width = 4
+
+[[forms.operands]]
+name = "s"
+kind = "register"
+bits = "7:4"
+register_prefix = "a"
+register_class = "ar"
+
+[[forms.operands.fields]]
+instruction_lsb = 4
+value_lsb = 0
+width = 4
+
+[[forms]]
+mnemonic = "add"
+size = 3
+endian = "target"
+mask = "0xff000f"
+value = "0x800000"
+feature = "core"
+syntax = "add <r>,<s>,<t>"
+
+[[forms.operands]]
+name = "r"
+kind = "register"
+bits = "15:12"
+register_prefix = "a"
+register_class = "ar"
+
+[[forms.operands.fields]]
+instruction_lsb = 12
+value_lsb = 0
+width = 4
+
+[[forms.operands]]
+name = "s"
+kind = "register"
+bits = "11:8"
+register_prefix = "a"
+register_class = "ar"
+
+[[forms.operands.fields]]
+instruction_lsb = 8
+value_lsb = 0
+width = 4
+
+[[forms.operands]]
+name = "t"
+kind = "register"
+bits = "7:4"
+register_prefix = "a"
+register_class = "ar"
+
+[[forms.operands.fields]]
+instruction_lsb = 4
+value_lsb = 0
+width = 4
+
+[[forms]]
+mnemonic = "sub"
+size = 3
+endian = "target"
+mask = "0xff000f"
+value = "0xc00000"
+feature = "core"
+syntax = "sub <r>,<s>,<t>"
+
+[[forms.operands]]
+name = "r"
+kind = "register"
+bits = "15:12"
+register_prefix = "a"
+register_class = "ar"
+
+[[forms.operands.fields]]
+instruction_lsb = 12
+value_lsb = 0
+width = 4
+
+[[forms.operands]]
+name = "s"
+kind = "register"
+bits = "11:8"
+register_prefix = "a"
+register_class = "ar"
+
+[[forms.operands.fields]]
+instruction_lsb = 8
+value_lsb = 0
+width = 4
+
+[[forms.operands]]
+name = "t"
+kind = "register"
+bits = "7:4"
+register_prefix = "a"
+register_class = "ar"
+
+[[forms.operands.fields]]
+instruction_lsb = 4
+value_lsb = 0
+width = 4
+
+[[forms]]
+mnemonic = "addx2"
+size = 3
+endian = "target"
+mask = "0xff000f"
+value = "0x900000"
+feature = "core"
+syntax = "addx2 <r>,<s>,<t>"
+
+[[forms.operands]]
+name = "r"
+kind = "register"
+bits = "15:12"
+register_prefix = "a"
+register_class = "ar"
+
+[[forms.operands.fields]]
+instruction_lsb = 12
+value_lsb = 0
+width = 4
+
+[[forms.operands]]
+name = "s"
+kind = "register"
+bits = "11:8"
+register_prefix = "a"
+register_class = "ar"
+
+[[forms.operands.fields]]
+instruction_lsb = 8
+value_lsb = 0
+width = 4
+
+[[forms.operands]]
+name = "t"
+kind = "register"
+bits = "7:4"
+register_prefix = "a"
+register_class = "ar"
+
+[[forms.operands.fields]]
+instruction_lsb = 4
+value_lsb = 0
+width = 4
+
+[[forms]]
+mnemonic = "addx4"
+size = 3
+endian = "target"
+mask = "0xff000f"
+value = "0xa00000"
+feature = "core"
+syntax = "addx4 <r>,<s>,<t>"
+
+[[forms.operands]]
+name = "r"
+kind = "register"
+bits = "15:12"
+register_prefix = "a"
+register_class = "ar"
+
+[[forms.operands.fields]]
+instruction_lsb = 12
+value_lsb = 0
+width = 4
+
+[[forms.operands]]
+name = "s"
+kind = "register"
+bits = "11:8"
+register_prefix = "a"
+register_class = "ar"
+
+[[forms.operands.fields]]
+instruction_lsb = 8
+value_lsb = 0
+width = 4
+
+[[forms.operands]]
+name = "t"
+kind = "register"
+bits = "7:4"
+register_prefix = "a"
+register_class = "ar"
+
+[[forms.operands.fields]]
+instruction_lsb = 4
+value_lsb = 0
+width = 4
+
+[[forms]]
+mnemonic = "addx8"
+size = 3
+endian = "target"
+mask = "0xff000f"
+value = "0xb00000"
+feature = "core"
+syntax = "addx8 <r>,<s>,<t>"
+
+[[forms.operands]]
+name = "r"
+kind = "register"
+bits = "15:12"
+register_prefix = "a"
+register_class = "ar"
+
+[[forms.operands.fields]]
+instruction_lsb = 12
+value_lsb = 0
+width = 4
+
+[[forms.operands]]
+name = "s"
+kind = "register"
+bits = "11:8"
+register_prefix = "a"
+register_class = "ar"
+
+[[forms.operands.fields]]
+instruction_lsb = 8
+value_lsb = 0
+width = 4
+
+[[forms.operands]]
+name = "t"
+kind = "register"
+bits = "7:4"
+register_prefix = "a"
+register_class = "ar"
+
+[[forms.operands.fields]]
+instruction_lsb = 4
+value_lsb = 0
+width = 4
+
+[[forms]]
+mnemonic = "subx2"
+size = 3
+endian = "target"
+mask = "0xff000f"
+value = "0xd00000"
+feature = "core"
+syntax = "subx2 <r>,<s>,<t>"
+
+[[forms.operands]]
+name = "r"
+kind = "register"
+bits = "15:12"
+register_prefix = "a"
+register_class = "ar"
+
+[[forms.operands.fields]]
+instruction_lsb = 12
+value_lsb = 0
+width = 4
+
+[[forms.operands]]
+name = "s"
+kind = "register"
+bits = "11:8"
+register_prefix = "a"
+register_class = "ar"
+
+[[forms.operands.fields]]
+instruction_lsb = 8
+value_lsb = 0
+width = 4
+
+[[forms.operands]]
+name = "t"
+kind = "register"
+bits = "7:4"
+register_prefix = "a"
+register_class = "ar"
+
+[[forms.operands.fields]]
+instruction_lsb = 4
+value_lsb = 0
+width = 4
+
+[[forms]]
+mnemonic = "subx4"
+size = 3
+endian = "target"
+mask = "0xff000f"
+value = "0xe00000"
+feature = "core"
+syntax = "subx4 <r>,<s>,<t>"
+
+[[forms.operands]]
+name = "r"
+kind = "register"
+bits = "15:12"
+register_prefix = "a"
+register_class = "ar"
+
+[[forms.operands.fields]]
+instruction_lsb = 12
+value_lsb = 0
+width = 4
+
+[[forms.operands]]
+name = "s"
+kind = "register"
+bits = "11:8"
+register_prefix = "a"
+register_class = "ar"
+
+[[forms.operands.fields]]
+instruction_lsb = 8
+value_lsb = 0
+width = 4
+
+[[forms.operands]]
+name = "t"
+kind = "register"
+bits = "7:4"
+register_prefix = "a"
+register_class = "ar"
+
+[[forms.operands.fields]]
+instruction_lsb = 4
+value_lsb = 0
+width = 4
+
+[[forms]]
+mnemonic = "subx8"
+size = 3
+endian = "target"
+mask = "0xff000f"
+value = "0xf00000"
+feature = "core"
+syntax = "subx8 <r>,<s>,<t>"
+
+[[forms.operands]]
+name = "r"
+kind = "register"
+bits = "15:12"
+register_prefix = "a"
+register_class = "ar"
+
+[[forms.operands.fields]]
+instruction_lsb = 12
+value_lsb = 0
+width = 4
+
+[[forms.operands]]
+name = "s"
+kind = "register"
+bits = "11:8"
+register_prefix = "a"
+register_class = "ar"
+
+[[forms.operands.fields]]
+instruction_lsb = 8
+value_lsb = 0
+width = 4
+
+[[forms.operands]]
+name = "t"
+kind = "register"
+bits = "7:4"
+register_prefix = "a"
+register_class = "ar"
+
+[[forms.operands.fields]]
+instruction_lsb = 4
+value_lsb = 0
+width = 4
+
+[[forms]]
+mnemonic = "and"
+size = 3
+endian = "target"
+mask = "0xff000f"
+value = "0x100000"
+feature = "core"
+syntax = "and <r>,<s>,<t>"
+
+[[forms.operands]]
+name = "r"
+kind = "register"
+bits = "15:12"
+register_prefix = "a"
+register_class = "ar"
+
+[[forms.operands.fields]]
+instruction_lsb = 12
+value_lsb = 0
+width = 4
+
+[[forms.operands]]
+name = "s"
+kind = "register"
+bits = "11:8"
+register_prefix = "a"
+register_class = "ar"
+
+[[forms.operands.fields]]
+instruction_lsb = 8
+value_lsb = 0
+width = 4
+
+[[forms.operands]]
+name = "t"
+kind = "register"
+bits = "7:4"
+register_prefix = "a"
+register_class = "ar"
+
+[[forms.operands.fields]]
+instruction_lsb = 4
+value_lsb = 0
+width = 4
+
+[[forms]]
+mnemonic = "or"
+size = 3
+endian = "target"
+mask = "0xff000f"
+value = "0x200000"
+feature = "core"
+syntax = "or <r>,<s>,<t>"
+
+[[forms.operands]]
+name = "r"
+kind = "register"
+bits = "15:12"
+register_prefix = "a"
+register_class = "ar"
+
+[[forms.operands.fields]]
+instruction_lsb = 12
+value_lsb = 0
+width = 4
+
+[[forms.operands]]
+name = "s"
+kind = "register"
+bits = "11:8"
+register_prefix = "a"
+register_class = "ar"
+
+[[forms.operands.fields]]
+instruction_lsb = 8
+value_lsb = 0
+width = 4
+
+[[forms.operands]]
+name = "t"
+kind = "register"
+bits = "7:4"
+register_prefix = "a"
+register_class = "ar"
+
+[[forms.operands.fields]]
+instruction_lsb = 4
+value_lsb = 0
+width = 4
+
+[[forms]]
+mnemonic = "xor"
+size = 3
+endian = "target"
+mask = "0xff000f"
+value = "0x300000"
+feature = "core"
+syntax = "xor <r>,<s>,<t>"
+
+[[forms.operands]]
+name = "r"
+kind = "register"
+bits = "15:12"
+register_prefix = "a"
+register_class = "ar"
+
+[[forms.operands.fields]]
+instruction_lsb = 12
+value_lsb = 0
+width = 4
+
+[[forms.operands]]
+name = "s"
+kind = "register"
+bits = "11:8"
+register_prefix = "a"
+register_class = "ar"
+
+[[forms.operands.fields]]
+instruction_lsb = 8
+value_lsb = 0
+width = 4
+
+[[forms.operands]]
+name = "t"
+kind = "register"
+bits = "7:4"
+register_prefix = "a"
+register_class = "ar"
+
+[[forms.operands.fields]]
+instruction_lsb = 4
+value_lsb = 0
+width = 4
+
+[[forms]]
+mnemonic = "moveqz"
+size = 3
+endian = "target"
+mask = "0xff000f"
+value = "0x830000"
+feature = "core"
+syntax = "moveqz <r>,<s>,<t>"
+
+[[forms.operands]]
+name = "r"
+kind = "register"
+bits = "15:12"
+register_prefix = "a"
+register_class = "ar"
+
+[[forms.operands.fields]]
+instruction_lsb = 12
+value_lsb = 0
+width = 4
+
+[[forms.operands]]
+name = "s"
+kind = "register"
+bits = "11:8"
+register_prefix = "a"
+register_class = "ar"
+
+[[forms.operands.fields]]
+instruction_lsb = 8
+value_lsb = 0
+width = 4
+
+[[forms.operands]]
+name = "t"
+kind = "register"
+bits = "7:4"
+register_prefix = "a"
+register_class = "ar"
+
+[[forms.operands.fields]]
+instruction_lsb = 4
+value_lsb = 0
+width = 4
+
+[[forms]]
+mnemonic = "movnez"
+size = 3
+endian = "target"
+mask = "0xff000f"
+value = "0x930000"
+feature = "core"
+syntax = "movnez <r>,<s>,<t>"
+
+[[forms.operands]]
+name = "r"
+kind = "register"
+bits = "15:12"
+register_prefix = "a"
+register_class = "ar"
+
+[[forms.operands.fields]]
+instruction_lsb = 12
+value_lsb = 0
+width = 4
+
+[[forms.operands]]
+name = "s"
+kind = "register"
+bits = "11:8"
+register_prefix = "a"
+register_class = "ar"
+
+[[forms.operands.fields]]
+instruction_lsb = 8
+value_lsb = 0
+width = 4
+
+[[forms.operands]]
+name = "t"
+kind = "register"
+bits = "7:4"
+register_prefix = "a"
+register_class = "ar"
+
+[[forms.operands.fields]]
+instruction_lsb = 4
+value_lsb = 0
+width = 4
+
+[[forms]]
+mnemonic = "movltz"
+size = 3
+endian = "target"
+mask = "0xff000f"
+value = "0xa30000"
+feature = "core"
+syntax = "movltz <r>,<s>,<t>"
+
+[[forms.operands]]
+name = "r"
+kind = "register"
+bits = "15:12"
+register_prefix = "a"
+register_class = "ar"
+
+[[forms.operands.fields]]
+instruction_lsb = 12
+value_lsb = 0
+width = 4
+
+[[forms.operands]]
+name = "s"
+kind = "register"
+bits = "11:8"
+register_prefix = "a"
+register_class = "ar"
+
+[[forms.operands.fields]]
+instruction_lsb = 8
+value_lsb = 0
+width = 4
+
+[[forms.operands]]
+name = "t"
+kind = "register"
+bits = "7:4"
+register_prefix = "a"
+register_class = "ar"
+
+[[forms.operands.fields]]
+instruction_lsb = 4
+value_lsb = 0
+width = 4
+
+[[forms]]
+mnemonic = "movgez"
+size = 3
+endian = "target"
+mask = "0xff000f"
+value = "0xb30000"
+feature = "core"
+syntax = "movgez <r>,<s>,<t>"
+
+[[forms.operands]]
+name = "r"
+kind = "register"
+bits = "15:12"
+register_prefix = "a"
+register_class = "ar"
+
+[[forms.operands.fields]]
+instruction_lsb = 12
+value_lsb = 0
+width = 4
+
+[[forms.operands]]
+name = "s"
+kind = "register"
+bits = "11:8"
+register_prefix = "a"
+register_class = "ar"
+
+[[forms.operands.fields]]
+instruction_lsb = 8
+value_lsb = 0
+width = 4
+
+[[forms.operands]]
+name = "t"
+kind = "register"
+bits = "7:4"
+register_prefix = "a"
+register_class = "ar"
+
+[[forms.operands.fields]]
+instruction_lsb = 4
+value_lsb = 0
+width = 4
+
+[[forms]]
+mnemonic = "src"
+size = 3
+endian = "target"
+mask = "0xff000f"
+value = "0x810000"
+feature = "core"
+syntax = "src <r>,<s>,<t>"
+
+[[forms.operands]]
+name = "r"
+kind = "register"
+bits = "15:12"
+register_prefix = "a"
+register_class = "ar"
+
+[[forms.operands.fields]]
+instruction_lsb = 12
+value_lsb = 0
+width = 4
+
+[[forms.operands]]
+name = "s"
+kind = "register"
+bits = "11:8"
+register_prefix = "a"
+register_class = "ar"
+
+[[forms.operands.fields]]
+instruction_lsb = 8
+value_lsb = 0
+width = 4
+
+[[forms.operands]]
+name = "t"
+kind = "register"
+bits = "7:4"
+register_prefix = "a"
+register_class = "ar"
+
+[[forms.operands.fields]]
+instruction_lsb = 4
+value_lsb = 0
+width = 4
+
+[[forms]]
+mnemonic = "mull"
+size = 3
+endian = "target"
+mask = "0xff000f"
+value = "0x820000"
+feature = "core"
+syntax = "mull <r>,<s>,<t>"
+
+[[forms.operands]]
+name = "r"
+kind = "register"
+bits = "15:12"
+register_prefix = "a"
+register_class = "ar"
+
+[[forms.operands.fields]]
+instruction_lsb = 12
+value_lsb = 0
+width = 4
+
+[[forms.operands]]
+name = "s"
+kind = "register"
+bits = "11:8"
+register_prefix = "a"
+register_class = "ar"
+
+[[forms.operands.fields]]
+instruction_lsb = 8
+value_lsb = 0
+width = 4
+
+[[forms.operands]]
+name = "t"
+kind = "register"
+bits = "7:4"
+register_prefix = "a"
+register_class = "ar"
+
+[[forms.operands.fields]]
+instruction_lsb = 4
+value_lsb = 0
+width = 4
+
+[[forms]]
+mnemonic = "muluh"
+size = 3
+endian = "target"
+mask = "0xff000f"
+value = "0xa20000"
+feature = "core"
+syntax = "muluh <r>,<s>,<t>"
+
+[[forms.operands]]
+name = "r"
+kind = "register"
+bits = "15:12"
+register_prefix = "a"
+register_class = "ar"
+
+[[forms.operands.fields]]
+instruction_lsb = 12
+value_lsb = 0
+width = 4
+
+[[forms.operands]]
+name = "s"
+kind = "register"
+bits = "11:8"
+register_prefix = "a"
+register_class = "ar"
+
+[[forms.operands.fields]]
+instruction_lsb = 8
+value_lsb = 0
+width = 4
+
+[[forms.operands]]
+name = "t"
+kind = "register"
+bits = "7:4"
+register_prefix = "a"
+register_class = "ar"
+
+[[forms.operands.fields]]
+instruction_lsb = 4
+value_lsb = 0
+width = 4
+
+[[forms]]
+mnemonic = "mulsh"
+size = 3
+endian = "target"
+mask = "0xff000f"
+value = "0xb20000"
+feature = "core"
+syntax = "mulsh <r>,<s>,<t>"
+
+[[forms.operands]]
+name = "r"
+kind = "register"
+bits = "15:12"
+register_prefix = "a"
+register_class = "ar"
+
+[[forms.operands.fields]]
+instruction_lsb = 12
+value_lsb = 0
+width = 4
+
+[[forms.operands]]
+name = "s"
+kind = "register"
+bits = "11:8"
+register_prefix = "a"
+register_class = "ar"
+
+[[forms.operands.fields]]
+instruction_lsb = 8
+value_lsb = 0
+width = 4
+
+[[forms.operands]]
+name = "t"
+kind = "register"
+bits = "7:4"
+register_prefix = "a"
+register_class = "ar"
+
+[[forms.operands.fields]]
+instruction_lsb = 4
+value_lsb = 0
+width = 4
+
+[[forms]]
+mnemonic = "quou"
+size = 3
+endian = "target"
+mask = "0xff000f"
+value = "0xc20000"
+feature = "core"
+syntax = "quou <r>,<s>,<t>"
+
+[[forms.operands]]
+name = "r"
+kind = "register"
+bits = "15:12"
+register_prefix = "a"
+register_class = "ar"
+
+[[forms.operands.fields]]
+instruction_lsb = 12
+value_lsb = 0
+width = 4
+
+[[forms.operands]]
+name = "s"
+kind = "register"
+bits = "11:8"
+register_prefix = "a"
+register_class = "ar"
+
+[[forms.operands.fields]]
+instruction_lsb = 8
+value_lsb = 0
+width = 4
+
+[[forms.operands]]
+name = "t"
+kind = "register"
+bits = "7:4"
+register_prefix = "a"
+register_class = "ar"
+
+[[forms.operands.fields]]
+instruction_lsb = 4
+value_lsb = 0
+width = 4
+
+[[forms]]
+mnemonic = "quos"
+size = 3
+endian = "target"
+mask = "0xff000f"
+value = "0xd20000"
+feature = "core"
+syntax = "quos <r>,<s>,<t>"
+
+[[forms.operands]]
+name = "r"
+kind = "register"
+bits = "15:12"
+register_prefix = "a"
+register_class = "ar"
+
+[[forms.operands.fields]]
+instruction_lsb = 12
+value_lsb = 0
+width = 4
+
+[[forms.operands]]
+name = "s"
+kind = "register"
+bits = "11:8"
+register_prefix = "a"
+register_class = "ar"
+
+[[forms.operands.fields]]
+instruction_lsb = 8
+value_lsb = 0
+width = 4
+
+[[forms.operands]]
+name = "t"
+kind = "register"
+bits = "7:4"
+register_prefix = "a"
+register_class = "ar"
+
+[[forms.operands.fields]]
+instruction_lsb = 4
+value_lsb = 0
+width = 4
+
+[[forms]]
+mnemonic = "remu"
+size = 3
+endian = "target"
+mask = "0xff000f"
+value = "0xe20000"
+feature = "core"
+syntax = "remu <r>,<s>,<t>"
+
+[[forms.operands]]
+name = "r"
+kind = "register"
+bits = "15:12"
+register_prefix = "a"
+register_class = "ar"
+
+[[forms.operands.fields]]
+instruction_lsb = 12
+value_lsb = 0
+width = 4
+
+[[forms.operands]]
+name = "s"
+kind = "register"
+bits = "11:8"
+register_prefix = "a"
+register_class = "ar"
+
+[[forms.operands.fields]]
+instruction_lsb = 8
+value_lsb = 0
+width = 4
+
+[[forms.operands]]
+name = "t"
+kind = "register"
+bits = "7:4"
+register_prefix = "a"
+register_class = "ar"
+
+[[forms.operands.fields]]
+instruction_lsb = 4
+value_lsb = 0
+width = 4
+
+[[forms]]
+mnemonic = "rems"
+size = 3
+endian = "target"
+mask = "0xff000f"
+value = "0xf20000"
+feature = "core"
+syntax = "rems <r>,<s>,<t>"
+
+[[forms.operands]]
+name = "r"
+kind = "register"
+bits = "15:12"
+register_prefix = "a"
+register_class = "ar"
+
+[[forms.operands.fields]]
+instruction_lsb = 12
+value_lsb = 0
+width = 4
+
+[[forms.operands]]
+name = "s"
+kind = "register"
+bits = "11:8"
+register_prefix = "a"
+register_class = "ar"
+
+[[forms.operands.fields]]
+instruction_lsb = 8
+value_lsb = 0
+width = 4
+
+[[forms.operands]]
+name = "t"
+kind = "register"
+bits = "7:4"
+register_prefix = "a"
+register_class = "ar"
+
+[[forms.operands.fields]]
+instruction_lsb = 4
+value_lsb = 0
+width = 4
+
+[[forms]]
+mnemonic = "min"
+size = 3
+endian = "target"
+mask = "0xff000f"
+value = "0x430000"
+feature = "core"
+syntax = "min <r>,<s>,<t>"
+
+[[forms.operands]]
+name = "r"
+kind = "register"
+bits = "15:12"
+register_prefix = "a"
+register_class = "ar"
+
+[[forms.operands.fields]]
+instruction_lsb = 12
+value_lsb = 0
+width = 4
+
+[[forms.operands]]
+name = "s"
+kind = "register"
+bits = "11:8"
+register_prefix = "a"
+register_class = "ar"
+
+[[forms.operands.fields]]
+instruction_lsb = 8
+value_lsb = 0
+width = 4
+
+[[forms.operands]]
+name = "t"
+kind = "register"
+bits = "7:4"
+register_prefix = "a"
+register_class = "ar"
+
+[[forms.operands.fields]]
+instruction_lsb = 4
+value_lsb = 0
+width = 4
+
+[[forms]]
+mnemonic = "max"
+size = 3
+endian = "target"
+mask = "0xff000f"
+value = "0x530000"
+feature = "core"
+syntax = "max <r>,<s>,<t>"
+
+[[forms.operands]]
+name = "r"
+kind = "register"
+bits = "15:12"
+register_prefix = "a"
+register_class = "ar"
+
+[[forms.operands.fields]]
+instruction_lsb = 12
+value_lsb = 0
+width = 4
+
+[[forms.operands]]
+name = "s"
+kind = "register"
+bits = "11:8"
+register_prefix = "a"
+register_class = "ar"
+
+[[forms.operands.fields]]
+instruction_lsb = 8
+value_lsb = 0
+width = 4
+
+[[forms.operands]]
+name = "t"
+kind = "register"
+bits = "7:4"
+register_prefix = "a"
+register_class = "ar"
+
+[[forms.operands.fields]]
+instruction_lsb = 4
+value_lsb = 0
+width = 4
+
+[[forms]]
+mnemonic = "minu"
+size = 3
+endian = "target"
+mask = "0xff000f"
+value = "0x630000"
+feature = "core"
+syntax = "minu <r>,<s>,<t>"
+
+[[forms.operands]]
+name = "r"
+kind = "register"
+bits = "15:12"
+register_prefix = "a"
+register_class = "ar"
+
+[[forms.operands.fields]]
+instruction_lsb = 12
+value_lsb = 0
+width = 4
+
+[[forms.operands]]
+name = "s"
+kind = "register"
+bits = "11:8"
+register_prefix = "a"
+register_class = "ar"
+
+[[forms.operands.fields]]
+instruction_lsb = 8
+value_lsb = 0
+width = 4
+
+[[forms.operands]]
+name = "t"
+kind = "register"
+bits = "7:4"
+register_prefix = "a"
+register_class = "ar"
+
+[[forms.operands.fields]]
+instruction_lsb = 4
+value_lsb = 0
+width = 4
+
+[[forms]]
+mnemonic = "maxu"
+size = 3
+endian = "target"
+mask = "0xff000f"
+value = "0x730000"
+feature = "core"
+syntax = "maxu <r>,<s>,<t>"
+
+[[forms.operands]]
+name = "r"
+kind = "register"
+bits = "15:12"
+register_prefix = "a"
+register_class = "ar"
+
+[[forms.operands.fields]]
+instruction_lsb = 12
+value_lsb = 0
+width = 4
+
+[[forms.operands]]
+name = "s"
+kind = "register"
+bits = "11:8"
+register_prefix = "a"
+register_class = "ar"
+
+[[forms.operands.fields]]
+instruction_lsb = 8
+value_lsb = 0
+width = 4
+
+[[forms.operands]]
+name = "t"
+kind = "register"
+bits = "7:4"
+register_prefix = "a"
+register_class = "ar"
+
+[[forms.operands.fields]]
+instruction_lsb = 4
+value_lsb = 0
+width = 4
+
+[[forms]]
+mnemonic = "clamps"
+size = 3
+endian = "target"
+mask = "0xff000f"
+value = "0x330000"
+feature = "clamps"
+syntax = "clamps <r>,<s>,<imm>"
+
+[[forms.operands]]
+name = "r"
+kind = "register"
+bits = "15:12"
+register_prefix = "a"
+register_class = "ar"
+
+[[forms.operands.fields]]
+instruction_lsb = 12
+value_lsb = 0
+width = 4
+
+[[forms.operands]]
+name = "s"
+kind = "register"
+bits = "11:8"
+register_prefix = "a"
+register_class = "ar"
+
+[[forms.operands.fields]]
+instruction_lsb = 8
+value_lsb = 0
+width = 4
+
+[[forms.operands]]
+name = "imm"
+kind = "immediate"
+bits = "7:4"
+signed = false
+bias = 7
+minimum = 7
+maximum = 22
+
+[[forms.operands.fields]]
+instruction_lsb = 4
+value_lsb = 0
+width = 4
+
+[[forms]]
+mnemonic = "add.n"
+size = 2
+endian = "target"
+mask = "0x000f"
+value = "0x000a"
+feature = "density"
+syntax = "add.n <r>,<s>,<t>"
+
+[[forms.operands]]
+name = "r"
+kind = "register"
+bits = "15:12"
+register_prefix = "a"
+register_class = "ar"
+
+[[forms.operands.fields]]
+instruction_lsb = 12
+value_lsb = 0
+width = 4
+
+[[forms.operands]]
+name = "s"
+kind = "register"
+bits = "11:8"
+register_prefix = "a"
+register_class = "ar"
+
+[[forms.operands.fields]]
+instruction_lsb = 8
+value_lsb = 0
+width = 4
+
+[[forms.operands]]
+name = "t"
+kind = "register"
+bits = "7:4"
+register_prefix = "a"
+register_class = "ar"
+
+[[forms.operands.fields]]
+instruction_lsb = 4
+value_lsb = 0
+width = 4
+
+[[forms]]
+mnemonic = "addi.n"
+size = 2
+endian = "target"
+mask = "0x000f"
+value = "0x000b"
+feature = "density"
+syntax = "addi.n <r>,<s>,<imm>"
+
+[[forms.operands]]
+name = "r"
+kind = "register"
+bits = "15:12"
+register_prefix = "a"
+register_class = "ar"
+
+[[forms.operands.fields]]
+instruction_lsb = 12
+value_lsb = 0
+width = 4
+
+[[forms.operands]]
+name = "s"
+kind = "register"
+bits = "11:8"
+register_prefix = "a"
+register_class = "ar"
+
+[[forms.operands.fields]]
+instruction_lsb = 8
+value_lsb = 0
+width = 4
+
+[[forms.operands]]
+name = "imm"
+kind = "immediate"
+bits = "7:4"
+constraints = "0 encodes -1; 1..15 encode 1..15"
+signed = false
+minimum = -1
+maximum = 15
+
+[[forms.operands.fields]]
+instruction_lsb = 4
+value_lsb = 0
+width = 4
+
+[[forms]]
+mnemonic = "movi.n"
+size = 2
+endian = "target"
+mask = "0x008f"
+value = "0x000c"
+feature = "density"
+syntax = "movi.n <s>,<imm7>"
+
+[[forms.operands]]
+name = "s"
+kind = "register"
+bits = "11:8"
+register_prefix = "a"
+register_class = "ar"
+
+[[forms.operands.fields]]
+instruction_lsb = 8
+value_lsb = 0
+width = 4
+
+[[forms.operands]]
+name = "imm7"
+kind = "immediate"
+bits = "6:4, 15:12"
+constraints = "asymmetric 7-bit signed (-32..95: 0x60..0x7f encode -32..-1)"
+signed = true
+minimum = -32
+maximum = 95
+
+[[forms.operands.fields]]
+instruction_lsb = 12
+value_lsb = 0
+width = 4
+
+[[forms.operands.fields]]
+instruction_lsb = 4
+value_lsb = 4
+width = 3
+
+[[forms]]
+mnemonic = "addi"
+size = 3
+endian = "target"
+mask = "0x00f00f"
+value = "0x00c002"
+feature = "core"
+syntax = "addi <t>,<s>,<imm>"
+
+[[forms.operands]]
+name = "t"
+kind = "register"
+bits = "7:4"
+register_prefix = "a"
+register_class = "ar"
+
+[[forms.operands.fields]]
+instruction_lsb = 4
+value_lsb = 0
+width = 4
+
+[[forms.operands]]
+name = "s"
+kind = "register"
+bits = "11:8"
+register_prefix = "a"
+register_class = "ar"
+
+[[forms.operands.fields]]
+instruction_lsb = 8
+value_lsb = 0
+width = 4
+
+[[forms.operands]]
+name = "imm"
+kind = "immediate"
+bits = "23:16"
+signed = true
+minimum = -128
+maximum = 127
+
+[[forms.operands.fields]]
+instruction_lsb = 16
+value_lsb = 0
+width = 8
+
+[[forms]]
+mnemonic = "addmi"
+size = 3
+endian = "target"
+mask = "0x80f00f"
+value = "0x00d002"
+feature = "core"
+syntax = "addmi <t>,<s>,<imm>"
+
+[[forms.operands]]
+name = "t"
+kind = "register"
+bits = "7:4"
+register_prefix = "a"
+register_class = "ar"
+
+[[forms.operands.fields]]
+instruction_lsb = 4
+value_lsb = 0
+width = 4
+
+[[forms.operands]]
+name = "s"
+kind = "register"
+bits = "11:8"
+register_prefix = "a"
+register_class = "ar"
+
+[[forms.operands.fields]]
+instruction_lsb = 8
+value_lsb = 0
+width = 4
+
+[[forms.operands]]
+name = "imm"
+kind = "immediate"
+bits = "22:16"
+signed = false
+scale = 256
+minimum = 0
+maximum = 32512
+
+[[forms.operands.fields]]
+instruction_lsb = 16
+value_lsb = 0
+width = 7
+
+[[forms]]
+mnemonic = "slli"
+size = 3
+endian = "target"
+mask = "0xef000f"
+value = "0x010000"
+feature = "core"
+syntax = "slli <r>,<s>,<sa>"
+
+[[forms.operands]]
+name = "r"
+kind = "register"
+bits = "15:12"
+register_prefix = "a"
+register_class = "ar"
+
+[[forms.operands.fields]]
+instruction_lsb = 12
+value_lsb = 0
+width = 4
+
+[[forms.operands]]
+name = "s"
+kind = "register"
+bits = "11:8"
+register_prefix = "a"
+register_class = "ar"
+
+[[forms.operands.fields]]
+instruction_lsb = 8
+value_lsb = 0
+width = 4
+
+[[forms.operands]]
+name = "sa"
+kind = "immediate"
+bits = "20, 7:4"
+constraints = "encodes (32 - sa) in 5-bit field"
+signed = false
+minimum = 1
+maximum = 31
+
+[[forms.operands.fields]]
+instruction_lsb = 4
+value_lsb = 0
+width = 4
+
+[[forms.operands.fields]]
+instruction_lsb = 20
+value_lsb = 4
+width = 1
+
+[[forms]]
+mnemonic = "srli"
+size = 3
+endian = "target"
+mask = "0xff000f"
+value = "0x410000"
+feature = "core"
+syntax = "srli <r>,<s>,<sa>"
+
+[[forms.operands]]
+name = "r"
+kind = "register"
+bits = "15:12"
+register_prefix = "a"
+register_class = "ar"
+
+[[forms.operands.fields]]
+instruction_lsb = 12
+value_lsb = 0
+width = 4
+
+[[forms.operands]]
+name = "s"
+kind = "register"
+bits = "7:4"
+register_prefix = "a"
+register_class = "ar"
+
+[[forms.operands.fields]]
+instruction_lsb = 4
+value_lsb = 0
+width = 4
+
+[[forms.operands]]
+name = "sa"
+kind = "immediate"
+bits = "11:8"
+signed = false
+minimum = 0
+maximum = 15
+
+[[forms.operands.fields]]
+instruction_lsb = 8
+value_lsb = 0
+width = 4
+
+[[forms]]
+mnemonic = "srai"
+size = 3
+endian = "target"
+mask = "0xef000f"
+value = "0x210000"
+feature = "core"
+syntax = "srai <r>,<s>,<sa>"
+
+[[forms.operands]]
+name = "r"
+kind = "register"
+bits = "15:12"
+register_prefix = "a"
+register_class = "ar"
+
+[[forms.operands.fields]]
+instruction_lsb = 12
+value_lsb = 0
+width = 4
+
+[[forms.operands]]
+name = "s"
+kind = "register"
+bits = "7:4"
+register_prefix = "a"
+register_class = "ar"
+
+[[forms.operands.fields]]
+instruction_lsb = 4
+value_lsb = 0
+width = 4
+
+[[forms.operands]]
+name = "sa"
+kind = "immediate"
+bits = "20, 11:8"
+signed = false
+minimum = 0
+maximum = 31
+
+[[forms.operands.fields]]
+instruction_lsb = 8
+value_lsb = 0
+width = 4
+
+[[forms.operands.fields]]
+instruction_lsb = 20
+value_lsb = 4
+width = 1
+
+[[forms]]
+mnemonic = "movi"
+size = 3
+endian = "target"
+mask = "0x00f00f"
+value = "0x00a002"
+feature = "core"
+syntax = "movi <t>,<imm12>"
+
+[[forms.operands]]
+name = "t"
+kind = "register"
+bits = "7:4"
+register_prefix = "a"
+register_class = "ar"
+
+[[forms.operands.fields]]
+instruction_lsb = 4
+value_lsb = 0
+width = 4
+
+[[forms.operands]]
+name = "imm12"
+kind = "immediate"
+bits = "11:8, 23:16"
+signed = true
+minimum = -2048
+maximum = 2047
+
+[[forms.operands.fields]]
+instruction_lsb = 16
+value_lsb = 0
+width = 8
+
+[[forms.operands.fields]]
+instruction_lsb = 8
+value_lsb = 8
+width = 4
+
+[[forms]]
+mnemonic = "extui"
+size = 3
+endian = "target"
+mask = "0x0e000f"
+value = "0x040000"
+feature = "core"
+syntax = "extui <r>,<t>,<shiftimm>,<maskimm>"
+
+[[forms.operands]]
+name = "r"
+kind = "register"
+bits = "15:12"
+register_prefix = "a"
+register_class = "ar"
+
+[[forms.operands.fields]]
+instruction_lsb = 12
+value_lsb = 0
+width = 4
+
+[[forms.operands]]
+name = "t"
+kind = "register"
+bits = "7:4"
+register_prefix = "a"
+register_class = "ar"
+
+[[forms.operands.fields]]
+instruction_lsb = 4
+value_lsb = 0
+width = 4
+
+[[forms.operands]]
+name = "shiftimm"
+kind = "immediate"
+bits = "16, 11:8"
+signed = false
+minimum = 0
+maximum = 31
+
+[[forms.operands.fields]]
+instruction_lsb = 8
+value_lsb = 0
+width = 4
+
+[[forms.operands.fields]]
+instruction_lsb = 16
+value_lsb = 4
+width = 1
+
+[[forms.operands]]
+name = "maskimm"
+kind = "immediate"
+bits = "23:20"
+signed = false
+bias = 1
+minimum = 1
+maximum = 16
+
+[[forms.operands.fields]]
+instruction_lsb = 20
+value_lsb = 0
+width = 4
+
+[[forms]]
+mnemonic = "entry"
+size = 3
+endian = "target"
+mask = "0x0000ff"
+value = "0x000036"
+feature = "windowed"
+syntax = "entry <s>,<imm12>"
+
+[[forms.operands]]
+name = "s"
+kind = "register"
+bits = "11:8"
+register_prefix = "a"
+register_class = "ar"
+
+[[forms.operands.fields]]
+instruction_lsb = 8
+value_lsb = 0
+width = 4
+
+[[forms.operands]]
+name = "imm12"
+kind = "immediate"
+bits = "23:12"
+signed = false
+scale = 8
+minimum = 0
+maximum = 32760
+
+[[forms.operands.fields]]
+instruction_lsb = 12
+value_lsb = 0
+width = 12
+
+[[forms]]
+mnemonic = "rsr"
+size = 3
+endian = "target"
+mask = "0xff480f"
+value = "0x030000"
+feature = "core"
+syntax = "rsr <t>,<sr>"
+
+[[forms.operands]]
+name = "t"
+kind = "register"
+bits = "7:4"
+register_prefix = "a"
+register_class = "ar"
+
+[[forms.operands.fields]]
+instruction_lsb = 4
+value_lsb = 0
+width = 4
+
+[[forms.operands]]
+name = "sr"
+kind = "immediate"
+bits = "15, 13:12, 10:8"
+signed = false
+minimum = 0
+maximum = 255
+
+[[forms.operands.fields]]
+instruction_lsb = 8
+value_lsb = 0
+width = 3
+
+[[forms.operands.fields]]
+instruction_lsb = 12
+value_lsb = 4
+width = 2
+
+[[forms.operands.fields]]
+instruction_lsb = 15
+value_lsb = 7
+width = 1
+
+[[forms]]
+mnemonic = "wsr"
+size = 3
+endian = "target"
+mask = "0xff480f"
+value = "0x130000"
+feature = "core"
+syntax = "wsr <t>,<sr>"
+
+[[forms.operands]]
+name = "t"
+kind = "register"
+bits = "7:4"
+register_prefix = "a"
+register_class = "ar"
+
+[[forms.operands.fields]]
+instruction_lsb = 4
+value_lsb = 0
+width = 4
+
+[[forms.operands]]
+name = "sr"
+kind = "immediate"
+bits = "15, 13:12, 10:8"
+signed = false
+minimum = 0
+maximum = 255
+
+[[forms.operands.fields]]
+instruction_lsb = 8
+value_lsb = 0
+width = 3
+
+[[forms.operands.fields]]
+instruction_lsb = 12
+value_lsb = 4
+width = 2
+
+[[forms.operands.fields]]
+instruction_lsb = 15
+value_lsb = 7
+width = 1
+
+[[forms]]
+mnemonic = "xsr"
+size = 3
+endian = "target"
+mask = "0xff480f"
+value = "0x610000"
+feature = "core"
+syntax = "xsr <t>,<sr>"
+
+[[forms.operands]]
+name = "t"
+kind = "register"
+bits = "7:4"
+register_prefix = "a"
+register_class = "ar"
+
+[[forms.operands.fields]]
+instruction_lsb = 4
+value_lsb = 0
+width = 4
+
+[[forms.operands]]
+name = "sr"
+kind = "immediate"
+bits = "15, 13:12, 10:8"
+signed = false
+minimum = 0
+maximum = 255
+
+[[forms.operands.fields]]
+instruction_lsb = 8
+value_lsb = 0
+width = 3
+
+[[forms.operands.fields]]
+instruction_lsb = 12
+value_lsb = 4
+width = 2
+
+[[forms.operands.fields]]
+instruction_lsb = 15
+value_lsb = 7
+width = 1
+
+[[forms]]
+mnemonic = "rur"
+size = 3
+endian = "target"
+mask = "0xff000f"
+value = "0xe30000"
+feature = "core"
+syntax = "rur <r>,<ur>"
+
+[[forms.operands]]
+name = "r"
+kind = "register"
+bits = "15:12"
+register_prefix = "a"
+register_class = "ar"
+
+[[forms.operands.fields]]
+instruction_lsb = 12
+value_lsb = 0
+width = 4
+
+[[forms.operands]]
+name = "ur"
+kind = "immediate"
+bits = "11:8, 7:4"
+signed = false
+minimum = 0
+maximum = 255
+
+[[forms.operands.fields]]
+instruction_lsb = 4
+value_lsb = 0
+width = 4
+
+[[forms.operands.fields]]
+instruction_lsb = 8
+value_lsb = 4
+width = 4
+
+[[forms]]
+mnemonic = "wur"
+size = 3
+endian = "target"
+mask = "0xff000f"
+value = "0xf30000"
+feature = "core"
+syntax = "wur <t>,<ur>"
+
+[[forms.operands]]
+name = "t"
+kind = "register"
+bits = "7:4"
+register_prefix = "a"
+register_class = "ar"
+
+[[forms.operands.fields]]
+instruction_lsb = 4
+value_lsb = 0
+width = 4
+
+[[forms.operands]]
+name = "ur"
+kind = "immediate"
+bits = "15:8"
+signed = false
+minimum = 0
+maximum = 255
+
+[[forms.operands.fields]]
+instruction_lsb = 8
+value_lsb = 0
+width = 8
+
+[[forms]]
+mnemonic = "l8ui"
+size = 3
+endian = "target"
+mask = "0x00f00f"
+value = "0x000002"
+feature = "core"
+syntax = "l8ui <t>,<s>,<imm8>"
+
+[[forms.operands]]
+name = "t"
+kind = "register"
+bits = "7:4"
+register_prefix = "a"
+register_class = "ar"
+
+[[forms.operands.fields]]
+instruction_lsb = 4
+value_lsb = 0
+width = 4
+
+[[forms.operands]]
+name = "s"
+kind = "register"
+bits = "11:8"
+register_prefix = "a"
+register_class = "ar"
+
+[[forms.operands.fields]]
+instruction_lsb = 8
+value_lsb = 0
+width = 4
+
+[[forms.operands]]
+name = "imm8"
+kind = "immediate"
+bits = "23:16"
+signed = false
+minimum = 0
+maximum = 255
+
+[[forms.operands.fields]]
+instruction_lsb = 16
+value_lsb = 0
+width = 8
+
+[[forms]]
+mnemonic = "l16si"
+size = 3
+endian = "target"
+mask = "0x00f00f"
+value = "0x009002"
+feature = "core"
+syntax = "l16si <t>,<s>,<imm8>"
+
+[[forms.operands]]
+name = "t"
+kind = "register"
+bits = "7:4"
+register_prefix = "a"
+register_class = "ar"
+
+[[forms.operands.fields]]
+instruction_lsb = 4
+value_lsb = 0
+width = 4
+
+[[forms.operands]]
+name = "s"
+kind = "register"
+bits = "11:8"
+register_prefix = "a"
+register_class = "ar"
+
+[[forms.operands.fields]]
+instruction_lsb = 8
+value_lsb = 0
+width = 4
+
+[[forms.operands]]
+name = "imm8"
+kind = "immediate"
+bits = "23:16"
+signed = false
+scale = 2
+minimum = 0
+maximum = 510
+
+[[forms.operands.fields]]
+instruction_lsb = 16
+value_lsb = 0
+width = 8
+
+[[forms]]
+mnemonic = "l16ui"
+size = 3
+endian = "target"
+mask = "0x00f00f"
+value = "0x001002"
+feature = "core"
+syntax = "l16ui <t>,<s>,<imm8>"
+
+[[forms.operands]]
+name = "t"
+kind = "register"
+bits = "7:4"
+register_prefix = "a"
+register_class = "ar"
+
+[[forms.operands.fields]]
+instruction_lsb = 4
+value_lsb = 0
+width = 4
+
+[[forms.operands]]
+name = "s"
+kind = "register"
+bits = "11:8"
+register_prefix = "a"
+register_class = "ar"
+
+[[forms.operands.fields]]
+instruction_lsb = 8
+value_lsb = 0
+width = 4
+
+[[forms.operands]]
+name = "imm8"
+kind = "immediate"
+bits = "23:16"
+signed = false
+scale = 2
+minimum = 0
+maximum = 510
+
+[[forms.operands.fields]]
+instruction_lsb = 16
+value_lsb = 0
+width = 8
+
+[[forms]]
+mnemonic = "l32i"
+size = 3
+endian = "target"
+mask = "0x00f00f"
+value = "0x002002"
+feature = "core"
+syntax = "l32i <t>,<s>,<imm8>"
+
+[[forms.operands]]
+name = "t"
+kind = "register"
+bits = "7:4"
+register_prefix = "a"
+register_class = "ar"
+
+[[forms.operands.fields]]
+instruction_lsb = 4
+value_lsb = 0
+width = 4
+
+[[forms.operands]]
+name = "s"
+kind = "register"
+bits = "11:8"
+register_prefix = "a"
+register_class = "ar"
+
+[[forms.operands.fields]]
+instruction_lsb = 8
+value_lsb = 0
+width = 4
+
+[[forms.operands]]
+name = "imm8"
+kind = "immediate"
+bits = "23:16"
+signed = false
+scale = 4
+minimum = 0
+maximum = 1020
+
+[[forms.operands.fields]]
+instruction_lsb = 16
+value_lsb = 0
+width = 8
+
+[[forms]]
+mnemonic = "s8i"
+size = 3
+endian = "target"
+mask = "0x00f00f"
+value = "0x004002"
+feature = "core"
+syntax = "s8i <t>,<s>,<imm8>"
+
+[[forms.operands]]
+name = "t"
+kind = "register"
+bits = "7:4"
+register_prefix = "a"
+register_class = "ar"
+
+[[forms.operands.fields]]
+instruction_lsb = 4
+value_lsb = 0
+width = 4
+
+[[forms.operands]]
+name = "s"
+kind = "register"
+bits = "11:8"
+register_prefix = "a"
+register_class = "ar"
+
+[[forms.operands.fields]]
+instruction_lsb = 8
+value_lsb = 0
+width = 4
+
+[[forms.operands]]
+name = "imm8"
+kind = "immediate"
+bits = "23:16"
+signed = false
+minimum = 0
+maximum = 255
+
+[[forms.operands.fields]]
+instruction_lsb = 16
+value_lsb = 0
+width = 8
+
+[[forms]]
+mnemonic = "s16i"
+size = 3
+endian = "target"
+mask = "0x00f00f"
+value = "0x005002"
+feature = "core"
+syntax = "s16i <t>,<s>,<imm8>"
+
+[[forms.operands]]
+name = "t"
+kind = "register"
+bits = "7:4"
+register_prefix = "a"
+register_class = "ar"
+
+[[forms.operands.fields]]
+instruction_lsb = 4
+value_lsb = 0
+width = 4
+
+[[forms.operands]]
+name = "s"
+kind = "register"
+bits = "11:8"
+register_prefix = "a"
+register_class = "ar"
+
+[[forms.operands.fields]]
+instruction_lsb = 8
+value_lsb = 0
+width = 4
+
+[[forms.operands]]
+name = "imm8"
+kind = "immediate"
+bits = "23:16"
+signed = false
+scale = 2
+minimum = 0
+maximum = 510
+
+[[forms.operands.fields]]
+instruction_lsb = 16
+value_lsb = 0
+width = 8
+
+[[forms]]
+mnemonic = "s32i"
+size = 3
+endian = "target"
+mask = "0x00f00f"
+value = "0x006002"
+feature = "core"
+syntax = "s32i <t>,<s>,<imm8>"
+
+[[forms.operands]]
+name = "t"
+kind = "register"
+bits = "7:4"
+register_prefix = "a"
+register_class = "ar"
+
+[[forms.operands.fields]]
+instruction_lsb = 4
+value_lsb = 0
+width = 4
+
+[[forms.operands]]
+name = "s"
+kind = "register"
+bits = "11:8"
+register_prefix = "a"
+register_class = "ar"
+
+[[forms.operands.fields]]
+instruction_lsb = 8
+value_lsb = 0
+width = 4
+
+[[forms.operands]]
+name = "imm8"
+kind = "immediate"
+bits = "23:16"
+signed = false
+scale = 4
+minimum = 0
+maximum = 1020
+
+[[forms.operands.fields]]
+instruction_lsb = 16
+value_lsb = 0
+width = 8
+
+[[forms]]
+mnemonic = "l32ai"
+size = 3
+endian = "target"
+mask = "0x00f00f"
+value = "0x00b002"
+feature = "core"
+syntax = "l32ai <t>,<s>,<imm8>"
+
+[[forms.operands]]
+name = "t"
+kind = "register"
+bits = "7:4"
+register_prefix = "a"
+register_class = "ar"
+
+[[forms.operands.fields]]
+instruction_lsb = 4
+value_lsb = 0
+width = 4
+
+[[forms.operands]]
+name = "s"
+kind = "register"
+bits = "11:8"
+register_prefix = "a"
+register_class = "ar"
+
+[[forms.operands.fields]]
+instruction_lsb = 8
+value_lsb = 0
+width = 4
+
+[[forms.operands]]
+name = "imm8"
+kind = "immediate"
+bits = "23:16"
+signed = false
+scale = 4
+minimum = 0
+maximum = 1020
+
+[[forms.operands.fields]]
+instruction_lsb = 16
+value_lsb = 0
+width = 8
+
+[[forms]]
+mnemonic = "s32ri"
+size = 3
+endian = "target"
+mask = "0x00f00f"
+value = "0x00f002"
+feature = "core"
+syntax = "s32ri <t>,<s>,<imm8>"
+
+[[forms.operands]]
+name = "t"
+kind = "register"
+bits = "7:4"
+register_prefix = "a"
+register_class = "ar"
+
+[[forms.operands.fields]]
+instruction_lsb = 4
+value_lsb = 0
+width = 4
+
+[[forms.operands]]
+name = "s"
+kind = "register"
+bits = "11:8"
+register_prefix = "a"
+register_class = "ar"
+
+[[forms.operands.fields]]
+instruction_lsb = 8
+value_lsb = 0
+width = 4
+
+[[forms.operands]]
+name = "imm8"
+kind = "immediate"
+bits = "23:16"
+signed = false
+scale = 4
+minimum = 0
+maximum = 1020
+
+[[forms.operands.fields]]
+instruction_lsb = 16
+value_lsb = 0
+width = 8
+
+[[forms]]
+mnemonic = "s32c1i"
+size = 3
+endian = "target"
+mask = "0x00f00f"
+value = "0x00e002"
+feature = "core"
+syntax = "s32c1i <t>,<s>,<imm8>"
+
+[[forms.operands]]
+name = "t"
+kind = "register"
+bits = "7:4"
+register_prefix = "a"
+register_class = "ar"
+
+[[forms.operands.fields]]
+instruction_lsb = 4
+value_lsb = 0
+width = 4
+
+[[forms.operands]]
+name = "s"
+kind = "register"
+bits = "11:8"
+register_prefix = "a"
+register_class = "ar"
+
+[[forms.operands.fields]]
+instruction_lsb = 8
+value_lsb = 0
+width = 4
+
+[[forms.operands]]
+name = "imm8"
+kind = "immediate"
+bits = "23:16"
+signed = false
+scale = 4
+minimum = 0
+maximum = 1020
+
+[[forms.operands.fields]]
+instruction_lsb = 16
+value_lsb = 0
+width = 8
+
+[[forms]]
+mnemonic = "l32i.n"
+size = 2
+endian = "target"
+mask = "0x000f"
+value = "0x0008"
+feature = "density"
+syntax = "l32i.n <t>,<s>,<imm4>"
+
+[[forms.operands]]
+name = "t"
+kind = "register"
+bits = "7:4"
+register_prefix = "a"
+register_class = "ar"
+
+[[forms.operands.fields]]
+instruction_lsb = 4
+value_lsb = 0
+width = 4
+
+[[forms.operands]]
+name = "s"
+kind = "register"
+bits = "11:8"
+register_prefix = "a"
+register_class = "ar"
+
+[[forms.operands.fields]]
+instruction_lsb = 8
+value_lsb = 0
+width = 4
+
+[[forms.operands]]
+name = "imm4"
+kind = "immediate"
+bits = "15:12"
+signed = false
+scale = 4
+minimum = 0
+maximum = 60
+
+[[forms.operands.fields]]
+instruction_lsb = 12
+value_lsb = 0
+width = 4
+
+[[forms]]
+mnemonic = "s32i.n"
+size = 2
+endian = "target"
+mask = "0x000f"
+value = "0x0009"
+feature = "density"
+syntax = "s32i.n <t>,<s>,<imm4>"
+
+[[forms.operands]]
+name = "t"
+kind = "register"
+bits = "7:4"
+register_prefix = "a"
+register_class = "ar"
+
+[[forms.operands.fields]]
+instruction_lsb = 4
+value_lsb = 0
+width = 4
+
+[[forms.operands]]
+name = "s"
+kind = "register"
+bits = "11:8"
+register_prefix = "a"
+register_class = "ar"
+
+[[forms.operands.fields]]
+instruction_lsb = 8
+value_lsb = 0
+width = 4
+
+[[forms.operands]]
+name = "imm4"
+kind = "immediate"
+bits = "15:12"
+signed = false
+scale = 4
+minimum = 0
+maximum = 60
+
+[[forms.operands.fields]]
+instruction_lsb = 12
+value_lsb = 0
+width = 4
+
+[[forms]]
+mnemonic = "dpfr"
+size = 3
+endian = "target"
+mask = "0x00f0ff"
+value = "0x007002"
+feature = "cache"
+syntax = "dpfr <s>,<imm8>"
+
+[[forms.operands]]
+name = "s"
+kind = "register"
+bits = "11:8"
+register_prefix = "a"
+register_class = "ar"
+
+[[forms.operands.fields]]
+instruction_lsb = 8
+value_lsb = 0
+width = 4
+
+[[forms.operands]]
+name = "imm8"
+kind = "immediate"
+bits = "23:16"
+signed = false
+scale = 4
+minimum = 0
+maximum = 1020
+
+[[forms.operands.fields]]
+instruction_lsb = 16
+value_lsb = 0
+width = 8
+
+[[forms]]
+mnemonic = "dpfw"
+size = 3
+endian = "target"
+mask = "0x00f0ff"
+value = "0x007012"
+feature = "cache"
+syntax = "dpfw <s>,<imm8>"
+
+[[forms.operands]]
+name = "s"
+kind = "register"
+bits = "11:8"
+register_prefix = "a"
+register_class = "ar"
+
+[[forms.operands.fields]]
+instruction_lsb = 8
+value_lsb = 0
+width = 4
+
+[[forms.operands]]
+name = "imm8"
+kind = "immediate"
+bits = "23:16"
+signed = false
+scale = 4
+minimum = 0
+maximum = 1020
+
+[[forms.operands.fields]]
+instruction_lsb = 16
+value_lsb = 0
+width = 8
+
+[[forms]]
+mnemonic = "dpfro"
+size = 3
+endian = "target"
+mask = "0x00f0ff"
+value = "0x007022"
+feature = "cache"
+syntax = "dpfro <s>,<imm8>"
+
+[[forms.operands]]
+name = "s"
+kind = "register"
+bits = "11:8"
+register_prefix = "a"
+register_class = "ar"
+
+[[forms.operands.fields]]
+instruction_lsb = 8
+value_lsb = 0
+width = 4
+
+[[forms.operands]]
+name = "imm8"
+kind = "immediate"
+bits = "23:16"
+signed = false
+scale = 4
+minimum = 0
+maximum = 1020
+
+[[forms.operands.fields]]
+instruction_lsb = 16
+value_lsb = 0
+width = 8
+
+[[forms]]
+mnemonic = "dpfwo"
+size = 3
+endian = "target"
+mask = "0x00f0ff"
+value = "0x007032"
+feature = "cache"
+syntax = "dpfwo <s>,<imm8>"
+
+[[forms.operands]]
+name = "s"
+kind = "register"
+bits = "11:8"
+register_prefix = "a"
+register_class = "ar"
+
+[[forms.operands.fields]]
+instruction_lsb = 8
+value_lsb = 0
+width = 4
+
+[[forms.operands]]
+name = "imm8"
+kind = "immediate"
+bits = "23:16"
+signed = false
+scale = 4
+minimum = 0
+maximum = 1020
+
+[[forms.operands.fields]]
+instruction_lsb = 16
+value_lsb = 0
+width = 8
+
+[[forms]]
+mnemonic = "dhwb"
+size = 3
+endian = "target"
+mask = "0x00f0ff"
+value = "0x007042"
+feature = "cache"
+syntax = "dhwb <s>,<imm8>"
+
+[[forms.operands]]
+name = "s"
+kind = "register"
+bits = "11:8"
+register_prefix = "a"
+register_class = "ar"
+
+[[forms.operands.fields]]
+instruction_lsb = 8
+value_lsb = 0
+width = 4
+
+[[forms.operands]]
+name = "imm8"
+kind = "immediate"
+bits = "23:16"
+signed = false
+scale = 4
+minimum = 0
+maximum = 1020
+
+[[forms.operands.fields]]
+instruction_lsb = 16
+value_lsb = 0
+width = 8
+
+[[forms]]
+mnemonic = "dhwbi"
+size = 3
+endian = "target"
+mask = "0x00f0ff"
+value = "0x007052"
+feature = "cache"
+syntax = "dhwbi <s>,<imm8>"
+
+[[forms.operands]]
+name = "s"
+kind = "register"
+bits = "11:8"
+register_prefix = "a"
+register_class = "ar"
+
+[[forms.operands.fields]]
+instruction_lsb = 8
+value_lsb = 0
+width = 4
+
+[[forms.operands]]
+name = "imm8"
+kind = "immediate"
+bits = "23:16"
+signed = false
+scale = 4
+minimum = 0
+maximum = 1020
+
+[[forms.operands.fields]]
+instruction_lsb = 16
+value_lsb = 0
+width = 8
+
+[[forms]]
+mnemonic = "dhi"
+size = 3
+endian = "target"
+mask = "0x00f0ff"
+value = "0x007062"
+feature = "cache"
+syntax = "dhi <s>,<imm8>"
+
+[[forms.operands]]
+name = "s"
+kind = "register"
+bits = "11:8"
+register_prefix = "a"
+register_class = "ar"
+
+[[forms.operands.fields]]
+instruction_lsb = 8
+value_lsb = 0
+width = 4
+
+[[forms.operands]]
+name = "imm8"
+kind = "immediate"
+bits = "23:16"
+signed = false
+scale = 4
+minimum = 0
+maximum = 1020
+
+[[forms.operands.fields]]
+instruction_lsb = 16
+value_lsb = 0
+width = 8
+
+[[forms]]
+mnemonic = "dii"
+size = 3
+endian = "target"
+mask = "0x00f0ff"
+value = "0x007072"
+feature = "cache"
+syntax = "dii <s>,<imm8>"
+
+[[forms.operands]]
+name = "s"
+kind = "register"
+bits = "11:8"
+register_prefix = "a"
+register_class = "ar"
+
+[[forms.operands.fields]]
+instruction_lsb = 8
+value_lsb = 0
+width = 4
+
+[[forms.operands]]
+name = "imm8"
+kind = "immediate"
+bits = "23:16"
+signed = false
+scale = 4
+minimum = 0
+maximum = 1020
+
+[[forms.operands.fields]]
+instruction_lsb = 16
+value_lsb = 0
+width = 8
+
+[[forms]]
+mnemonic = "ipf"
+size = 3
+endian = "target"
+mask = "0x00f0ff"
+value = "0x0070c2"
+feature = "cache"
+syntax = "ipf <s>,<imm8>"
+
+[[forms.operands]]
+name = "s"
+kind = "register"
+bits = "11:8"
+register_prefix = "a"
+register_class = "ar"
+
+[[forms.operands.fields]]
+instruction_lsb = 8
+value_lsb = 0
+width = 4
+
+[[forms.operands]]
+name = "imm8"
+kind = "immediate"
+bits = "23:16"
+signed = false
+scale = 4
+minimum = 0
+maximum = 1020
+
+[[forms.operands.fields]]
+instruction_lsb = 16
+value_lsb = 0
+width = 8
+
+[[forms]]
+mnemonic = "ihi"
+size = 3
+endian = "target"
+mask = "0x00f0ff"
+value = "0x0070e2"
+feature = "cache"
+syntax = "ihi <s>,<imm8>"
+
+[[forms.operands]]
+name = "s"
+kind = "register"
+bits = "11:8"
+register_prefix = "a"
+register_class = "ar"
+
+[[forms.operands.fields]]
+instruction_lsb = 8
+value_lsb = 0
+width = 4
+
+[[forms.operands]]
+name = "imm8"
+kind = "immediate"
+bits = "23:16"
+signed = false
+scale = 4
+minimum = 0
+maximum = 1020
+
+[[forms.operands.fields]]
+instruction_lsb = 16
+value_lsb = 0
+width = 8
+
+[[forms]]
+mnemonic = "iii"
+size = 3
+endian = "target"
+mask = "0x00f0ff"
+value = "0x0070f2"
+feature = "cache"
+syntax = "iii <s>,<imm8>"
+
+[[forms.operands]]
+name = "s"
+kind = "register"
+bits = "11:8"
+register_prefix = "a"
+register_class = "ar"
+
+[[forms.operands.fields]]
+instruction_lsb = 8
+value_lsb = 0
+width = 4
+
+[[forms.operands]]
+name = "imm8"
+kind = "immediate"
+bits = "23:16"
+signed = false
+scale = 4
+minimum = 0
+maximum = 1020
+
+[[forms.operands.fields]]
+instruction_lsb = 16
+value_lsb = 0
+width = 8
+
+[[forms]]
+mnemonic = "dpfl"
+size = 3
+endian = "target"
+mask = "0x0ff0ff"
+value = "0x007082"
+feature = "cache"
+syntax = "dpfl <s>,<imm8>"
+
+[[forms.operands]]
+name = "s"
+kind = "register"
+bits = "11:8"
+register_prefix = "a"
+register_class = "ar"
+
+[[forms.operands.fields]]
+instruction_lsb = 8
+value_lsb = 0
+width = 4
+
+[[forms.operands]]
+name = "imm8"
+kind = "immediate"
+bits = "23:20"
+signed = false
+scale = 16
+minimum = 0
+maximum = 240
+
+[[forms.operands.fields]]
+instruction_lsb = 20
+value_lsb = 0
+width = 4
+
+[[forms]]
+mnemonic = "j"
+size = 3
+endian = "target"
+mask = "0x00003f"
+value = "0x000006"
+feature = "core"
+syntax = "j <label>"
+
+[[forms.operands]]
+name = "label"
+kind = "branch"
+bits = "23:6"
+signed = true
+bias = 4
+minimum = -131068
+maximum = 131075
+
+[[forms.operands.fields]]
+instruction_lsb = 6
+value_lsb = 0
+width = 18
+
+[[forms]]
+mnemonic = "call0"
+size = 3
+endian = "target"
+mask = "0x00003f"
+value = "0x000005"
+feature = "core"
+syntax = "call0 <label>"
+
+[[forms.operands]]
+name = "label"
+kind = "branch"
+bits = "23:6"
+signed = true
+scale = 4
+bias = 4
+minimum = -524284
+maximum = 524288
+
+[[forms.operands.fields]]
+instruction_lsb = 6
+value_lsb = 0
+width = 18
+
+[[forms]]
+mnemonic = "call4"
+size = 3
+endian = "target"
+mask = "0x00003f"
+value = "0x000015"
+feature = "core"
+syntax = "call4 <label>"
+
+[[forms.operands]]
+name = "label"
+kind = "branch"
+bits = "23:6"
+signed = true
+scale = 4
+bias = 4
+minimum = -524284
+maximum = 524288
+
+[[forms.operands.fields]]
+instruction_lsb = 6
+value_lsb = 0
+width = 18
+
+[[forms]]
+mnemonic = "call8"
+size = 3
+endian = "target"
+mask = "0x00003f"
+value = "0x000025"
+feature = "core"
+syntax = "call8 <label>"
+
+[[forms.operands]]
+name = "label"
+kind = "branch"
+bits = "23:6"
+signed = true
+scale = 4
+bias = 4
+minimum = -524284
+maximum = 524288
+
+[[forms.operands.fields]]
+instruction_lsb = 6
+value_lsb = 0
+width = 18
+
+[[forms]]
+mnemonic = "call12"
+size = 3
+endian = "target"
+mask = "0x00003f"
+value = "0x000035"
+feature = "core"
+syntax = "call12 <label>"
+
+[[forms.operands]]
+name = "label"
+kind = "branch"
+bits = "23:6"
+signed = true
+scale = 4
+bias = 4
+minimum = -524284
+maximum = 524288
+
+[[forms.operands.fields]]
+instruction_lsb = 6
+value_lsb = 0
+width = 18
+
+[[forms]]
+mnemonic = "beqz"
+size = 3
+endian = "target"
+mask = "0x0000ff"
+value = "0x000016"
+feature = "core"
+syntax = "beqz <s>,<label>"
+
+[[forms.operands]]
+name = "s"
+kind = "register"
+bits = "11:8"
+register_prefix = "a"
+register_class = "ar"
+
+[[forms.operands.fields]]
+instruction_lsb = 8
+value_lsb = 0
+width = 4
+
+[[forms.operands]]
+name = "label"
+kind = "branch"
+bits = "23:12"
+signed = true
+bias = 4
+minimum = -2044
+maximum = 2051
+
+[[forms.operands.fields]]
+instruction_lsb = 12
+value_lsb = 0
+width = 12
+
+[[forms]]
+mnemonic = "bnez"
+size = 3
+endian = "target"
+mask = "0x0000ff"
+value = "0x000056"
+feature = "core"
+syntax = "bnez <s>,<label>"
+
+[[forms.operands]]
+name = "s"
+kind = "register"
+bits = "11:8"
+register_prefix = "a"
+register_class = "ar"
+
+[[forms.operands.fields]]
+instruction_lsb = 8
+value_lsb = 0
+width = 4
+
+[[forms.operands]]
+name = "label"
+kind = "branch"
+bits = "23:12"
+signed = true
+bias = 4
+minimum = -2044
+maximum = 2051
+
+[[forms.operands.fields]]
+instruction_lsb = 12
+value_lsb = 0
+width = 12
+
+[[forms]]
+mnemonic = "bgez"
+size = 3
+endian = "target"
+mask = "0x0000ff"
+value = "0x0000d6"
+feature = "core"
+syntax = "bgez <s>,<label>"
+
+[[forms.operands]]
+name = "s"
+kind = "register"
+bits = "11:8"
+register_prefix = "a"
+register_class = "ar"
+
+[[forms.operands.fields]]
+instruction_lsb = 8
+value_lsb = 0
+width = 4
+
+[[forms.operands]]
+name = "label"
+kind = "branch"
+bits = "23:12"
+signed = true
+bias = 4
+minimum = -2044
+maximum = 2051
+
+[[forms.operands.fields]]
+instruction_lsb = 12
+value_lsb = 0
+width = 12
+
+[[forms]]
+mnemonic = "bltz"
+size = 3
+endian = "target"
+mask = "0x0000ff"
+value = "0x000096"
+feature = "core"
+syntax = "bltz <s>,<label>"
+
+[[forms.operands]]
+name = "s"
+kind = "register"
+bits = "11:8"
+register_prefix = "a"
+register_class = "ar"
+
+[[forms.operands.fields]]
+instruction_lsb = 8
+value_lsb = 0
+width = 4
+
+[[forms.operands]]
+name = "label"
+kind = "branch"
+bits = "23:12"
+signed = true
+bias = 4
+minimum = -2044
+maximum = 2051
+
+[[forms.operands.fields]]
+instruction_lsb = 12
+value_lsb = 0
+width = 12
+
+[[forms]]
+mnemonic = "beqz.n"
+size = 2
+endian = "target"
+mask = "0x00cf"
+value = "0x008c"
+feature = "density"
+syntax = "beqz.n <s>,<label>"
+
+[[forms.operands]]
+name = "s"
+kind = "register"
+bits = "11:8"
+register_prefix = "a"
+register_class = "ar"
+
+[[forms.operands.fields]]
+instruction_lsb = 8
+value_lsb = 0
+width = 4
+
+[[forms.operands]]
+name = "label"
+kind = "branch"
+bits = "5:4, 15:12"
+signed = false
+bias = 4
+minimum = 4
+maximum = 67
+
+[[forms.operands.fields]]
+instruction_lsb = 12
+value_lsb = 0
+width = 4
+
+[[forms.operands.fields]]
+instruction_lsb = 4
+value_lsb = 4
+width = 2
+
+[[forms]]
+mnemonic = "bnez.n"
+size = 2
+endian = "target"
+mask = "0x00cf"
+value = "0x00cc"
+feature = "density"
+syntax = "bnez.n <s>,<label>"
+
+[[forms.operands]]
+name = "s"
+kind = "register"
+bits = "11:8"
+register_prefix = "a"
+register_class = "ar"
+
+[[forms.operands.fields]]
+instruction_lsb = 8
+value_lsb = 0
+width = 4
+
+[[forms.operands]]
+name = "label"
+kind = "branch"
+bits = "5:4, 15:12"
+signed = false
+bias = 4
+minimum = 4
+maximum = 67
+
+[[forms.operands.fields]]
+instruction_lsb = 12
+value_lsb = 0
+width = 4
+
+[[forms.operands.fields]]
+instruction_lsb = 4
+value_lsb = 4
+width = 2
+
+[[forms]]
+mnemonic = "beq"
+size = 3
+endian = "target"
+mask = "0x00f00f"
+value = "0x001007"
+feature = "core"
+syntax = "beq <s>,<t>,<label>"
+
+[[forms.operands]]
+name = "s"
+kind = "register"
+bits = "11:8"
+register_prefix = "a"
+register_class = "ar"
+
+[[forms.operands.fields]]
+instruction_lsb = 8
+value_lsb = 0
+width = 4
+
+[[forms.operands]]
+name = "t"
+kind = "register"
+bits = "7:4"
+register_prefix = "a"
+register_class = "ar"
+
+[[forms.operands.fields]]
+instruction_lsb = 4
+value_lsb = 0
+width = 4
+
+[[forms.operands]]
+name = "label"
+kind = "branch"
+bits = "23:16"
+signed = true
+bias = 4
+minimum = -124
+maximum = 131
+
+[[forms.operands.fields]]
+instruction_lsb = 16
+value_lsb = 0
+width = 8
+
+[[forms]]
+mnemonic = "bne"
+size = 3
+endian = "target"
+mask = "0x00f00f"
+value = "0x009007"
+feature = "core"
+syntax = "bne <s>,<t>,<label>"
+
+[[forms.operands]]
+name = "s"
+kind = "register"
+bits = "11:8"
+register_prefix = "a"
+register_class = "ar"
+
+[[forms.operands.fields]]
+instruction_lsb = 8
+value_lsb = 0
+width = 4
+
+[[forms.operands]]
+name = "t"
+kind = "register"
+bits = "7:4"
+register_prefix = "a"
+register_class = "ar"
+
+[[forms.operands.fields]]
+instruction_lsb = 4
+value_lsb = 0
+width = 4
+
+[[forms.operands]]
+name = "label"
+kind = "branch"
+bits = "23:16"
+signed = true
+bias = 4
+minimum = -124
+maximum = 131
+
+[[forms.operands.fields]]
+instruction_lsb = 16
+value_lsb = 0
+width = 8
+
+[[forms]]
+mnemonic = "blt"
+size = 3
+endian = "target"
+mask = "0x00f00f"
+value = "0x002007"
+feature = "core"
+syntax = "blt <s>,<t>,<label>"
+
+[[forms.operands]]
+name = "s"
+kind = "register"
+bits = "11:8"
+register_prefix = "a"
+register_class = "ar"
+
+[[forms.operands.fields]]
+instruction_lsb = 8
+value_lsb = 0
+width = 4
+
+[[forms.operands]]
+name = "t"
+kind = "register"
+bits = "7:4"
+register_prefix = "a"
+register_class = "ar"
+
+[[forms.operands.fields]]
+instruction_lsb = 4
+value_lsb = 0
+width = 4
+
+[[forms.operands]]
+name = "label"
+kind = "branch"
+bits = "23:16"
+signed = true
+bias = 4
+minimum = -124
+maximum = 131
+
+[[forms.operands.fields]]
+instruction_lsb = 16
+value_lsb = 0
+width = 8
+
+[[forms]]
+mnemonic = "bge"
+size = 3
+endian = "target"
+mask = "0x00f00f"
+value = "0x00a007"
+feature = "core"
+syntax = "bge <s>,<t>,<label>"
+
+[[forms.operands]]
+name = "s"
+kind = "register"
+bits = "11:8"
+register_prefix = "a"
+register_class = "ar"
+
+[[forms.operands.fields]]
+instruction_lsb = 8
+value_lsb = 0
+width = 4
+
+[[forms.operands]]
+name = "t"
+kind = "register"
+bits = "7:4"
+register_prefix = "a"
+register_class = "ar"
+
+[[forms.operands.fields]]
+instruction_lsb = 4
+value_lsb = 0
+width = 4
+
+[[forms.operands]]
+name = "label"
+kind = "branch"
+bits = "23:16"
+signed = true
+bias = 4
+minimum = -124
+maximum = 131
+
+[[forms.operands.fields]]
+instruction_lsb = 16
+value_lsb = 0
+width = 8
+
+[[forms]]
+mnemonic = "bltu"
+size = 3
+endian = "target"
+mask = "0x00f00f"
+value = "0x003007"
+feature = "core"
+syntax = "bltu <s>,<t>,<label>"
+
+[[forms.operands]]
+name = "s"
+kind = "register"
+bits = "11:8"
+register_prefix = "a"
+register_class = "ar"
+
+[[forms.operands.fields]]
+instruction_lsb = 8
+value_lsb = 0
+width = 4
+
+[[forms.operands]]
+name = "t"
+kind = "register"
+bits = "7:4"
+register_prefix = "a"
+register_class = "ar"
+
+[[forms.operands.fields]]
+instruction_lsb = 4
+value_lsb = 0
+width = 4
+
+[[forms.operands]]
+name = "label"
+kind = "branch"
+bits = "23:16"
+signed = true
+bias = 4
+minimum = -124
+maximum = 131
+
+[[forms.operands.fields]]
+instruction_lsb = 16
+value_lsb = 0
+width = 8
+
+[[forms]]
+mnemonic = "bgeu"
+size = 3
+endian = "target"
+mask = "0x00f00f"
+value = "0x00b007"
+feature = "core"
+syntax = "bgeu <s>,<t>,<label>"
+
+[[forms.operands]]
+name = "s"
+kind = "register"
+bits = "11:8"
+register_prefix = "a"
+register_class = "ar"
+
+[[forms.operands.fields]]
+instruction_lsb = 8
+value_lsb = 0
+width = 4
+
+[[forms.operands]]
+name = "t"
+kind = "register"
+bits = "7:4"
+register_prefix = "a"
+register_class = "ar"
+
+[[forms.operands.fields]]
+instruction_lsb = 4
+value_lsb = 0
+width = 4
+
+[[forms.operands]]
+name = "label"
+kind = "branch"
+bits = "23:16"
+signed = true
+bias = 4
+minimum = -124
+maximum = 131
+
+[[forms.operands.fields]]
+instruction_lsb = 16
+value_lsb = 0
+width = 8
+
+[[forms]]
+mnemonic = "ball"
+size = 3
+endian = "target"
+mask = "0x00f00f"
+value = "0x004007"
+feature = "core"
+syntax = "ball <s>,<t>,<label>"
+
+[[forms.operands]]
+name = "s"
+kind = "register"
+bits = "11:8"
+register_prefix = "a"
+register_class = "ar"
+
+[[forms.operands.fields]]
+instruction_lsb = 8
+value_lsb = 0
+width = 4
+
+[[forms.operands]]
+name = "t"
+kind = "register"
+bits = "7:4"
+register_prefix = "a"
+register_class = "ar"
+
+[[forms.operands.fields]]
+instruction_lsb = 4
+value_lsb = 0
+width = 4
+
+[[forms.operands]]
+name = "label"
+kind = "branch"
+bits = "23:16"
+signed = true
+bias = 4
+minimum = -124
+maximum = 131
+
+[[forms.operands.fields]]
+instruction_lsb = 16
+value_lsb = 0
+width = 8
+
+[[forms]]
+mnemonic = "bnall"
+size = 3
+endian = "target"
+mask = "0x00f00f"
+value = "0x00c007"
+feature = "core"
+syntax = "bnall <s>,<t>,<label>"
+
+[[forms.operands]]
+name = "s"
+kind = "register"
+bits = "11:8"
+register_prefix = "a"
+register_class = "ar"
+
+[[forms.operands.fields]]
+instruction_lsb = 8
+value_lsb = 0
+width = 4
+
+[[forms.operands]]
+name = "t"
+kind = "register"
+bits = "7:4"
+register_prefix = "a"
+register_class = "ar"
+
+[[forms.operands.fields]]
+instruction_lsb = 4
+value_lsb = 0
+width = 4
+
+[[forms.operands]]
+name = "label"
+kind = "branch"
+bits = "23:16"
+signed = true
+bias = 4
+minimum = -124
+maximum = 131
+
+[[forms.operands.fields]]
+instruction_lsb = 16
+value_lsb = 0
+width = 8
+
+[[forms]]
+mnemonic = "bany"
+size = 3
+endian = "target"
+mask = "0x00f00f"
+value = "0x008007"
+feature = "core"
+syntax = "bany <s>,<t>,<label>"
+
+[[forms.operands]]
+name = "s"
+kind = "register"
+bits = "11:8"
+register_prefix = "a"
+register_class = "ar"
+
+[[forms.operands.fields]]
+instruction_lsb = 8
+value_lsb = 0
+width = 4
+
+[[forms.operands]]
+name = "t"
+kind = "register"
+bits = "7:4"
+register_prefix = "a"
+register_class = "ar"
+
+[[forms.operands.fields]]
+instruction_lsb = 4
+value_lsb = 0
+width = 4
+
+[[forms.operands]]
+name = "label"
+kind = "branch"
+bits = "23:16"
+signed = true
+bias = 4
+minimum = -124
+maximum = 131
+
+[[forms.operands.fields]]
+instruction_lsb = 16
+value_lsb = 0
+width = 8
+
+[[forms]]
+mnemonic = "bnone"
+size = 3
+endian = "target"
+mask = "0x00f00f"
+value = "0x000007"
+feature = "core"
+syntax = "bnone <s>,<t>,<label>"
+
+[[forms.operands]]
+name = "s"
+kind = "register"
+bits = "11:8"
+register_prefix = "a"
+register_class = "ar"
+
+[[forms.operands.fields]]
+instruction_lsb = 8
+value_lsb = 0
+width = 4
+
+[[forms.operands]]
+name = "t"
+kind = "register"
+bits = "7:4"
+register_prefix = "a"
+register_class = "ar"
+
+[[forms.operands.fields]]
+instruction_lsb = 4
+value_lsb = 0
+width = 4
+
+[[forms.operands]]
+name = "label"
+kind = "branch"
+bits = "23:16"
+signed = true
+bias = 4
+minimum = -124
+maximum = 131
+
+[[forms.operands.fields]]
+instruction_lsb = 16
+value_lsb = 0
+width = 8
+
+[[forms]]
+mnemonic = "bbc"
+size = 3
+endian = "target"
+mask = "0x00f00f"
+value = "0x005007"
+feature = "core"
+syntax = "bbc <s>,<t>,<label>"
+
+[[forms.operands]]
+name = "s"
+kind = "register"
+bits = "11:8"
+register_prefix = "a"
+register_class = "ar"
+
+[[forms.operands.fields]]
+instruction_lsb = 8
+value_lsb = 0
+width = 4
+
+[[forms.operands]]
+name = "t"
+kind = "register"
+bits = "7:4"
+register_prefix = "a"
+register_class = "ar"
+
+[[forms.operands.fields]]
+instruction_lsb = 4
+value_lsb = 0
+width = 4
+
+[[forms.operands]]
+name = "label"
+kind = "branch"
+bits = "23:16"
+signed = true
+bias = 4
+minimum = -124
+maximum = 131
+
+[[forms.operands.fields]]
+instruction_lsb = 16
+value_lsb = 0
+width = 8
+
+[[forms]]
+mnemonic = "bbs"
+size = 3
+endian = "target"
+mask = "0x00f00f"
+value = "0x00d007"
+feature = "core"
+syntax = "bbs <s>,<t>,<label>"
+
+[[forms.operands]]
+name = "s"
+kind = "register"
+bits = "11:8"
+register_prefix = "a"
+register_class = "ar"
+
+[[forms.operands.fields]]
+instruction_lsb = 8
+value_lsb = 0
+width = 4
+
+[[forms.operands]]
+name = "t"
+kind = "register"
+bits = "7:4"
+register_prefix = "a"
+register_class = "ar"
+
+[[forms.operands.fields]]
+instruction_lsb = 4
+value_lsb = 0
+width = 4
+
+[[forms.operands]]
+name = "label"
+kind = "branch"
+bits = "23:16"
+signed = true
+bias = 4
+minimum = -124
+maximum = 131
+
+[[forms.operands.fields]]
+instruction_lsb = 16
+value_lsb = 0
+width = 8
+
+[[forms]]
+mnemonic = "beqi"
+size = 3
+endian = "target"
+mask = "0x0000ff"
+value = "0x000026"
+feature = "core"
+syntax = "beqi <s>,<b4const>,<label>"
+
+[[forms.operands]]
+name = "s"
+kind = "register"
+bits = "11:8"
+register_prefix = "a"
+register_class = "ar"
+
+[[forms.operands.fields]]
+instruction_lsb = 8
+value_lsb = 0
+width = 4
+
+[[forms.operands]]
+name = "b4const"
+kind = "immediate"
+bits = "15:12"
+constraints = "b4const table: [-1,1,2,3,4,5,6,7,8,10,12,16,32,64,128,256]"
+signed = false
+minimum = -1
+maximum = 256
+
+[[forms.operands.fields]]
+instruction_lsb = 12
+value_lsb = 0
+width = 4
+
+[[forms.operands]]
+name = "label"
+kind = "branch"
+bits = "23:16"
+signed = true
+bias = 4
+minimum = -124
+maximum = 131
+
+[[forms.operands.fields]]
+instruction_lsb = 16
+value_lsb = 0
+width = 8
+
+[[forms]]
+mnemonic = "bnei"
+size = 3
+endian = "target"
+mask = "0x0000ff"
+value = "0x000066"
+feature = "core"
+syntax = "bnei <s>,<b4const>,<label>"
+
+[[forms.operands]]
+name = "s"
+kind = "register"
+bits = "11:8"
+register_prefix = "a"
+register_class = "ar"
+
+[[forms.operands.fields]]
+instruction_lsb = 8
+value_lsb = 0
+width = 4
+
+[[forms.operands]]
+name = "b4const"
+kind = "immediate"
+bits = "15:12"
+constraints = "b4const table: [-1,1,2,3,4,5,6,7,8,10,12,16,32,64,128,256]"
+signed = false
+minimum = -1
+maximum = 256
+
+[[forms.operands.fields]]
+instruction_lsb = 12
+value_lsb = 0
+width = 4
+
+[[forms.operands]]
+name = "label"
+kind = "branch"
+bits = "23:16"
+signed = true
+bias = 4
+minimum = -124
+maximum = 131
+
+[[forms.operands.fields]]
+instruction_lsb = 16
+value_lsb = 0
+width = 8
+
+[[forms]]
+mnemonic = "blti"
+size = 3
+endian = "target"
+mask = "0x0000ff"
+value = "0x0000a6"
+feature = "core"
+syntax = "blti <s>,<b4const>,<label>"
+
+[[forms.operands]]
+name = "s"
+kind = "register"
+bits = "11:8"
+register_prefix = "a"
+register_class = "ar"
+
+[[forms.operands.fields]]
+instruction_lsb = 8
+value_lsb = 0
+width = 4
+
+[[forms.operands]]
+name = "b4const"
+kind = "immediate"
+bits = "15:12"
+constraints = "b4const table: [-1,1,2,3,4,5,6,7,8,10,12,16,32,64,128,256]"
+signed = false
+minimum = -1
+maximum = 256
+
+[[forms.operands.fields]]
+instruction_lsb = 12
+value_lsb = 0
+width = 4
+
+[[forms.operands]]
+name = "label"
+kind = "branch"
+bits = "23:16"
+signed = true
+bias = 4
+minimum = -124
+maximum = 131
+
+[[forms.operands.fields]]
+instruction_lsb = 16
+value_lsb = 0
+width = 8
+
+[[forms]]
+mnemonic = "bgei"
+size = 3
+endian = "target"
+mask = "0x0000ff"
+value = "0x0000e6"
+feature = "core"
+syntax = "bgei <s>,<b4const>,<label>"
+
+[[forms.operands]]
+name = "s"
+kind = "register"
+bits = "11:8"
+register_prefix = "a"
+register_class = "ar"
+
+[[forms.operands.fields]]
+instruction_lsb = 8
+value_lsb = 0
+width = 4
+
+[[forms.operands]]
+name = "b4const"
+kind = "immediate"
+bits = "15:12"
+constraints = "b4const table: [-1,1,2,3,4,5,6,7,8,10,12,16,32,64,128,256]"
+signed = false
+minimum = -1
+maximum = 256
+
+[[forms.operands.fields]]
+instruction_lsb = 12
+value_lsb = 0
+width = 4
+
+[[forms.operands]]
+name = "label"
+kind = "branch"
+bits = "23:16"
+signed = true
+bias = 4
+minimum = -124
+maximum = 131
+
+[[forms.operands.fields]]
+instruction_lsb = 16
+value_lsb = 0
+width = 8
+
+[[forms]]
+mnemonic = "bltui"
+size = 3
+endian = "target"
+mask = "0x0000ff"
+value = "0x0000b6"
+feature = "core"
+syntax = "bltui <s>,<b4const>,<label>"
+
+[[forms.operands]]
+name = "s"
+kind = "register"
+bits = "11:8"
+register_prefix = "a"
+register_class = "ar"
+
+[[forms.operands.fields]]
+instruction_lsb = 8
+value_lsb = 0
+width = 4
+
+[[forms.operands]]
+name = "b4const"
+kind = "immediate"
+bits = "15:12"
+constraints = "b4constu table: [32768,65536,2,3,4,5,6,7,8,10,12,16,32,64,128,256]"
+signed = false
+minimum = 2
+maximum = 65536
+
+[[forms.operands.fields]]
+instruction_lsb = 12
+value_lsb = 0
+width = 4
+
+[[forms.operands]]
+name = "label"
+kind = "branch"
+bits = "23:16"
+signed = true
+bias = 4
+minimum = -124
+maximum = 131
+
+[[forms.operands.fields]]
+instruction_lsb = 16
+value_lsb = 0
+width = 8
+
+[[forms]]
+mnemonic = "bgeui"
+size = 3
+endian = "target"
+mask = "0x0000ff"
+value = "0x0000f6"
+feature = "core"
+syntax = "bgeui <s>,<b4const>,<label>"
+
+[[forms.operands]]
+name = "s"
+kind = "register"
+bits = "11:8"
+register_prefix = "a"
+register_class = "ar"
+
+[[forms.operands.fields]]
+instruction_lsb = 8
+value_lsb = 0
+width = 4
+
+[[forms.operands]]
+name = "b4const"
+kind = "immediate"
+bits = "15:12"
+constraints = "b4constu table: [32768,65536,2,3,4,5,6,7,8,10,12,16,32,64,128,256]"
+signed = false
+minimum = 2
+maximum = 65536
+
+[[forms.operands.fields]]
+instruction_lsb = 12
+value_lsb = 0
+width = 4
+
+[[forms.operands]]
+name = "label"
+kind = "branch"
+bits = "23:16"
+signed = true
+bias = 4
+minimum = -124
+maximum = 131
+
+[[forms.operands.fields]]
+instruction_lsb = 16
+value_lsb = 0
+width = 8
+
+[[forms]]
+mnemonic = "bbci"
+size = 3
+endian = "target"
+mask = "0x00e00f"
+value = "0x006007"
+feature = "core"
+syntax = "bbci <s>,<b4const>,<label>"
+
+[[forms.operands]]
+name = "s"
+kind = "register"
+bits = "11:8"
+register_prefix = "a"
+register_class = "ar"
+
+[[forms.operands.fields]]
+instruction_lsb = 8
+value_lsb = 0
+width = 4
+
+[[forms.operands]]
+name = "b4const"
+kind = "immediate"
+bits = "12, 7:4"
+signed = false
+minimum = 0
+maximum = 31
+
+[[forms.operands.fields]]
+instruction_lsb = 4
+value_lsb = 0
+width = 4
+
+[[forms.operands.fields]]
+instruction_lsb = 12
+value_lsb = 4
+width = 1
+
+[[forms.operands]]
+name = "label"
+kind = "branch"
+bits = "23:16"
+signed = true
+bias = 4
+minimum = -124
+maximum = 131
+
+[[forms.operands.fields]]
+instruction_lsb = 16
+value_lsb = 0
+width = 8
+
+[[forms]]
+mnemonic = "bbsi"
+size = 3
+endian = "target"
+mask = "0x00e00f"
+value = "0x00e007"
+feature = "core"
+syntax = "bbsi <s>,<b4const>,<label>"
+
+[[forms.operands]]
+name = "s"
+kind = "register"
+bits = "11:8"
+register_prefix = "a"
+register_class = "ar"
+
+[[forms.operands.fields]]
+instruction_lsb = 8
+value_lsb = 0
+width = 4
+
+[[forms.operands]]
+name = "b4const"
+kind = "immediate"
+bits = "12, 7:4"
+signed = false
+minimum = 0
+maximum = 31
+
+[[forms.operands.fields]]
+instruction_lsb = 4
+value_lsb = 0
+width = 4
+
+[[forms.operands.fields]]
+instruction_lsb = 12
+value_lsb = 4
+width = 1
+
+[[forms.operands]]
+name = "label"
+kind = "branch"
+bits = "23:16"
+signed = true
+bias = 4
+minimum = -124
+maximum = 131
+
+[[forms.operands.fields]]
+instruction_lsb = 16
+value_lsb = 0
+width = 8
+
+[[forms]]
+mnemonic = "loop"
+size = 3
+endian = "target"
+mask = "0x00f0ff"
+value = "0x008076"
+feature = "loop"
+syntax = "loop <s>,<label>"
+
+[[forms.operands]]
+name = "s"
+kind = "register"
+bits = "11:8"
+register_prefix = "a"
+register_class = "ar"
+
+[[forms.operands.fields]]
+instruction_lsb = 8
+value_lsb = 0
+width = 4
+
+[[forms.operands]]
+name = "label"
+kind = "branch"
+bits = "23:16"
+signed = false
+bias = 4
+minimum = 4
+maximum = 259
+
+[[forms.operands.fields]]
+instruction_lsb = 16
+value_lsb = 0
+width = 8
+
+[[forms]]
+mnemonic = "loopnez"
+size = 3
+endian = "target"
+mask = "0x00f0ff"
+value = "0x009076"
+feature = "loop"
+syntax = "loopnez <s>,<label>"
+
+[[forms.operands]]
+name = "s"
+kind = "register"
+bits = "11:8"
+register_prefix = "a"
+register_class = "ar"
+
+[[forms.operands.fields]]
+instruction_lsb = 8
+value_lsb = 0
+width = 4
+
+[[forms.operands]]
+name = "label"
+kind = "branch"
+bits = "23:16"
+signed = false
+bias = 4
+minimum = 4
+maximum = 259
+
+[[forms.operands.fields]]
+instruction_lsb = 16
+value_lsb = 0
+width = 8
+
+[[forms]]
+mnemonic = "loopgtz"
+size = 3
+endian = "target"
+mask = "0x00f0ff"
+value = "0x00a076"
+feature = "loop"
+syntax = "loopgtz <s>,<label>"
+
+[[forms.operands]]
+name = "s"
+kind = "register"
+bits = "11:8"
+register_prefix = "a"
+register_class = "ar"
+
+[[forms.operands.fields]]
+instruction_lsb = 8
+value_lsb = 0
+width = 4
+
+[[forms.operands]]
+name = "label"
+kind = "branch"
+bits = "23:16"
+signed = false
+bias = 4
+minimum = 4
+maximum = 259
+
+[[forms.operands.fields]]
+instruction_lsb = 16
+value_lsb = 0
+width = 8
+
+[[forms]]
+mnemonic = "l32r"
+size = 3
+endian = "target"
+mask = "0x00000f"
+value = "0x000001"
+feature = "core"
+syntax = "l32r <t>,<label>"
+
+[[forms.operands]]
+name = "t"
+kind = "register"
+bits = "7:4"
+register_prefix = "a"
+register_class = "ar"
+
+[[forms.operands.fields]]
+instruction_lsb = 4
+value_lsb = 0
+width = 4
+
+[[forms.operands]]
+name = "label"
+kind = "immediate"
+bits = "23:8"
+signed = true
+scale = 4
+minimum = -262144
+maximum = -4
+
+[[forms.operands.fields]]
+instruction_lsb = 8
+value_lsb = 0
+width = 16
+
+[[forms]]
+mnemonic = "add.s"
+size = 3
+endian = "target"
+mask = "0xff000f"
+value = "0x0a0000"
+feature = "fpu"
+syntax = "add.s <fr>,<fs>,<ft>"
+
+[[forms.operands]]
+name = "fr"
+kind = "register"
+bits = "15:12"
+register_prefix = "f"
+register_class = "fr"
+
+[[forms.operands.fields]]
+instruction_lsb = 12
+value_lsb = 0
+width = 4
+
+[[forms.operands]]
+name = "fs"
+kind = "register"
+bits = "11:8"
+register_prefix = "f"
+register_class = "fr"
+
+[[forms.operands.fields]]
+instruction_lsb = 8
+value_lsb = 0
+width = 4
+
+[[forms.operands]]
+name = "ft"
+kind = "register"
+bits = "7:4"
+register_prefix = "f"
+register_class = "fr"
+
+[[forms.operands.fields]]
+instruction_lsb = 4
+value_lsb = 0
+width = 4
+
+[[forms]]
+mnemonic = "sub.s"
+size = 3
+endian = "target"
+mask = "0xff000f"
+value = "0x1a0000"
+feature = "fpu"
+syntax = "sub.s <fr>,<fs>,<ft>"
+
+[[forms.operands]]
+name = "fr"
+kind = "register"
+bits = "15:12"
+register_prefix = "f"
+register_class = "fr"
+
+[[forms.operands.fields]]
+instruction_lsb = 12
+value_lsb = 0
+width = 4
+
+[[forms.operands]]
+name = "fs"
+kind = "register"
+bits = "11:8"
+register_prefix = "f"
+register_class = "fr"
+
+[[forms.operands.fields]]
+instruction_lsb = 8
+value_lsb = 0
+width = 4
+
+[[forms.operands]]
+name = "ft"
+kind = "register"
+bits = "7:4"
+register_prefix = "f"
+register_class = "fr"
+
+[[forms.operands.fields]]
+instruction_lsb = 4
+value_lsb = 0
+width = 4
+
+[[forms]]
+mnemonic = "mul.s"
+size = 3
+endian = "target"
+mask = "0xff000f"
+value = "0x2a0000"
+feature = "fpu"
+syntax = "mul.s <fr>,<fs>,<ft>"
+
+[[forms.operands]]
+name = "fr"
+kind = "register"
+bits = "15:12"
+register_prefix = "f"
+register_class = "fr"
+
+[[forms.operands.fields]]
+instruction_lsb = 12
+value_lsb = 0
+width = 4
+
+[[forms.operands]]
+name = "fs"
+kind = "register"
+bits = "11:8"
+register_prefix = "f"
+register_class = "fr"
+
+[[forms.operands.fields]]
+instruction_lsb = 8
+value_lsb = 0
+width = 4
+
+[[forms.operands]]
+name = "ft"
+kind = "register"
+bits = "7:4"
+register_prefix = "f"
+register_class = "fr"
+
+[[forms.operands.fields]]
+instruction_lsb = 4
+value_lsb = 0
+width = 4
+
+[[forms]]
+mnemonic = "madd.s"
+size = 3
+endian = "target"
+mask = "0xff000f"
+value = "0x4a0000"
+feature = "fpu"
+syntax = "madd.s <fr>,<fs>,<ft>"
+
+[[forms.operands]]
+name = "fr"
+kind = "register"
+bits = "15:12"
+register_prefix = "f"
+register_class = "fr"
+
+[[forms.operands.fields]]
+instruction_lsb = 12
+value_lsb = 0
+width = 4
+
+[[forms.operands]]
+name = "fs"
+kind = "register"
+bits = "11:8"
+register_prefix = "f"
+register_class = "fr"
+
+[[forms.operands.fields]]
+instruction_lsb = 8
+value_lsb = 0
+width = 4
+
+[[forms.operands]]
+name = "ft"
+kind = "register"
+bits = "7:4"
+register_prefix = "f"
+register_class = "fr"
+
+[[forms.operands.fields]]
+instruction_lsb = 4
+value_lsb = 0
+width = 4
+
+[[forms]]
+mnemonic = "msub.s"
+size = 3
+endian = "target"
+mask = "0xff000f"
+value = "0x5a0000"
+feature = "fpu"
+syntax = "msub.s <fr>,<fs>,<ft>"
+
+[[forms.operands]]
+name = "fr"
+kind = "register"
+bits = "15:12"
+register_prefix = "f"
+register_class = "fr"
+
+[[forms.operands.fields]]
+instruction_lsb = 12
+value_lsb = 0
+width = 4
+
+[[forms.operands]]
+name = "fs"
+kind = "register"
+bits = "11:8"
+register_prefix = "f"
+register_class = "fr"
+
+[[forms.operands.fields]]
+instruction_lsb = 8
+value_lsb = 0
+width = 4
+
+[[forms.operands]]
+name = "ft"
+kind = "register"
+bits = "7:4"
+register_prefix = "f"
+register_class = "fr"
+
+[[forms.operands.fields]]
+instruction_lsb = 4
+value_lsb = 0
+width = 4
+
+[[forms]]
+mnemonic = "abs.s"
+size = 3
+endian = "target"
+mask = "0xff00ff"
+value = "0xfa0010"
+feature = "fpu"
+syntax = "abs.s <fr>,<fs>"
+
+[[forms.operands]]
+name = "fr"
+kind = "register"
+bits = "15:12"
+register_prefix = "f"
+register_class = "fr"
+
+[[forms.operands.fields]]
+instruction_lsb = 12
+value_lsb = 0
+width = 4
+
+[[forms.operands]]
+name = "fs"
+kind = "register"
+bits = "11:8"
+register_prefix = "f"
+register_class = "fr"
+
+[[forms.operands.fields]]
+instruction_lsb = 8
+value_lsb = 0
+width = 4
+
+[[forms]]
+mnemonic = "neg.s"
+size = 3
+endian = "target"
+mask = "0xff00ff"
+value = "0xfa0060"
+feature = "fpu"
+syntax = "neg.s <fr>,<fs>"
+
+[[forms.operands]]
+name = "fr"
+kind = "register"
+bits = "15:12"
+register_prefix = "f"
+register_class = "fr"
+
+[[forms.operands.fields]]
+instruction_lsb = 12
+value_lsb = 0
+width = 4
+
+[[forms.operands]]
+name = "fs"
+kind = "register"
+bits = "11:8"
+register_prefix = "f"
+register_class = "fr"
+
+[[forms.operands.fields]]
+instruction_lsb = 8
+value_lsb = 0
+width = 4
+
+[[forms]]
+mnemonic = "mov.s"
+size = 3
+endian = "target"
+mask = "0xff00ff"
+value = "0xfa0000"
+feature = "fpu"
+syntax = "mov.s <fr>,<fs>"
+
+[[forms.operands]]
+name = "fr"
+kind = "register"
+bits = "15:12"
+register_prefix = "f"
+register_class = "fr"
+
+[[forms.operands.fields]]
+instruction_lsb = 12
+value_lsb = 0
+width = 4
+
+[[forms.operands]]
+name = "fs"
+kind = "register"
+bits = "11:8"
+register_prefix = "f"
+register_class = "fr"
+
+[[forms.operands.fields]]
+instruction_lsb = 8
+value_lsb = 0
+width = 4
+
+[[forms]]
+mnemonic = "rfr"
+size = 3
+endian = "target"
+mask = "0xff00ff"
+value = "0xfa0040"
+feature = "fpu"
+syntax = "rfr <r>,<fs>"
+
+[[forms.operands]]
+name = "r"
+kind = "register"
+bits = "15:12"
+register_prefix = "a"
+register_class = "ar"
+
+[[forms.operands.fields]]
+instruction_lsb = 12
+value_lsb = 0
+width = 4
+
+[[forms.operands]]
+name = "fs"
+kind = "register"
+bits = "11:8"
+register_prefix = "f"
+register_class = "fr"
+
+[[forms.operands.fields]]
+instruction_lsb = 8
+value_lsb = 0
+width = 4
+
+[[forms]]
+mnemonic = "wfr"
+size = 3
+endian = "target"
+mask = "0xff00ff"
+value = "0xfa0050"
+feature = "fpu"
+syntax = "wfr <fr>,<s>"
+
+[[forms.operands]]
+name = "fr"
+kind = "register"
+bits = "15:12"
+register_prefix = "f"
+register_class = "fr"
+
+[[forms.operands.fields]]
+instruction_lsb = 12
+value_lsb = 0
+width = 4
+
+[[forms.operands]]
+name = "s"
+kind = "register"
+bits = "11:8"
+register_prefix = "a"
+register_class = "ar"
+
+[[forms.operands.fields]]
+instruction_lsb = 8
+value_lsb = 0
+width = 4
+
+[[forms]]
+mnemonic = "lsi"
+size = 3
+endian = "target"
+mask = "0x00f00f"
+value = "0x000003"
+feature = "fpu"
+syntax = "lsi <ft>,<s>,<imm8>"
+
+[[forms.operands]]
+name = "ft"
+kind = "register"
+bits = "7:4"
+register_prefix = "f"
+register_class = "fr"
+
+[[forms.operands.fields]]
+instruction_lsb = 4
+value_lsb = 0
+width = 4
+
+[[forms.operands]]
+name = "s"
+kind = "register"
+bits = "11:8"
+register_prefix = "a"
+register_class = "ar"
+
+[[forms.operands.fields]]
+instruction_lsb = 8
+value_lsb = 0
+width = 4
+
+[[forms.operands]]
+name = "imm8"
+kind = "immediate"
+bits = "23:16"
+signed = false
+scale = 4
+minimum = 0
+maximum = 1020
+
+[[forms.operands.fields]]
+instruction_lsb = 16
+value_lsb = 0
+width = 8
+
+[[forms]]
+mnemonic = "ssi"
+size = 3
+endian = "target"
+mask = "0x00f00f"
+value = "0x004003"
+feature = "fpu"
+syntax = "ssi <ft>,<s>,<imm8>"
+
+[[forms.operands]]
+name = "ft"
+kind = "register"
+bits = "7:4"
+register_prefix = "f"
+register_class = "fr"
+
+[[forms.operands.fields]]
+instruction_lsb = 4
+value_lsb = 0
+width = 4
+
+[[forms.operands]]
+name = "s"
+kind = "register"
+bits = "11:8"
+register_prefix = "a"
+register_class = "ar"
+
+[[forms.operands.fields]]
+instruction_lsb = 8
+value_lsb = 0
+width = 4
+
+[[forms.operands]]
+name = "imm8"
+kind = "immediate"
+bits = "23:16"
+signed = false
+scale = 4
+minimum = 0
+maximum = 1020
+
+[[forms.operands.fields]]
+instruction_lsb = 16
+value_lsb = 0
+width = 8
+
+[[forms]]
+mnemonic = "lsiu"
+size = 3
+endian = "target"
+mask = "0x00f00f"
+value = "0x008003"
+feature = "fpu"
+syntax = "lsiu <ft>,<s>,<imm8>"
+
+[[forms.operands]]
+name = "ft"
+kind = "register"
+bits = "7:4"
+register_prefix = "f"
+register_class = "fr"
+
+[[forms.operands.fields]]
+instruction_lsb = 4
+value_lsb = 0
+width = 4
+
+[[forms.operands]]
+name = "s"
+kind = "register"
+bits = "11:8"
+register_prefix = "a"
+register_class = "ar"
+
+[[forms.operands.fields]]
+instruction_lsb = 8
+value_lsb = 0
+width = 4
+
+[[forms.operands]]
+name = "imm8"
+kind = "immediate"
+bits = "23:16"
+signed = false
+scale = 4
+minimum = 0
+maximum = 1020
+
+[[forms.operands.fields]]
+instruction_lsb = 16
+value_lsb = 0
+width = 8
+
+[[forms]]
+mnemonic = "ssiu"
+size = 3
+endian = "target"
+mask = "0x00f00f"
+value = "0x00c003"
+feature = "fpu"
+syntax = "ssiu <ft>,<s>,<imm8>"
+
+[[forms.operands]]
+name = "ft"
+kind = "register"
+bits = "7:4"
+register_prefix = "f"
+register_class = "fr"
+
+[[forms.operands.fields]]
+instruction_lsb = 4
+value_lsb = 0
+width = 4
+
+[[forms.operands]]
+name = "s"
+kind = "register"
+bits = "11:8"
+register_prefix = "a"
+register_class = "ar"
+
+[[forms.operands.fields]]
+instruction_lsb = 8
+value_lsb = 0
+width = 4
+
+[[forms.operands]]
+name = "imm8"
+kind = "immediate"
+bits = "23:16"
+signed = false
+scale = 4
+minimum = 0
+maximum = 1020
+
+[[forms.operands.fields]]
+instruction_lsb = 16
+value_lsb = 0
+width = 8
+
+[[forms]]
+mnemonic = "lsx"
+size = 3
+endian = "target"
+mask = "0xff000f"
+value = "0x080000"
+feature = "fpu"
+syntax = "lsx <ft>,<s>,<r>"
+
+[[forms.operands]]
+name = "ft"
+kind = "register"
+bits = "15:12"
+register_prefix = "f"
+register_class = "fr"
+
+[[forms.operands.fields]]
+instruction_lsb = 12
+value_lsb = 0
+width = 4
+
+[[forms.operands]]
+name = "s"
+kind = "register"
+bits = "11:8"
+register_prefix = "a"
+register_class = "ar"
+
+[[forms.operands.fields]]
+instruction_lsb = 8
+value_lsb = 0
+width = 4
+
+[[forms.operands]]
+name = "r"
+kind = "register"
+bits = "7:4"
+register_prefix = "a"
+register_class = "ar"
+
+[[forms.operands.fields]]
+instruction_lsb = 4
+value_lsb = 0
+width = 4
+
+[[forms]]
+mnemonic = "ssx"
+size = 3
+endian = "target"
+mask = "0xff000f"
+value = "0x480000"
+feature = "fpu"
+syntax = "ssx <ft>,<s>,<r>"
+
+[[forms.operands]]
+name = "ft"
+kind = "register"
+bits = "15:12"
+register_prefix = "f"
+register_class = "fr"
+
+[[forms.operands.fields]]
+instruction_lsb = 12
+value_lsb = 0
+width = 4
+
+[[forms.operands]]
+name = "s"
+kind = "register"
+bits = "11:8"
+register_prefix = "a"
+register_class = "ar"
+
+[[forms.operands.fields]]
+instruction_lsb = 8
+value_lsb = 0
+width = 4
+
+[[forms.operands]]
+name = "r"
+kind = "register"
+bits = "7:4"
+register_prefix = "a"
+register_class = "ar"
+
+[[forms.operands.fields]]
+instruction_lsb = 4
+value_lsb = 0
+width = 4
+
+[[forms]]
+mnemonic = "lsxu"
+size = 3
+endian = "target"
+mask = "0xff000f"
+value = "0x180000"
+feature = "fpu"
+syntax = "lsxu <ft>,<s>,<r>"
+
+[[forms.operands]]
+name = "ft"
+kind = "register"
+bits = "15:12"
+register_prefix = "f"
+register_class = "fr"
+
+[[forms.operands.fields]]
+instruction_lsb = 12
+value_lsb = 0
+width = 4
+
+[[forms.operands]]
+name = "s"
+kind = "register"
+bits = "11:8"
+register_prefix = "a"
+register_class = "ar"
+
+[[forms.operands.fields]]
+instruction_lsb = 8
+value_lsb = 0
+width = 4
+
+[[forms.operands]]
+name = "r"
+kind = "register"
+bits = "7:4"
+register_prefix = "a"
+register_class = "ar"
+
+[[forms.operands.fields]]
+instruction_lsb = 4
+value_lsb = 0
+width = 4
+
+[[forms]]
+mnemonic = "ssxu"
+size = 3
+endian = "target"
+mask = "0xff000f"
+value = "0x580000"
+feature = "fpu"
+syntax = "ssxu <ft>,<s>,<r>"
+
+[[forms.operands]]
+name = "ft"
+kind = "register"
+bits = "15:12"
+register_prefix = "f"
+register_class = "fr"
+
+[[forms.operands.fields]]
+instruction_lsb = 12
+value_lsb = 0
+width = 4
+
+[[forms.operands]]
+name = "s"
+kind = "register"
+bits = "11:8"
+register_prefix = "a"
+register_class = "ar"
+
+[[forms.operands.fields]]
+instruction_lsb = 8
+value_lsb = 0
+width = 4
+
+[[forms.operands]]
+name = "r"
+kind = "register"
+bits = "7:4"
+register_prefix = "a"
+register_class = "ar"
+
+[[forms.operands.fields]]
+instruction_lsb = 4
+value_lsb = 0
+width = 4
+
+[[forms]]
+mnemonic = "un.s"
+size = 3
+endian = "target"
+mask = "0xff000f"
+value = "0x1b0000"
+feature = "fpu"
+syntax = "un.s <b>,<fs>,<ft>"
+
+[[forms.operands]]
+name = "b"
+kind = "register"
+bits = "15:12"
+register_prefix = "b"
+register_class = "br"
+
+[[forms.operands.fields]]
+instruction_lsb = 12
+value_lsb = 0
+width = 4
+
+[[forms.operands]]
+name = "fs"
+kind = "register"
+bits = "11:8"
+register_prefix = "f"
+register_class = "fr"
+
+[[forms.operands.fields]]
+instruction_lsb = 8
+value_lsb = 0
+width = 4
+
+[[forms.operands]]
+name = "ft"
+kind = "register"
+bits = "7:4"
+register_prefix = "f"
+register_class = "fr"
+
+[[forms.operands.fields]]
+instruction_lsb = 4
+value_lsb = 0
+width = 4
+
+[[forms]]
+mnemonic = "oeq.s"
+size = 3
+endian = "target"
+mask = "0xff000f"
+value = "0x2b0000"
+feature = "fpu"
+syntax = "oeq.s <b>,<fs>,<ft>"
+
+[[forms.operands]]
+name = "b"
+kind = "register"
+bits = "15:12"
+register_prefix = "b"
+register_class = "br"
+
+[[forms.operands.fields]]
+instruction_lsb = 12
+value_lsb = 0
+width = 4
+
+[[forms.operands]]
+name = "fs"
+kind = "register"
+bits = "11:8"
+register_prefix = "f"
+register_class = "fr"
+
+[[forms.operands.fields]]
+instruction_lsb = 8
+value_lsb = 0
+width = 4
+
+[[forms.operands]]
+name = "ft"
+kind = "register"
+bits = "7:4"
+register_prefix = "f"
+register_class = "fr"
+
+[[forms.operands.fields]]
+instruction_lsb = 4
+value_lsb = 0
+width = 4
+
+[[forms]]
+mnemonic = "ueq.s"
+size = 3
+endian = "target"
+mask = "0xff000f"
+value = "0x3b0000"
+feature = "fpu"
+syntax = "ueq.s <b>,<fs>,<ft>"
+
+[[forms.operands]]
+name = "b"
+kind = "register"
+bits = "15:12"
+register_prefix = "b"
+register_class = "br"
+
+[[forms.operands.fields]]
+instruction_lsb = 12
+value_lsb = 0
+width = 4
+
+[[forms.operands]]
+name = "fs"
+kind = "register"
+bits = "11:8"
+register_prefix = "f"
+register_class = "fr"
+
+[[forms.operands.fields]]
+instruction_lsb = 8
+value_lsb = 0
+width = 4
+
+[[forms.operands]]
+name = "ft"
+kind = "register"
+bits = "7:4"
+register_prefix = "f"
+register_class = "fr"
+
+[[forms.operands.fields]]
+instruction_lsb = 4
+value_lsb = 0
+width = 4
+
+[[forms]]
+mnemonic = "olt.s"
+size = 3
+endian = "target"
+mask = "0xff000f"
+value = "0x4b0000"
+feature = "fpu"
+syntax = "olt.s <b>,<fs>,<ft>"
+
+[[forms.operands]]
+name = "b"
+kind = "register"
+bits = "15:12"
+register_prefix = "b"
+register_class = "br"
+
+[[forms.operands.fields]]
+instruction_lsb = 12
+value_lsb = 0
+width = 4
+
+[[forms.operands]]
+name = "fs"
+kind = "register"
+bits = "11:8"
+register_prefix = "f"
+register_class = "fr"
+
+[[forms.operands.fields]]
+instruction_lsb = 8
+value_lsb = 0
+width = 4
+
+[[forms.operands]]
+name = "ft"
+kind = "register"
+bits = "7:4"
+register_prefix = "f"
+register_class = "fr"
+
+[[forms.operands.fields]]
+instruction_lsb = 4
+value_lsb = 0
+width = 4
+
+[[forms]]
+mnemonic = "ult.s"
+size = 3
+endian = "target"
+mask = "0xff000f"
+value = "0x5b0000"
+feature = "fpu"
+syntax = "ult.s <b>,<fs>,<ft>"
+
+[[forms.operands]]
+name = "b"
+kind = "register"
+bits = "15:12"
+register_prefix = "b"
+register_class = "br"
+
+[[forms.operands.fields]]
+instruction_lsb = 12
+value_lsb = 0
+width = 4
+
+[[forms.operands]]
+name = "fs"
+kind = "register"
+bits = "11:8"
+register_prefix = "f"
+register_class = "fr"
+
+[[forms.operands.fields]]
+instruction_lsb = 8
+value_lsb = 0
+width = 4
+
+[[forms.operands]]
+name = "ft"
+kind = "register"
+bits = "7:4"
+register_prefix = "f"
+register_class = "fr"
+
+[[forms.operands.fields]]
+instruction_lsb = 4
+value_lsb = 0
+width = 4
+
+[[forms]]
+mnemonic = "ole.s"
+size = 3
+endian = "target"
+mask = "0xff000f"
+value = "0x6b0000"
+feature = "fpu"
+syntax = "ole.s <b>,<fs>,<ft>"
+
+[[forms.operands]]
+name = "b"
+kind = "register"
+bits = "15:12"
+register_prefix = "b"
+register_class = "br"
+
+[[forms.operands.fields]]
+instruction_lsb = 12
+value_lsb = 0
+width = 4
+
+[[forms.operands]]
+name = "fs"
+kind = "register"
+bits = "11:8"
+register_prefix = "f"
+register_class = "fr"
+
+[[forms.operands.fields]]
+instruction_lsb = 8
+value_lsb = 0
+width = 4
+
+[[forms.operands]]
+name = "ft"
+kind = "register"
+bits = "7:4"
+register_prefix = "f"
+register_class = "fr"
+
+[[forms.operands.fields]]
+instruction_lsb = 4
+value_lsb = 0
+width = 4
+
+[[forms]]
+mnemonic = "ule.s"
+size = 3
+endian = "target"
+mask = "0xff000f"
+value = "0x7b0000"
+feature = "fpu"
+syntax = "ule.s <b>,<fs>,<ft>"
+
+[[forms.operands]]
+name = "b"
+kind = "register"
+bits = "15:12"
+register_prefix = "b"
+register_class = "br"
+
+[[forms.operands.fields]]
+instruction_lsb = 12
+value_lsb = 0
+width = 4
+
+[[forms.operands]]
+name = "fs"
+kind = "register"
+bits = "11:8"
+register_prefix = "f"
+register_class = "fr"
+
+[[forms.operands.fields]]
+instruction_lsb = 8
+value_lsb = 0
+width = 4
+
+[[forms.operands]]
+name = "ft"
+kind = "register"
+bits = "7:4"
+register_prefix = "f"
+register_class = "fr"
+
+[[forms.operands.fields]]
+instruction_lsb = 4
+value_lsb = 0
+width = 4
+
+[[forms]]
+mnemonic = "bt"
+size = 3
+endian = "target"
+mask = "0x00f0ff"
+value = "0x001076"
+feature = "boolean"
+syntax = "bt <b>,<label>"
+
+[[forms.operands]]
+name = "b"
+kind = "register"
+bits = "11:8"
+register_prefix = "b"
+register_class = "br"
+
+[[forms.operands.fields]]
+instruction_lsb = 8
+value_lsb = 0
+width = 4
+
+[[forms.operands]]
+name = "label"
+kind = "branch"
+bits = "23:16"
+signed = true
+bias = 4
+minimum = -124
+maximum = 131
+
+[[forms.operands.fields]]
+instruction_lsb = 16
+value_lsb = 0
+width = 8
+
+[[forms]]
+mnemonic = "bf"
+size = 3
+endian = "target"
+mask = "0x00f0ff"
+value = "0x000076"
+feature = "boolean"
+syntax = "bf <b>,<label>"
+
+[[forms.operands]]
+name = "b"
+kind = "register"
+bits = "11:8"
+register_prefix = "b"
+register_class = "br"
+
+[[forms.operands.fields]]
+instruction_lsb = 8
+value_lsb = 0
+width = 4
+
+[[forms.operands]]
+name = "label"
+kind = "branch"
+bits = "23:16"
+signed = true
+bias = 4
+minimum = -124
+maximum = 131
+
+[[forms.operands.fields]]
+instruction_lsb = 16
+value_lsb = 0
+width = 8
+
+[[forms]]
+mnemonic = "andb"
+size = 3
+endian = "target"
+mask = "0xff000f"
+value = "0x020000"
+feature = "boolean"
+syntax = "andb <br>,<bs>,<bt>"
+
+[[forms.operands]]
+name = "br"
+kind = "register"
+bits = "15:12"
+register_prefix = "b"
+register_class = "br"
+
+[[forms.operands.fields]]
+instruction_lsb = 12
+value_lsb = 0
+width = 4
+
+[[forms.operands]]
+name = "bs"
+kind = "register"
+bits = "11:8"
+register_prefix = "b"
+register_class = "br"
+
+[[forms.operands.fields]]
+instruction_lsb = 8
+value_lsb = 0
+width = 4
+
+[[forms.operands]]
+name = "bt"
+kind = "register"
+bits = "7:4"
+register_prefix = "b"
+register_class = "br"
+
+[[forms.operands.fields]]
+instruction_lsb = 4
+value_lsb = 0
+width = 4
+
+[[forms]]
+mnemonic = "andbc"
+size = 3
+endian = "target"
+mask = "0xff000f"
+value = "0x120000"
+feature = "boolean"
+syntax = "andbc <br>,<bs>,<bt>"
+
+[[forms.operands]]
+name = "br"
+kind = "register"
+bits = "15:12"
+register_prefix = "b"
+register_class = "br"
+
+[[forms.operands.fields]]
+instruction_lsb = 12
+value_lsb = 0
+width = 4
+
+[[forms.operands]]
+name = "bs"
+kind = "register"
+bits = "11:8"
+register_prefix = "b"
+register_class = "br"
+
+[[forms.operands.fields]]
+instruction_lsb = 8
+value_lsb = 0
+width = 4
+
+[[forms.operands]]
+name = "bt"
+kind = "register"
+bits = "7:4"
+register_prefix = "b"
+register_class = "br"
+
+[[forms.operands.fields]]
+instruction_lsb = 4
+value_lsb = 0
+width = 4
+
+[[forms]]
+mnemonic = "orb"
+size = 3
+endian = "target"
+mask = "0xff000f"
+value = "0x220000"
+feature = "boolean"
+syntax = "orb <br>,<bs>,<bt>"
+
+[[forms.operands]]
+name = "br"
+kind = "register"
+bits = "15:12"
+register_prefix = "b"
+register_class = "br"
+
+[[forms.operands.fields]]
+instruction_lsb = 12
+value_lsb = 0
+width = 4
+
+[[forms.operands]]
+name = "bs"
+kind = "register"
+bits = "11:8"
+register_prefix = "b"
+register_class = "br"
+
+[[forms.operands.fields]]
+instruction_lsb = 8
+value_lsb = 0
+width = 4
+
+[[forms.operands]]
+name = "bt"
+kind = "register"
+bits = "7:4"
+register_prefix = "b"
+register_class = "br"
+
+[[forms.operands.fields]]
+instruction_lsb = 4
+value_lsb = 0
+width = 4
+
+[[forms]]
+mnemonic = "orbc"
+size = 3
+endian = "target"
+mask = "0xff000f"
+value = "0x320000"
+feature = "boolean"
+syntax = "orbc <br>,<bs>,<bt>"
+
+[[forms.operands]]
+name = "br"
+kind = "register"
+bits = "15:12"
+register_prefix = "b"
+register_class = "br"
+
+[[forms.operands.fields]]
+instruction_lsb = 12
+value_lsb = 0
+width = 4
+
+[[forms.operands]]
+name = "bs"
+kind = "register"
+bits = "11:8"
+register_prefix = "b"
+register_class = "br"
+
+[[forms.operands.fields]]
+instruction_lsb = 8
+value_lsb = 0
+width = 4
+
+[[forms.operands]]
+name = "bt"
+kind = "register"
+bits = "7:4"
+register_prefix = "b"
+register_class = "br"
+
+[[forms.operands.fields]]
+instruction_lsb = 4
+value_lsb = 0
+width = 4
+
+[[forms]]
+mnemonic = "xorb"
+size = 3
+endian = "target"
+mask = "0xff000f"
+value = "0x420000"
+feature = "boolean"
+syntax = "xorb <br>,<bs>,<bt>"
+
+[[forms.operands]]
+name = "br"
+kind = "register"
+bits = "15:12"
+register_prefix = "b"
+register_class = "br"
+
+[[forms.operands.fields]]
+instruction_lsb = 12
+value_lsb = 0
+width = 4
+
+[[forms.operands]]
+name = "bs"
+kind = "register"
+bits = "11:8"
+register_prefix = "b"
+register_class = "br"
+
+[[forms.operands.fields]]
+instruction_lsb = 8
+value_lsb = 0
+width = 4
+
+[[forms.operands]]
+name = "bt"
+kind = "register"
+bits = "7:4"
+register_prefix = "b"
+register_class = "br"
+
+[[forms.operands.fields]]
+instruction_lsb = 4
+value_lsb = 0
+width = 4
+
+[[forms]]
+mnemonic = "all4"
+size = 3
+endian = "target"
+mask = "0xfff30f"
+value = "0x009000"
+feature = "boolean"
+syntax = "all4 <bt>,<bs>"
+
+[[forms.operands]]
+name = "bt"
+kind = "register"
+bits = "7:4"
+register_prefix = "b"
+register_class = "br"
+
+[[forms.operands.fields]]
+instruction_lsb = 4
+value_lsb = 0
+width = 4
+
+[[forms.operands]]
+name = "bs"
+kind = "register"
+bits = "11:10"
+register_prefix = "b"
+register_class = "br"
+
+[[forms.operands.fields]]
+instruction_lsb = 10
+value_lsb = 2
+width = 2
+
+[[forms]]
+mnemonic = "all8"
+size = 3
+endian = "target"
+mask = "0xfff70f"
+value = "0x00b000"
+feature = "boolean"
+syntax = "all8 <bt>,<bs>"
+
+[[forms.operands]]
+name = "bt"
+kind = "register"
+bits = "7:4"
+register_prefix = "b"
+register_class = "br"
+
+[[forms.operands.fields]]
+instruction_lsb = 4
+value_lsb = 0
+width = 4
+
+[[forms.operands]]
+name = "bs"
+kind = "register"
+bits = "11"
+register_prefix = "b"
+register_class = "br"
+
+[[forms.operands.fields]]
+instruction_lsb = 11
+value_lsb = 3
+width = 1
+
+[[forms]]
+mnemonic = "any4"
+size = 3
+endian = "target"
+mask = "0xfff30f"
+value = "0x008000"
+feature = "boolean"
+syntax = "any4 <bt>,<bs>"
+
+[[forms.operands]]
+name = "bt"
+kind = "register"
+bits = "7:4"
+register_prefix = "b"
+register_class = "br"
+
+[[forms.operands.fields]]
+instruction_lsb = 4
+value_lsb = 0
+width = 4
+
+[[forms.operands]]
+name = "bs"
+kind = "register"
+bits = "11:10"
+register_prefix = "b"
+register_class = "br"
+
+[[forms.operands.fields]]
+instruction_lsb = 10
+value_lsb = 2
+width = 2
+
+[[forms]]
+mnemonic = "any8"
+size = 3
+endian = "target"
+mask = "0xfff70f"
+value = "0x00a000"
+feature = "boolean"
+syntax = "any8 <bt>,<bs>"
+
+[[forms.operands]]
+name = "bt"
+kind = "register"
+bits = "7:4"
+register_prefix = "b"
+register_class = "br"
+
+[[forms.operands.fields]]
+instruction_lsb = 4
+value_lsb = 0
+width = 4
+
+[[forms.operands]]
+name = "bs"
+kind = "register"
+bits = "11"
+register_prefix = "b"
+register_class = "br"
+
+[[forms.operands.fields]]
+instruction_lsb = 11
+value_lsb = 3
+width = 1
+
+[[forms]]
+mnemonic = "float.s"
+size = 3
+endian = "target"
+mask = "0xff000f"
+value = "0xca0000"
+feature = "fpu"
+syntax = "float.s <fr>,<s>,<sa>"
+
+[[forms.operands]]
+name = "fr"
+kind = "register"
+bits = "15:12"
+register_prefix = "f"
+register_class = "fr"
+
+[[forms.operands.fields]]
+instruction_lsb = 12
+value_lsb = 0
+width = 4
+
+[[forms.operands]]
+name = "s"
+kind = "register"
+bits = "11:8"
+register_prefix = "a"
+register_class = "ar"
+
+[[forms.operands.fields]]
+instruction_lsb = 8
+value_lsb = 0
+width = 4
+
+[[forms.operands]]
+name = "sa"
+kind = "immediate"
+bits = "7:4"
+signed = false
+minimum = 0
+maximum = 15
+
+[[forms.operands.fields]]
+instruction_lsb = 4
+value_lsb = 0
+width = 4
+
+[[forms]]
+mnemonic = "ufloat.s"
+size = 3
+endian = "target"
+mask = "0xff000f"
+value = "0xda0000"
+feature = "fpu"
+syntax = "ufloat.s <fr>,<s>,<sa>"
+
+[[forms.operands]]
+name = "fr"
+kind = "register"
+bits = "15:12"
+register_prefix = "f"
+register_class = "fr"
+
+[[forms.operands.fields]]
+instruction_lsb = 12
+value_lsb = 0
+width = 4
+
+[[forms.operands]]
+name = "s"
+kind = "register"
+bits = "11:8"
+register_prefix = "a"
+register_class = "ar"
+
+[[forms.operands.fields]]
+instruction_lsb = 8
+value_lsb = 0
+width = 4
+
+[[forms.operands]]
+name = "sa"
+kind = "immediate"
+bits = "7:4"
+signed = false
+minimum = 0
+maximum = 15
+
+[[forms.operands.fields]]
+instruction_lsb = 4
+value_lsb = 0
+width = 4
+
+[[forms]]
+mnemonic = "trunc.s"
+size = 3
+endian = "target"
+mask = "0xff000f"
+value = "0x9a0000"
+feature = "fpu"
+syntax = "trunc.s <r>,<fs>,<sa>"
+
+[[forms.operands]]
+name = "r"
+kind = "register"
+bits = "15:12"
+register_prefix = "a"
+register_class = "ar"
+
+[[forms.operands.fields]]
+instruction_lsb = 12
+value_lsb = 0
+width = 4
+
+[[forms.operands]]
+name = "fs"
+kind = "register"
+bits = "11:8"
+register_prefix = "f"
+register_class = "fr"
+
+[[forms.operands.fields]]
+instruction_lsb = 8
+value_lsb = 0
+width = 4
+
+[[forms.operands]]
+name = "sa"
+kind = "immediate"
+bits = "7:4"
+signed = false
+minimum = 0
+maximum = 15
+
+[[forms.operands.fields]]
+instruction_lsb = 4
+value_lsb = 0
+width = 4
+
+[[forms]]
+mnemonic = "utrunc.s"
+size = 3
+endian = "target"
+mask = "0xff000f"
+value = "0xea0000"
+feature = "fpu"
+syntax = "utrunc.s <r>,<fs>,<sa>"
+
+[[forms.operands]]
+name = "r"
+kind = "register"
+bits = "15:12"
+register_prefix = "a"
+register_class = "ar"
+
+[[forms.operands.fields]]
+instruction_lsb = 12
+value_lsb = 0
+width = 4
+
+[[forms.operands]]
+name = "fs"
+kind = "register"
+bits = "11:8"
+register_prefix = "f"
+register_class = "fr"
+
+[[forms.operands.fields]]
+instruction_lsb = 8
+value_lsb = 0
+width = 4
+
+[[forms.operands]]
+name = "sa"
+kind = "immediate"
+bits = "7:4"
+signed = false
+minimum = 0
+maximum = 15
+
+[[forms.operands.fields]]
+instruction_lsb = 4
+value_lsb = 0
+width = 4
+
+[[forms]]
+mnemonic = "round.s"
+size = 3
+endian = "target"
+mask = "0xff000f"
+value = "0x8a0000"
+feature = "fpu"
+syntax = "round.s <r>,<fs>,<sa>"
+
+[[forms.operands]]
+name = "r"
+kind = "register"
+bits = "15:12"
+register_prefix = "a"
+register_class = "ar"
+
+[[forms.operands.fields]]
+instruction_lsb = 12
+value_lsb = 0
+width = 4
+
+[[forms.operands]]
+name = "fs"
+kind = "register"
+bits = "11:8"
+register_prefix = "f"
+register_class = "fr"
+
+[[forms.operands.fields]]
+instruction_lsb = 8
+value_lsb = 0
+width = 4
+
+[[forms.operands]]
+name = "sa"
+kind = "immediate"
+bits = "7:4"
+signed = false
+minimum = 0
+maximum = 15
+
+[[forms.operands.fields]]
+instruction_lsb = 4
+value_lsb = 0
+width = 4
+
+[[forms]]
+mnemonic = "ceil.s"
+size = 3
+endian = "target"
+mask = "0xff000f"
+value = "0xba0000"
+feature = "fpu"
+syntax = "ceil.s <r>,<fs>,<sa>"
+
+[[forms.operands]]
+name = "r"
+kind = "register"
+bits = "15:12"
+register_prefix = "a"
+register_class = "ar"
+
+[[forms.operands.fields]]
+instruction_lsb = 12
+value_lsb = 0
+width = 4
+
+[[forms.operands]]
+name = "fs"
+kind = "register"
+bits = "11:8"
+register_prefix = "f"
+register_class = "fr"
+
+[[forms.operands.fields]]
+instruction_lsb = 8
+value_lsb = 0
+width = 4
+
+[[forms.operands]]
+name = "sa"
+kind = "immediate"
+bits = "7:4"
+signed = false
+minimum = 0
+maximum = 15
+
+[[forms.operands.fields]]
+instruction_lsb = 4
+value_lsb = 0
+width = 4
+
+[[forms]]
+mnemonic = "floor.s"
+size = 3
+endian = "target"
+mask = "0xff000f"
+value = "0xaa0000"
+feature = "fpu"
+syntax = "floor.s <r>,<fs>,<sa>"
+
+[[forms.operands]]
+name = "r"
+kind = "register"
+bits = "15:12"
+register_prefix = "a"
+register_class = "ar"
+
+[[forms.operands.fields]]
+instruction_lsb = 12
+value_lsb = 0
+width = 4
+
+[[forms.operands]]
+name = "fs"
+kind = "register"
+bits = "11:8"
+register_prefix = "f"
+register_class = "fr"
+
+[[forms.operands.fields]]
+instruction_lsb = 8
+value_lsb = 0
+width = 4
+
+[[forms.operands]]
+name = "sa"
+kind = "immediate"
+bits = "7:4"
+signed = false
+minimum = 0
+maximum = 15
+
+[[forms.operands.fields]]
+instruction_lsb = 4
+value_lsb = 0
+width = 4
+
+[[forms]]
+mnemonic = "moveqz.s"
+size = 3
+endian = "target"
+mask = "0xff000f"
+value = "0x8b0000"
+feature = "fpu"
+syntax = "moveqz.s <fr>,<fs>,<rt>"
+
+[[forms.operands]]
+name = "fr"
+kind = "register"
+bits = "15:12"
+register_prefix = "f"
+register_class = "fr"
+
+[[forms.operands.fields]]
+instruction_lsb = 12
+value_lsb = 0
+width = 4
+
+[[forms.operands]]
+name = "fs"
+kind = "register"
+bits = "11:8"
+register_prefix = "f"
+register_class = "fr"
+
+[[forms.operands.fields]]
+instruction_lsb = 8
+value_lsb = 0
+width = 4
+
+[[forms.operands]]
+name = "rt"
+kind = "register"
+bits = "7:4"
+register_prefix = "a"
+register_class = "ar"
+
+[[forms.operands.fields]]
+instruction_lsb = 4
+value_lsb = 0
+width = 4
+
+[[forms]]
+mnemonic = "movnez.s"
+size = 3
+endian = "target"
+mask = "0xff000f"
+value = "0x9b0000"
+feature = "fpu"
+syntax = "movnez.s <fr>,<fs>,<rt>"
+
+[[forms.operands]]
+name = "fr"
+kind = "register"
+bits = "15:12"
+register_prefix = "f"
+register_class = "fr"
+
+[[forms.operands.fields]]
+instruction_lsb = 12
+value_lsb = 0
+width = 4
+
+[[forms.operands]]
+name = "fs"
+kind = "register"
+bits = "11:8"
+register_prefix = "f"
+register_class = "fr"
+
+[[forms.operands.fields]]
+instruction_lsb = 8
+value_lsb = 0
+width = 4
+
+[[forms.operands]]
+name = "rt"
+kind = "register"
+bits = "7:4"
+register_prefix = "a"
+register_class = "ar"
+
+[[forms.operands.fields]]
+instruction_lsb = 4
+value_lsb = 0
+width = 4
+
+[[forms]]
+mnemonic = "movltz.s"
+size = 3
+endian = "target"
+mask = "0xff000f"
+value = "0xab0000"
+feature = "fpu"
+syntax = "movltz.s <fr>,<fs>,<rt>"
+
+[[forms.operands]]
+name = "fr"
+kind = "register"
+bits = "15:12"
+register_prefix = "f"
+register_class = "fr"
+
+[[forms.operands.fields]]
+instruction_lsb = 12
+value_lsb = 0
+width = 4
+
+[[forms.operands]]
+name = "fs"
+kind = "register"
+bits = "11:8"
+register_prefix = "f"
+register_class = "fr"
+
+[[forms.operands.fields]]
+instruction_lsb = 8
+value_lsb = 0
+width = 4
+
+[[forms.operands]]
+name = "rt"
+kind = "register"
+bits = "7:4"
+register_prefix = "a"
+register_class = "ar"
+
+[[forms.operands.fields]]
+instruction_lsb = 4
+value_lsb = 0
+width = 4
+
+[[forms]]
+mnemonic = "movgez.s"
+size = 3
+endian = "target"
+mask = "0xff000f"
+value = "0xbb0000"
+feature = "fpu"
+syntax = "movgez.s <fr>,<fs>,<rt>"
+
+[[forms.operands]]
+name = "fr"
+kind = "register"
+bits = "15:12"
+register_prefix = "f"
+register_class = "fr"
+
+[[forms.operands.fields]]
+instruction_lsb = 12
+value_lsb = 0
+width = 4
+
+[[forms.operands]]
+name = "fs"
+kind = "register"
+bits = "11:8"
+register_prefix = "f"
+register_class = "fr"
+
+[[forms.operands.fields]]
+instruction_lsb = 8
+value_lsb = 0
+width = 4
+
+[[forms.operands]]
+name = "rt"
+kind = "register"
+bits = "7:4"
+register_prefix = "a"
+register_class = "ar"
+
+[[forms.operands.fields]]
+instruction_lsb = 4
+value_lsb = 0
+width = 4
+
+[[forms]]
+mnemonic = "movf.s"
+size = 3
+endian = "target"
+mask = "0xff000f"
+value = "0xcb0000"
+feature = "fpu"
+syntax = "movf.s <fr>,<fs>,<rt>"
+
+[[forms.operands]]
+name = "fr"
+kind = "register"
+bits = "15:12"
+register_prefix = "f"
+register_class = "fr"
+
+[[forms.operands.fields]]
+instruction_lsb = 12
+value_lsb = 0
+width = 4
+
+[[forms.operands]]
+name = "fs"
+kind = "register"
+bits = "11:8"
+register_prefix = "f"
+register_class = "fr"
+
+[[forms.operands.fields]]
+instruction_lsb = 8
+value_lsb = 0
+width = 4
+
+[[forms.operands]]
+name = "rt"
+kind = "register"
+bits = "7:4"
+register_prefix = "b"
+register_class = "br"
+
+[[forms.operands.fields]]
+instruction_lsb = 4
+value_lsb = 0
+width = 4
+
+[[forms]]
+mnemonic = "movt.s"
+size = 3
+endian = "target"
+mask = "0xff000f"
+value = "0xdb0000"
+feature = "fpu"
+syntax = "movt.s <fr>,<fs>,<rt>"
+
+[[forms.operands]]
+name = "fr"
+kind = "register"
+bits = "15:12"
+register_prefix = "f"
+register_class = "fr"
+
+[[forms.operands.fields]]
+instruction_lsb = 12
+value_lsb = 0
+width = 4
+
+[[forms.operands]]
+name = "fs"
+kind = "register"
+bits = "11:8"
+register_prefix = "f"
+register_class = "fr"
+
+[[forms.operands.fields]]
+instruction_lsb = 8
+value_lsb = 0
+width = 4
+
+[[forms.operands]]
+name = "rt"
+kind = "register"
+bits = "7:4"
+register_prefix = "b"
+register_class = "br"
+
+[[forms.operands.fields]]
+instruction_lsb = 4
+value_lsb = 0
+width = 4

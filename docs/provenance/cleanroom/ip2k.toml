@@ -1,0 +1,750 @@
+family = "ip2k"
+status = "approved"
+source_basis = "approved-black-box"
+implementation = "handwritten"
+cleanroom_policy = "two-team-black-box"
+notes = "Approved under Stratum two-team clean-room black-box specification policy (adopted 2026-12-02; see docs/provenance/cleanroom/process-log.md). be/asm/ip2k and its companion frontend encoder crate are publishable with AUDIT.md and THIRD_PARTY_NOTICES.md."
+
+[[sources]]
+name = "Stratum Independent Two-Team Clean-Room Ubicom IP2K Specification"
+version = "2026-12-01"
+rights = "Neutral architectural facts verified through Stratum two-team clean-room specification (publishable with AUDIT.md and THIRD_PARTY_NOTICES.md); implementation rights recorded separately."
+pages = "IP2K 16-bit core ALU, bit, memory, control-flow, and system instruction encodings"
+
+[[forms]]
+mnemonic = "nop"
+size = 2
+endian = "big"
+mask = "0xffff"
+value = "0x0000"
+feature = "ip2k"
+syntax = "nop"
+
+[[forms]]
+mnemonic = "break"
+size = 2
+endian = "big"
+mask = "0xffff"
+value = "0x0001"
+feature = "ip2k"
+syntax = "break"
+
+[[forms]]
+mnemonic = "retnp"
+size = 2
+endian = "big"
+mask = "0xffff"
+value = "0x0002"
+feature = "ip2k"
+syntax = "retnp"
+
+[[forms]]
+mnemonic = "ferase"
+size = 2
+endian = "big"
+mask = "0xffff"
+value = "0x0003"
+feature = "ip2k"
+syntax = "ferase"
+
+[[forms]]
+mnemonic = "cwdt"
+size = 2
+endian = "big"
+mask = "0xffff"
+value = "0x0004"
+feature = "ip2k"
+syntax = "cwdt"
+
+[[forms]]
+mnemonic = "breakx"
+size = 2
+endian = "big"
+mask = "0xffff"
+value = "0x0005"
+feature = "ip2k"
+syntax = "breakx"
+
+[[forms]]
+mnemonic = "int"
+size = 2
+endian = "big"
+mask = "0xffff"
+value = "0x0006"
+feature = "ip2k"
+syntax = "int"
+
+[[forms]]
+mnemonic = "ret"
+size = 2
+endian = "big"
+mask = "0xffff"
+value = "0x0007"
+feature = "ip2k"
+syntax = "ret"
+
+[[forms]]
+mnemonic = "iwrite"
+size = 2
+endian = "big"
+mask = "0xffff"
+value = "0x0018"
+feature = "ip2k"
+syntax = "iwrite"
+
+[[forms]]
+mnemonic = "iread"
+size = 2
+endian = "big"
+mask = "0xffff"
+value = "0x0019"
+feature = "ip2k"
+syntax = "iread"
+
+[[forms]]
+mnemonic = "fwrite"
+size = 2
+endian = "big"
+mask = "0xffff"
+value = "0x001a"
+feature = "ip2k"
+syntax = "fwrite"
+
+[[forms]]
+mnemonic = "fread"
+size = 2
+endian = "big"
+mask = "0xffff"
+value = "0x001b"
+feature = "ip2k"
+syntax = "fread"
+
+[[forms]]
+mnemonic = "iwritei"
+size = 2
+endian = "big"
+mask = "0xffff"
+value = "0x001c"
+feature = "ip2k"
+syntax = "iwritei"
+
+[[forms]]
+mnemonic = "ireadi"
+size = 2
+endian = "big"
+mask = "0xffff"
+value = "0x001d"
+feature = "ip2k"
+syntax = "ireadi"
+
+[[forms]]
+mnemonic = "system"
+size = 2
+endian = "big"
+mask = "0xffff"
+value = "0x00ff"
+feature = "ip2k"
+syntax = "system"
+
+[[forms]]
+mnemonic = "mov"
+size = 2
+endian = "big"
+mask = "0xfe00"
+value = "0x0200"
+feature = "ip2k"
+syntax = "mov <fr>,w"
+
+[[forms]]
+mnemonic = "cmp"
+size = 2
+endian = "big"
+mask = "0xfe00"
+value = "0x0400"
+feature = "ip2k"
+syntax = "cmp w,<fr>"
+
+[[forms]]
+mnemonic = "clr"
+size = 2
+endian = "big"
+mask = "0xfe00"
+value = "0x0600"
+feature = "ip2k"
+syntax = "clr <fr>"
+
+[[forms]]
+mnemonic = "sub"
+size = 2
+endian = "big"
+mask = "0xfe00"
+value = "0x0800"
+feature = "ip2k"
+syntax = "sub w,<fr>"
+
+[[forms]]
+mnemonic = "sub"
+size = 2
+endian = "big"
+mask = "0xfe00"
+value = "0x0a00"
+feature = "ip2k"
+syntax = "sub <fr>,w"
+
+[[forms]]
+mnemonic = "dec"
+size = 2
+endian = "big"
+mask = "0xfe00"
+value = "0x0c00"
+feature = "ip2k"
+syntax = "dec w,<fr>"
+
+[[forms]]
+mnemonic = "dec"
+size = 2
+endian = "big"
+mask = "0xfe00"
+value = "0x0e00"
+feature = "ip2k"
+syntax = "dec <fr>"
+
+[[forms]]
+mnemonic = "or"
+size = 2
+endian = "big"
+mask = "0xfe00"
+value = "0x1000"
+feature = "ip2k"
+syntax = "or w,<fr>"
+
+[[forms]]
+mnemonic = "or"
+size = 2
+endian = "big"
+mask = "0xfe00"
+value = "0x1200"
+feature = "ip2k"
+syntax = "or <fr>,w"
+
+[[forms]]
+mnemonic = "and"
+size = 2
+endian = "big"
+mask = "0xfe00"
+value = "0x1400"
+feature = "ip2k"
+syntax = "and w,<fr>"
+
+[[forms]]
+mnemonic = "and"
+size = 2
+endian = "big"
+mask = "0xfe00"
+value = "0x1600"
+feature = "ip2k"
+syntax = "and <fr>,w"
+
+[[forms]]
+mnemonic = "xor"
+size = 2
+endian = "big"
+mask = "0xfe00"
+value = "0x1800"
+feature = "ip2k"
+syntax = "xor w,<fr>"
+
+[[forms]]
+mnemonic = "xor"
+size = 2
+endian = "big"
+mask = "0xfe00"
+value = "0x1a00"
+feature = "ip2k"
+syntax = "xor <fr>,w"
+
+[[forms]]
+mnemonic = "add"
+size = 2
+endian = "big"
+mask = "0xfe00"
+value = "0x1c00"
+feature = "ip2k"
+syntax = "add w,<fr>"
+
+[[forms]]
+mnemonic = "add"
+size = 2
+endian = "big"
+mask = "0xfe00"
+value = "0x1e00"
+feature = "ip2k"
+syntax = "add <fr>,w"
+
+[[forms]]
+mnemonic = "mov"
+size = 2
+endian = "big"
+mask = "0xfe00"
+value = "0x2000"
+feature = "ip2k"
+syntax = "mov w,<fr>"
+
+[[forms]]
+mnemonic = "test"
+size = 2
+endian = "big"
+mask = "0xfe00"
+value = "0x2200"
+feature = "ip2k"
+syntax = "test <fr>"
+
+[[forms]]
+mnemonic = "not"
+size = 2
+endian = "big"
+mask = "0xfe00"
+value = "0x2400"
+feature = "ip2k"
+syntax = "not w,<fr>"
+
+[[forms]]
+mnemonic = "not"
+size = 2
+endian = "big"
+mask = "0xfe00"
+value = "0x2600"
+feature = "ip2k"
+syntax = "not <fr>"
+
+[[forms]]
+mnemonic = "inc"
+size = 2
+endian = "big"
+mask = "0xfe00"
+value = "0x2800"
+feature = "ip2k"
+syntax = "inc w,<fr>"
+
+[[forms]]
+mnemonic = "inc"
+size = 2
+endian = "big"
+mask = "0xfe00"
+value = "0x2a00"
+feature = "ip2k"
+syntax = "inc <fr>"
+
+[[forms]]
+mnemonic = "decsz"
+size = 2
+endian = "big"
+mask = "0xfe00"
+value = "0x2c00"
+feature = "ip2k"
+syntax = "decsz w,<fr>"
+
+[[forms]]
+mnemonic = "decsz"
+size = 2
+endian = "big"
+mask = "0xfe00"
+value = "0x2e00"
+feature = "ip2k"
+syntax = "decsz <fr>"
+
+[[forms]]
+mnemonic = "rr"
+size = 2
+endian = "big"
+mask = "0xfe00"
+value = "0x3000"
+feature = "ip2k"
+syntax = "rr w,<fr>"
+
+[[forms]]
+mnemonic = "rr"
+size = 2
+endian = "big"
+mask = "0xfe00"
+value = "0x3200"
+feature = "ip2k"
+syntax = "rr <fr>"
+
+[[forms]]
+mnemonic = "rl"
+size = 2
+endian = "big"
+mask = "0xfe00"
+value = "0x3400"
+feature = "ip2k"
+syntax = "rl w,<fr>"
+
+[[forms]]
+mnemonic = "rl"
+size = 2
+endian = "big"
+mask = "0xfe00"
+value = "0x3600"
+feature = "ip2k"
+syntax = "rl <fr>"
+
+[[forms]]
+mnemonic = "swap"
+size = 2
+endian = "big"
+mask = "0xfe00"
+value = "0x3800"
+feature = "ip2k"
+syntax = "swap w,<fr>"
+
+[[forms]]
+mnemonic = "swap"
+size = 2
+endian = "big"
+mask = "0xfe00"
+value = "0x3a00"
+feature = "ip2k"
+syntax = "swap <fr>"
+
+[[forms]]
+mnemonic = "incsz"
+size = 2
+endian = "big"
+mask = "0xfe00"
+value = "0x3c00"
+feature = "ip2k"
+syntax = "incsz w,<fr>"
+
+[[forms]]
+mnemonic = "incsz"
+size = 2
+endian = "big"
+mask = "0xfe00"
+value = "0x3e00"
+feature = "ip2k"
+syntax = "incsz <fr>"
+
+[[forms]]
+mnemonic = "csne"
+size = 2
+endian = "big"
+mask = "0xfe00"
+value = "0x4000"
+feature = "ip2k"
+syntax = "csne w,<fr>"
+
+[[forms]]
+mnemonic = "cse"
+size = 2
+endian = "big"
+mask = "0xfe00"
+value = "0x4200"
+feature = "ip2k"
+syntax = "cse w,<fr>"
+
+[[forms]]
+mnemonic = "push"
+size = 2
+endian = "big"
+mask = "0xfe00"
+value = "0x4400"
+feature = "ip2k"
+syntax = "push <fr>"
+
+[[forms]]
+mnemonic = "pop"
+size = 2
+endian = "big"
+mask = "0xfe00"
+value = "0x4600"
+feature = "ip2k"
+syntax = "pop <fr>"
+
+[[forms]]
+mnemonic = "subc"
+size = 2
+endian = "big"
+mask = "0xfe00"
+value = "0x4800"
+feature = "ip2k"
+syntax = "subc w,<fr>"
+
+[[forms]]
+mnemonic = "subc"
+size = 2
+endian = "big"
+mask = "0xfe00"
+value = "0x4a00"
+feature = "ip2k"
+syntax = "subc <fr>,w"
+
+[[forms]]
+mnemonic = "decsnz"
+size = 2
+endian = "big"
+mask = "0xfe00"
+value = "0x4c00"
+feature = "ip2k"
+syntax = "decsnz w,<fr>"
+
+[[forms]]
+mnemonic = "decsnz"
+size = 2
+endian = "big"
+mask = "0xfe00"
+value = "0x4e00"
+feature = "ip2k"
+syntax = "decsnz <fr>"
+
+[[forms]]
+mnemonic = "mulu"
+size = 2
+endian = "big"
+mask = "0xfe00"
+value = "0x5000"
+feature = "ip2k"
+syntax = "mulu w,<fr>"
+
+[[forms]]
+mnemonic = "muls"
+size = 2
+endian = "big"
+mask = "0xfe00"
+value = "0x5400"
+feature = "ip2k"
+syntax = "muls w,<fr>"
+
+[[forms]]
+mnemonic = "incsnz"
+size = 2
+endian = "big"
+mask = "0xfe00"
+value = "0x5800"
+feature = "ip2k"
+syntax = "incsnz w,<fr>"
+
+[[forms]]
+mnemonic = "incsnz"
+size = 2
+endian = "big"
+mask = "0xfe00"
+value = "0x5a00"
+feature = "ip2k"
+syntax = "incsnz <fr>"
+
+[[forms]]
+mnemonic = "addc"
+size = 2
+endian = "big"
+mask = "0xfe00"
+value = "0x5c00"
+feature = "ip2k"
+syntax = "addc w,<fr>"
+
+[[forms]]
+mnemonic = "addc"
+size = 2
+endian = "big"
+mask = "0xfe00"
+value = "0x5e00"
+feature = "ip2k"
+syntax = "addc <fr>,w"
+
+[[forms]]
+mnemonic = "loadh"
+size = 2
+endian = "big"
+mask = "0xff00"
+value = "0x7000"
+feature = "ip2k"
+syntax = "loadh <imm8>"
+
+[[forms]]
+mnemonic = "loadl"
+size = 2
+endian = "big"
+mask = "0xff00"
+value = "0x7100"
+feature = "ip2k"
+syntax = "loadl <imm8>"
+
+[[forms]]
+mnemonic = "mulu"
+size = 2
+endian = "big"
+mask = "0xff00"
+value = "0x7200"
+feature = "ip2k"
+syntax = "mulu w,<imm8>"
+
+[[forms]]
+mnemonic = "muls"
+size = 2
+endian = "big"
+mask = "0xff00"
+value = "0x7300"
+feature = "ip2k"
+syntax = "muls w,<imm8>"
+
+[[forms]]
+mnemonic = "push"
+size = 2
+endian = "big"
+mask = "0xff00"
+value = "0x7400"
+feature = "ip2k"
+syntax = "push <imm8>"
+
+[[forms]]
+mnemonic = "csne"
+size = 2
+endian = "big"
+mask = "0xff00"
+value = "0x7600"
+feature = "ip2k"
+syntax = "csne w,<imm8>"
+
+[[forms]]
+mnemonic = "cse"
+size = 2
+endian = "big"
+mask = "0xff00"
+value = "0x7700"
+feature = "ip2k"
+syntax = "cse w,<imm8>"
+
+[[forms]]
+mnemonic = "retw"
+size = 2
+endian = "big"
+mask = "0xff00"
+value = "0x7800"
+feature = "ip2k"
+syntax = "retw <imm8>"
+
+[[forms]]
+mnemonic = "cmp"
+size = 2
+endian = "big"
+mask = "0xff00"
+value = "0x7900"
+feature = "ip2k"
+syntax = "cmp w,<imm8>"
+
+[[forms]]
+mnemonic = "sub"
+size = 2
+endian = "big"
+mask = "0xff00"
+value = "0x7a00"
+feature = "ip2k"
+syntax = "sub w,<imm8>"
+
+[[forms]]
+mnemonic = "add"
+size = 2
+endian = "big"
+mask = "0xff00"
+value = "0x7b00"
+feature = "ip2k"
+syntax = "add w,<imm8>"
+
+[[forms]]
+mnemonic = "mov"
+size = 2
+endian = "big"
+mask = "0xff00"
+value = "0x7c00"
+feature = "ip2k"
+syntax = "mov w,<imm8>"
+
+[[forms]]
+mnemonic = "or"
+size = 2
+endian = "big"
+mask = "0xff00"
+value = "0x7d00"
+feature = "ip2k"
+syntax = "or w,<imm8>"
+
+[[forms]]
+mnemonic = "and"
+size = 2
+endian = "big"
+mask = "0xff00"
+value = "0x7e00"
+feature = "ip2k"
+syntax = "and w,<imm8>"
+
+[[forms]]
+mnemonic = "xor"
+size = 2
+endian = "big"
+mask = "0xff00"
+value = "0x7f00"
+feature = "ip2k"
+syntax = "xor w,<imm8>"
+
+[[forms]]
+mnemonic = "clrb"
+size = 2
+endian = "big"
+mask = "0xf000"
+value = "0x8000"
+feature = "ip2k"
+syntax = "clrb <fr>,<bit3>"
+
+[[forms]]
+mnemonic = "setb"
+size = 2
+endian = "big"
+mask = "0xf000"
+value = "0x9000"
+feature = "ip2k"
+syntax = "setb <fr>,<bit3>"
+
+[[forms]]
+mnemonic = "snb"
+size = 2
+endian = "big"
+mask = "0xf000"
+value = "0xa000"
+feature = "ip2k"
+syntax = "snb <fr>,<bit3>"
+
+[[forms]]
+mnemonic = "sb"
+size = 2
+endian = "big"
+mask = "0xf000"
+value = "0xb000"
+feature = "ip2k"
+syntax = "sb <fr>,<bit3>"
+
+[[forms]]
+mnemonic = "call"
+size = 2
+endian = "big"
+mask = "0xe000"
+value = "0xc000"
+feature = "ip2k"
+syntax = "call <addr13>"
+
+[[forms]]
+mnemonic = "jmp"
+size = 2
+endian = "big"
+mask = "0xe000"
+value = "0xe000"
+feature = "ip2k"
+syntax = "jmp <addr13>"
+
+[[forms]]
+mnemonic = "page"
+size = 2
+endian = "big"
+mask = "0xfff8"
+value = "0x0010"
+feature = "ip2k"
+syntax = "page <imm3>"

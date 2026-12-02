@@ -1,0 +1,2906 @@
+family = "cr16"
+status = "approved"
+source_basis = "approved-black-box"
+implementation = "hybrid"
+cleanroom_policy = "two-team-black-box"
+notes = "Approved under Stratum two-team clean-room black-box specification policy (Tier 2). Neutral CR16C 16/32/48-bit little-endian-halfword encodings, parameter layouts, and operand constraints were verified against the compiled external black-box target assembler (`cr16-elf-as`)."
+
+[generation]
+command = ["python3", "be/asm/cr16/generate_codec_data.py"]
+stdout_artifact = "be/asm/cr16/src/generated.rs"
+scope = "Generated CR16C structured instruction-form table emitted from be/asm/cr16/tests/cr16c-v3.1-assignments.tsv; be/asm/cr16/src/lib.rs is maintained adapter code."
+
+[[sources]]
+name = "Stratum Independent Two-Team Clean-Room CompactRISC CR16C Specification"
+version = "2026-12-04"
+rights = "Neutral architectural facts verified through Stratum two-team clean-room black-box oracle observation (publishable with AUDIT.md and THIRD_PARTY_NOTICES.md); implementation rights recorded separately."
+pages = "CR16C 16/32/48-bit little-endian-halfword instruction space: 270 checked neutral assignment rows expanding to 321 structured forms (including nop alias) across 23 encoding layouts plus 3 raw 16/32/48-bit preservation forms"
+
+[[forms]]
+mnemonic = "nop"
+size = 2
+endian = "little"
+mask = "0xffff"
+value = "0x2c00"
+feature = "cr16c"
+syntax = "nop"
+
+[[forms]]
+mnemonic = "movb"
+size = 2
+endian = "little"
+mask = "0xff00"
+value = "0x5800"
+feature = "cr16c"
+syntax = "movb <operands>"
+
+[[forms]]
+mnemonic = "movb"
+size = 2
+endian = "little"
+mask = "0xfff0"
+value = "0x5890"
+feature = "cr16c"
+syntax = "movb <operands>"
+
+[[forms]]
+mnemonic = "movb"
+size = 4
+endian = "little"
+mask = "0xfff0"
+value = "0x58b0"
+feature = "cr16c"
+syntax = "movb <operands>"
+
+[[forms]]
+mnemonic = "movb"
+size = 2
+endian = "little"
+mask = "0xff00"
+value = "0x5900"
+feature = "cr16c"
+syntax = "movb <operands>"
+
+[[forms]]
+mnemonic = "movd"
+size = 4
+endian = "little"
+mask = "0xff00"
+value = "0x0500"
+feature = "cr16c"
+syntax = "movd <operands>"
+
+[[forms]]
+mnemonic = "movd"
+size = 6
+endian = "little"
+mask = "0xfff0"
+value = "0x0070"
+feature = "cr16c"
+syntax = "movd <operands>"
+
+[[forms]]
+mnemonic = "movd"
+size = 2
+endian = "little"
+mask = "0xff00"
+value = "0x5400"
+feature = "cr16c"
+syntax = "movd <operands>"
+
+[[forms]]
+mnemonic = "movd"
+size = 2
+endian = "little"
+mask = "0xfff0"
+value = "0x5490"
+feature = "cr16c"
+syntax = "movd <operands>"
+
+[[forms]]
+mnemonic = "movd"
+size = 4
+endian = "little"
+mask = "0xfff0"
+value = "0x54b0"
+feature = "cr16c"
+syntax = "movd <operands>"
+
+[[forms]]
+mnemonic = "movd"
+size = 2
+endian = "little"
+mask = "0xff00"
+value = "0x5500"
+feature = "cr16c"
+syntax = "movd <operands>"
+
+[[forms]]
+mnemonic = "movw"
+size = 2
+endian = "little"
+mask = "0xff00"
+value = "0x5a00"
+feature = "cr16c"
+syntax = "movw <operands>"
+
+[[forms]]
+mnemonic = "movw"
+size = 2
+endian = "little"
+mask = "0xfff0"
+value = "0x5a90"
+feature = "cr16c"
+syntax = "movw <operands>"
+
+[[forms]]
+mnemonic = "movw"
+size = 4
+endian = "little"
+mask = "0xfff0"
+value = "0x5ab0"
+feature = "cr16c"
+syntax = "movw <operands>"
+
+[[forms]]
+mnemonic = "movw"
+size = 2
+endian = "little"
+mask = "0xff00"
+value = "0x5b00"
+feature = "cr16c"
+syntax = "movw <operands>"
+
+[[forms]]
+mnemonic = "movxb"
+size = 2
+endian = "little"
+mask = "0xff00"
+value = "0x5c00"
+feature = "cr16c"
+syntax = "movxb <operands>"
+
+[[forms]]
+mnemonic = "movxw"
+size = 2
+endian = "little"
+mask = "0xff00"
+value = "0x5e00"
+feature = "cr16c"
+syntax = "movxw <operands>"
+
+[[forms]]
+mnemonic = "movzb"
+size = 2
+endian = "little"
+mask = "0xff00"
+value = "0x5d00"
+feature = "cr16c"
+syntax = "movzb <operands>"
+
+[[forms]]
+mnemonic = "movzw"
+size = 2
+endian = "little"
+mask = "0xff00"
+value = "0x5f00"
+feature = "cr16c"
+syntax = "movzw <operands>"
+
+[[forms]]
+mnemonic = "addb"
+size = 2
+endian = "little"
+mask = "0xff00"
+value = "0x3000"
+feature = "cr16c"
+syntax = "addb <operands>"
+
+[[forms]]
+mnemonic = "addb"
+size = 2
+endian = "little"
+mask = "0xfff0"
+value = "0x3090"
+feature = "cr16c"
+syntax = "addb <operands>"
+
+[[forms]]
+mnemonic = "addb"
+size = 4
+endian = "little"
+mask = "0xfff0"
+value = "0x30b0"
+feature = "cr16c"
+syntax = "addb <operands>"
+
+[[forms]]
+mnemonic = "addb"
+size = 2
+endian = "little"
+mask = "0xff00"
+value = "0x3100"
+feature = "cr16c"
+syntax = "addb <operands>"
+
+[[forms]]
+mnemonic = "addcb"
+size = 2
+endian = "little"
+mask = "0xff00"
+value = "0x3400"
+feature = "cr16c"
+syntax = "addcb <operands>"
+
+[[forms]]
+mnemonic = "addcb"
+size = 2
+endian = "little"
+mask = "0xfff0"
+value = "0x3490"
+feature = "cr16c"
+syntax = "addcb <operands>"
+
+[[forms]]
+mnemonic = "addcb"
+size = 4
+endian = "little"
+mask = "0xfff0"
+value = "0x34b0"
+feature = "cr16c"
+syntax = "addcb <operands>"
+
+[[forms]]
+mnemonic = "addcb"
+size = 2
+endian = "little"
+mask = "0xff00"
+value = "0x3500"
+feature = "cr16c"
+syntax = "addcb <operands>"
+
+[[forms]]
+mnemonic = "addcw"
+size = 2
+endian = "little"
+mask = "0xff00"
+value = "0x3600"
+feature = "cr16c"
+syntax = "addcw <operands>"
+
+[[forms]]
+mnemonic = "addcw"
+size = 2
+endian = "little"
+mask = "0xfff0"
+value = "0x3690"
+feature = "cr16c"
+syntax = "addcw <operands>"
+
+[[forms]]
+mnemonic = "addcw"
+size = 4
+endian = "little"
+mask = "0xfff0"
+value = "0x36b0"
+feature = "cr16c"
+syntax = "addcw <operands>"
+
+[[forms]]
+mnemonic = "addcw"
+size = 2
+endian = "little"
+mask = "0xff00"
+value = "0x3700"
+feature = "cr16c"
+syntax = "addcw <operands>"
+
+[[forms]]
+mnemonic = "addd"
+size = 4
+endian = "little"
+mask = "0xff00"
+value = "0x0400"
+feature = "cr16c"
+syntax = "addd <operands>"
+
+[[forms]]
+mnemonic = "addd"
+size = 6
+endian = "little"
+mask = "0xfff0"
+value = "0x0020"
+feature = "cr16c"
+syntax = "addd <operands>"
+
+[[forms]]
+mnemonic = "addd"
+size = 2
+endian = "little"
+mask = "0xff00"
+value = "0x6000"
+feature = "cr16c"
+syntax = "addd <operands>"
+
+[[forms]]
+mnemonic = "addd"
+size = 2
+endian = "little"
+mask = "0xfff0"
+value = "0x6090"
+feature = "cr16c"
+syntax = "addd <operands>"
+
+[[forms]]
+mnemonic = "addd"
+size = 4
+endian = "little"
+mask = "0xfff0"
+value = "0x60b0"
+feature = "cr16c"
+syntax = "addd <operands>"
+
+[[forms]]
+mnemonic = "addd"
+size = 2
+endian = "little"
+mask = "0xff00"
+value = "0x6100"
+feature = "cr16c"
+syntax = "addd <operands>"
+
+[[forms]]
+mnemonic = "addub"
+size = 2
+endian = "little"
+mask = "0xff00"
+value = "0x2c00"
+feature = "cr16c"
+syntax = "addub <operands>"
+
+[[forms]]
+mnemonic = "addub"
+size = 2
+endian = "little"
+mask = "0xfff0"
+value = "0x2c90"
+feature = "cr16c"
+syntax = "addub <operands>"
+
+[[forms]]
+mnemonic = "addub"
+size = 4
+endian = "little"
+mask = "0xfff0"
+value = "0x2cb0"
+feature = "cr16c"
+syntax = "addub <operands>"
+
+[[forms]]
+mnemonic = "addub"
+size = 2
+endian = "little"
+mask = "0xff00"
+value = "0x2d00"
+feature = "cr16c"
+syntax = "addub <operands>"
+
+[[forms]]
+mnemonic = "adduw"
+size = 2
+endian = "little"
+mask = "0xff00"
+value = "0x2e00"
+feature = "cr16c"
+syntax = "adduw <operands>"
+
+[[forms]]
+mnemonic = "adduw"
+size = 2
+endian = "little"
+mask = "0xfff0"
+value = "0x2e90"
+feature = "cr16c"
+syntax = "adduw <operands>"
+
+[[forms]]
+mnemonic = "adduw"
+size = 4
+endian = "little"
+mask = "0xfff0"
+value = "0x2eb0"
+feature = "cr16c"
+syntax = "adduw <operands>"
+
+[[forms]]
+mnemonic = "adduw"
+size = 2
+endian = "little"
+mask = "0xff00"
+value = "0x2f00"
+feature = "cr16c"
+syntax = "adduw <operands>"
+
+[[forms]]
+mnemonic = "addw"
+size = 2
+endian = "little"
+mask = "0xff00"
+value = "0x3200"
+feature = "cr16c"
+syntax = "addw <operands>"
+
+[[forms]]
+mnemonic = "addw"
+size = 2
+endian = "little"
+mask = "0xfff0"
+value = "0x3290"
+feature = "cr16c"
+syntax = "addw <operands>"
+
+[[forms]]
+mnemonic = "addw"
+size = 4
+endian = "little"
+mask = "0xfff0"
+value = "0x32b0"
+feature = "cr16c"
+syntax = "addw <operands>"
+
+[[forms]]
+mnemonic = "addw"
+size = 2
+endian = "little"
+mask = "0xff00"
+value = "0x3300"
+feature = "cr16c"
+syntax = "addw <operands>"
+
+[[forms]]
+mnemonic = "macqw"
+size = 4
+endian = "little"
+mask = "0xf000ffff"
+value = "0xd0000014"
+feature = "cr16c"
+syntax = "macqw <operands>"
+
+[[forms]]
+mnemonic = "macuw"
+size = 4
+endian = "little"
+mask = "0xf000ffff"
+value = "0xe0000014"
+feature = "cr16c"
+syntax = "macuw <operands>"
+
+[[forms]]
+mnemonic = "macsw"
+size = 4
+endian = "little"
+mask = "0xf000ffff"
+value = "0xf0000014"
+feature = "cr16c"
+syntax = "macsw <operands>"
+
+[[forms]]
+mnemonic = "mulb"
+size = 2
+endian = "little"
+mask = "0xff00"
+value = "0x6400"
+feature = "cr16c"
+syntax = "mulb <operands>"
+
+[[forms]]
+mnemonic = "mulb"
+size = 2
+endian = "little"
+mask = "0xfff0"
+value = "0x6490"
+feature = "cr16c"
+syntax = "mulb <operands>"
+
+[[forms]]
+mnemonic = "mulb"
+size = 4
+endian = "little"
+mask = "0xfff0"
+value = "0x64b0"
+feature = "cr16c"
+syntax = "mulb <operands>"
+
+[[forms]]
+mnemonic = "mulb"
+size = 2
+endian = "little"
+mask = "0xff00"
+value = "0x6500"
+feature = "cr16c"
+syntax = "mulb <operands>"
+
+[[forms]]
+mnemonic = "mulsb"
+size = 2
+endian = "little"
+mask = "0xff00"
+value = "0x0b00"
+feature = "cr16c"
+syntax = "mulsb <operands>"
+
+[[forms]]
+mnemonic = "mulsw"
+size = 2
+endian = "little"
+mask = "0xff00"
+value = "0x6200"
+feature = "cr16c"
+syntax = "mulsw <operands>"
+
+[[forms]]
+mnemonic = "muluw"
+size = 2
+endian = "little"
+mask = "0xff00"
+value = "0x6300"
+feature = "cr16c"
+syntax = "muluw <operands>"
+
+[[forms]]
+mnemonic = "mulw"
+size = 2
+endian = "little"
+mask = "0xff00"
+value = "0x6600"
+feature = "cr16c"
+syntax = "mulw <operands>"
+
+[[forms]]
+mnemonic = "mulw"
+size = 2
+endian = "little"
+mask = "0xfff0"
+value = "0x6690"
+feature = "cr16c"
+syntax = "mulw <operands>"
+
+[[forms]]
+mnemonic = "mulw"
+size = 4
+endian = "little"
+mask = "0xfff0"
+value = "0x66b0"
+feature = "cr16c"
+syntax = "mulw <operands>"
+
+[[forms]]
+mnemonic = "mulw"
+size = 2
+endian = "little"
+mask = "0xff00"
+value = "0x6700"
+feature = "cr16c"
+syntax = "mulw <operands>"
+
+[[forms]]
+mnemonic = "subb"
+size = 2
+endian = "little"
+mask = "0xff00"
+value = "0x3800"
+feature = "cr16c"
+syntax = "subb <operands>"
+
+[[forms]]
+mnemonic = "subb"
+size = 2
+endian = "little"
+mask = "0xfff0"
+value = "0x3890"
+feature = "cr16c"
+syntax = "subb <operands>"
+
+[[forms]]
+mnemonic = "subb"
+size = 4
+endian = "little"
+mask = "0xfff0"
+value = "0x38b0"
+feature = "cr16c"
+syntax = "subb <operands>"
+
+[[forms]]
+mnemonic = "subb"
+size = 2
+endian = "little"
+mask = "0xff00"
+value = "0x3900"
+feature = "cr16c"
+syntax = "subb <operands>"
+
+[[forms]]
+mnemonic = "subcb"
+size = 2
+endian = "little"
+mask = "0xff00"
+value = "0x3c00"
+feature = "cr16c"
+syntax = "subcb <operands>"
+
+[[forms]]
+mnemonic = "subcb"
+size = 2
+endian = "little"
+mask = "0xfff0"
+value = "0x3c90"
+feature = "cr16c"
+syntax = "subcb <operands>"
+
+[[forms]]
+mnemonic = "subcb"
+size = 4
+endian = "little"
+mask = "0xfff0"
+value = "0x3cb0"
+feature = "cr16c"
+syntax = "subcb <operands>"
+
+[[forms]]
+mnemonic = "subcb"
+size = 2
+endian = "little"
+mask = "0xff00"
+value = "0x3d00"
+feature = "cr16c"
+syntax = "subcb <operands>"
+
+[[forms]]
+mnemonic = "subcw"
+size = 2
+endian = "little"
+mask = "0xff00"
+value = "0x3e00"
+feature = "cr16c"
+syntax = "subcw <operands>"
+
+[[forms]]
+mnemonic = "subcw"
+size = 2
+endian = "little"
+mask = "0xfff0"
+value = "0x3e90"
+feature = "cr16c"
+syntax = "subcw <operands>"
+
+[[forms]]
+mnemonic = "subcw"
+size = 4
+endian = "little"
+mask = "0xfff0"
+value = "0x3eb0"
+feature = "cr16c"
+syntax = "subcw <operands>"
+
+[[forms]]
+mnemonic = "subcw"
+size = 2
+endian = "little"
+mask = "0xff00"
+value = "0x3f00"
+feature = "cr16c"
+syntax = "subcw <operands>"
+
+[[forms]]
+mnemonic = "subd"
+size = 4
+endian = "little"
+mask = "0xff00ffff"
+value = "0xc0000014"
+feature = "cr16c"
+syntax = "subd <operands>"
+
+[[forms]]
+mnemonic = "subd"
+size = 6
+endian = "little"
+mask = "0xfff0"
+value = "0x0030"
+feature = "cr16c"
+syntax = "subd <operands>"
+
+[[forms]]
+mnemonic = "subw"
+size = 2
+endian = "little"
+mask = "0xff00"
+value = "0x3a00"
+feature = "cr16c"
+syntax = "subw <operands>"
+
+[[forms]]
+mnemonic = "subw"
+size = 2
+endian = "little"
+mask = "0xfff0"
+value = "0x3a90"
+feature = "cr16c"
+syntax = "subw <operands>"
+
+[[forms]]
+mnemonic = "subw"
+size = 4
+endian = "little"
+mask = "0xfff0"
+value = "0x3ab0"
+feature = "cr16c"
+syntax = "subw <operands>"
+
+[[forms]]
+mnemonic = "subw"
+size = 2
+endian = "little"
+mask = "0xff00"
+value = "0x3b00"
+feature = "cr16c"
+syntax = "subw <operands>"
+
+[[forms]]
+mnemonic = "cmpb"
+size = 2
+endian = "little"
+mask = "0xff00"
+value = "0x5000"
+feature = "cr16c"
+syntax = "cmpb <operands>"
+
+[[forms]]
+mnemonic = "cmpb"
+size = 2
+endian = "little"
+mask = "0xfff0"
+value = "0x5090"
+feature = "cr16c"
+syntax = "cmpb <operands>"
+
+[[forms]]
+mnemonic = "cmpb"
+size = 4
+endian = "little"
+mask = "0xfff0"
+value = "0x50b0"
+feature = "cr16c"
+syntax = "cmpb <operands>"
+
+[[forms]]
+mnemonic = "cmpb"
+size = 2
+endian = "little"
+mask = "0xff00"
+value = "0x5100"
+feature = "cr16c"
+syntax = "cmpb <operands>"
+
+[[forms]]
+mnemonic = "cmpd"
+size = 6
+endian = "little"
+mask = "0xfff0"
+value = "0x0090"
+feature = "cr16c"
+syntax = "cmpd <operands>"
+
+[[forms]]
+mnemonic = "cmpd"
+size = 2
+endian = "little"
+mask = "0xff00"
+value = "0x5600"
+feature = "cr16c"
+syntax = "cmpd <operands>"
+
+[[forms]]
+mnemonic = "cmpd"
+size = 2
+endian = "little"
+mask = "0xfff0"
+value = "0x5690"
+feature = "cr16c"
+syntax = "cmpd <operands>"
+
+[[forms]]
+mnemonic = "cmpd"
+size = 4
+endian = "little"
+mask = "0xfff0"
+value = "0x56b0"
+feature = "cr16c"
+syntax = "cmpd <operands>"
+
+[[forms]]
+mnemonic = "cmpd"
+size = 2
+endian = "little"
+mask = "0xff00"
+value = "0x5700"
+feature = "cr16c"
+syntax = "cmpd <operands>"
+
+[[forms]]
+mnemonic = "cmpw"
+size = 2
+endian = "little"
+mask = "0xff00"
+value = "0x5200"
+feature = "cr16c"
+syntax = "cmpw <operands>"
+
+[[forms]]
+mnemonic = "cmpw"
+size = 2
+endian = "little"
+mask = "0xfff0"
+value = "0x5290"
+feature = "cr16c"
+syntax = "cmpw <operands>"
+
+[[forms]]
+mnemonic = "cmpw"
+size = 4
+endian = "little"
+mask = "0xfff0"
+value = "0x52b0"
+feature = "cr16c"
+syntax = "cmpw <operands>"
+
+[[forms]]
+mnemonic = "cmpw"
+size = 2
+endian = "little"
+mask = "0xff00"
+value = "0x5300"
+feature = "cr16c"
+syntax = "cmpw <operands>"
+
+[[forms]]
+mnemonic = "andb"
+size = 2
+endian = "little"
+mask = "0xff00"
+value = "0x2000"
+feature = "cr16c"
+syntax = "andb <operands>"
+
+[[forms]]
+mnemonic = "andb"
+size = 2
+endian = "little"
+mask = "0xfff0"
+value = "0x2090"
+feature = "cr16c"
+syntax = "andb <operands>"
+
+[[forms]]
+mnemonic = "andb"
+size = 4
+endian = "little"
+mask = "0xfff0"
+value = "0x20b0"
+feature = "cr16c"
+syntax = "andb <operands>"
+
+[[forms]]
+mnemonic = "andb"
+size = 2
+endian = "little"
+mask = "0xff00"
+value = "0x2100"
+feature = "cr16c"
+syntax = "andb <operands>"
+
+[[forms]]
+mnemonic = "andw"
+size = 2
+endian = "little"
+mask = "0xff00"
+value = "0x2200"
+feature = "cr16c"
+syntax = "andw <operands>"
+
+[[forms]]
+mnemonic = "andw"
+size = 2
+endian = "little"
+mask = "0xfff0"
+value = "0x2290"
+feature = "cr16c"
+syntax = "andw <operands>"
+
+[[forms]]
+mnemonic = "andw"
+size = 4
+endian = "little"
+mask = "0xfff0"
+value = "0x22b0"
+feature = "cr16c"
+syntax = "andw <operands>"
+
+[[forms]]
+mnemonic = "andw"
+size = 2
+endian = "little"
+mask = "0xff00"
+value = "0x2300"
+feature = "cr16c"
+syntax = "andw <operands>"
+
+[[forms]]
+mnemonic = "andd"
+size = 6
+endian = "little"
+mask = "0xfff0"
+value = "0x0040"
+feature = "cr16c"
+syntax = "andd <operands>"
+
+[[forms]]
+mnemonic = "andd"
+size = 4
+endian = "little"
+mask = "0xff00ffff"
+value = "0xb0000014"
+feature = "cr16c"
+syntax = "andd <operands>"
+
+[[forms]]
+mnemonic = "orb"
+size = 2
+endian = "little"
+mask = "0xff00"
+value = "0x2400"
+feature = "cr16c"
+syntax = "orb <operands>"
+
+[[forms]]
+mnemonic = "orb"
+size = 2
+endian = "little"
+mask = "0xfff0"
+value = "0x2490"
+feature = "cr16c"
+syntax = "orb <operands>"
+
+[[forms]]
+mnemonic = "orb"
+size = 4
+endian = "little"
+mask = "0xfff0"
+value = "0x24b0"
+feature = "cr16c"
+syntax = "orb <operands>"
+
+[[forms]]
+mnemonic = "orb"
+size = 2
+endian = "little"
+mask = "0xff00"
+value = "0x2500"
+feature = "cr16c"
+syntax = "orb <operands>"
+
+[[forms]]
+mnemonic = "orw"
+size = 2
+endian = "little"
+mask = "0xff00"
+value = "0x2600"
+feature = "cr16c"
+syntax = "orw <operands>"
+
+[[forms]]
+mnemonic = "orw"
+size = 2
+endian = "little"
+mask = "0xfff0"
+value = "0x2690"
+feature = "cr16c"
+syntax = "orw <operands>"
+
+[[forms]]
+mnemonic = "orw"
+size = 4
+endian = "little"
+mask = "0xfff0"
+value = "0x26b0"
+feature = "cr16c"
+syntax = "orw <operands>"
+
+[[forms]]
+mnemonic = "orw"
+size = 2
+endian = "little"
+mask = "0xff00"
+value = "0x2700"
+feature = "cr16c"
+syntax = "orw <operands>"
+
+[[forms]]
+mnemonic = "ord"
+size = 6
+endian = "little"
+mask = "0xfff0"
+value = "0x0050"
+feature = "cr16c"
+syntax = "ord <operands>"
+
+[[forms]]
+mnemonic = "ord"
+size = 4
+endian = "little"
+mask = "0xff00ffff"
+value = "0x90000014"
+feature = "cr16c"
+syntax = "ord <operands>"
+
+[[forms]]
+mnemonic = "scond"
+size = 2
+endian = "little"
+mask = "0xff00"
+value = "0x0800"
+feature = "cr16c"
+syntax = "scond <operands>"
+
+[[forms]]
+mnemonic = "xorb"
+size = 2
+endian = "little"
+mask = "0xff00"
+value = "0x2800"
+feature = "cr16c"
+syntax = "xorb <operands>"
+
+[[forms]]
+mnemonic = "xorb"
+size = 2
+endian = "little"
+mask = "0xfff0"
+value = "0x2890"
+feature = "cr16c"
+syntax = "xorb <operands>"
+
+[[forms]]
+mnemonic = "xorb"
+size = 4
+endian = "little"
+mask = "0xfff0"
+value = "0x28b0"
+feature = "cr16c"
+syntax = "xorb <operands>"
+
+[[forms]]
+mnemonic = "xorb"
+size = 2
+endian = "little"
+mask = "0xff00"
+value = "0x2900"
+feature = "cr16c"
+syntax = "xorb <operands>"
+
+[[forms]]
+mnemonic = "xorw"
+size = 2
+endian = "little"
+mask = "0xff00"
+value = "0x2a00"
+feature = "cr16c"
+syntax = "xorw <operands>"
+
+[[forms]]
+mnemonic = "xorw"
+size = 2
+endian = "little"
+mask = "0xfff0"
+value = "0x2a90"
+feature = "cr16c"
+syntax = "xorw <operands>"
+
+[[forms]]
+mnemonic = "xorw"
+size = 4
+endian = "little"
+mask = "0xfff0"
+value = "0x2ab0"
+feature = "cr16c"
+syntax = "xorw <operands>"
+
+[[forms]]
+mnemonic = "xorw"
+size = 2
+endian = "little"
+mask = "0xff00"
+value = "0x2b00"
+feature = "cr16c"
+syntax = "xorw <operands>"
+
+[[forms]]
+mnemonic = "xord"
+size = 6
+endian = "little"
+mask = "0xfff0"
+value = "0x0060"
+feature = "cr16c"
+syntax = "xord <operands>"
+
+[[forms]]
+mnemonic = "xord"
+size = 4
+endian = "little"
+mask = "0xff00ffff"
+value = "0xa0000014"
+feature = "cr16c"
+syntax = "xord <operands>"
+
+[[forms]]
+mnemonic = "ashub"
+size = 2
+endian = "little"
+mask = "0xff80"
+value = "0x4000"
+feature = "cr16c"
+syntax = "ashub <operands>"
+
+[[forms]]
+mnemonic = "ashub"
+size = 2
+endian = "little"
+mask = "0xff80"
+value = "0x4080"
+feature = "cr16c"
+syntax = "ashub <operands>"
+
+[[forms]]
+mnemonic = "ashub"
+size = 2
+endian = "little"
+mask = "0xff00"
+value = "0x4100"
+feature = "cr16c"
+syntax = "ashub <operands>"
+
+[[forms]]
+mnemonic = "ashud"
+size = 2
+endian = "little"
+mask = "0xfe00"
+value = "0x4c00"
+feature = "cr16c"
+syntax = "ashud <operands>"
+
+[[forms]]
+mnemonic = "ashud"
+size = 2
+endian = "little"
+mask = "0xfe00"
+value = "0x4e00"
+feature = "cr16c"
+syntax = "ashud <operands>"
+
+[[forms]]
+mnemonic = "ashud"
+size = 2
+endian = "little"
+mask = "0xff00"
+value = "0x4800"
+feature = "cr16c"
+syntax = "ashud <operands>"
+
+[[forms]]
+mnemonic = "ashuw"
+size = 2
+endian = "little"
+mask = "0xff00"
+value = "0x4200"
+feature = "cr16c"
+syntax = "ashuw <operands>"
+
+[[forms]]
+mnemonic = "ashuw"
+size = 2
+endian = "little"
+mask = "0xff00"
+value = "0x4300"
+feature = "cr16c"
+syntax = "ashuw <operands>"
+
+[[forms]]
+mnemonic = "ashuw"
+size = 2
+endian = "little"
+mask = "0xff00"
+value = "0x4500"
+feature = "cr16c"
+syntax = "ashuw <operands>"
+
+[[forms]]
+mnemonic = "lshb"
+size = 2
+endian = "little"
+mask = "0xff80"
+value = "0x0980"
+feature = "cr16c"
+syntax = "lshb <operands>"
+
+[[forms]]
+mnemonic = "lshb"
+size = 2
+endian = "little"
+mask = "0xff00"
+value = "0x4400"
+feature = "cr16c"
+syntax = "lshb <operands>"
+
+[[forms]]
+mnemonic = "lshd"
+size = 2
+endian = "little"
+mask = "0xfe00"
+value = "0x4a00"
+feature = "cr16c"
+syntax = "lshd <operands>"
+
+[[forms]]
+mnemonic = "lshd"
+size = 2
+endian = "little"
+mask = "0xff00"
+value = "0x4700"
+feature = "cr16c"
+syntax = "lshd <operands>"
+
+[[forms]]
+mnemonic = "lshw"
+size = 2
+endian = "little"
+mask = "0xff00"
+value = "0x4900"
+feature = "cr16c"
+syntax = "lshw <operands>"
+
+[[forms]]
+mnemonic = "lshw"
+size = 2
+endian = "little"
+mask = "0xff00"
+value = "0x4600"
+feature = "cr16c"
+syntax = "lshw <operands>"
+
+[[forms]]
+mnemonic = "cbitb"
+size = 4
+endian = "little"
+mask = "0x0080ffc0"
+value = "0x00006a80"
+feature = "cr16c"
+syntax = "cbitb <operands>"
+
+[[forms]]
+mnemonic = "cbitb"
+size = 6
+endian = "little"
+mask = "0xf080ffff"
+value = "0x40000010"
+feature = "cr16c"
+syntax = "cbitb <operands>"
+
+[[forms]]
+mnemonic = "cbitb"
+size = 2
+endian = "little"
+mask = "0xff80"
+value = "0x6a00"
+feature = "cr16c"
+syntax = "cbitb <operands>"
+
+[[forms]]
+mnemonic = "cbitb"
+size = 4
+endian = "little"
+mask = "0xff80"
+value = "0x6b00"
+feature = "cr16c"
+syntax = "cbitb <operands>"
+
+[[forms]]
+mnemonic = "cbitb"
+size = 6
+endian = "little"
+mask = "0xf080ffff"
+value = "0x50000010"
+feature = "cr16c"
+syntax = "cbitb <operands>"
+
+[[forms]]
+mnemonic = "cbitb"
+size = 6
+endian = "little"
+mask = "0xf080ffff"
+value = "0x60000010"
+feature = "cr16c"
+syntax = "cbitb <operands>"
+
+[[forms]]
+mnemonic = "cbitb"
+size = 4
+endian = "little"
+mask = "0xff80"
+value = "0x6b80"
+feature = "cr16c"
+syntax = "cbitb <operands>"
+
+[[forms]]
+mnemonic = "cbitb"
+size = 4
+endian = "little"
+mask = "0xff00"
+value = "0x6800"
+feature = "cr16c"
+syntax = "cbitb <operands>"
+
+[[forms]]
+mnemonic = "cbitb"
+size = 6
+endian = "little"
+mask = "0xf080ffff"
+value = "0x70000010"
+feature = "cr16c"
+syntax = "cbitb <operands>"
+
+[[forms]]
+mnemonic = "cbitw"
+size = 4
+endian = "little"
+mask = "0xffc0"
+value = "0x6ac0"
+feature = "cr16c"
+syntax = "cbitw <operands>"
+
+[[forms]]
+mnemonic = "cbitw"
+size = 6
+endian = "little"
+mask = "0xf000ffff"
+value = "0x40000011"
+feature = "cr16c"
+syntax = "cbitw <operands>"
+
+[[forms]]
+mnemonic = "cbitw"
+size = 2
+endian = "little"
+mask = "0xff00"
+value = "0x6e00"
+feature = "cr16c"
+syntax = "cbitw <operands>"
+
+[[forms]]
+mnemonic = "cbitw"
+size = 4
+endian = "little"
+mask = "0xff00"
+value = "0x6900"
+feature = "cr16c"
+syntax = "cbitw <operands>"
+
+[[forms]]
+mnemonic = "cbitw"
+size = 6
+endian = "little"
+mask = "0xf000ffff"
+value = "0x50000011"
+feature = "cr16c"
+syntax = "cbitw <operands>"
+
+[[forms]]
+mnemonic = "cbitw"
+size = 6
+endian = "little"
+mask = "0xf000ffff"
+value = "0x60000011"
+feature = "cr16c"
+syntax = "cbitw <operands>"
+
+[[forms]]
+mnemonic = "cbitw"
+size = 4
+endian = "little"
+mask = "0xff00"
+value = "0x6f00"
+feature = "cr16c"
+syntax = "cbitw <operands>"
+
+[[forms]]
+mnemonic = "cbitw"
+size = 4
+endian = "little"
+mask = "0xfe00"
+value = "0x6c00"
+feature = "cr16c"
+syntax = "cbitw <operands>"
+
+[[forms]]
+mnemonic = "cbitw"
+size = 6
+endian = "little"
+mask = "0xf000ffff"
+value = "0x70000011"
+feature = "cr16c"
+syntax = "cbitw <operands>"
+
+[[forms]]
+mnemonic = "sbitb"
+size = 4
+endian = "little"
+mask = "0x0080ffc0"
+value = "0x00007280"
+feature = "cr16c"
+syntax = "sbitb <operands>"
+
+[[forms]]
+mnemonic = "sbitb"
+size = 6
+endian = "little"
+mask = "0xf080ffff"
+value = "0x80000010"
+feature = "cr16c"
+syntax = "sbitb <operands>"
+
+[[forms]]
+mnemonic = "sbitb"
+size = 2
+endian = "little"
+mask = "0xff80"
+value = "0x7200"
+feature = "cr16c"
+syntax = "sbitb <operands>"
+
+[[forms]]
+mnemonic = "sbitb"
+size = 4
+endian = "little"
+mask = "0xff80"
+value = "0x7300"
+feature = "cr16c"
+syntax = "sbitb <operands>"
+
+[[forms]]
+mnemonic = "sbitb"
+size = 6
+endian = "little"
+mask = "0xf080ffff"
+value = "0x90000010"
+feature = "cr16c"
+syntax = "sbitb <operands>"
+
+[[forms]]
+mnemonic = "sbitb"
+size = 6
+endian = "little"
+mask = "0xf080ffff"
+value = "0xa0000010"
+feature = "cr16c"
+syntax = "sbitb <operands>"
+
+[[forms]]
+mnemonic = "sbitb"
+size = 4
+endian = "little"
+mask = "0xff80"
+value = "0x7380"
+feature = "cr16c"
+syntax = "sbitb <operands>"
+
+[[forms]]
+mnemonic = "sbitb"
+size = 4
+endian = "little"
+mask = "0xff00"
+value = "0x7000"
+feature = "cr16c"
+syntax = "sbitb <operands>"
+
+[[forms]]
+mnemonic = "sbitb"
+size = 6
+endian = "little"
+mask = "0xf080ffff"
+value = "0xb0000010"
+feature = "cr16c"
+syntax = "sbitb <operands>"
+
+[[forms]]
+mnemonic = "sbitw"
+size = 4
+endian = "little"
+mask = "0xffc0"
+value = "0x72c0"
+feature = "cr16c"
+syntax = "sbitw <operands>"
+
+[[forms]]
+mnemonic = "sbitw"
+size = 6
+endian = "little"
+mask = "0xf000ffff"
+value = "0x80000011"
+feature = "cr16c"
+syntax = "sbitw <operands>"
+
+[[forms]]
+mnemonic = "sbitw"
+size = 2
+endian = "little"
+mask = "0xff00"
+value = "0x7600"
+feature = "cr16c"
+syntax = "sbitw <operands>"
+
+[[forms]]
+mnemonic = "sbitw"
+size = 4
+endian = "little"
+mask = "0xff00"
+value = "0x7100"
+feature = "cr16c"
+syntax = "sbitw <operands>"
+
+[[forms]]
+mnemonic = "sbitw"
+size = 6
+endian = "little"
+mask = "0xf000ffff"
+value = "0x90000011"
+feature = "cr16c"
+syntax = "sbitw <operands>"
+
+[[forms]]
+mnemonic = "sbitw"
+size = 6
+endian = "little"
+mask = "0xf000ffff"
+value = "0xa0000011"
+feature = "cr16c"
+syntax = "sbitw <operands>"
+
+[[forms]]
+mnemonic = "sbitw"
+size = 4
+endian = "little"
+mask = "0xff00"
+value = "0x7700"
+feature = "cr16c"
+syntax = "sbitw <operands>"
+
+[[forms]]
+mnemonic = "sbitw"
+size = 4
+endian = "little"
+mask = "0xfe00"
+value = "0x7400"
+feature = "cr16c"
+syntax = "sbitw <operands>"
+
+[[forms]]
+mnemonic = "sbitw"
+size = 6
+endian = "little"
+mask = "0xf000ffff"
+value = "0xb0000011"
+feature = "cr16c"
+syntax = "sbitw <operands>"
+
+[[forms]]
+mnemonic = "tbit"
+size = 2
+endian = "little"
+mask = "0xff00"
+value = "0x0600"
+feature = "cr16c"
+syntax = "tbit <operands>"
+
+[[forms]]
+mnemonic = "tbit"
+size = 2
+endian = "little"
+mask = "0xff00"
+value = "0x0700"
+feature = "cr16c"
+syntax = "tbit <operands>"
+
+[[forms]]
+mnemonic = "tbitb"
+size = 4
+endian = "little"
+mask = "0x0080ffc0"
+value = "0x00007a80"
+feature = "cr16c"
+syntax = "tbitb <operands>"
+
+[[forms]]
+mnemonic = "tbitb"
+size = 6
+endian = "little"
+mask = "0xf080ffff"
+value = "0xc0000010"
+feature = "cr16c"
+syntax = "tbitb <operands>"
+
+[[forms]]
+mnemonic = "tbitb"
+size = 2
+endian = "little"
+mask = "0xff80"
+value = "0x7a00"
+feature = "cr16c"
+syntax = "tbitb <operands>"
+
+[[forms]]
+mnemonic = "tbitb"
+size = 4
+endian = "little"
+mask = "0xff80"
+value = "0x7b00"
+feature = "cr16c"
+syntax = "tbitb <operands>"
+
+[[forms]]
+mnemonic = "tbitb"
+size = 6
+endian = "little"
+mask = "0xf080ffff"
+value = "0xd0000010"
+feature = "cr16c"
+syntax = "tbitb <operands>"
+
+[[forms]]
+mnemonic = "tbitb"
+size = 6
+endian = "little"
+mask = "0xf080ffff"
+value = "0xe0000010"
+feature = "cr16c"
+syntax = "tbitb <operands>"
+
+[[forms]]
+mnemonic = "tbitb"
+size = 4
+endian = "little"
+mask = "0xff80"
+value = "0x7b80"
+feature = "cr16c"
+syntax = "tbitb <operands>"
+
+[[forms]]
+mnemonic = "tbitb"
+size = 4
+endian = "little"
+mask = "0xff00"
+value = "0x7800"
+feature = "cr16c"
+syntax = "tbitb <operands>"
+
+[[forms]]
+mnemonic = "tbitb"
+size = 6
+endian = "little"
+mask = "0xf080ffff"
+value = "0xf0000010"
+feature = "cr16c"
+syntax = "tbitb <operands>"
+
+[[forms]]
+mnemonic = "tbitw"
+size = 4
+endian = "little"
+mask = "0xffc0"
+value = "0x7ac0"
+feature = "cr16c"
+syntax = "tbitw <operands>"
+
+[[forms]]
+mnemonic = "tbitw"
+size = 6
+endian = "little"
+mask = "0xf000ffff"
+value = "0xc0000011"
+feature = "cr16c"
+syntax = "tbitw <operands>"
+
+[[forms]]
+mnemonic = "tbitw"
+size = 2
+endian = "little"
+mask = "0xff00"
+value = "0x7e00"
+feature = "cr16c"
+syntax = "tbitw <operands>"
+
+[[forms]]
+mnemonic = "tbitw"
+size = 4
+endian = "little"
+mask = "0xff00"
+value = "0x7900"
+feature = "cr16c"
+syntax = "tbitw <operands>"
+
+[[forms]]
+mnemonic = "tbitw"
+size = 6
+endian = "little"
+mask = "0xf000ffff"
+value = "0xd0000011"
+feature = "cr16c"
+syntax = "tbitw <operands>"
+
+[[forms]]
+mnemonic = "tbitw"
+size = 6
+endian = "little"
+mask = "0xf000ffff"
+value = "0xe0000011"
+feature = "cr16c"
+syntax = "tbitw <operands>"
+
+[[forms]]
+mnemonic = "tbitw"
+size = 4
+endian = "little"
+mask = "0xff00"
+value = "0x7f00"
+feature = "cr16c"
+syntax = "tbitw <operands>"
+
+[[forms]]
+mnemonic = "tbitw"
+size = 4
+endian = "little"
+mask = "0xfe00"
+value = "0x7c00"
+feature = "cr16c"
+syntax = "tbitw <operands>"
+
+[[forms]]
+mnemonic = "tbitw"
+size = 6
+endian = "little"
+mask = "0xf000ffff"
+value = "0xf0000011"
+feature = "cr16c"
+syntax = "tbitw <operands>"
+
+[[forms]]
+mnemonic = "lpr"
+size = 4
+endian = "little"
+mask = "0xff00ffff"
+value = "0x00000014"
+feature = "cr16c"
+syntax = "lpr <operands>"
+
+[[forms]]
+mnemonic = "lprd"
+size = 4
+endian = "little"
+mask = "0xff00ffff"
+value = "0x10000014"
+feature = "cr16c"
+syntax = "lprd <operands>"
+
+[[forms]]
+mnemonic = "spr"
+size = 4
+endian = "little"
+mask = "0xff00ffff"
+value = "0x20000014"
+feature = "cr16c"
+syntax = "spr <operands>"
+
+[[forms]]
+mnemonic = "sprd"
+size = 4
+endian = "little"
+mask = "0xff00ffff"
+value = "0x30000014"
+feature = "cr16c"
+syntax = "sprd <operands>"
+
+[[forms]]
+mnemonic = "bal"
+size = 4
+endian = "little"
+mask = "0x0001ff00"
+value = "0x0000c000"
+feature = "cr16c"
+syntax = "bal <operands>"
+
+[[forms]]
+mnemonic = "bal"
+size = 6
+endian = "little"
+mask = "0x0001f000ffff"
+value = "0x000020000010"
+feature = "cr16c"
+syntax = "bal <operands>"
+
+[[forms]]
+mnemonic = "beq0b"
+size = 2
+endian = "little"
+mask = "0xff00"
+value = "0x0c00"
+feature = "cr16c"
+syntax = "beq0b <operands>"
+
+[[forms]]
+mnemonic = "beq0w"
+size = 2
+endian = "little"
+mask = "0xff00"
+value = "0x0e00"
+feature = "cr16c"
+syntax = "beq0w <operands>"
+
+[[forms]]
+mnemonic = "bne0b"
+size = 2
+endian = "little"
+mask = "0xff00"
+value = "0x0d00"
+feature = "cr16c"
+syntax = "bne0b <operands>"
+
+[[forms]]
+mnemonic = "bne0w"
+size = 2
+endian = "little"
+mask = "0xff00"
+value = "0x0f00"
+feature = "cr16c"
+syntax = "bne0w <operands>"
+
+[[forms]]
+mnemonic = "bra"
+size = 2
+endian = "little"
+mask = "0xf000"
+value = "0x1000"
+feature = "cr16c"
+syntax = "bra <operands>"
+
+[[forms]]
+mnemonic = "br"
+size = 4
+endian = "little"
+mask = "0x0001ff0f"
+value = "0x00001800"
+feature = "cr16c"
+syntax = "br <operands>"
+
+[[forms]]
+mnemonic = "bra"
+size = 6
+endian = "little"
+mask = "0x0001f000ffff"
+value = "0x000000000010"
+feature = "cr16c"
+syntax = "bra <operands>"
+
+[[forms]]
+mnemonic = "excp"
+size = 2
+endian = "little"
+mask = "0xfff0"
+value = "0x00c0"
+feature = "cr16c"
+syntax = "excp <operands>"
+
+[[forms]]
+mnemonic = "jal"
+size = 2
+endian = "little"
+mask = "0xfff0"
+value = "0x00d0"
+feature = "cr16c"
+syntax = "jal <operands>"
+
+[[forms]]
+mnemonic = "jal"
+size = 4
+endian = "little"
+mask = "0xff00ffff"
+value = "0x80000014"
+feature = "cr16c"
+syntax = "jal <operands>"
+
+[[forms]]
+mnemonic = "jcondb"
+size = 2
+endian = "little"
+mask = "0xff00"
+value = "0x0a00"
+feature = "cr16c"
+syntax = "jcondb <operands>"
+
+[[forms]]
+mnemonic = "pop"
+size = 2
+endian = "little"
+mask = "0xff00"
+value = "0x0200"
+feature = "cr16c"
+syntax = "pop <operands>"
+
+[[forms]]
+mnemonic = "popret"
+size = 2
+endian = "little"
+mask = "0xff00"
+value = "0x0300"
+feature = "cr16c"
+syntax = "popret <operands>"
+
+[[forms]]
+mnemonic = "push"
+size = 2
+endian = "little"
+mask = "0xff00"
+value = "0x0100"
+feature = "cr16c"
+syntax = "push <operands>"
+
+[[forms]]
+mnemonic = "retx"
+size = 2
+endian = "little"
+mask = "0xffff"
+value = "0x0003"
+feature = "cr16c"
+syntax = "retx"
+
+[[forms]]
+mnemonic = "loadb"
+size = 2
+endian = "little"
+mask = "0xff00"
+value = "0xbe00"
+feature = "cr16c"
+syntax = "loadb <operands>"
+
+[[forms]]
+mnemonic = "loadb"
+size = 4
+endian = "little"
+mask = "0xffc0"
+value = "0x8640"
+feature = "cr16c"
+syntax = "loadb <operands>"
+
+[[forms]]
+mnemonic = "loadb"
+size = 6
+endian = "little"
+mask = "0xf000ffff"
+value = "0x40000012"
+feature = "cr16c"
+syntax = "loadb <operands>"
+
+[[forms]]
+mnemonic = "loadb"
+size = 6
+endian = "little"
+mask = "0xf000ffff"
+value = "0x40000018"
+feature = "cr16c"
+syntax = "loadb <operands>"
+
+[[forms]]
+mnemonic = "loadb"
+size = 4
+endian = "little"
+mask = "0xff00"
+value = "0xbf00"
+feature = "cr16c"
+syntax = "loadb <operands>"
+
+[[forms]]
+mnemonic = "loadb"
+size = 6
+endian = "little"
+mask = "0xf000ffff"
+value = "0x50000012"
+feature = "cr16c"
+syntax = "loadb <operands>"
+
+[[forms]]
+mnemonic = "loadb"
+size = 6
+endian = "little"
+mask = "0xf000ffff"
+value = "0x50000018"
+feature = "cr16c"
+syntax = "loadb <operands>"
+
+[[forms]]
+mnemonic = "loadb"
+size = 2
+endian = "little"
+mask = "0xf000"
+value = "0xb000"
+feature = "cr16c"
+syntax = "loadb <operands>"
+
+[[forms]]
+mnemonic = "loadb"
+size = 6
+endian = "little"
+mask = "0xf000ffff"
+value = "0x60000012"
+feature = "cr16c"
+syntax = "loadb <operands>"
+
+[[forms]]
+mnemonic = "loadb"
+size = 4
+endian = "little"
+mask = "0xff00"
+value = "0x8800"
+feature = "cr16c"
+syntax = "loadb <operands>"
+
+[[forms]]
+mnemonic = "loadb"
+size = 4
+endian = "little"
+mask = "0xfe00"
+value = "0x8a00"
+feature = "cr16c"
+syntax = "loadb <operands>"
+
+[[forms]]
+mnemonic = "loadb"
+size = 6
+endian = "little"
+mask = "0xf000ffff"
+value = "0x70000012"
+feature = "cr16c"
+syntax = "loadb <operands>"
+
+[[forms]]
+mnemonic = "loadd"
+size = 2
+endian = "little"
+mask = "0xff00"
+value = "0xae00"
+feature = "cr16c"
+syntax = "loadd <operands>"
+
+[[forms]]
+mnemonic = "loadd"
+size = 4
+endian = "little"
+mask = "0xffc0"
+value = "0x8680"
+feature = "cr16c"
+syntax = "loadd <operands>"
+
+[[forms]]
+mnemonic = "loadd"
+size = 6
+endian = "little"
+mask = "0xf000ffff"
+value = "0x80000012"
+feature = "cr16c"
+syntax = "loadd <operands>"
+
+[[forms]]
+mnemonic = "loadd"
+size = 6
+endian = "little"
+mask = "0xf000ffff"
+value = "0x80000018"
+feature = "cr16c"
+syntax = "loadd <operands>"
+
+[[forms]]
+mnemonic = "loadd"
+size = 4
+endian = "little"
+mask = "0xff00"
+value = "0xaf00"
+feature = "cr16c"
+syntax = "loadd <operands>"
+
+[[forms]]
+mnemonic = "loadd"
+size = 6
+endian = "little"
+mask = "0xf000ffff"
+value = "0x90000012"
+feature = "cr16c"
+syntax = "loadd <operands>"
+
+[[forms]]
+mnemonic = "loadd"
+size = 6
+endian = "little"
+mask = "0xf000ffff"
+value = "0x90000018"
+feature = "cr16c"
+syntax = "loadd <operands>"
+
+[[forms]]
+mnemonic = "loadd"
+size = 2
+endian = "little"
+mask = "0xf000"
+value = "0xa000"
+feature = "cr16c"
+syntax = "loadd <operands>"
+
+[[forms]]
+mnemonic = "loadd"
+size = 6
+endian = "little"
+mask = "0xf000ffff"
+value = "0xa0000012"
+feature = "cr16c"
+syntax = "loadd <operands>"
+
+[[forms]]
+mnemonic = "loadd"
+size = 4
+endian = "little"
+mask = "0xff00"
+value = "0x8700"
+feature = "cr16c"
+syntax = "loadd <operands>"
+
+[[forms]]
+mnemonic = "loadd"
+size = 4
+endian = "little"
+mask = "0xfe00"
+value = "0x8c00"
+feature = "cr16c"
+syntax = "loadd <operands>"
+
+[[forms]]
+mnemonic = "loadd"
+size = 6
+endian = "little"
+mask = "0xf000ffff"
+value = "0xb0000012"
+feature = "cr16c"
+syntax = "loadd <operands>"
+
+[[forms]]
+mnemonic = "loadm"
+size = 2
+endian = "little"
+mask = "0xfff8"
+value = "0x00a0"
+feature = "cr16c"
+syntax = "loadm <operands>"
+
+[[forms]]
+mnemonic = "loadmp"
+size = 2
+endian = "little"
+mask = "0xfff8"
+value = "0x00a8"
+feature = "cr16c"
+syntax = "loadmp <operands>"
+
+[[forms]]
+mnemonic = "loadw"
+size = 2
+endian = "little"
+mask = "0xff00"
+value = "0x9e00"
+feature = "cr16c"
+syntax = "loadw <operands>"
+
+[[forms]]
+mnemonic = "loadw"
+size = 4
+endian = "little"
+mask = "0xffc0"
+value = "0x86c0"
+feature = "cr16c"
+syntax = "loadw <operands>"
+
+[[forms]]
+mnemonic = "loadw"
+size = 6
+endian = "little"
+mask = "0xf000ffff"
+value = "0xc0000012"
+feature = "cr16c"
+syntax = "loadw <operands>"
+
+[[forms]]
+mnemonic = "loadw"
+size = 6
+endian = "little"
+mask = "0xf000ffff"
+value = "0xc0000018"
+feature = "cr16c"
+syntax = "loadw <operands>"
+
+[[forms]]
+mnemonic = "loadw"
+size = 4
+endian = "little"
+mask = "0xff00"
+value = "0x9f00"
+feature = "cr16c"
+syntax = "loadw <operands>"
+
+[[forms]]
+mnemonic = "loadw"
+size = 6
+endian = "little"
+mask = "0xf000ffff"
+value = "0xd0000012"
+feature = "cr16c"
+syntax = "loadw <operands>"
+
+[[forms]]
+mnemonic = "loadw"
+size = 6
+endian = "little"
+mask = "0xf000ffff"
+value = "0xd0000018"
+feature = "cr16c"
+syntax = "loadw <operands>"
+
+[[forms]]
+mnemonic = "loadw"
+size = 2
+endian = "little"
+mask = "0xf000"
+value = "0x9000"
+feature = "cr16c"
+syntax = "loadw <operands>"
+
+[[forms]]
+mnemonic = "loadw"
+size = 6
+endian = "little"
+mask = "0xf000ffff"
+value = "0xe0000012"
+feature = "cr16c"
+syntax = "loadw <operands>"
+
+[[forms]]
+mnemonic = "loadw"
+size = 4
+endian = "little"
+mask = "0xff00"
+value = "0x8900"
+feature = "cr16c"
+syntax = "loadw <operands>"
+
+[[forms]]
+mnemonic = "loadw"
+size = 4
+endian = "little"
+mask = "0xfe00"
+value = "0x8e00"
+feature = "cr16c"
+syntax = "loadw <operands>"
+
+[[forms]]
+mnemonic = "loadw"
+size = 6
+endian = "little"
+mask = "0xf000ffff"
+value = "0xf0000012"
+feature = "cr16c"
+syntax = "loadw <operands>"
+
+[[forms]]
+mnemonic = "storb"
+size = 2
+endian = "little"
+mask = "0xff00"
+value = "0xfe00"
+feature = "cr16c"
+syntax = "storb <operands>"
+
+[[forms]]
+mnemonic = "storb"
+size = 4
+endian = "little"
+mask = "0xffc0"
+value = "0xc640"
+feature = "cr16c"
+syntax = "storb <operands>"
+
+[[forms]]
+mnemonic = "storb"
+size = 6
+endian = "little"
+mask = "0xf000ffff"
+value = "0x40000013"
+feature = "cr16c"
+syntax = "storb <operands>"
+
+[[forms]]
+mnemonic = "storb"
+size = 6
+endian = "little"
+mask = "0xf000ffff"
+value = "0x40000019"
+feature = "cr16c"
+syntax = "storb <operands>"
+
+[[forms]]
+mnemonic = "storb"
+size = 4
+endian = "little"
+mask = "0xff00"
+value = "0xff00"
+feature = "cr16c"
+syntax = "storb <operands>"
+
+[[forms]]
+mnemonic = "storb"
+size = 6
+endian = "little"
+mask = "0xf000ffff"
+value = "0x50000013"
+feature = "cr16c"
+syntax = "storb <operands>"
+
+[[forms]]
+mnemonic = "storb"
+size = 6
+endian = "little"
+mask = "0xf000ffff"
+value = "0x50000019"
+feature = "cr16c"
+syntax = "storb <operands>"
+
+[[forms]]
+mnemonic = "storb"
+size = 2
+endian = "little"
+mask = "0xf000"
+value = "0xf000"
+feature = "cr16c"
+syntax = "storb <operands>"
+
+[[forms]]
+mnemonic = "storb"
+size = 6
+endian = "little"
+mask = "0xf000ffff"
+value = "0x60000013"
+feature = "cr16c"
+syntax = "storb <operands>"
+
+[[forms]]
+mnemonic = "storb"
+size = 4
+endian = "little"
+mask = "0xff00"
+value = "0xc800"
+feature = "cr16c"
+syntax = "storb <operands>"
+
+[[forms]]
+mnemonic = "storb"
+size = 4
+endian = "little"
+mask = "0xfe00"
+value = "0xca00"
+feature = "cr16c"
+syntax = "storb <operands>"
+
+[[forms]]
+mnemonic = "storb"
+size = 6
+endian = "little"
+mask = "0xf000ffff"
+value = "0x70000013"
+feature = "cr16c"
+syntax = "storb <operands>"
+
+[[forms]]
+mnemonic = "storb"
+size = 4
+endian = "little"
+mask = "0xffc0"
+value = "0x8600"
+feature = "cr16c"
+syntax = "storb <operands>"
+
+[[forms]]
+mnemonic = "storb"
+size = 6
+endian = "little"
+mask = "0xf000ffff"
+value = "0x00000012"
+feature = "cr16c"
+syntax = "storb <operands>"
+
+[[forms]]
+mnemonic = "storb"
+size = 2
+endian = "little"
+mask = "0xff00"
+value = "0x8200"
+feature = "cr16c"
+syntax = "storb <operands>"
+
+[[forms]]
+mnemonic = "storb"
+size = 4
+endian = "little"
+mask = "0xff00"
+value = "0x8300"
+feature = "cr16c"
+syntax = "storb <operands>"
+
+[[forms]]
+mnemonic = "storb"
+size = 6
+endian = "little"
+mask = "0xf000ffff"
+value = "0x10000012"
+feature = "cr16c"
+syntax = "storb <operands>"
+
+[[forms]]
+mnemonic = "storb"
+size = 6
+endian = "little"
+mask = "0xf000ffff"
+value = "0x20000012"
+feature = "cr16c"
+syntax = "storb <operands>"
+
+[[forms]]
+mnemonic = "storb"
+size = 4
+endian = "little"
+mask = "0xff00"
+value = "0x8100"
+feature = "cr16c"
+syntax = "storb <operands>"
+
+[[forms]]
+mnemonic = "storb"
+size = 4
+endian = "little"
+mask = "0xfe00"
+value = "0x8400"
+feature = "cr16c"
+syntax = "storb <operands>"
+
+[[forms]]
+mnemonic = "storb"
+size = 6
+endian = "little"
+mask = "0xf000ffff"
+value = "0x30000012"
+feature = "cr16c"
+syntax = "storb <operands>"
+
+[[forms]]
+mnemonic = "stord"
+size = 2
+endian = "little"
+mask = "0xff00"
+value = "0xee00"
+feature = "cr16c"
+syntax = "stord <operands>"
+
+[[forms]]
+mnemonic = "stord"
+size = 4
+endian = "little"
+mask = "0xffc0"
+value = "0xc680"
+feature = "cr16c"
+syntax = "stord <operands>"
+
+[[forms]]
+mnemonic = "stord"
+size = 6
+endian = "little"
+mask = "0xf000ffff"
+value = "0x80000013"
+feature = "cr16c"
+syntax = "stord <operands>"
+
+[[forms]]
+mnemonic = "stord"
+size = 6
+endian = "little"
+mask = "0xf000ffff"
+value = "0x80000019"
+feature = "cr16c"
+syntax = "stord <operands>"
+
+[[forms]]
+mnemonic = "stord"
+size = 4
+endian = "little"
+mask = "0xff00"
+value = "0xef00"
+feature = "cr16c"
+syntax = "stord <operands>"
+
+[[forms]]
+mnemonic = "stord"
+size = 6
+endian = "little"
+mask = "0xf000ffff"
+value = "0x90000013"
+feature = "cr16c"
+syntax = "stord <operands>"
+
+[[forms]]
+mnemonic = "stord"
+size = 6
+endian = "little"
+mask = "0xf000ffff"
+value = "0x90000019"
+feature = "cr16c"
+syntax = "stord <operands>"
+
+[[forms]]
+mnemonic = "stord"
+size = 2
+endian = "little"
+mask = "0xf000"
+value = "0xe000"
+feature = "cr16c"
+syntax = "stord <operands>"
+
+[[forms]]
+mnemonic = "stord"
+size = 6
+endian = "little"
+mask = "0xf000ffff"
+value = "0xa0000013"
+feature = "cr16c"
+syntax = "stord <operands>"
+
+[[forms]]
+mnemonic = "stord"
+size = 4
+endian = "little"
+mask = "0xff00"
+value = "0xc700"
+feature = "cr16c"
+syntax = "stord <operands>"
+
+[[forms]]
+mnemonic = "stord"
+size = 4
+endian = "little"
+mask = "0xfe00"
+value = "0xcc00"
+feature = "cr16c"
+syntax = "stord <operands>"
+
+[[forms]]
+mnemonic = "stord"
+size = 6
+endian = "little"
+mask = "0xf000ffff"
+value = "0xb0000013"
+feature = "cr16c"
+syntax = "stord <operands>"
+
+[[forms]]
+mnemonic = "storm"
+size = 2
+endian = "little"
+mask = "0xfff8"
+value = "0x00b0"
+feature = "cr16c"
+syntax = "storm <operands>"
+
+[[forms]]
+mnemonic = "stormp"
+size = 2
+endian = "little"
+mask = "0xfff8"
+value = "0x00b8"
+feature = "cr16c"
+syntax = "stormp <operands>"
+
+[[forms]]
+mnemonic = "storw"
+size = 2
+endian = "little"
+mask = "0xff00"
+value = "0xde00"
+feature = "cr16c"
+syntax = "storw <operands>"
+
+[[forms]]
+mnemonic = "storw"
+size = 4
+endian = "little"
+mask = "0xffc0"
+value = "0xc6c0"
+feature = "cr16c"
+syntax = "storw <operands>"
+
+[[forms]]
+mnemonic = "storw"
+size = 6
+endian = "little"
+mask = "0xf000ffff"
+value = "0xc0000013"
+feature = "cr16c"
+syntax = "storw <operands>"
+
+[[forms]]
+mnemonic = "storw"
+size = 6
+endian = "little"
+mask = "0xf000ffff"
+value = "0xc0000019"
+feature = "cr16c"
+syntax = "storw <operands>"
+
+[[forms]]
+mnemonic = "storw"
+size = 4
+endian = "little"
+mask = "0xff00"
+value = "0xdf00"
+feature = "cr16c"
+syntax = "storw <operands>"
+
+[[forms]]
+mnemonic = "storw"
+size = 6
+endian = "little"
+mask = "0xf000ffff"
+value = "0xd0000013"
+feature = "cr16c"
+syntax = "storw <operands>"
+
+[[forms]]
+mnemonic = "storw"
+size = 6
+endian = "little"
+mask = "0xf000ffff"
+value = "0xd0000019"
+feature = "cr16c"
+syntax = "storw <operands>"
+
+[[forms]]
+mnemonic = "storw"
+size = 2
+endian = "little"
+mask = "0xf000"
+value = "0xd000"
+feature = "cr16c"
+syntax = "storw <operands>"
+
+[[forms]]
+mnemonic = "storw"
+size = 6
+endian = "little"
+mask = "0xf000ffff"
+value = "0xe0000013"
+feature = "cr16c"
+syntax = "storw <operands>"
+
+[[forms]]
+mnemonic = "storw"
+size = 4
+endian = "little"
+mask = "0xff00"
+value = "0xc900"
+feature = "cr16c"
+syntax = "storw <operands>"
+
+[[forms]]
+mnemonic = "storw"
+size = 4
+endian = "little"
+mask = "0xfe00"
+value = "0xce00"
+feature = "cr16c"
+syntax = "storw <operands>"
+
+[[forms]]
+mnemonic = "storw"
+size = 6
+endian = "little"
+mask = "0xf000ffff"
+value = "0xf0000013"
+feature = "cr16c"
+syntax = "storw <operands>"
+
+[[forms]]
+mnemonic = "storw"
+size = 4
+endian = "little"
+mask = "0xffc0"
+value = "0xc600"
+feature = "cr16c"
+syntax = "storw <operands>"
+
+[[forms]]
+mnemonic = "storw"
+size = 6
+endian = "little"
+mask = "0xf000ffff"
+value = "0x00000013"
+feature = "cr16c"
+syntax = "storw <operands>"
+
+[[forms]]
+mnemonic = "storw"
+size = 2
+endian = "little"
+mask = "0xff00"
+value = "0xc200"
+feature = "cr16c"
+syntax = "storw <operands>"
+
+[[forms]]
+mnemonic = "storw"
+size = 4
+endian = "little"
+mask = "0xff00"
+value = "0xc300"
+feature = "cr16c"
+syntax = "storw <operands>"
+
+[[forms]]
+mnemonic = "storw"
+size = 6
+endian = "little"
+mask = "0xf000ffff"
+value = "0x10000013"
+feature = "cr16c"
+syntax = "storw <operands>"
+
+[[forms]]
+mnemonic = "storw"
+size = 6
+endian = "little"
+mask = "0xf000ffff"
+value = "0x20000013"
+feature = "cr16c"
+syntax = "storw <operands>"
+
+[[forms]]
+mnemonic = "storw"
+size = 4
+endian = "little"
+mask = "0xff00"
+value = "0xc100"
+feature = "cr16c"
+syntax = "storw <operands>"
+
+[[forms]]
+mnemonic = "storw"
+size = 4
+endian = "little"
+mask = "0xfe00"
+value = "0xc400"
+feature = "cr16c"
+syntax = "storw <operands>"
+
+[[forms]]
+mnemonic = "storw"
+size = 6
+endian = "little"
+mask = "0xf000ffff"
+value = "0x30000013"
+feature = "cr16c"
+syntax = "storw <operands>"
+
+[[forms]]
+mnemonic = "cinv.i"
+size = 2
+endian = "little"
+mask = "0xffff"
+value = "0x000a"
+feature = "cr16c"
+syntax = "cinv.i"
+
+[[forms]]
+mnemonic = "cinv.iu"
+size = 2
+endian = "little"
+mask = "0xffff"
+value = "0x000b"
+feature = "cr16c"
+syntax = "cinv.iu"
+
+[[forms]]
+mnemonic = "cinv.d"
+size = 2
+endian = "little"
+mask = "0xffff"
+value = "0x000c"
+feature = "cr16c"
+syntax = "cinv.d"
+
+[[forms]]
+mnemonic = "cinv.du"
+size = 2
+endian = "little"
+mask = "0xffff"
+value = "0x000d"
+feature = "cr16c"
+syntax = "cinv.du"
+
+[[forms]]
+mnemonic = "cinv.di"
+size = 2
+endian = "little"
+mask = "0xffff"
+value = "0x000e"
+feature = "cr16c"
+syntax = "cinv.di"
+
+[[forms]]
+mnemonic = "cinv.diu"
+size = 2
+endian = "little"
+mask = "0xffff"
+value = "0x000f"
+feature = "cr16c"
+syntax = "cinv.diu"
+
+[[forms]]
+mnemonic = "di"
+size = 2
+endian = "little"
+mask = "0xffff"
+value = "0x0004"
+feature = "cr16c"
+syntax = "di"
+
+[[forms]]
+mnemonic = "ei"
+size = 2
+endian = "little"
+mask = "0xffff"
+value = "0x0005"
+feature = "cr16c"
+syntax = "ei"
+
+[[forms]]
+mnemonic = "eiwait"
+size = 2
+endian = "little"
+mask = "0xffff"
+value = "0x0007"
+feature = "cr16c"
+syntax = "eiwait"
+
+[[forms]]
+mnemonic = "wait"
+size = 2
+endian = "little"
+mask = "0xffff"
+value = "0x0006"
+feature = "cr16c"
+syntax = "wait"

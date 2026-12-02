@@ -1,0 +1,20 @@
+[package]
+name = "stratum_gas_ip2k"
+description = "IP2K GNU Assembler syntax adapter for Stratum"
+authors.workspace = true
+categories = ["compilers", "parsing", "no-std"]
+edition.workspace = true
+keywords = ["gas", "assembler", "assembly", "ip2k", "stratum"]
+license.workspace = true
+repository.workspace = true
+rust-version.workspace = true
+version.workspace = true
+readme = "README.md"
+documentation = "https://docs.rs/stratum_gas_ip2k"
+
+[dependencies]
+stratum_asm.workspace = true
+stratum_asm_ip2k.workspace = true
+
+[lints]
+workspace = true

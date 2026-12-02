@@ -1,0 +1,65 @@
+# Stratum first-party FT32 instruction fixtures.
+# Expected bytes verified offline against the black-box GNU as oracle (--no-relax).
+# Format: HEXBYTES<TAB>INSTRUCTION
+00400040	nop
+000000a0	return
+000000a4	reti
+00000078	halt
+00c00044	move $r0,$r1
+20800044	add $r0,$r1,$r2
+32001142	sub.s $r1,$r2,$r3
+f4c02140	and.b $r2,$r3,15
+057f3244	or $r3,$r4,-16
+f6c14244	xor $r4,$r5,31
+77005344	xnor $r5,$r6,$r7
+28800044	ashl $r0,$r1,$r2
+39401144	lshr $r1,$r2,3
+4a802140	ashr.b $r2,$r3,$r4
+51403242	ror.s $r3,$r4,5
+23800044	ldl $r0,$r1,$r2
+4b401144	bins $r1,$r2,4
+4c802144	bexts $r2,$r3,$r4
+4d403244	bextu $r3,$r4,4
+6e804244	flip $r4,$r5,$r6
+208000f4	udiv $r0,$r1,$r2
+514011f4	umod $r1,$r2,5
+428021f4	div $r2,$r3,$r4
+534032f4	mod $r3,$r4,5
+688042f4	mul $r4,$r5,$r6
+594053f4	muluh $r5,$r6,5
+1200e05d	cmp $r0,$r1
+c040e15b	addcc.s $r2,12
+4480e159	tst.b $r3,$r4
+2c40e25d	btst $r4,2
+f08000ac	ldi.l $r0,$r1,-16
+108021b2	sti.s $r2,16,$r3
+f80032e8	exi.b $r3,$r4,-8
+fc8000cc	lpmi.l $r0,$r1,-4
+00040064	ldk $r0,1024
+0400106c	lpm.l $r1,16
+080020c2	lda.s $r2,8
+0c0030b8	sta.b 12,$r3
+1000403c	exa.l $r4,16
+04003000	jmp 16
+40003008	jmpi $r4
+04002000	jmpc nz,16
+04009800	jmpx 2,$r29,1,16
+40002808	jmpic z,$r4
+40009808	jmpix 2,$r29,1,$r4
+04003400	call 16
+40003408	calli $r4
+04002c00	callc z,16
+04009c00	callx 2,$r29,1,16
+00800084	push $r1
+0000208c	pop $r2
+40003094	link $r3,64
+00003098	unlink $r3
+2c8000f4	streamin $r0,$r1,$r2
+cd4011f2	streamini.s $r1,$r2,12
+4e8021f4	streamout $r2,$r3,$r4
+cf4032f0	streamouti.b $r3,$r4,12
+258000f4	memcpy $r0,$r1,$r2
+444011f4	strcmp $r1,$r2,4
+478021f4	memset $r2,$r3,$r4
+06c000f4	strlen.l $r0,$r1
+0ac021f0	stpcpy.b $r2,$r3

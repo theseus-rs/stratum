@@ -1,0 +1,17 @@
+family = "loongarch"
+status = "official"
+implementation_usable = false
+retrieved = "2026-07-11"
+notes = "The Loongson Volume 1 English manual states CC BY-NC-ND 4.0 terms. Marked non-usable as direct implementation input; LoongArch is maintained under Tier 2 two-team clean-room black-box provenance in docs/provenance/cleanroom/loongarch.toml and be/asm/loongarch/AUDIT.md."
+
+[[sources]]
+title = "LoongArch Reference Manual - Volume 1: Basic Architecture"
+publisher = "Loongson Technology Corporation Limited"
+version = "English version 1.10; PDF metadata 2025-03-27"
+url = "https://loongson.github.io/LoongArch-Documentation/LoongArch-Vol1-EN.pdf"
+sha256 = "ef1213bcd2c3b9170a058c87fd2cee0e9739f0e0733a9cdc176fa24c1b3f3b9d"
+access = "official"
+rights = "Copyright Loongson Technology Corporation Limited; English documentation states CC BY-NC-ND 4.0. Record neutral machine facts only."
+opcode_level = true
+use_for_implementation = false
+notes = "CC BY-NC-ND 4.0 manual; not used as direct implementation input (resolved via Tier 2 clean-room black-box specification in docs/provenance/cleanroom/loongarch.toml)."

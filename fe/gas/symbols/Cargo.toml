@@ -1,0 +1,22 @@
+[package]
+name = "stratum_gas_symbols"
+description = "GNU Assembler (GAS) compatible symbol model and symbol table for the Stratum assembly frontend"
+authors.workspace = true
+categories = ["compilers", "parsing", "no-std"]
+edition.workspace = true
+keywords = ["gas", "assembler", "assembly", "symbols", "stratum"]
+license.workspace = true
+repository.workspace = true
+rust-version.workspace = true
+version.workspace = true
+readme = "README.md"
+documentation = "https://docs.rs/stratum_gas_symbols"
+
+[dependencies]
+stratum_arena.workspace = true
+stratum_asm.workspace = true
+stratum_oir.workspace = true
+stratum_utils.workspace = true
+
+[lints]
+workspace = true

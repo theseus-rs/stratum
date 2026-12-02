@@ -1,0 +1,5513 @@
+family = "m32c"
+status = "approved"
+source_basis = "public-spec"
+implementation = "hybrid"
+generator_contract = "variable-length-reviewed"
+notes = "Complete clean-room M32C/80 extraction and implementation from the pinned official Renesas manual. All 203 Chapter 4.2 forms have reviewed masks, values, field diagrams, operand records, source pages, and byte/cycle rows. The reproducible neutral Rust inventory is consumed by a maintained first-party codec implementing the manual's addressing codes, extension order, indirect prefixes, size variants, immediate maps, selector maps, branches, aliases, and canonical decode rules."
+form_scope = "All 203 M32C/80 Chapter 4.2 instruction-code forms, including B/W/L, G/Q/S/Z format variants and documented condition aliases"
+approval_decision = "approved and complete for the M32C/80 mode documented by REJ09B0319-0100; source parsing, relocation selection, relaxation, and object layout remain outside the backend"
+
+[generation]
+command = ["python3", "be/asm/m32c/generate_codec_data.py"]
+stdout_artifact = "be/asm/m32c/src/codec_data.rs"
+scope = "The 203-form neutral inventory consumed by the maintained M32C/80 runtime codec; src/codec.rs is reviewed implementation code, not generated output."
+
+[[sources]]
+name = "M32C/80 Series Software Manual"
+version = "Rev. 1.00, May 31, 2006, REJ09B0319-0100"
+rights = "Official vendor-hosted manual; copyright retained by Renesas. Record metadata and derived facts only."
+url = "https://www.renesas.com/en/document/mas/m32c80-series-software-manual?r=1053336"
+sha256 = "f8c939dfba6ca6d6653e3bf713d6975fd570232840186b9f088fbe1b6f796427"
+pages = "Chapter 2 addressing modes; Chapter 3 instruction functions; Chapter 4.2 instruction code/number of cycles, manual pp. 174-305 (PDF pp. 192-323)"
+
+[conventions]
+endian = "little"
+mask_value_status = "visually-reviewed"
+mask_value_note = "Mask/value fields were independently reviewed against rendered official Renesas graphical bit diagrams. Mask/value are little-endian integers over the displayed instruction bytes; variable operand, immediate, displacement, condition, selector, and register-list fields are zero-mask bits."
+size_zero = "unused; each form records its minimum instruction size in size, with variable extension bytes handled by the codec addressing-mode maps."
+operand_code_note = "General and bit source/destination fields use the shared d4..d0 and s4..s0 addressing-code maps below, including optional immediate, displacement, absolute, and indirect-prefix bytes."
+
+[encoding_rules]
+form_numbering = "One-based [[forms]] order; stable backend opcode IDs 1 through 203"
+endianness = "Little-endian opcode words and little-endian immediate, displacement, absolute, and branch extension fields"
+general_address_extensions = "dsp8/dsp16/dsp24 or abs16/abs24 bytes follow the opcode in source/destination syntax order; immediate fields follow address extensions; branch displacement is last"
+displacement_signedness = "A0, A1, and SB displacements are unsigned; FB and dsp8[SP] displacements are signed; absolute addresses are unsigned"
+forced_width_operands = "m32c.addr8, m32c.addr16, and m32c.addr24 preserve a concrete reviewed address-code width when more than one width can represent the same value"
+indirect_operands = "m32c.indirect wraps one general-address operand; prefix 0x41 marks source, 0x09 marks one operand or destination, and 0x49 marks both; only diagrams that explicitly show the prefix accept it"
+bit_operands = "m32c.bit has fields [unsigned bit index 0..7, general bit-address operand]; bit instructions never accept an indirect prefix"
+register_lists = "m32c.register-list stores selected registers; POPM bit 0..7 order is R0,R1,R2,R3,A0,A1,SB,FB and PUSHM is the reverse"
+branch_semantics = "Structured relative branch operands are signed target deltas from the instruction start. Jcc/JMP.B and JMP.W/JSR.W encode delta-1; ADJNZ/SBJNZ encode delta-2; JMP.S accepts deltas 2..9; JMP.A/JSR.A are unsigned abs24 targets."
+condition_canonicalization = "NC/NE-or-NZ/C/EQ-or-Z aliases encode; decode uses LTU, NE, GEU, and EQ as the canonical names"
+duplicate_encoding = "SBJNZ uses the same bits as ADJNZ with a negated IMM4 interpretation; decode deterministically canonicalizes the shared encoding to ADJNZ"
+raw_escape = "insn/.byte accept raw bytes, .short/.word emit little-endian 16-bit values, and .long emits little-endian 32-bit values; these escapes do not contribute architecture forms"
+
+[[reviews]]
+date = "2026-07-02"
+reviewer = "Codex clean-room independent visual review"
+coverage = "Initial snapshot rendered official Renesas manual PDF pages 192-321, covering Chapter 4.2 through manual page 303 and the WAIT form. It reviewed every form then transcribed for encoding_bits, mask, value, size, byte_cycles, and source page/table placement, plus shared general addressing, bit addressing, condition, flag, control-register, MOVDir, and register-list maps. The later end-of-chapter review below extended coverage through PDF page 323."
+result = "approved"
+notes = "Initial visual-inventory review corrected next-heading fragments, restored the missing POPM register-list form, normalized MOVDir cycle rows, fixed OCR-only cycle labels, and corrected PUSHM/POPM descriptions. Runtime normalization was intentionally deferred at this stage and was completed by the separately recorded 2026-07-11 implementation review."
+
+[[reviews]]
+date = "2026-07-11"
+reviewer = "Codex clean-room implementation review"
+coverage = "Rechecked Chapters 2 and 3 addressing, operand, range, selector, and alias rules and all 203 Chapter 4.2 diagrams through manual page 305 (PDF page 323) against the official PDF; implemented and exhaustively sampled every form."
+result = "approved-complete"
+notes = "Corrected the INT byte-order transcription, the DIVU source-form headings, explicit CLIP/STZX second-immediate operands, LDC/STC selector subsets, cross-size extend/X operations, non-linear rotate/shift maps, indirect-prefix eligibility, and instruction-specific address subsets. The end-of-chapter audit also found and restored XCHG plus both XOR forms on the two pages after WAIT. All forms encode, decode deterministically, structurally re-encode byte-for-byte, and reject every truncated sample prefix; focused range and invalid-operand tests cover address widths, branches, selectors, bit indices, register lists, and aliases."
+
+[[operand_maps.general_addressing]]
+name = "R0L/R0/---"
+code = "10010"
+bits = "d4..d0 or s4..s0"
+source = "Chapter 4.2 shared source/destination code maps"
+
+[[operand_maps.general_addressing]]
+name = "R1L/R1/---"
+code = "10011"
+bits = "d4..d0 or s4..s0"
+source = "Chapter 4.2 shared source/destination code maps"
+
+[[operand_maps.general_addressing]]
+name = "R0H/R2/-"
+code = "10000"
+bits = "d4..d0 or s4..s0"
+source = "Chapter 4.2 shared source/destination code maps"
+
+[[operand_maps.general_addressing]]
+name = "R1H/R3/-"
+code = "10001"
+bits = "d4..d0 or s4..s0"
+source = "Chapter 4.2 shared source/destination code maps"
+
+[[operand_maps.general_addressing]]
+name = "A0"
+code = "00010"
+bits = "d4..d0 or s4..s0"
+source = "Chapter 4.2 shared source/destination code maps"
+
+[[operand_maps.general_addressing]]
+name = "A1"
+code = "00011"
+bits = "d4..d0 or s4..s0"
+source = "Chapter 4.2 shared source/destination code maps"
+
+[[operand_maps.general_addressing]]
+name = "[A0]"
+code = "00000"
+bits = "d4..d0 or s4..s0"
+source = "Chapter 4.2 shared source/destination code maps"
+
+[[operand_maps.general_addressing]]
+name = "[A1]"
+code = "00001"
+bits = "d4..d0 or s4..s0"
+source = "Chapter 4.2 shared source/destination code maps"
+
+[[operand_maps.general_addressing]]
+name = "dsp:8[A0]"
+code = "00100"
+bits = "d4..d0 or s4..s0"
+source = "Chapter 4.2 shared source/destination code maps"
+
+[[operand_maps.general_addressing]]
+name = "dsp:8[A1]"
+code = "00101"
+bits = "d4..d0 or s4..s0"
+source = "Chapter 4.2 shared source/destination code maps"
+
+[[operand_maps.general_addressing]]
+name = "dsp:8[SB]"
+code = "00110"
+bits = "d4..d0 or s4..s0"
+source = "Chapter 4.2 shared source/destination code maps"
+
+[[operand_maps.general_addressing]]
+name = "dsp:8[FB]"
+code = "00111"
+bits = "d4..d0 or s4..s0"
+source = "Chapter 4.2 shared source/destination code maps"
+
+[[operand_maps.general_addressing]]
+name = "dsp:16[A0]"
+code = "01000"
+bits = "d4..d0 or s4..s0"
+source = "Chapter 4.2 shared source/destination code maps"
+
+[[operand_maps.general_addressing]]
+name = "dsp:16[A1]"
+code = "01001"
+bits = "d4..d0 or s4..s0"
+source = "Chapter 4.2 shared source/destination code maps"
+
+[[operand_maps.general_addressing]]
+name = "dsp:16[SB]"
+code = "01010"
+bits = "d4..d0 or s4..s0"
+source = "Chapter 4.2 shared source/destination code maps"
+
+[[operand_maps.general_addressing]]
+name = "dsp:16[FB]"
+code = "01011"
+bits = "d4..d0 or s4..s0"
+source = "Chapter 4.2 shared source/destination code maps"
+
+[[operand_maps.general_addressing]]
+name = "dsp:24[A0]"
+code = "01100"
+bits = "d4..d0 or s4..s0"
+source = "Chapter 4.2 shared source/destination code maps"
+
+[[operand_maps.general_addressing]]
+name = "dsp:24[A1]"
+code = "01101"
+bits = "d4..d0 or s4..s0"
+source = "Chapter 4.2 shared source/destination code maps"
+
+[[operand_maps.general_addressing]]
+name = "abs16"
+code = "01111"
+bits = "d4..d0 or s4..s0"
+source = "Chapter 4.2 shared source/destination code maps"
+
+[[operand_maps.general_addressing]]
+name = "abs24"
+code = "01110"
+bits = "d4..d0 or s4..s0"
+source = "Chapter 4.2 shared source/destination code maps"
+
+[[operand_maps.condition_aliases]]
+name = "LTU/NC"
+code = "0000"
+source = "Chapter 4.2 selector and alias tables"
+
+[[operand_maps.condition_aliases]]
+name = "LEU"
+code = "0001"
+source = "Chapter 4.2 selector and alias tables"
+
+[[operand_maps.condition_aliases]]
+name = "NE/NZ"
+code = "0010"
+source = "Chapter 4.2 selector and alias tables"
+
+[[operand_maps.condition_aliases]]
+name = "PZ"
+code = "0011"
+source = "Chapter 4.2 selector and alias tables"
+
+[[operand_maps.condition_aliases]]
+name = "NO"
+code = "0100"
+source = "Chapter 4.2 selector and alias tables"
+
+[[operand_maps.condition_aliases]]
+name = "GT"
+code = "0101"
+source = "Chapter 4.2 selector and alias tables"
+
+[[operand_maps.condition_aliases]]
+name = "GE"
+code = "0110"
+source = "Chapter 4.2 selector and alias tables"
+
+[[operand_maps.condition_aliases]]
+name = "GEU/C"
+code = "1000"
+source = "Chapter 4.2 selector and alias tables"
+
+[[operand_maps.condition_aliases]]
+name = "GTU"
+code = "1001"
+source = "Chapter 4.2 selector and alias tables"
+
+[[operand_maps.condition_aliases]]
+name = "EQ/Z"
+code = "1010"
+source = "Chapter 4.2 selector and alias tables"
+
+[[operand_maps.condition_aliases]]
+name = "N"
+code = "1011"
+source = "Chapter 4.2 selector and alias tables"
+
+[[operand_maps.condition_aliases]]
+name = "O"
+code = "1100"
+source = "Chapter 4.2 selector and alias tables"
+
+[[operand_maps.condition_aliases]]
+name = "LE"
+code = "1101"
+source = "Chapter 4.2 selector and alias tables"
+
+[[operand_maps.condition_aliases]]
+name = "LT"
+code = "1110"
+source = "Chapter 4.2 selector and alias tables"
+
+[[operand_maps.flag_selector]]
+name = "C"
+code = "000"
+source = "Chapter 4.2 selector and alias tables"
+
+[[operand_maps.flag_selector]]
+name = "D"
+code = "001"
+source = "Chapter 4.2 selector and alias tables"
+
+[[operand_maps.flag_selector]]
+name = "Z"
+code = "010"
+source = "Chapter 4.2 selector and alias tables"
+
+[[operand_maps.flag_selector]]
+name = "S"
+code = "011"
+source = "Chapter 4.2 selector and alias tables"
+
+[[operand_maps.flag_selector]]
+name = "B"
+code = "100"
+source = "Chapter 4.2 selector and alias tables"
+
+[[operand_maps.flag_selector]]
+name = "O"
+code = "101"
+source = "Chapter 4.2 selector and alias tables"
+
+[[operand_maps.flag_selector]]
+name = "I"
+code = "110"
+source = "Chapter 4.2 selector and alias tables"
+
+[[operand_maps.flag_selector]]
+name = "U"
+code = "111"
+source = "Chapter 4.2 selector and alias tables"
+
+[[operand_maps.control_selector_16]]
+name = "DCT0"
+code = "000"
+source = "Chapter 4.2 selector and alias tables"
+
+[[operand_maps.control_selector_16]]
+name = "DCT1"
+code = "001"
+source = "Chapter 4.2 selector and alias tables"
+
+[[operand_maps.control_selector_16]]
+name = "FLG"
+code = "010"
+source = "Chapter 4.2 selector and alias tables"
+
+[[operand_maps.control_selector_16]]
+name = "SVF"
+code = "011"
+source = "Chapter 4.2 selector and alias tables"
+
+[[operand_maps.control_selector_16]]
+name = "DRC0"
+code = "100"
+source = "Chapter 4.2 selector and alias tables"
+
+[[operand_maps.control_selector_16]]
+name = "DRC1"
+code = "101"
+source = "Chapter 4.2 selector and alias tables"
+
+[[operand_maps.control_selector_16]]
+name = "DMD0"
+code = "110"
+source = "Chapter 4.2 selector and alias tables"
+
+[[operand_maps.control_selector_16]]
+name = "DMD1"
+code = "111"
+source = "Chapter 4.2 selector and alias tables"
+
+[[operand_maps.control_selector_24_primary]]
+name = "INTB"
+code = "000"
+source = "Chapter 4.2 selector and alias tables"
+
+[[operand_maps.control_selector_24_primary]]
+name = "SP"
+code = "001"
+source = "Chapter 4.2 selector and alias tables"
+
+[[operand_maps.control_selector_24_primary]]
+name = "SB"
+code = "010"
+source = "Chapter 4.2 selector and alias tables"
+
+[[operand_maps.control_selector_24_primary]]
+name = "FB"
+code = "011"
+source = "Chapter 4.2 selector and alias tables"
+
+[[operand_maps.control_selector_24_primary]]
+name = "SVP"
+code = "100"
+source = "Chapter 4.2 selector and alias tables"
+
+[[operand_maps.control_selector_24_primary]]
+name = "VCT"
+code = "101"
+source = "Chapter 4.2 selector and alias tables"
+
+[[operand_maps.control_selector_24_primary]]
+name = "ISP"
+code = "111"
+source = "Chapter 4.2 selector and alias tables"
+
+[[operand_maps.control_selector_24_dma]]
+name = "DMA0"
+code = "010"
+source = "Chapter 4.2 selector and alias tables"
+
+[[operand_maps.control_selector_24_dma]]
+name = "DMA1"
+code = "011"
+source = "Chapter 4.2 selector and alias tables"
+
+[[operand_maps.control_selector_24_dma]]
+name = "DRA0"
+code = "100"
+source = "Chapter 4.2 selector and alias tables"
+
+[[operand_maps.control_selector_24_dma]]
+name = "DRA1"
+code = "101"
+source = "Chapter 4.2 selector and alias tables"
+
+[[operand_maps.control_selector_24_dma]]
+name = "DSA0"
+code = "110"
+source = "Chapter 4.2 selector and alias tables"
+
+[[operand_maps.control_selector_24_dma]]
+name = "DSA1"
+code = "111"
+source = "Chapter 4.2 selector and alias tables"
+
+[[operand_maps.movdir_selector]]
+name = "LL"
+code = "0100"
+source = "Chapter 4.2 selector and alias tables"
+
+[[operand_maps.movdir_selector]]
+name = "HL"
+code = "0101"
+source = "Chapter 4.2 selector and alias tables"
+
+[[operand_maps.movdir_selector]]
+name = "LH"
+code = "0110"
+source = "Chapter 4.2 selector and alias tables"
+
+[[operand_maps.movdir_selector]]
+name = "HH"
+code = "0111"
+source = "Chapter 4.2 selector and alias tables"
+
+[[forms]]
+mnemonic = "adc"
+size = 4
+endian = "little"
+mask = "0x0000000000003ff0ff"
+value = "0x0000000000002e8001"
+feature = "base"
+syntax = "adc.<size> <imm>, <dest>"
+source = "Chapter 4.2, manual p. 174 (PDF p. 192), table (1)"
+manual_heading = "ADC.size #IMM, dest"
+encoding_bits = "0000 0001 1 0 0 0 d4 d3 d2 SIZE d1 d0 1 0 1 1 1 0 dsp8 #IMM8 dsp16/abs16 #IMM16"
+encoding_bit_count = 72
+size_kind = "minimum-from-byte-cycle-table"
+
+[[forms.operands]]
+name = "size"
+kind = "modifier"
+bits = "SIZE/SIZE1/SIZE2 bits in opcode table"
+
+[[forms.operands]]
+name = "imm"
+kind = "immediate"
+bits = "IMM field or immediate extension bytes"
+
+[[forms.operands]]
+name = "dest"
+kind = "register"
+bits = "d4..d0 destination field and optional extension bytes"
+
+[[forms]]
+mnemonic = "abs"
+size = 2
+endian = "little"
+mask = "0x0000003ff0"
+value = "0x0000001fa0"
+feature = "base"
+syntax = "abs.<size> <dest>"
+source = "Chapter 4.2, manual p. 174 (PDF p. 192), table (1)"
+manual_heading = "ABS.size dest"
+encoding_bits = "1 0 1 0 d4 d3 d2 SIZE d1 d0 0 1 1 1 1 1 dsp8 dsp16/abs16"
+encoding_bit_count = 40
+size_kind = "minimum-from-byte-cycle-table"
+
+[[forms.operands]]
+name = "size"
+kind = "modifier"
+bits = "SIZE/SIZE1/SIZE2 bits in opcode table"
+
+[[forms.operands]]
+name = "dest"
+kind = "register"
+bits = "d4..d0 destination field and optional extension bytes"
+
+[[forms]]
+mnemonic = "adc"
+size = 3
+endian = "little"
+mask = "0x0000000000000f80ff"
+value = "0x000000000000048001"
+feature = "base"
+syntax = "adc.<size> <src>, <dest>"
+source = "Chapter 4.2, manual p. 175 (PDF p. 193), table (2)"
+manual_heading = "ADC.size src, dest"
+encoding_bits = "0000 0001 1 s4 s3 s2 d4 d3 d2 SIZE d1 d0 s1 s0 0 1 0 0 dsp8 dsp8 dsp16/abs16 dsp16/abs16"
+encoding_bit_count = 72
+size_kind = "minimum-from-byte-cycle-table"
+
+[[forms.operands]]
+name = "size"
+kind = "modifier"
+bits = "SIZE/SIZE1/SIZE2 bits in opcode table"
+
+[[forms.operands]]
+name = "src"
+kind = "register"
+bits = "s4..s0 source field and optional extension bytes"
+
+[[forms.operands]]
+name = "dest"
+kind = "register"
+bits = "d4..d0 destination field and optional extension bytes"
+
+[[forms]]
+mnemonic = "adcf"
+size = 2
+endian = "little"
+mask = "0x0000003ff0"
+value = "0x0000001eb0"
+feature = "base"
+syntax = "adcf.<size> <dest>"
+source = "Chapter 4.2, manual p. 176 (PDF p. 194), table (1)"
+manual_heading = "ADCF.size dest"
+encoding_bits = "1 0 1 1 d4 d3 d2 SIZE d1 d0 0 1 1 1 1 0 dsp8 dsp16/abs16"
+encoding_bit_count = 40
+size_kind = "minimum-from-byte-cycle-table"
+
+[[forms.operands]]
+name = "size"
+kind = "modifier"
+bits = "SIZE/SIZE1/SIZE2 bits in opcode table"
+
+[[forms.operands]]
+name = "dest"
+kind = "register"
+bits = "d4..d0 destination field and optional extension bytes"
+
+[[forms]]
+mnemonic = "add"
+size = 3
+endian = "little"
+mask = "0x0000000000003ff0"
+value = "0x0000000000002e80"
+feature = "base"
+syntax = "add.<size>:g <imm>,<dest>"
+source = "Chapter 4.2, manual p. 176 (PDF p. 194), table (1)"
+manual_heading = "ADD.size:G #IMM,dest"
+encoding_bits = "1 0 0 0 d4 d3 d2 SIZE d1 d0 1 0 1 1 1 0 dsp8 #IMM8 dsp16/abs16 #IMM16"
+encoding_bit_count = 64
+size_kind = "minimum-from-byte-cycle-table"
+
+[[forms.operands]]
+name = "size"
+kind = "modifier"
+bits = "SIZE/SIZE1/SIZE2 bits in opcode table"
+
+[[forms.operands]]
+name = "format"
+kind = "modifier"
+bits = "fixed format bits in opcode table"
+
+[[forms.operands]]
+name = "imm"
+kind = "immediate"
+bits = "IMM field or immediate extension bytes"
+
+[[forms.operands]]
+name = "dest"
+kind = "register"
+bits = "d4..d0 destination field and optional extension bytes"
+
+[[forms]]
+mnemonic = "add"
+size = 6
+endian = "little"
+mask = "0x000000000000003ff1"
+value = "0x000000000000003180"
+feature = "base"
+syntax = "add.l:g <imm>,<dest>"
+source = "Chapter 4.2, manual p. 177 (PDF p. 195), table (2)"
+manual_heading = "ADD.L:G #IMM,dest"
+encoding_bits = "1 0 0 0 d4 d3 d2 0 d1 d0 1 1 0 0 0 1 dsp8 #IMM32 dsp16/abs16"
+encoding_bit_count = 72
+size_kind = "minimum-from-byte-cycle-table"
+
+[[forms.operands]]
+name = "format"
+kind = "modifier"
+bits = "fixed format bits in opcode table"
+
+[[forms.operands]]
+name = "imm"
+kind = "immediate"
+bits = "IMM field or immediate extension bytes"
+
+[[forms.operands]]
+name = "dest"
+kind = "register"
+bits = "d4..d0 destination field and optional extension bytes"
+
+[[forms]]
+mnemonic = "add"
+size = 2
+endian = "little"
+mask = "0x00000030e0"
+value = "0x00000030e0"
+feature = "base"
+syntax = "add.<size>:q <imm>, <dest>"
+source = "Chapter 4.2, manual p. 178 (PDF p. 196), table (3)"
+manual_heading = "ADD.size:Q #IMM, dest"
+encoding_bits = "1 1 1 SIZE1 d4 d3 d2 SIZE2 d1 d0 1 1 IMM4 dsp8 dsp16/abs16"
+encoding_bit_count = 40
+size_kind = "minimum-from-byte-cycle-table"
+
+[[forms.operands]]
+name = "size"
+kind = "modifier"
+bits = "SIZE/SIZE1/SIZE2 bits in opcode table"
+
+[[forms.operands]]
+name = "format"
+kind = "modifier"
+bits = "fixed format bits in opcode table"
+
+[[forms.operands]]
+name = "imm"
+kind = "immediate"
+bits = "IMM field or immediate extension bytes"
+
+[[forms.operands]]
+name = "dest"
+kind = "register"
+bits = "d4..d0 destination field and optional extension bytes"
+
+[[forms]]
+mnemonic = "add"
+size = 2
+endian = "little"
+mask = "0x000000000000ce"
+value = "0x00000000000006"
+feature = "base"
+syntax = "add.<size>:s <imm>, <dest>"
+source = "Chapter 4.2, manual p. 179 (PDF p. 197), table (4)"
+manual_heading = "ADD.size:S #IMM, dest"
+encoding_bits = "0 0 d1 d0 0 1 1 SIZE dsp8 #IMM8 abs16 #IMM16"
+encoding_bit_count = 56
+size_kind = "minimum-from-byte-cycle-table"
+
+[[forms.operands]]
+name = "size"
+kind = "modifier"
+bits = "SIZE/SIZE1/SIZE2 bits in opcode table"
+
+[[forms.operands]]
+name = "format"
+kind = "modifier"
+bits = "fixed format bits in opcode table"
+
+[[forms.operands]]
+name = "imm"
+kind = "immediate"
+bits = "IMM field or immediate extension bytes"
+
+[[forms.operands]]
+name = "dest"
+kind = "register"
+bits = "d4..d0 destination field and optional extension bytes"
+
+[[forms]]
+mnemonic = "add"
+size = 1
+endian = "little"
+mask = "0xde"
+value = "0x8c"
+feature = "base"
+syntax = "add.l:s <imm>, A0/A1"
+source = "Chapter 4.2, manual p. 179 (PDF p. 197), table (5)"
+manual_heading = "ADD.L:S #IMM, A0/A1"
+encoding_bits = "1 0 IMM 0 1 1 0 d0"
+encoding_bit_count = 8
+size_kind = "fixed"
+
+[[forms.operands]]
+name = "format"
+kind = "modifier"
+bits = "fixed format bits in opcode table"
+
+[[forms.operands]]
+name = "imm"
+kind = "immediate"
+bits = "IMM field or immediate extension bytes"
+
+[[forms.operands]]
+name = "a0_a1"
+kind = "register"
+bits = "fixed register selector bits"
+
+[[forms]]
+mnemonic = "add"
+size = 2
+endian = "little"
+mask = "0x0000000000000f80"
+value = "0x0000000000000880"
+feature = "base"
+syntax = "add.<size>:g <src>, <dest>"
+source = "Chapter 4.2, manual p. 180 (PDF p. 198), table (6)"
+manual_heading = "ADD.size:G src, dest"
+encoding_bits = "1 s4 s3 s2 d4 d3 d2 SIZE d1 d0 s1 s0 1 0 0 0 dsp8 dsp8 dsp16/abs16 dsp16/abs16"
+encoding_bit_count = 64
+size_kind = "minimum-from-byte-cycle-table"
+
+[[forms.operands]]
+name = "size"
+kind = "modifier"
+bits = "SIZE/SIZE1/SIZE2 bits in opcode table"
+
+[[forms.operands]]
+name = "format"
+kind = "modifier"
+bits = "fixed format bits in opcode table"
+
+[[forms.operands]]
+name = "src"
+kind = "register"
+bits = "s4..s0 source field and optional extension bytes"
+
+[[forms.operands]]
+name = "dest"
+kind = "register"
+bits = "d4..d0 destination field and optional extension bytes"
+
+[[forms]]
+mnemonic = "add"
+size = 2
+endian = "little"
+mask = "0x0000000000000f81"
+value = "0x0000000000000281"
+feature = "base"
+syntax = "add.l:g <src>, <dest>"
+source = "Chapter 4.2, manual p. 181 (PDF p. 199), table (7)"
+manual_heading = "ADD.L:G src, dest"
+encoding_bits = "1 s4 s3 s2 d4 d3 d2 1 d1 d0 s1 s0 0 0 1 0 dsp8 dsp8 dsp16/abs16 dsp16/abs16"
+encoding_bit_count = 64
+size_kind = "minimum-from-byte-cycle-table"
+
+[[forms.operands]]
+name = "format"
+kind = "modifier"
+bits = "fixed format bits in opcode table"
+
+[[forms.operands]]
+name = "src"
+kind = "register"
+bits = "s4..s0 source field and optional extension bytes"
+
+[[forms.operands]]
+name = "dest"
+kind = "register"
+bits = "d4..d0 destination field and optional extension bytes"
+
+[[forms]]
+mnemonic = "add"
+size = 1
+endian = "little"
+mask = "0xce"
+value = "0x42"
+feature = "base"
+syntax = "add.l:q <imm3>, SP"
+source = "Chapter 4.2, manual p. 182 (PDF p. 200), table (9)"
+manual_heading = "ADD.L:Q #IMM3, SP"
+encoding_bits = "0 1 i2 i1 0 0 1 i0"
+encoding_bit_count = 8
+size_kind = "fixed"
+
+[[forms.operands]]
+name = "format"
+kind = "modifier"
+bits = "fixed format bits in opcode table"
+
+[[forms.operands]]
+name = "imm"
+kind = "immediate"
+bits = "IMM3"
+
+[[forms.operands]]
+name = "sp"
+kind = "register"
+bits = "fixed register selector bits"
+
+[[forms]]
+mnemonic = "add"
+size = 4
+endian = "little"
+mask = "0x0000ffff"
+value = "0x000013b6"
+feature = "base"
+syntax = "add.l:g <imm16>, SP"
+source = "Chapter 4.2, manual p. 182 (PDF p. 200), table (8)"
+manual_heading = "ADD.L:G #IMM16, SP"
+encoding_bits = "1 0 1 1 0 1 1 0 0 0 0 1 0 0 1 1 #IMM16"
+encoding_bit_count = 32
+size_kind = "fixed"
+
+[[forms.operands]]
+name = "format"
+kind = "modifier"
+bits = "fixed format bits in opcode table"
+
+[[forms.operands]]
+name = "imm"
+kind = "immediate"
+bits = "IMM16"
+
+[[forms.operands]]
+name = "sp"
+kind = "register"
+bits = "fixed register selector bits"
+
+[[forms]]
+mnemonic = "addx"
+size = 3
+endian = "little"
+mask = "0x000000003ff1"
+value = "0x000000001180"
+feature = "base"
+syntax = "addx <imm>, <dest>"
+source = "Chapter 4.2, manual p. 183 (PDF p. 201), table (1)"
+manual_heading = "ADDX #IMM, dest"
+encoding_bits = "1 0 0 0 d4 d3 d2 0 d1 d0 0 1 0 0 0 1 dsp8 #IMM8 dsp16/abs16"
+encoding_bit_count = 48
+size_kind = "minimum-from-byte-cycle-table"
+
+[[forms.operands]]
+name = "imm"
+kind = "immediate"
+bits = "IMM field or immediate extension bytes"
+
+[[forms.operands]]
+name = "dest"
+kind = "register"
+bits = "d4..d0 destination field and optional extension bytes"
+
+[[forms]]
+mnemonic = "add"
+size = 3
+endian = "little"
+mask = "0x00ffff"
+value = "0x0003b6"
+feature = "base"
+syntax = "add.l:s <imm8>, SP"
+source = "Chapter 4.2, manual p. 183 (PDF p. 201), table (10)"
+manual_heading = "ADD.L:S #IMM8, SP"
+encoding_bits = "1 0 1 1 0 1 1 0 0 0 0 0 0 0 1 1 #IMM8"
+encoding_bit_count = 24
+size_kind = "fixed"
+
+[[forms.operands]]
+name = "format"
+kind = "modifier"
+bits = "fixed format bits in opcode table"
+
+[[forms.operands]]
+name = "imm"
+kind = "immediate"
+bits = "IMM8"
+
+[[forms.operands]]
+name = "sp"
+kind = "register"
+bits = "fixed register selector bits"
+
+[[forms]]
+mnemonic = "addx"
+size = 2
+endian = "little"
+mask = "0x0000000000000f81"
+value = "0x0000000000000280"
+feature = "base"
+syntax = "addx <src>, <dest>"
+source = "Chapter 4.2, manual p. 184 (PDF p. 202), table (2)"
+manual_heading = "ADDX src, dest"
+encoding_bits = "1 s4 s3 s2 d4 d3 d2 0 d1 d0 s1 s0 0 0 1 0 dsp8 dsp8 dsp16/abs16 dsp16/abs16"
+encoding_bit_count = 64
+size_kind = "minimum-from-byte-cycle-table"
+
+[[forms.operands]]
+name = "src"
+kind = "register"
+bits = "s4..s0 source field and optional extension bytes"
+
+[[forms.operands]]
+name = "dest"
+kind = "register"
+bits = "d4..d0 destination field and optional extension bytes"
+
+[[forms]]
+mnemonic = "adjnz"
+size = 3
+endian = "little"
+mask = "0x0000000030f0"
+value = "0x0000000010f0"
+feature = "base"
+syntax = "adjnz.<size> <imm>, <dest>, <label>"
+source = "Chapter 4.2, manual p. 185 (PDF p. 203), table (1)"
+manual_heading = "ADJNZ.size #IMM, dest, label"
+encoding_bits = "1 1 1 1 d4 d3 d2 SIZE d1 d0 0 1 IMM4 dsp8 dsp8 dsp16/abs16"
+encoding_bit_count = 48
+size_kind = "minimum-from-byte-cycle-table"
+
+[[forms.operands]]
+name = "size"
+kind = "modifier"
+bits = "SIZE/SIZE1/SIZE2 bits in opcode table"
+
+[[forms.operands]]
+name = "imm"
+kind = "immediate"
+bits = "IMM field or immediate extension bytes"
+
+[[forms.operands]]
+name = "dest"
+kind = "register"
+bits = "d4..d0 destination field and optional extension bytes"
+
+[[forms.operands]]
+name = "label"
+kind = "branch"
+bits = "label displacement or absolute target field"
+
+[[forms]]
+mnemonic = "and"
+size = 3
+endian = "little"
+mask = "0x0000000000003ff0"
+value = "0x0000000000003f80"
+feature = "base"
+syntax = "and.<size>:g <imm>, <dest>"
+source = "Chapter 4.2, manual p. 186 (PDF p. 204), table (1)"
+manual_heading = "AND.size:G #IMM, dest"
+encoding_bits = "1 0 0 0 d4 d3 d2 SIZE d1 d0 1 1 1 1 1 1 dsp8 #IMM8 dsp16/abs16 #IMM16"
+encoding_bit_count = 64
+size_kind = "minimum-from-byte-cycle-table"
+
+[[forms.operands]]
+name = "size"
+kind = "modifier"
+bits = "SIZE/SIZE1/SIZE2 bits in opcode table"
+
+[[forms.operands]]
+name = "format"
+kind = "modifier"
+bits = "fixed format bits in opcode table"
+
+[[forms.operands]]
+name = "imm"
+kind = "immediate"
+bits = "IMM field or immediate extension bytes"
+
+[[forms.operands]]
+name = "dest"
+kind = "register"
+bits = "d4..d0 destination field and optional extension bytes"
+
+[[forms]]
+mnemonic = "and"
+size = 2
+endian = "little"
+mask = "0x0000ce"
+value = "0x00004c"
+feature = "base"
+syntax = "and.<size>:s <imm>, <dest>"
+source = "Chapter 4.2, manual p. 186 (PDF p. 204), table (2)"
+manual_heading = "AND.size:S #IMM, dest"
+encoding_bits = "0 1 d1 d0 1 1 0 SIZE dsp8 #IMM8"
+encoding_bit_count = 24
+size_kind = "minimum-from-byte-cycle-table"
+
+[[forms.operands]]
+name = "size"
+kind = "modifier"
+bits = "SIZE/SIZE1/SIZE2 bits in opcode table"
+
+[[forms.operands]]
+name = "format"
+kind = "modifier"
+bits = "fixed format bits in opcode table"
+
+[[forms.operands]]
+name = "imm"
+kind = "immediate"
+bits = "IMM field or immediate extension bytes"
+
+[[forms.operands]]
+name = "dest"
+kind = "register"
+bits = "d4..d0 destination field and optional extension bytes"
+
+[[forms]]
+mnemonic = "and"
+size = 2
+endian = "little"
+mask = "0x0000000000000f80"
+value = "0x0000000000000d80"
+feature = "base"
+syntax = "and.<size>:g <src>, <dest>"
+source = "Chapter 4.2, manual p. 187 (PDF p. 205), table (3)"
+manual_heading = "AND.size:G src, dest"
+encoding_bits = "1 s4 s3 s2 d4 d3 d2 SIZE d1 d0 s1 s0 1 1 0 1 dsp8 dsp8 dsp16/abs16 dsp16/abs16"
+encoding_bit_count = 64
+size_kind = "minimum-from-byte-cycle-table"
+
+[[forms.operands]]
+name = "size"
+kind = "modifier"
+bits = "SIZE/SIZE1/SIZE2 bits in opcode table"
+
+[[forms.operands]]
+name = "format"
+kind = "modifier"
+bits = "fixed format bits in opcode table"
+
+[[forms.operands]]
+name = "src"
+kind = "register"
+bits = "s4..s0 source field and optional extension bytes"
+
+[[forms.operands]]
+name = "dest"
+kind = "register"
+bits = "d4..d0 destination field and optional extension bytes"
+
+[[forms]]
+mnemonic = "band"
+size = 3
+endian = "little"
+mask = "0x00000038f1ff"
+value = "0x00000008d001"
+feature = "base"
+syntax = "band <src>"
+source = "Chapter 4.2, manual p. 188 (PDF p. 206), table (1)"
+manual_heading = "BAND src"
+encoding_bits = "0000 0001 1 1 0 1 s4 s3 s2 0 s1 s0 0 0 1 BIT dsp8 dsp16/abs16"
+encoding_bit_count = 48
+size_kind = "minimum-from-byte-cycle-table"
+
+[[forms.operands]]
+name = "src"
+kind = "register"
+bits = "s4..s0 source field and optional extension bytes"
+
+[[forms]]
+mnemonic = "bclr"
+size = 2
+endian = "little"
+mask = "0x00000038f1"
+value = "0x00000030d0"
+feature = "base"
+syntax = "bclr <dest>"
+source = "Chapter 4.2, manual p. 188 (PDF p. 206), table (1)"
+manual_heading = "BCLR dest"
+encoding_bits = "1 1 0 1 d4 d3 d2 0 d1 d0 1 1 0 BIT dsp8 dsp16/abs16"
+encoding_bit_count = 40
+size_kind = "minimum-from-byte-cycle-table"
+
+[[forms.operands]]
+name = "dest"
+kind = "register"
+bits = "d4..d0 destination field and optional extension bytes"
+
+[[forms]]
+mnemonic = "bitindex"
+size = 2
+endian = "little"
+mask = "0x0000003ff0"
+value = "0x0000002ec0"
+feature = "base"
+syntax = "bitindex.<size> <src>"
+source = "Chapter 4.2, manual p. 189 (PDF p. 207), table (1)"
+manual_heading = "BITINDEX.size src"
+encoding_bits = "1 1 0 0 d4 d3 d2 SIZE d1 d0 1 0 1 1 1 0 dsp8 dsp16/abs16"
+encoding_bit_count = 40
+size_kind = "minimum-from-byte-cycle-table"
+
+[[forms.operands]]
+name = "size"
+kind = "modifier"
+bits = "SIZE/SIZE1/SIZE2 bits in opcode table"
+
+[[forms.operands]]
+name = "src"
+kind = "register"
+bits = "s4..s0 source field and optional extension bytes"
+
+[[forms]]
+mnemonic = "bmcnd"
+size = 3
+endian = "little"
+mask = "0x0000000000f00038f1"
+value = "0x0000000000000010d0"
+feature = "base"
+syntax = "bm<cond> <dest>"
+source = "Chapter 4.2, manual p. 190 (PDF p. 208), table (1)"
+manual_heading = "BMcnd dest"
+encoding_bits = "1 1 0 1 d4 d3 d2 0 d1 d0 0 1 0 BIT dsp8 0 0 0 0 CND dsp16/abs16 dsp24/abs24"
+encoding_bit_count = 72
+size_kind = "minimum-from-byte-cycle-table"
+
+[[forms.operands]]
+name = "cond"
+kind = "modifier"
+bits = "condition-code subfield"
+
+[[forms.operands]]
+name = "dest"
+kind = "register"
+bits = "d4..d0 destination field and optional extension bytes"
+
+[[forms]]
+mnemonic = "bmcnd"
+size = 2
+endian = "little"
+mask = "0xb8ff"
+value = "0x28d9"
+feature = "base"
+syntax = "bm<cond> C"
+source = "Chapter 4.2, manual p. 191 (PDF p. 209), table (2)"
+manual_heading = "BMcnd C"
+encoding_bits = "1 1 0 1 1 0 0 1 0 C 1 0 1 CND"
+encoding_bit_count = 16
+size_kind = "fixed"
+
+[[forms.operands]]
+name = "cond"
+kind = "modifier"
+bits = "condition-code subfield"
+
+[[forms.operands]]
+name = "c"
+kind = "register"
+bits = "fixed register selector bits"
+
+[[forms]]
+mnemonic = "bnor"
+size = 3
+endian = "little"
+mask = "0x00000038f1ff"
+value = "0x00000030d001"
+feature = "base"
+syntax = "bnor <src>"
+source = "Chapter 4.2, manual p. 192 (PDF p. 210), table (1)"
+manual_heading = "BNOR src"
+encoding_bits = "0000 0001 1 1 0 1 s4 s3 s2 0 s1 s0 1 1 0 BIT dsp8 dsp16/abs16"
+encoding_bit_count = 48
+size_kind = "minimum-from-byte-cycle-table"
+
+[[forms.operands]]
+name = "src"
+kind = "register"
+bits = "s4..s0 source field and optional extension bytes"
+
+[[forms]]
+mnemonic = "bnand"
+size = 3
+endian = "little"
+mask = "0x00000038f1ff"
+value = "0x00000018d001"
+feature = "base"
+syntax = "bnand <src>"
+source = "Chapter 4.2, manual p. 192 (PDF p. 210), table (1)"
+manual_heading = "BNAND src"
+encoding_bits = "0000 0001 1 1 0 1 s4 s3 s2 0 s1 s0 0 1 1 BIT dsp8 dsp16/abs16"
+encoding_bit_count = 48
+size_kind = "minimum-from-byte-cycle-table"
+
+[[forms.operands]]
+name = "src"
+kind = "register"
+bits = "s4..s0 source field and optional extension bytes"
+
+[[forms]]
+mnemonic = "bnot"
+size = 2
+endian = "little"
+mask = "0x00000038f1"
+value = "0x00000018d0"
+feature = "base"
+syntax = "bnot <dest>"
+source = "Chapter 4.2, manual p. 193 (PDF p. 211), table (1)"
+manual_heading = "BNOT dest"
+encoding_bits = "1 1 0 1 d4 d3 d2 0 d1 d0 0 1 1 BIT dsp8 dsp16/abs16"
+encoding_bit_count = 40
+size_kind = "minimum-from-byte-cycle-table"
+
+[[forms.operands]]
+name = "dest"
+kind = "register"
+bits = "d4..d0 destination field and optional extension bytes"
+
+[[forms]]
+mnemonic = "bntst"
+size = 2
+endian = "little"
+mask = "0x00000038f1ff"
+value = "0x00000000d001"
+feature = "base"
+syntax = "bntst <src>"
+source = "Chapter 4.2, manual p. 193 (PDF p. 211), table (1)"
+manual_heading = "BNTST src"
+encoding_bits = "0000 0001 1 1 0 1 s4 s3 s2 0 s1 s0 0 0 0 BIT dsp8 dsp16/abs16"
+encoding_bit_count = 48
+size_kind = "minimum-from-byte-cycle-table"
+
+[[forms.operands]]
+name = "src"
+kind = "register"
+bits = "s4..s0 source field and optional extension bytes"
+
+[[forms]]
+mnemonic = "bor"
+size = 3
+endian = "little"
+mask = "0x00000038f1ff"
+value = "0x00000020d001"
+feature = "base"
+syntax = "bor <src>"
+source = "Chapter 4.2, manual p. 194 (PDF p. 212), table (1)"
+manual_heading = "BOR src"
+encoding_bits = "0000 0001 1 1 0 1 s4 s3 s2 0 s1 s0 1 0 0 BIT dsp8 dsp16/abs16"
+encoding_bit_count = 48
+size_kind = "minimum-from-byte-cycle-table"
+
+[[forms.operands]]
+name = "src"
+kind = "register"
+bits = "s4..s0 source field and optional extension bytes"
+
+[[forms]]
+mnemonic = "bnxor"
+size = 3
+endian = "little"
+mask = "0x00000038f1ff"
+value = "0x00000038d001"
+feature = "base"
+syntax = "bnxor <src>"
+source = "Chapter 4.2, manual p. 194 (PDF p. 212), table (1)"
+manual_heading = "BNXOR src"
+encoding_bits = "0000 0001 1 1 0 1 s4 s3 s2 0 s1 s0 1 1 1 BIT dsp8 dsp16/abs16"
+encoding_bit_count = 48
+size_kind = "minimum-from-byte-cycle-table"
+
+[[forms.operands]]
+name = "src"
+kind = "register"
+bits = "s4..s0 source field and optional extension bytes"
+
+[[forms]]
+mnemonic = "brk"
+size = 1
+endian = "little"
+mask = "0xff"
+value = "0x00"
+feature = "base"
+syntax = "brk"
+source = "Chapter 4.2, manual p. 195 (PDF p. 213), table (1)"
+manual_heading = "BRK"
+encoding_bits = "0 0 0 0 0 0 0 0"
+encoding_bit_count = 8
+size_kind = "fixed"
+
+[[forms]]
+mnemonic = "brk2"
+size = 1
+endian = "little"
+mask = "0xff"
+value = "0x08"
+feature = "base"
+syntax = "brk2"
+source = "Chapter 4.2, manual p. 195 (PDF p. 213), table (1)"
+manual_heading = "BRK2"
+encoding_bits = "0 0 0 0 1 0 0 0"
+encoding_bit_count = 8
+size_kind = "fixed"
+
+[[forms]]
+mnemonic = "btst"
+size = 2
+endian = "little"
+mask = "0x00000038f1"
+value = "0x00000000d0"
+feature = "base"
+syntax = "btst:g <src>"
+source = "Chapter 4.2, manual p. 196 (PDF p. 214), table (1)"
+manual_heading = "BTST:G src"
+encoding_bits = "1 1 0 1 s4 s3 s2 0 s1 s0 0 0 0 BIT dsp8 dsp16/abs16"
+encoding_bit_count = 40
+size_kind = "minimum-from-byte-cycle-table"
+
+[[forms.operands]]
+name = "format"
+kind = "modifier"
+bits = "fixed format bits in opcode table"
+
+[[forms.operands]]
+name = "src"
+kind = "register"
+bits = "s4..s0 source field and optional extension bytes"
+
+[[forms]]
+mnemonic = "bset"
+size = 2
+endian = "little"
+mask = "0x00000038f1"
+value = "0x00000038d0"
+feature = "base"
+syntax = "bset <dest>"
+source = "Chapter 4.2, manual p. 196 (PDF p. 214), table (1)"
+manual_heading = "BSET dest"
+encoding_bits = "1 1 0 1 d4 d3 d2 0 d1 d0 1 1 1 BIT dsp8 dsp16/abs16"
+encoding_bit_count = 40
+size_kind = "minimum-from-byte-cycle-table"
+
+[[forms.operands]]
+name = "dest"
+kind = "register"
+bits = "d4..d0 destination field and optional extension bytes"
+
+[[forms]]
+mnemonic = "btstc"
+size = 2
+endian = "little"
+mask = "0x00000038f1"
+value = "0x00000020d0"
+feature = "base"
+syntax = "btstc <dest>"
+source = "Chapter 4.2, manual p. 197 (PDF p. 215), table (1)"
+manual_heading = "BTSTC dest"
+encoding_bits = "1 1 0 1 d4 d3 d2 0 d1 d0 1 0 0 BIT dsp8 dsp16/abs16"
+encoding_bit_count = 40
+size_kind = "minimum-from-byte-cycle-table"
+
+[[forms.operands]]
+name = "dest"
+kind = "register"
+bits = "d4..d0 destination field and optional extension bytes"
+
+[[forms]]
+mnemonic = "btst"
+size = 3
+endian = "little"
+mask = "0x0000ce"
+value = "0x00000a"
+feature = "base"
+syntax = "btst:s <src>"
+source = "Chapter 4.2, manual p. 197 (PDF p. 215), table (2)"
+manual_heading = "BTST:S src"
+encoding_bits = "0 0 b2 b1 1 0 1 b0 abs16"
+encoding_bit_count = 24
+size_kind = "fixed"
+
+[[forms.operands]]
+name = "format"
+kind = "modifier"
+bits = "fixed format bits in opcode table"
+
+[[forms.operands]]
+name = "src"
+kind = "register"
+bits = "s4..s0 source field and optional extension bytes"
+
+[[forms]]
+mnemonic = "bxor"
+size = 3
+endian = "little"
+mask = "0x00000038f1ff"
+value = "0x00000028d001"
+feature = "base"
+syntax = "bxor <src>"
+source = "Chapter 4.2, manual p. 198 (PDF p. 216), table (1)"
+manual_heading = "BXOR src"
+encoding_bits = "0000 0001 1 1 0 1 s4 s3 s2 0 s1 s0 1 0 1 BIT dsp8 dsp16/abs16"
+encoding_bit_count = 48
+size_kind = "minimum-from-byte-cycle-table"
+
+[[forms.operands]]
+name = "src"
+kind = "register"
+bits = "s4..s0 source field and optional extension bytes"
+
+[[forms]]
+mnemonic = "btsts"
+size = 2
+endian = "little"
+mask = "0x00000038f1"
+value = "0x00000028d0"
+feature = "base"
+syntax = "btsts <dest>"
+source = "Chapter 4.2, manual p. 198 (PDF p. 216), table (1)"
+manual_heading = "BTSTS dest"
+encoding_bits = "1 1 0 1 d4 d3 d2 0 d1 d0 1 0 1 BIT dsp8 dsp16/abs16"
+encoding_bit_count = 40
+size_kind = "minimum-from-byte-cycle-table"
+
+[[forms.operands]]
+name = "dest"
+kind = "register"
+bits = "d4..d0 destination field and optional extension bytes"
+
+[[forms]]
+mnemonic = "clip"
+size = 5
+endian = "little"
+mask = "0x3ff0ff"
+value = "0x3e8001"
+feature = "base"
+syntax = "clip.<size> <imm1>, <imm2>, <dest>"
+source = "Chapter 4.2, manual p. 199 (PDF p. 217), table (1)"
+manual_heading = "CLIP.size #IMM1, #IMM2, dest"
+encoding_bits = "0000 0001 1 0 0 0 d4 d3 d2 SIZE d1 d0 1 1 1 1 1 0"
+encoding_bit_count = 24
+size_kind = "minimum-from-byte-cycle-table"
+
+[[forms.operands]]
+name = "size"
+kind = "modifier"
+bits = "SIZE/SIZE1/SIZE2 bits in opcode table"
+
+[[forms.operands]]
+name = "imm1"
+kind = "immediate"
+bits = "IMM1"
+
+[[forms.operands]]
+name = "imm2"
+kind = "immediate"
+bits = "IMM2"
+
+[[forms.operands]]
+name = "dest"
+kind = "register"
+bits = "d4..d0 destination field and optional extension bytes"
+
+[[forms]]
+mnemonic = "cmp"
+size = 6
+endian = "little"
+mask = "0x000000000000003ff1"
+value = "0x0000000000000031a0"
+feature = "base"
+syntax = "cmp.l:g <imm32>, <dest>"
+source = "Chapter 4.2, manual p. 200 (PDF p. 218), table (2)"
+manual_heading = "CMP.L:G #IMM32, dest"
+encoding_bits = "1 0 1 0 d4 d3 d2 0 d1 d0 1 1 0 0 0 1 dsp8 #IMM32 dsp16/abs16"
+encoding_bit_count = 72
+size_kind = "minimum-from-byte-cycle-table"
+
+[[forms.operands]]
+name = "format"
+kind = "modifier"
+bits = "fixed format bits in opcode table"
+
+[[forms.operands]]
+name = "imm"
+kind = "immediate"
+bits = "IMM32"
+
+[[forms.operands]]
+name = "dest"
+kind = "register"
+bits = "d4..d0 destination field and optional extension bytes"
+
+[[forms]]
+mnemonic = "cmp"
+size = 3
+endian = "little"
+mask = "0x0000000000003ff0"
+value = "0x0000000000002e90"
+feature = "base"
+syntax = "cmp.<size>:g <imm>, <dest>"
+source = "Chapter 4.2, manual p. 200 (PDF p. 218), table (1)"
+manual_heading = "CMP.size:G #IMM, dest"
+encoding_bits = "1 0 0 1 d4 d3 d2 SIZE d1 d0 1 0 1 1 1 0 dsp8 #IMM8 dsp16/abs16 #IMM16"
+encoding_bit_count = 64
+size_kind = "minimum-from-byte-cycle-table"
+
+[[forms.operands]]
+name = "size"
+kind = "modifier"
+bits = "SIZE/SIZE1/SIZE2 bits in opcode table"
+
+[[forms.operands]]
+name = "format"
+kind = "modifier"
+bits = "fixed format bits in opcode table"
+
+[[forms.operands]]
+name = "imm"
+kind = "immediate"
+bits = "IMM field or immediate extension bytes"
+
+[[forms.operands]]
+name = "dest"
+kind = "register"
+bits = "d4..d0 destination field and optional extension bytes"
+
+[[forms]]
+mnemonic = "cmp"
+size = 2
+endian = "little"
+mask = "0x00000030f0"
+value = "0x00000010e0"
+feature = "base"
+syntax = "cmp.<size>:q <imm>, <dest>"
+source = "Chapter 4.2, manual p. 201 (PDF p. 219), table (3)"
+manual_heading = "CMP.size:Q #IMM, dest"
+encoding_bits = "1 1 1 0 d4 d3 d2 SIZE d1 d0 0 1 IMM4 dsp8 dsp16/abs16"
+encoding_bit_count = 40
+size_kind = "minimum-from-byte-cycle-table"
+
+[[forms.operands]]
+name = "size"
+kind = "modifier"
+bits = "SIZE/SIZE1/SIZE2 bits in opcode table"
+
+[[forms.operands]]
+name = "format"
+kind = "modifier"
+bits = "fixed format bits in opcode table"
+
+[[forms.operands]]
+name = "imm"
+kind = "immediate"
+bits = "IMM field or immediate extension bytes"
+
+[[forms.operands]]
+name = "dest"
+kind = "register"
+bits = "d4..d0 destination field and optional extension bytes"
+
+[[forms]]
+mnemonic = "cmp"
+size = 2
+endian = "little"
+mask = "0x0000ce"
+value = "0x000046"
+feature = "base"
+syntax = "cmp.<size>:s <imm>, <dest>"
+source = "Chapter 4.2, manual p. 202 (PDF p. 220), table (4)"
+manual_heading = "CMP.size:S #IMM, dest"
+encoding_bits = "0 1 d1 d0 0 1 1 SIZE dsp8 #IMM8"
+encoding_bit_count = 24
+size_kind = "minimum-from-byte-cycle-table"
+
+[[forms.operands]]
+name = "size"
+kind = "modifier"
+bits = "SIZE/SIZE1/SIZE2 bits in opcode table"
+
+[[forms.operands]]
+name = "format"
+kind = "modifier"
+bits = "fixed format bits in opcode table"
+
+[[forms.operands]]
+name = "imm"
+kind = "immediate"
+bits = "IMM field or immediate extension bytes"
+
+[[forms.operands]]
+name = "dest"
+kind = "register"
+bits = "d4..d0 destination field and optional extension bytes"
+
+[[forms]]
+mnemonic = "cmp"
+size = 2
+endian = "little"
+mask = "0x0000000000000f80"
+value = "0x0000000000000680"
+feature = "base"
+syntax = "cmp.<size>:g <src>, <dest>"
+source = "Chapter 4.2, manual p. 203 (PDF p. 221), table (5)"
+manual_heading = "CMP.size:G src, dest"
+encoding_bits = "1 s4 s3 s2 d4 d3 d2 SIZE d1 d0 s1 s0 0 1 1 0 dsp8 dsp8 dsp16/abs16 dsp16/abs16"
+encoding_bit_count = 64
+size_kind = "minimum-from-byte-cycle-table"
+
+[[forms.operands]]
+name = "size"
+kind = "modifier"
+bits = "SIZE/SIZE1/SIZE2 bits in opcode table"
+
+[[forms.operands]]
+name = "format"
+kind = "modifier"
+bits = "fixed format bits in opcode table"
+
+[[forms.operands]]
+name = "src"
+kind = "register"
+bits = "s4..s0 source field and optional extension bytes"
+
+[[forms.operands]]
+name = "dest"
+kind = "register"
+bits = "d4..d0 destination field and optional extension bytes"
+
+[[forms]]
+mnemonic = "cmp"
+size = 2
+endian = "little"
+mask = "0x0000000000000f81"
+value = "0x0000000000000181"
+feature = "base"
+syntax = "cmp.l:g <src>, <dest>"
+source = "Chapter 4.2, manual p. 204 (PDF p. 222), table (6)"
+manual_heading = "CMP.L:G src, dest"
+encoding_bits = "1 s4 s3 s2 d4 d3 d2 1 d1 d0 s1 s0 0 0 0 1 dsp8 dsp8 dsp16/abs16 dsp16/abs16"
+encoding_bit_count = 64
+size_kind = "minimum-from-byte-cycle-table"
+
+[[forms.operands]]
+name = "format"
+kind = "modifier"
+bits = "fixed format bits in opcode table"
+
+[[forms.operands]]
+name = "src"
+kind = "register"
+bits = "s4..s0 source field and optional extension bytes"
+
+[[forms.operands]]
+name = "dest"
+kind = "register"
+bits = "d4..d0 destination field and optional extension bytes"
+
+[[forms]]
+mnemonic = "cmp"
+size = 2
+endian = "little"
+mask = "0x000000ce"
+value = "0x00000040"
+feature = "base"
+syntax = "cmp.<size>:s <src>, R0/R0L"
+source = "Chapter 4.2, manual p. 205 (PDF p. 223), table (7)"
+manual_heading = "CMP.size:S src, R0/R0L"
+encoding_bits = "0 1 d1 d0 0 0 0 SIZE dsp8 abs16"
+encoding_bit_count = 32
+size_kind = "minimum-from-byte-cycle-table"
+
+[[forms.operands]]
+name = "size"
+kind = "modifier"
+bits = "SIZE/SIZE1/SIZE2 bits in opcode table"
+
+[[forms.operands]]
+name = "format"
+kind = "modifier"
+bits = "fixed format bits in opcode table"
+
+[[forms.operands]]
+name = "src"
+kind = "register"
+bits = "s4..s0 source field and optional extension bytes"
+
+[[forms.operands]]
+name = "r0_r0l"
+kind = "register"
+bits = "fixed register selector bits"
+
+[[forms]]
+mnemonic = "dadc"
+size = 4
+endian = "little"
+mask = "0x0000000000003ff0ff"
+value = "0x0000000000000e8001"
+feature = "base"
+syntax = "dadc.<size> <imm>, <dest>"
+source = "Chapter 4.2, manual p. 206 (PDF p. 224), table (1)"
+manual_heading = "DADC.size #IMM, dest"
+encoding_bits = "0000 0001 1 0 0 0 d4 d3 d2 SIZE d1 d0 0 0 1 1 1 0 dsp8 #IMM8 dsp16/abs16 #IMM16"
+encoding_bit_count = 72
+size_kind = "minimum-from-byte-cycle-table"
+
+[[forms.operands]]
+name = "size"
+kind = "modifier"
+bits = "SIZE/SIZE1/SIZE2 bits in opcode table"
+
+[[forms.operands]]
+name = "imm"
+kind = "immediate"
+bits = "IMM field or immediate extension bytes"
+
+[[forms.operands]]
+name = "dest"
+kind = "register"
+bits = "d4..d0 destination field and optional extension bytes"
+
+[[forms]]
+mnemonic = "cmpx"
+size = 3
+endian = "little"
+mask = "0x000000003ff1"
+value = "0x0000000011a0"
+feature = "base"
+syntax = "cmpx <imm>, <dest>"
+source = "Chapter 4.2, manual p. 206 (PDF p. 224), table (1)"
+manual_heading = "CMPX #IMM, dest"
+encoding_bits = "1 0 1 0 d4 d3 d2 0 d1 d0 0 1 0 0 0 1 dsp8 #IMM8 dsp16/abs16"
+encoding_bit_count = 48
+size_kind = "minimum-from-byte-cycle-table"
+
+[[forms.operands]]
+name = "imm"
+kind = "immediate"
+bits = "IMM field or immediate extension bytes"
+
+[[forms.operands]]
+name = "dest"
+kind = "register"
+bits = "d4..d0 destination field and optional extension bytes"
+
+[[forms]]
+mnemonic = "dadc"
+size = 3
+endian = "little"
+mask = "0x0000000000000f80ff"
+value = "0x000000000000088001"
+feature = "base"
+syntax = "dadc.<size> <src>, <dest>"
+source = "Chapter 4.2, manual p. 207 (PDF p. 225), table (2)"
+manual_heading = "DADC.size src, dest"
+encoding_bits = "0000 0001 1 s4 s3 s2 d4 d3 d2 SIZE d1 d0 s1 s0 1 0 0 0 dsp8 dsp8 dsp16/abs16 dsp16/abs16"
+encoding_bit_count = 72
+size_kind = "minimum-from-byte-cycle-table"
+
+[[forms.operands]]
+name = "size"
+kind = "modifier"
+bits = "SIZE/SIZE1/SIZE2 bits in opcode table"
+
+[[forms.operands]]
+name = "src"
+kind = "register"
+bits = "s4..s0 source field and optional extension bytes"
+
+[[forms.operands]]
+name = "dest"
+kind = "register"
+bits = "d4..d0 destination field and optional extension bytes"
+
+[[forms]]
+mnemonic = "dadd"
+size = 4
+endian = "little"
+mask = "0x0000000000003ff0ff"
+value = "0x0000000000001e8001"
+feature = "base"
+syntax = "dadd.<size> <imm>, <dest>"
+source = "Chapter 4.2, manual p. 208 (PDF p. 226), table (1)"
+manual_heading = "DADD.size #IMM, dest"
+encoding_bits = "0000 0001 1 0 0 0 d4 d3 d2 SIZE d1 d0 0 1 1 1 1 0 dsp8 #IMM8 dsp16/abs16 #IMM16"
+encoding_bit_count = 72
+size_kind = "minimum-from-byte-cycle-table"
+
+[[forms.operands]]
+name = "size"
+kind = "modifier"
+bits = "SIZE/SIZE1/SIZE2 bits in opcode table"
+
+[[forms.operands]]
+name = "imm"
+kind = "immediate"
+bits = "IMM field or immediate extension bytes"
+
+[[forms.operands]]
+name = "dest"
+kind = "register"
+bits = "d4..d0 destination field and optional extension bytes"
+
+[[forms]]
+mnemonic = "dadd"
+size = 3
+endian = "little"
+mask = "0x0000000000000f80ff"
+value = "0x000000000000008001"
+feature = "base"
+syntax = "dadd.<size> <src>, <dest>"
+source = "Chapter 4.2, manual p. 209 (PDF p. 227), table (2)"
+manual_heading = "DADD.size src, dest"
+encoding_bits = "0000 0001 1 s4 s3 s2 d4 d3 d2 SIZE d1 d0 s1 s0 0 0 0 0 dsp8 dsp8 dsp16/abs16 dsp16/abs16"
+encoding_bit_count = 72
+size_kind = "minimum-from-byte-cycle-table"
+
+[[forms.operands]]
+name = "size"
+kind = "modifier"
+bits = "SIZE/SIZE1/SIZE2 bits in opcode table"
+
+[[forms.operands]]
+name = "src"
+kind = "register"
+bits = "s4..s0 source field and optional extension bytes"
+
+[[forms.operands]]
+name = "dest"
+kind = "register"
+bits = "d4..d0 destination field and optional extension bytes"
+
+[[forms]]
+mnemonic = "divu"
+size = 3
+endian = "little"
+mask = "0x000000efff"
+value = "0x00000043b0"
+feature = "base"
+syntax = "div.<size> <imm>"
+source = "Chapter 4.2, manual p. 210 (PDF p. 228), table (1)"
+manual_heading = "DIV.size #IMM"
+encoding_bits = "1 0 1 1 0 0 0 0 0 1 0 SIZE 0 0 1 1 #IMM8 #IMM16"
+encoding_bit_count = 40
+size_kind = "fixed"
+
+[[forms.operands]]
+name = "size"
+kind = "modifier"
+bits = "SIZE/SIZE1/SIZE2 bits in opcode table"
+
+[[forms.operands]]
+name = "imm"
+kind = "immediate"
+bits = "IMM field or immediate extension bytes"
+
+[[forms]]
+mnemonic = "dec"
+size = 2
+endian = "little"
+mask = "0x0000003ff0"
+value = "0x0000000eb0"
+feature = "base"
+syntax = "dec.<size> <dest>"
+source = "Chapter 4.2, manual p. 210 (PDF p. 228), table (1)"
+manual_heading = "DEC.size dest"
+encoding_bits = "1 0 1 1 d4 d3 d2 SIZE d1 d0 0 0 1 1 1 0 dsp8 dsp16/abs16"
+encoding_bit_count = 40
+size_kind = "minimum-from-byte-cycle-table"
+
+[[forms.operands]]
+name = "size"
+kind = "modifier"
+bits = "SIZE/SIZE1/SIZE2 bits in opcode table"
+
+[[forms.operands]]
+name = "dest"
+kind = "register"
+bits = "d4..d0 destination field and optional extension bytes"
+
+[[forms]]
+mnemonic = "div"
+size = 2
+endian = "little"
+mask = "0x0000003ff0"
+value = "0x0000001e80"
+feature = "base"
+syntax = "div.<size> <src>"
+source = "Chapter 4.2, manual p. 211 (PDF p. 229), table (2)"
+manual_heading = "DIV.size src"
+encoding_bits = "1 0 0 0 s4 s3 s2 SIZE s1 s0 0 1 1 1 1 0 dsp8 dsp16/abs16"
+encoding_bit_count = 40
+size_kind = "minimum-from-byte-cycle-table"
+
+[[forms.operands]]
+name = "size"
+kind = "modifier"
+bits = "SIZE/SIZE1/SIZE2 bits in opcode table"
+
+[[forms.operands]]
+name = "src"
+kind = "register"
+bits = "s4..s0 source field and optional extension bytes"
+
+[[forms]]
+mnemonic = "div"
+size = 3
+endian = "little"
+mask = "0x00000000003ff1ff"
+value = "0x00000000001fa101"
+feature = "base"
+syntax = "div.l <src>"
+source = "Chapter 4.2, manual p. 211 (PDF p. 229), table (3)"
+manual_heading = "DIV.L src"
+encoding_bits = "0000 0001 1 0 1 0 s4 s3 s2 1 s1 s0 0 1 1 1 1 1 dsp16/abs16 dsp24/abs24"
+encoding_bit_count = 64
+size_kind = "minimum-from-byte-cycle-table"
+
+[[forms.operands]]
+name = "src"
+kind = "register"
+bits = "s4..s0 source field and optional extension bytes"
+
+[[forms]]
+mnemonic = "divu"
+size = 3
+endian = "little"
+mask = "0x000000efff"
+value = "0x00000003b0"
+feature = "base"
+syntax = "divu.<size> <imm>"
+source = "Chapter 4.2, manual p. 212 (PDF p. 230), table (1)"
+manual_heading = "DIVU.size #IMM"
+encoding_bits = "1 0 1 1 0 0 0 0 0 0 0 SIZE 0 0 1 1 #IMM8 #IMM16"
+encoding_bit_count = 40
+size_kind = "fixed"
+
+[[forms.operands]]
+name = "size"
+kind = "modifier"
+bits = "SIZE/SIZE1/SIZE2 bits in opcode table"
+
+[[forms.operands]]
+name = "imm"
+kind = "immediate"
+bits = "IMM field or immediate extension bytes"
+
+[[forms]]
+mnemonic = "divu"
+size = 2
+endian = "little"
+mask = "0x0000003ff0"
+value = "0x0000000e80"
+feature = "base"
+syntax = "divu.<size> <src>"
+source = "Chapter 4.2, manual p. 212 (PDF p. 230), table (2)"
+manual_heading = "DIVU.size src"
+encoding_bits = "1 0 0 0 s4 s3 s2 SIZE s1 s0 0 0 1 1 1 0 dsp8 dsp16/abs16"
+encoding_bit_count = 40
+size_kind = "minimum-from-byte-cycle-table"
+
+[[forms.operands]]
+name = "size"
+kind = "modifier"
+bits = "SIZE/SIZE1/SIZE2 bits in opcode table"
+
+[[forms.operands]]
+name = "src"
+kind = "register"
+bits = "s4..s0 source field and optional extension bytes"
+
+[[forms]]
+mnemonic = "divx"
+size = 3
+endian = "little"
+mask = "0x000000efff"
+value = "0x00000043b2"
+feature = "base"
+syntax = "divx.<size> <imm>"
+source = "Chapter 4.2, manual p. 213 (PDF p. 231), table (1)"
+manual_heading = "DIVX.size #IMM"
+encoding_bits = "1 0 1 1 0 0 1 0 0 1 0 SIZE 0 0 1 1 #IMM8 #IMM16"
+encoding_bit_count = 40
+size_kind = "fixed"
+
+[[forms.operands]]
+name = "size"
+kind = "modifier"
+bits = "SIZE/SIZE1/SIZE2 bits in opcode table"
+
+[[forms.operands]]
+name = "imm"
+kind = "immediate"
+bits = "IMM field or immediate extension bytes"
+
+[[forms]]
+mnemonic = "divu"
+size = 3
+endian = "little"
+mask = "0x00000000003ff1ff"
+value = "0x00000000000fa101"
+feature = "base"
+syntax = "divu.l <src>"
+source = "Chapter 4.2, manual p. 213 (PDF p. 231), table (3)"
+manual_heading = "DIVU.L src"
+encoding_bits = "0000 0001 1 0 1 0 s4 s3 s2 1 s1 s0 0 0 1 1 1 1 dsp16/abs16 dsp24/abs24"
+encoding_bit_count = 64
+size_kind = "minimum-from-byte-cycle-table"
+
+[[forms.operands]]
+name = "src"
+kind = "register"
+bits = "s4..s0 source field and optional extension bytes"
+
+[[forms]]
+mnemonic = "divx"
+size = 2
+endian = "little"
+mask = "0x0000003ff0"
+value = "0x0000001e90"
+feature = "base"
+syntax = "divx.<size> <src>"
+source = "Chapter 4.2, manual p. 214 (PDF p. 232), table (2)"
+manual_heading = "DIVX.size src"
+encoding_bits = "1 0 0 1 s4 s3 s2 SIZE s1 s0 0 1 1 1 1 0 dsp8 dsp16/abs16"
+encoding_bit_count = 40
+size_kind = "minimum-from-byte-cycle-table"
+
+[[forms.operands]]
+name = "size"
+kind = "modifier"
+bits = "SIZE/SIZE1/SIZE2 bits in opcode table"
+
+[[forms.operands]]
+name = "src"
+kind = "register"
+bits = "s4..s0 source field and optional extension bytes"
+
+[[forms]]
+mnemonic = "divx"
+size = 3
+endian = "little"
+mask = "0x00000000003ff1ff"
+value = "0x00000000002fa101"
+feature = "base"
+syntax = "divx.l <src>"
+source = "Chapter 4.2, manual p. 214 (PDF p. 232), table (3)"
+manual_heading = "DIVX.L src"
+encoding_bits = "0000 0001 1 0 1 0 s4 s3 s2 1 s1 s0 1 0 1 1 1 1 dsp16/abs16 dsp24/abs24"
+encoding_bit_count = 64
+size_kind = "minimum-from-byte-cycle-table"
+
+[[forms.operands]]
+name = "src"
+kind = "register"
+bits = "s4..s0 source field and optional extension bytes"
+
+[[forms]]
+mnemonic = "dsbb"
+size = 4
+endian = "little"
+mask = "0x0000000000003ff0ff"
+value = "0x0000000000000e9001"
+feature = "base"
+syntax = "dsbb.<size> <imm>, <dest>"
+source = "Chapter 4.2, manual p. 215 (PDF p. 233), table (1)"
+manual_heading = "DSBB.size #IMM, dest"
+encoding_bits = "0000 0001 1 0 0 1 d4 d3 d2 SIZE d1 d0 0 0 1 1 1 0 dsp8 #IMM8 dsp16/abs16 #IMM16"
+encoding_bit_count = 72
+size_kind = "minimum-from-byte-cycle-table"
+
+[[forms.operands]]
+name = "size"
+kind = "modifier"
+bits = "SIZE/SIZE1/SIZE2 bits in opcode table"
+
+[[forms.operands]]
+name = "imm"
+kind = "immediate"
+bits = "IMM field or immediate extension bytes"
+
+[[forms.operands]]
+name = "dest"
+kind = "register"
+bits = "d4..d0 destination field and optional extension bytes"
+
+[[forms]]
+mnemonic = "dsbb"
+size = 3
+endian = "little"
+mask = "0x0000000000000f80ff"
+value = "0x0000000000000a8001"
+feature = "base"
+syntax = "dsbb.<size> <src>, <dest>"
+source = "Chapter 4.2, manual p. 216 (PDF p. 234), table (2)"
+manual_heading = "DSBB.size src, dest"
+encoding_bits = "0000 0001 1 s4 s3 s2 d4 d3 d2 SIZE d1 d0 s1 s0 1 0 1 0 dsp8 dsp8 dsp16/abs16 dsp16/abs16"
+encoding_bit_count = 72
+size_kind = "minimum-from-byte-cycle-table"
+
+[[forms.operands]]
+name = "size"
+kind = "modifier"
+bits = "SIZE/SIZE1/SIZE2 bits in opcode table"
+
+[[forms.operands]]
+name = "src"
+kind = "register"
+bits = "s4..s0 source field and optional extension bytes"
+
+[[forms.operands]]
+name = "dest"
+kind = "register"
+bits = "d4..d0 destination field and optional extension bytes"
+
+[[forms]]
+mnemonic = "dsub"
+size = 4
+endian = "little"
+mask = "0x0000000000003ff0ff"
+value = "0x0000000000001e9001"
+feature = "base"
+syntax = "dsub.<size> <imm>, <dest>"
+source = "Chapter 4.2, manual p. 217 (PDF p. 235), table (1)"
+manual_heading = "DSUB.size #IMM, dest"
+encoding_bits = "0000 0001 1 0 0 1 d4 d3 d2 SIZE d1 d0 0 1 1 1 1 0 dsp8 #IMM8 dsp16/abs16 #IMM16"
+encoding_bit_count = 72
+size_kind = "minimum-from-byte-cycle-table"
+
+[[forms.operands]]
+name = "size"
+kind = "modifier"
+bits = "SIZE/SIZE1/SIZE2 bits in opcode table"
+
+[[forms.operands]]
+name = "imm"
+kind = "immediate"
+bits = "IMM field or immediate extension bytes"
+
+[[forms.operands]]
+name = "dest"
+kind = "register"
+bits = "d4..d0 destination field and optional extension bytes"
+
+[[forms]]
+mnemonic = "dsub"
+size = 3
+endian = "little"
+mask = "0x0000000000000f80ff"
+value = "0x000000000000028001"
+feature = "base"
+syntax = "dsub.<size> <src>, <dest>"
+source = "Chapter 4.2, manual p. 218 (PDF p. 236), table (2)"
+manual_heading = "DSUB.size src, dest"
+encoding_bits = "0000 0001 1 s4 s3 s2 d4 d3 d2 SIZE d1 d0 s1 s0 0 0 1 0 dsp8 dsp8 dsp16/abs16 dsp16/abs16"
+encoding_bit_count = 72
+size_kind = "minimum-from-byte-cycle-table"
+
+[[forms.operands]]
+name = "size"
+kind = "modifier"
+bits = "SIZE/SIZE1/SIZE2 bits in opcode table"
+
+[[forms.operands]]
+name = "src"
+kind = "register"
+bits = "s4..s0 source field and optional extension bytes"
+
+[[forms.operands]]
+name = "dest"
+kind = "register"
+bits = "d4..d0 destination field and optional extension bytes"
+
+[[forms]]
+mnemonic = "enter"
+size = 2
+endian = "little"
+mask = "0x00ff"
+value = "0x00ec"
+feature = "base"
+syntax = "enter <imm>"
+source = "Chapter 4.2, manual p. 219 (PDF p. 237), table (1)"
+manual_heading = "ENTER #IMM"
+encoding_bits = "1 1 1 0 1 1 0 0 #IMM8"
+encoding_bit_count = 16
+size_kind = "fixed"
+
+[[forms.operands]]
+name = "imm"
+kind = "immediate"
+bits = "IMM field or immediate extension bytes"
+
+[[forms]]
+mnemonic = "exitd"
+size = 1
+endian = "little"
+mask = "0xff"
+value = "0xfc"
+feature = "base"
+syntax = "exitd"
+source = "Chapter 4.2, manual p. 219 (PDF p. 237), table (1)"
+manual_heading = "EXITD"
+encoding_bits = "1 1 1 1 1 1 0 0"
+encoding_bit_count = 8
+size_kind = "fixed"
+
+[[forms]]
+mnemonic = "exts"
+size = 2
+endian = "little"
+mask = "0x0000003ff0"
+value = "0x0000001ec0"
+feature = "base"
+syntax = "exts.<size> <dest>"
+source = "Chapter 4.2, manual p. 220 (PDF p. 238), table (1)"
+manual_heading = "EXTS.size dest"
+encoding_bits = "1 1 0 0 d4 d3 d2 SIZE d1 d0 0 1 1 1 1 0 dsp8 dsp16/abs16"
+encoding_bit_count = 40
+size_kind = "minimum-from-byte-cycle-table"
+
+[[forms.operands]]
+name = "size"
+kind = "modifier"
+bits = "SIZE/SIZE1/SIZE2 bits in opcode table"
+
+[[forms.operands]]
+name = "dest"
+kind = "register"
+bits = "d4..d0 destination field and optional extension bytes"
+
+[[forms]]
+mnemonic = "exts"
+size = 3
+endian = "little"
+mask = "0x0000000000000f81ff"
+value = "0x000000000000078001"
+feature = "base"
+syntax = "exts.b <src>,<dest>"
+source = "Chapter 4.2, manual p. 221 (PDF p. 239), table (2)"
+manual_heading = "EXTS.B src,dest"
+encoding_bits = "0000 0001 1 s4 s3 s2 d4 d3 d2 0 d1 d0 s1 s0 0 1 1 1 dsp8 dsp8 dsp16/abs16 dsp16/abs16"
+encoding_bit_count = 72
+size_kind = "minimum-from-byte-cycle-table"
+
+[[forms.operands]]
+name = "src"
+kind = "register"
+bits = "s4..s0 source field and optional extension bytes"
+
+[[forms.operands]]
+name = "dest"
+kind = "register"
+bits = "d4..d0 destination field and optional extension bytes"
+
+[[forms]]
+mnemonic = "extz"
+size = 3
+endian = "little"
+mask = "0x0000000000000f81ff"
+value = "0x0000000000000b8001"
+feature = "base"
+syntax = "extz <src>,<dest>"
+source = "Chapter 4.2, manual p. 222 (PDF p. 240), table (1)"
+manual_heading = "EXTZ src,dest"
+encoding_bits = "0000 0001 1 s4 s3 s2 d4 d3 d2 0 d1 d0 s1 s0 1 0 1 1 dsp8 dsp8 dsp16/abs16 dsp16/abs16"
+encoding_bit_count = 72
+size_kind = "minimum-from-byte-cycle-table"
+
+[[forms.operands]]
+name = "src"
+kind = "register"
+bits = "s4..s0 source field and optional extension bytes"
+
+[[forms.operands]]
+name = "dest"
+kind = "register"
+bits = "d4..d0 destination field and optional extension bytes"
+
+[[forms]]
+mnemonic = "fclr"
+size = 2
+endian = "little"
+mask = "0xf8ff"
+value = "0xe8d3"
+feature = "base"
+syntax = "fclr <dest>"
+source = "Chapter 4.2, manual p. 223 (PDF p. 241), table (1)"
+manual_heading = "FCLR dest"
+encoding_bits = "1 1 0 1 0 0 1 1 1 1 1 0 1 DEST"
+encoding_bit_count = 16
+size_kind = "fixed"
+
+[[forms.operands]]
+name = "dest"
+kind = "register"
+bits = "d4..d0 destination field and optional extension bytes"
+
+[[forms]]
+mnemonic = "freit"
+size = 1
+endian = "little"
+mask = "0xff"
+value = "0x9f"
+feature = "base"
+syntax = "freit"
+source = "Chapter 4.2, manual p. 223 (PDF p. 241), table (1)"
+manual_heading = "FREIT"
+encoding_bits = "1 0 0 1 1 1 1 1"
+encoding_bit_count = 8
+size_kind = "fixed"
+
+[[forms]]
+mnemonic = "fset"
+size = 2
+endian = "little"
+mask = "0xf8ff"
+value = "0xe8d1"
+feature = "base"
+syntax = "fset <dest>"
+source = "Chapter 4.2, manual p. 224 (PDF p. 242), table (1)"
+manual_heading = "FSET dest"
+encoding_bits = "1 1 0 1 0 0 0 1 1 1 1 0 1 DEST"
+encoding_bit_count = 16
+size_kind = "fixed"
+
+[[forms.operands]]
+name = "dest"
+kind = "register"
+bits = "d4..d0 destination field and optional extension bytes"
+
+[[forms]]
+mnemonic = "inc"
+size = 2
+endian = "little"
+mask = "0x0000003ff0"
+value = "0x0000000ea0"
+feature = "base"
+syntax = "inc.<size> <dest>"
+source = "Chapter 4.2, manual p. 225 (PDF p. 243), table (1)"
+manual_heading = "INC.size dest"
+encoding_bits = "1 0 1 0 d4 d3 d2 SIZE d1 d0 0 0 1 1 1 0 dsp8 dsp16/abs16"
+encoding_bit_count = 40
+size_kind = "minimum-from-byte-cycle-table"
+
+[[forms.operands]]
+name = "size"
+kind = "modifier"
+bits = "SIZE/SIZE1/SIZE2 bits in opcode table"
+
+[[forms.operands]]
+name = "dest"
+kind = "register"
+bits = "d4..d0 destination field and optional extension bytes"
+
+[[forms]]
+mnemonic = "indexb"
+size = 2
+endian = "little"
+mask = "0x0000002ff1"
+value = "0x0000000380"
+feature = "base"
+syntax = "indexb.<size> <src>"
+source = "Chapter 4.2, manual p. 225 (PDF p. 243), table (1)"
+manual_heading = "INDEXB.size src"
+encoding_bits = "1 0 0 0 s4 s3 s2 0 s1 s0 0 SIZE 0 0 1 1 dsp8 dsp16/abs16"
+encoding_bit_count = 40
+size_kind = "minimum-from-byte-cycle-table"
+
+[[forms.operands]]
+name = "size"
+kind = "modifier"
+bits = "SIZE/SIZE1/SIZE2 bits in opcode table"
+
+[[forms.operands]]
+name = "src"
+kind = "register"
+bits = "s4..s0 source field and optional extension bytes"
+
+[[forms]]
+mnemonic = "indexbd"
+size = 2
+endian = "little"
+mask = "0x0000002ff1"
+value = "0x00000003a0"
+feature = "base"
+syntax = "indexbd.<size> <src>"
+source = "Chapter 4.2, manual p. 226 (PDF p. 244), table (1)"
+manual_heading = "INDEXBD.size src"
+encoding_bits = "1 0 1 0 s4 s3 s2 0 s1 s0 0 SIZE 0 0 1 1 dsp8 dsp16/abs16"
+encoding_bit_count = 40
+size_kind = "minimum-from-byte-cycle-table"
+
+[[forms.operands]]
+name = "size"
+kind = "modifier"
+bits = "SIZE/SIZE1/SIZE2 bits in opcode table"
+
+[[forms.operands]]
+name = "src"
+kind = "register"
+bits = "s4..s0 source field and optional extension bytes"
+
+[[forms]]
+mnemonic = "indexbs"
+size = 2
+endian = "little"
+mask = "0x0000002ff1"
+value = "0x00000003c0"
+feature = "base"
+syntax = "indexbs.<size> <src>"
+source = "Chapter 4.2, manual p. 226 (PDF p. 244), table (1)"
+manual_heading = "INDEXBS.size src"
+encoding_bits = "1 1 0 0 s4 s3 s2 0 s1 s0 0 SIZE 0 0 1 1 dsp8 dsp16/abs16"
+encoding_bit_count = 40
+size_kind = "minimum-from-byte-cycle-table"
+
+[[forms.operands]]
+name = "size"
+kind = "modifier"
+bits = "SIZE/SIZE1/SIZE2 bits in opcode table"
+
+[[forms.operands]]
+name = "src"
+kind = "register"
+bits = "s4..s0 source field and optional extension bytes"
+
+[[forms]]
+mnemonic = "indexl"
+size = 2
+endian = "little"
+mask = "0x0000002ff1"
+value = "0x0000002390"
+feature = "base"
+syntax = "indexl.<size> <src>"
+source = "Chapter 4.2, manual p. 227 (PDF p. 245), table (1)"
+manual_heading = "INDEXL.size src"
+encoding_bits = "1 0 0 1 s4 s3 s2 0 s1 s0 1 SIZE 0 0 1 1 dsp8 dsp16/abs16"
+encoding_bit_count = 40
+size_kind = "minimum-from-byte-cycle-table"
+
+[[forms.operands]]
+name = "size"
+kind = "modifier"
+bits = "SIZE/SIZE1/SIZE2 bits in opcode table"
+
+[[forms.operands]]
+name = "src"
+kind = "register"
+bits = "s4..s0 source field and optional extension bytes"
+
+[[forms]]
+mnemonic = "indexld"
+size = 2
+endian = "little"
+mask = "0x0000002ff1"
+value = "0x00000023b0"
+feature = "base"
+syntax = "indexld.<size> <src>"
+source = "Chapter 4.2, manual p. 227 (PDF p. 245), table (1)"
+manual_heading = "INDEXLD.size src"
+encoding_bits = "1 0 1 1 s4 s3 s2 0 s1 s0 1 SIZE 0 0 1 1 dsp8 dsp16/abs16"
+encoding_bit_count = 40
+size_kind = "minimum-from-byte-cycle-table"
+
+[[forms.operands]]
+name = "size"
+kind = "modifier"
+bits = "SIZE/SIZE1/SIZE2 bits in opcode table"
+
+[[forms.operands]]
+name = "src"
+kind = "register"
+bits = "s4..s0 source field and optional extension bytes"
+
+[[forms]]
+mnemonic = "indexls"
+size = 2
+endian = "little"
+mask = "0x0000002ff1"
+value = "0x0000000390"
+feature = "base"
+syntax = "indexls.<size> <src>"
+source = "Chapter 4.2, manual p. 228 (PDF p. 246), table (1)"
+manual_heading = "INDEXLS.size src"
+encoding_bits = "1 0 0 1 s4 s3 s2 0 s1 s0 0 SIZE 0 0 1 1 dsp8 dsp16/abs16"
+encoding_bit_count = 40
+size_kind = "minimum-from-byte-cycle-table"
+
+[[forms.operands]]
+name = "size"
+kind = "modifier"
+bits = "SIZE/SIZE1/SIZE2 bits in opcode table"
+
+[[forms.operands]]
+name = "src"
+kind = "register"
+bits = "s4..s0 source field and optional extension bytes"
+
+[[forms]]
+mnemonic = "indexw"
+size = 2
+endian = "little"
+mask = "0x0000002ff1"
+value = "0x0000002380"
+feature = "base"
+syntax = "indexw.<size> <src>"
+source = "Chapter 4.2, manual p. 228 (PDF p. 246), table (1)"
+manual_heading = "INDEXW.size src"
+encoding_bits = "1 0 0 0 s4 s3 s2 0 s1 s0 1 SIZE 0 0 1 1 dsp8 dsp16/abs16"
+encoding_bit_count = 40
+size_kind = "minimum-from-byte-cycle-table"
+
+[[forms.operands]]
+name = "size"
+kind = "modifier"
+bits = "SIZE/SIZE1/SIZE2 bits in opcode table"
+
+[[forms.operands]]
+name = "src"
+kind = "register"
+bits = "s4..s0 source field and optional extension bytes"
+
+[[forms]]
+mnemonic = "indexwd"
+size = 2
+endian = "little"
+mask = "0x0000002ff1"
+value = "0x00000023a0"
+feature = "base"
+syntax = "indexwd.<size> <src>"
+source = "Chapter 4.2, manual p. 229 (PDF p. 247), table (1)"
+manual_heading = "INDEXWD.size src"
+encoding_bits = "1 0 1 0 s4 s3 s2 0 s1 s0 1 SIZE 0 0 1 1 dsp8 dsp16/abs16"
+encoding_bit_count = 40
+size_kind = "minimum-from-byte-cycle-table"
+
+[[forms.operands]]
+name = "size"
+kind = "modifier"
+bits = "SIZE/SIZE1/SIZE2 bits in opcode table"
+
+[[forms.operands]]
+name = "src"
+kind = "register"
+bits = "s4..s0 source field and optional extension bytes"
+
+[[forms]]
+mnemonic = "indexws"
+size = 2
+endian = "little"
+mask = "0x0000002ff1"
+value = "0x00000023c0"
+feature = "base"
+syntax = "indexws.<size> <src>"
+source = "Chapter 4.2, manual p. 229 (PDF p. 247), table (1)"
+manual_heading = "INDEXWS.size src"
+encoding_bits = "1 1 0 0 s4 s3 s2 0 s1 s0 1 SIZE 0 0 1 1 dsp8 dsp16/abs16"
+encoding_bit_count = 40
+size_kind = "minimum-from-byte-cycle-table"
+
+[[forms.operands]]
+name = "size"
+kind = "modifier"
+bits = "SIZE/SIZE1/SIZE2 bits in opcode table"
+
+[[forms.operands]]
+name = "src"
+kind = "register"
+bits = "s4..s0 source field and optional extension bytes"
+
+[[forms]]
+mnemonic = "int"
+size = 2
+endian = "little"
+mask = "0x03ff"
+value = "0x00be"
+feature = "base"
+syntax = "int <imm>"
+source = "Chapter 4.2, manual p. 230 (PDF p. 248), table (1)"
+manual_heading = "INT #IMM"
+encoding_bits = "1 0 1 1 1 1 1 0 IMM6 0 0"
+encoding_bit_count = 16
+size_kind = "fixed"
+
+[[forms.operands]]
+name = "imm"
+kind = "immediate"
+bits = "IMM field or immediate extension bytes"
+
+[[forms]]
+mnemonic = "into"
+size = 1
+endian = "little"
+mask = "0xff"
+value = "0xbf"
+feature = "base"
+syntax = "into"
+source = "Chapter 4.2, manual p. 230 (PDF p. 248), table (1)"
+manual_heading = "INTO"
+encoding_bits = "1 0 1 1 1 1 1 1"
+encoding_bit_count = 8
+size_kind = "fixed"
+
+[[forms]]
+mnemonic = "jcnd"
+size = 2
+endian = "little"
+mask = "0x00008e"
+value = "0x00008a"
+feature = "base"
+syntax = "j<cond> <label>"
+source = "Chapter 4.2, manual p. 231 (PDF p. 249), table (1)"
+manual_heading = "Jcnd label"
+encoding_bits = "1 c3 c2 c1 1 0 1 c0 dsp8 dsp8 = address indicated by label - (start address of instruction +1 )"
+encoding_bit_count = 24
+size_kind = "fixed"
+
+[[forms.operands]]
+name = "cond"
+kind = "modifier"
+bits = "condition-code subfield"
+
+[[forms.operands]]
+name = "label"
+kind = "branch"
+bits = "label displacement or absolute target field"
+
+[[forms]]
+mnemonic = "jmp"
+size = 1
+endian = "little"
+mask = "0xce"
+value = "0x4a"
+feature = "base"
+syntax = "jmp.s <label>"
+source = "Chapter 4.2, manual p. 231 (PDF p. 249), table (1)"
+manual_heading = "JMP.S label"
+encoding_bits = "0 1 d2 d1 1 0 1 d0"
+encoding_bit_count = 8
+size_kind = "fixed"
+
+[[forms.operands]]
+name = "label"
+kind = "branch"
+bits = "label displacement or absolute target field"
+
+[[forms]]
+mnemonic = "jmp"
+size = 2
+endian = "little"
+mask = "0x0000ff"
+value = "0x0000bb"
+feature = "base"
+syntax = "jmp.b <label>"
+source = "Chapter 4.2, manual p. 232 (PDF p. 250), table (2)"
+manual_heading = "JMP.B label"
+encoding_bits = "1 0 1 1 1 0 1 1 dsp8 dsp8 = address indicated by label - (start address of instruction +1 )"
+encoding_bit_count = 24
+size_kind = "fixed"
+
+[[forms.operands]]
+name = "label"
+kind = "branch"
+bits = "label displacement or absolute target field"
+
+[[forms]]
+mnemonic = "jmp"
+size = 3
+endian = "little"
+mask = "0x00000000ff"
+value = "0x00000000ce"
+feature = "base"
+syntax = "jmp.w <label>"
+source = "Chapter 4.2, manual p. 232 (PDF p. 250), table (3)"
+manual_heading = "JMP.W label"
+encoding_bits = "1 1 0 0 1 1 1 0 dsp16 dsp16 = address indicated by label - (start address of instruction +1 )"
+encoding_bit_count = 40
+size_kind = "fixed"
+
+[[forms.operands]]
+name = "label"
+kind = "branch"
+bits = "label displacement or absolute target field"
+
+[[forms]]
+mnemonic = "jmp"
+size = 4
+endian = "little"
+mask = "0x000000ff"
+value = "0x000000cc"
+feature = "base"
+syntax = "jmp.a <label>"
+source = "Chapter 4.2, manual p. 233 (PDF p. 251), table (4)"
+manual_heading = "JMP.A label"
+encoding_bits = "1 1 0 0 1 1 0 0 abs24"
+encoding_bit_count = 32
+size_kind = "fixed"
+
+[[forms.operands]]
+name = "label"
+kind = "branch"
+bits = "label displacement or absolute target field"
+
+[[forms]]
+mnemonic = "jmpi"
+size = 2
+endian = "little"
+mask = "0x0000003ff1"
+value = "0x0000000fc1"
+feature = "base"
+syntax = "jmpi.w <src>"
+source = "Chapter 4.2, manual p. 233 (PDF p. 251), table (1)"
+manual_heading = "JMPI.W src"
+encoding_bits = "1 1 0 0 s4 s3 s2 1 s1 s0 0 0 1 1 1 1 dsp8 dsp16/abs16"
+encoding_bit_count = 40
+size_kind = "minimum-from-byte-cycle-table"
+
+[[forms.operands]]
+name = "src"
+kind = "register"
+bits = "s4..s0 source field and optional extension bytes"
+
+[[forms]]
+mnemonic = "jmps"
+size = 2
+endian = "little"
+mask = "0x00ff"
+value = "0x00dc"
+feature = "base"
+syntax = "jmps <imm8>"
+source = "Chapter 4.2, manual p. 234 (PDF p. 252), table (1)"
+manual_heading = "JMPS #IMM8"
+encoding_bits = "1 1 0 1 1 1 0 0 #IMM8"
+encoding_bit_count = 16
+size_kind = "fixed"
+
+[[forms.operands]]
+name = "imm"
+kind = "immediate"
+bits = "IMM8"
+
+[[forms]]
+mnemonic = "jmpi"
+size = 2
+endian = "little"
+mask = "0x0000003ff1"
+value = "0x0000000180"
+feature = "base"
+syntax = "jmpi.a <src>"
+source = "Chapter 4.2, manual p. 234 (PDF p. 252), table (2)"
+manual_heading = "JMPI.A src"
+encoding_bits = "1 0 0 0 s4 s3 s2 0 s1 s0 0 0 0 0 0 1 dsp8 dsp16/abs16"
+encoding_bit_count = 40
+size_kind = "minimum-from-byte-cycle-table"
+
+[[forms.operands]]
+name = "src"
+kind = "register"
+bits = "s4..s0 source field and optional extension bytes"
+
+[[forms]]
+mnemonic = "jsr"
+size = 4
+endian = "little"
+mask = "0x000000ff"
+value = "0x000000cd"
+feature = "base"
+syntax = "jsr.a <label>"
+source = "Chapter 4.2, manual p. 235 (PDF p. 253), table (2)"
+manual_heading = "JSR.A label"
+encoding_bits = "1 1 0 0 1 1 0 1 abs24"
+encoding_bit_count = 32
+size_kind = "fixed"
+
+[[forms.operands]]
+name = "label"
+kind = "branch"
+bits = "label displacement or absolute target field"
+
+[[forms]]
+mnemonic = "jsr"
+size = 3
+endian = "little"
+mask = "0x00000000ff"
+value = "0x00000000cf"
+feature = "base"
+syntax = "jsr.w <label>"
+source = "Chapter 4.2, manual p. 235 (PDF p. 253), table (1)"
+manual_heading = "JSR.W label"
+encoding_bits = "1 1 0 0 1 1 1 1 dsp16 dsp16 = address indicated by label - (start address of instruction +1 )"
+encoding_bit_count = 40
+size_kind = "fixed"
+
+[[forms.operands]]
+name = "label"
+kind = "branch"
+bits = "label displacement or absolute target field"
+
+[[forms]]
+mnemonic = "jsri"
+size = 2
+endian = "little"
+mask = "0x0000003ff1"
+value = "0x0000000190"
+feature = "base"
+syntax = "jsri.a <src>"
+source = "Chapter 4.2, manual p. 236 (PDF p. 254), table (2)"
+manual_heading = "JSRI.A src"
+encoding_bits = "1 0 0 1 s4 s3 s2 0 s1 s0 0 0 0 0 0 1 dsp8 dsp16/abs16"
+encoding_bit_count = 40
+size_kind = "minimum-from-byte-cycle-table"
+
+[[forms.operands]]
+name = "src"
+kind = "register"
+bits = "s4..s0 source field and optional extension bytes"
+
+[[forms]]
+mnemonic = "jsri"
+size = 2
+endian = "little"
+mask = "0x0000003ff1"
+value = "0x0000001fc1"
+feature = "base"
+syntax = "jsri.w <src>"
+source = "Chapter 4.2, manual p. 236 (PDF p. 254), table (1)"
+manual_heading = "JSRI.W src"
+encoding_bits = "1 1 0 0 s4 s3 s2 1 s1 s0 0 1 1 1 1 1 dsp8 dsp16/abs16"
+encoding_bit_count = 40
+size_kind = "minimum-from-byte-cycle-table"
+
+[[forms.operands]]
+name = "src"
+kind = "register"
+bits = "s4..s0 source field and optional extension bytes"
+
+[[forms]]
+mnemonic = "jsrs"
+size = 2
+endian = "little"
+mask = "0x00ff"
+value = "0x00dd"
+feature = "base"
+syntax = "jsrs <imm8>"
+source = "Chapter 4.2, manual p. 237 (PDF p. 255), table (1)"
+manual_heading = "JSRS #IMM8"
+encoding_bits = "1 1 0 1 1 1 0 1 #IMM8"
+encoding_bit_count = 16
+size_kind = "fixed"
+
+[[forms.operands]]
+name = "imm"
+kind = "immediate"
+bits = "IMM8"
+
+[[forms]]
+mnemonic = "ldc"
+size = 4
+endian = "little"
+mask = "0x0000f8ff"
+value = "0x0000a8d5"
+feature = "base"
+syntax = "ldc <imm16>, <dest>"
+source = "Chapter 4.2, manual p. 237 (PDF p. 255), table (1)"
+manual_heading = "LDC #IMM16, dest"
+encoding_bits = "1 1 0 1 0 1 0 1 1 0 1 0 1 DEST #IMM16"
+encoding_bit_count = 32
+size_kind = "fixed"
+
+[[forms.operands]]
+name = "imm"
+kind = "immediate"
+bits = "IMM16"
+
+[[forms.operands]]
+name = "dest"
+kind = "register"
+bits = "d4..d0 destination field and optional extension bytes"
+
+[[forms]]
+mnemonic = "ldc"
+size = 5
+endian = "little"
+mask = "0x000000f8ff"
+value = "0x00000028d5"
+feature = "base"
+syntax = "ldc <imm24>, <dest>"
+source = "Chapter 4.2, manual p. 238 (PDF p. 256), table (2)"
+manual_heading = "LDC #IMM24, dest"
+encoding_bits = "1 1 0 1 0 1 0 1 0 0 1 0 1 DEST #IMM24"
+encoding_bit_count = 40
+size_kind = "fixed"
+
+[[forms.operands]]
+name = "imm"
+kind = "immediate"
+bits = "IMM24"
+
+[[forms.operands]]
+name = "dest"
+kind = "register"
+bits = "d4..d0 destination field and optional extension bytes"
+
+[[forms]]
+mnemonic = "ldc"
+size = 5
+endian = "little"
+mask = "0x000000f8ff"
+value = "0x00000068d5"
+feature = "base"
+syntax = "ldc <imm24>, <dest>"
+source = "Chapter 4.2, manual p. 238 (PDF p. 256), table (3)"
+manual_heading = "LDC #IMM24, dest"
+encoding_bits = "1 1 0 1 0 1 0 1 0 1 1 0 1 DEST #IMM24"
+encoding_bit_count = 40
+size_kind = "fixed"
+
+[[forms.operands]]
+name = "imm"
+kind = "immediate"
+bits = "IMM24"
+
+[[forms.operands]]
+name = "dest"
+kind = "register"
+bits = "d4..d0 destination field and optional extension bytes"
+
+[[forms]]
+mnemonic = "ldc"
+size = 3
+endian = "little"
+mask = "0x00000038f1ff"
+value = "0x00000008d101"
+feature = "base"
+syntax = "ldc <src>, <dest>"
+source = "Chapter 4.2, manual p. 239 (PDF p. 257), table (4)"
+manual_heading = "LDC src, dest"
+encoding_bits = "0000 0001 1 1 0 1 s4 s3 s2 1 s1 s0 0 0 1 DEST dsp8 dsp16/abs16"
+encoding_bit_count = 48
+size_kind = "minimum-from-byte-cycle-table"
+
+[[forms.operands]]
+name = "src"
+kind = "register"
+bits = "s4..s0 source field and optional extension bytes"
+
+[[forms.operands]]
+name = "dest"
+kind = "register"
+bits = "d4..d0 destination field and optional extension bytes"
+
+[[forms]]
+mnemonic = "ldc"
+size = 2
+endian = "little"
+mask = "0x00000038f1"
+value = "0x00000000d1"
+feature = "base"
+syntax = "ldc <src>, <dest>"
+source = "Chapter 4.2, manual p. 239 (PDF p. 257), table (5)"
+manual_heading = "LDC src, dest"
+encoding_bits = "1 1 0 1 s4 s3 s2 1 s1 s0 0 0 0 DEST dsp8 dsp16/abs16"
+encoding_bit_count = 40
+size_kind = "minimum-from-byte-cycle-table"
+
+[[forms.operands]]
+name = "src"
+kind = "register"
+bits = "s4..s0 source field and optional extension bytes"
+
+[[forms.operands]]
+name = "dest"
+kind = "register"
+bits = "d4..d0 destination field and optional extension bytes"
+
+[[forms]]
+mnemonic = "ldc"
+size = 3
+endian = "little"
+mask = "0x00000038f1ff"
+value = "0x00000000d101"
+feature = "base"
+syntax = "ldc <src>, <dest>"
+source = "Chapter 4.2, manual p. 240 (PDF p. 258), table (6)"
+manual_heading = "LDC src, dest"
+encoding_bits = "0000 0001 1 1 0 1 s4 s3 s2 1 s1 s0 0 0 0 DEST dsp8 dsp16/abs16"
+encoding_bit_count = 48
+size_kind = "minimum-from-byte-cycle-table"
+
+[[forms.operands]]
+name = "src"
+kind = "register"
+bits = "s4..s0 source field and optional extension bytes"
+
+[[forms.operands]]
+name = "dest"
+kind = "register"
+bits = "d4..d0 destination field and optional extension bytes"
+
+[[forms]]
+mnemonic = "ldctx"
+size = 7
+endian = "little"
+mask = "0x0000000000ffff"
+value = "0x0000000000c3b6"
+feature = "base"
+syntax = "ldctx abs16,abs24"
+source = "Chapter 4.2, manual p. 240 (PDF p. 258), table (1)"
+manual_heading = "LDCTX abs16,abs24"
+encoding_bits = "1 0 1 1 0 1 1 0 1 1 0 0 0 0 1 1 abs16 abs24"
+encoding_bit_count = 56
+size_kind = "fixed"
+
+[[forms.operands]]
+name = "abs16"
+kind = "memory"
+bits = "address/displacement extension bytes"
+
+[[forms.operands]]
+name = "abs24"
+kind = "memory"
+bits = "address/displacement extension bytes"
+
+[[forms]]
+mnemonic = "ldipl"
+size = 2
+endian = "little"
+mask = "0xf8ff"
+value = "0xe8d5"
+feature = "base"
+syntax = "ldipl <imm>"
+source = "Chapter 4.2, manual p. 241 (PDF p. 259), table (1)"
+manual_heading = "LDIPL #IMM"
+encoding_bits = "1 1 0 1 0 1 0 1 1 1 1 0 1 IMM3"
+encoding_bit_count = 16
+size_kind = "fixed"
+
+[[forms.operands]]
+name = "imm"
+kind = "immediate"
+bits = "IMM field or immediate extension bytes"
+
+[[forms]]
+mnemonic = "max"
+size = 4
+endian = "little"
+mask = "0x0000000000000000003ff0ff"
+value = "0x0000000000000000003f8001"
+feature = "base"
+syntax = "max.<size> <imm>,<dest>"
+source = "Chapter 4.2, manual p. 241 (PDF p. 259), table (1)"
+manual_heading = "MAX.size #IMM,dest"
+encoding_bits = "0000 0001 1 0 0 0 d4 d3 d2 SIZE d1 d0 1 1 1 1 1 1 dsp8 #IMM8 dsp16/abs16 #IMM16 dsp24/abs24"
+encoding_bit_count = 96
+size_kind = "minimum-from-byte-cycle-table"
+
+[[forms.operands]]
+name = "size"
+kind = "modifier"
+bits = "SIZE/SIZE1/SIZE2 bits in opcode table"
+
+[[forms.operands]]
+name = "imm"
+kind = "immediate"
+bits = "IMM field or immediate extension bytes"
+
+[[forms.operands]]
+name = "dest"
+kind = "register"
+bits = "d4..d0 destination field and optional extension bytes"
+
+[[forms]]
+mnemonic = "max"
+size = 3
+endian = "little"
+mask = "0x0000000000000f80ff"
+value = "0x0000000000000d8001"
+feature = "base"
+syntax = "max.<size> <src>, <dest>"
+source = "Chapter 4.2, manual p. 242 (PDF p. 260), table (2)"
+manual_heading = "MAX.size src, dest"
+encoding_bits = "0000 0001 1 s4 s3 s2 d4 d3 d2 SIZE d1 d0 s1 s0 1 1 0 1 dsp8 dsp8 dsp16/abs16 dsp16/abs16"
+encoding_bit_count = 72
+size_kind = "minimum-from-byte-cycle-table"
+
+[[forms.operands]]
+name = "size"
+kind = "modifier"
+bits = "SIZE/SIZE1/SIZE2 bits in opcode table"
+
+[[forms.operands]]
+name = "src"
+kind = "register"
+bits = "s4..s0 source field and optional extension bytes"
+
+[[forms.operands]]
+name = "dest"
+kind = "register"
+bits = "d4..d0 destination field and optional extension bytes"
+
+[[forms]]
+mnemonic = "min"
+size = 4
+endian = "little"
+mask = "0x0000000000003ff0ff"
+value = "0x0000000000002f8001"
+feature = "base"
+syntax = "min.<size> <imm>,<dest>"
+source = "Chapter 4.2, manual p. 243 (PDF p. 261), table (1)"
+manual_heading = "MIN.size #IMM,dest"
+encoding_bits = "0000 0001 1 0 0 0 d4 d3 d2 SIZE d1 d0 1 0 1 1 1 1 dsp8 #IMM8 dsp16/abs16 #IMM16"
+encoding_bit_count = 72
+size_kind = "minimum-from-byte-cycle-table"
+
+[[forms.operands]]
+name = "size"
+kind = "modifier"
+bits = "SIZE/SIZE1/SIZE2 bits in opcode table"
+
+[[forms.operands]]
+name = "imm"
+kind = "immediate"
+bits = "IMM field or immediate extension bytes"
+
+[[forms.operands]]
+name = "dest"
+kind = "register"
+bits = "d4..d0 destination field and optional extension bytes"
+
+[[forms]]
+mnemonic = "min"
+size = 3
+endian = "little"
+mask = "0x0000000000000f80ff"
+value = "0x0000000000000c8001"
+feature = "base"
+syntax = "min.<size> <src>, <dest>"
+source = "Chapter 4.2, manual p. 244 (PDF p. 262), table (2)"
+manual_heading = "MIN.size src, dest"
+encoding_bits = "0000 0001 1 s4 s3 s2 d4 d3 d2 SIZE d1 d0 s1 s0 1 1 0 0 dsp8 dsp8 dsp16/abs16 dsp16/abs16"
+encoding_bit_count = 72
+size_kind = "minimum-from-byte-cycle-table"
+
+[[forms.operands]]
+name = "size"
+kind = "modifier"
+bits = "SIZE/SIZE1/SIZE2 bits in opcode table"
+
+[[forms.operands]]
+name = "src"
+kind = "register"
+bits = "s4..s0 source field and optional extension bytes"
+
+[[forms.operands]]
+name = "dest"
+kind = "register"
+bits = "d4..d0 destination field and optional extension bytes"
+
+[[forms]]
+mnemonic = "mov"
+size = 3
+endian = "little"
+mask = "0x0000000000003ff0"
+value = "0x0000000000002f90"
+feature = "base"
+syntax = "mov.<size>:g <imm>,<dest>"
+source = "Chapter 4.2, manual p. 245 (PDF p. 263), table (1)"
+manual_heading = "MOV.size:G #IMM,dest"
+encoding_bits = "1 0 0 1 d4 d3 d2 SIZE d1 d0 1 0 1 1 1 1 dsp8 #IMM8 dsp16/abs16 #IMM16"
+encoding_bit_count = 64
+size_kind = "minimum-from-byte-cycle-table"
+
+[[forms.operands]]
+name = "size"
+kind = "modifier"
+bits = "SIZE/SIZE1/SIZE2 bits in opcode table"
+
+[[forms.operands]]
+name = "format"
+kind = "modifier"
+bits = "fixed format bits in opcode table"
+
+[[forms.operands]]
+name = "imm"
+kind = "immediate"
+bits = "IMM field or immediate extension bytes"
+
+[[forms.operands]]
+name = "dest"
+kind = "register"
+bits = "d4..d0 destination field and optional extension bytes"
+
+[[forms]]
+mnemonic = "mov"
+size = 6
+endian = "little"
+mask = "0x000000000000003ff1"
+value = "0x0000000000000031b0"
+feature = "base"
+syntax = "mov.l:g <imm>,<dest>"
+source = "Chapter 4.2, manual p. 245 (PDF p. 263), table (2)"
+manual_heading = "MOV.L:G #IMM,dest"
+encoding_bits = "1 0 1 1 d4 d3 d2 0 d1 d0 1 1 0 0 0 1 dsp8 #IMM32 dsp16/abs16"
+encoding_bit_count = 72
+size_kind = "minimum-from-byte-cycle-table"
+
+[[forms.operands]]
+name = "format"
+kind = "modifier"
+bits = "fixed format bits in opcode table"
+
+[[forms.operands]]
+name = "imm"
+kind = "immediate"
+bits = "IMM field or immediate extension bytes"
+
+[[forms.operands]]
+name = "dest"
+kind = "register"
+bits = "d4..d0 destination field and optional extension bytes"
+
+[[forms]]
+mnemonic = "mov"
+size = 2
+endian = "little"
+mask = "0x00000030f0"
+value = "0x00000020f0"
+feature = "base"
+syntax = "mov.<size>:q <imm4>, <dest>"
+source = "Chapter 4.2, manual p. 246 (PDF p. 264), table (3)"
+manual_heading = "MOV.size:Q #IMM4, dest"
+encoding_bits = "1 1 1 1 d4 d3 d2 SIZE d1 d0 1 0 IMM4 dsp8 dsp16/abs16"
+encoding_bit_count = 40
+size_kind = "minimum-from-byte-cycle-table"
+
+[[forms.operands]]
+name = "size"
+kind = "modifier"
+bits = "SIZE/SIZE1/SIZE2 bits in opcode table"
+
+[[forms.operands]]
+name = "format"
+kind = "modifier"
+bits = "fixed format bits in opcode table"
+
+[[forms.operands]]
+name = "imm"
+kind = "immediate"
+bits = "IMM4"
+
+[[forms.operands]]
+name = "dest"
+kind = "register"
+bits = "d4..d0 destination field and optional extension bytes"
+
+[[forms]]
+mnemonic = "mov"
+size = 2
+endian = "little"
+mask = "0x000000000000ce"
+value = "0x00000000000004"
+feature = "base"
+syntax = "mov.<size>:s <imm>, <dest>"
+source = "Chapter 4.2, manual p. 247 (PDF p. 265), table (4)"
+manual_heading = "MOV.size:S #IMM, dest"
+encoding_bits = "0 0 d1 d0 0 1 0 SIZE dsp8 #IMM8 abs16 #IMM16"
+encoding_bit_count = 56
+size_kind = "minimum-from-byte-cycle-table"
+
+[[forms.operands]]
+name = "size"
+kind = "modifier"
+bits = "SIZE/SIZE1/SIZE2 bits in opcode table"
+
+[[forms.operands]]
+name = "format"
+kind = "modifier"
+bits = "fixed format bits in opcode table"
+
+[[forms.operands]]
+name = "imm"
+kind = "immediate"
+bits = "IMM field or immediate extension bytes"
+
+[[forms.operands]]
+name = "dest"
+kind = "register"
+bits = "d4..d0 destination field and optional extension bytes"
+
+[[forms]]
+mnemonic = "mov"
+size = 3
+endian = "little"
+mask = "0x0000000000de"
+value = "0x00000000009c"
+feature = "base"
+syntax = "mov.<size>:s <imm>,A0/A1"
+source = "Chapter 4.2, manual p. 247 (PDF p. 265), table (5)"
+manual_heading = "MOV.size:S #IMM,A0/A1"
+encoding_bits = "1 0 SIZE 1 1 1 0 d0 #IMM16 #IMM24"
+encoding_bit_count = 48
+size_kind = "minimum-from-byte-cycle-table"
+
+[[forms.operands]]
+name = "size"
+kind = "modifier"
+bits = "SIZE/SIZE1/SIZE2 bits in opcode table"
+
+[[forms.operands]]
+name = "format"
+kind = "modifier"
+bits = "fixed format bits in opcode table"
+
+[[forms.operands]]
+name = "imm"
+kind = "immediate"
+bits = "IMM field or immediate extension bytes"
+
+[[forms.operands]]
+name = "a0_a1"
+kind = "register"
+bits = "fixed register selector bits"
+
+[[forms]]
+mnemonic = "mov"
+size = 1
+endian = "little"
+mask = "0x000000ce"
+value = "0x00000002"
+feature = "base"
+syntax = "mov.<size>:z #0, <dest>"
+source = "Chapter 4.2, manual p. 248 (PDF p. 266), table (6)"
+manual_heading = "MOV.size:Z #0, dest"
+encoding_bits = "0 0 d1 d0 0 0 1 SIZE dsp8 abs16"
+encoding_bit_count = 32
+size_kind = "minimum-from-byte-cycle-table"
+
+[[forms.operands]]
+name = "size"
+kind = "modifier"
+bits = "SIZE/SIZE1/SIZE2 bits in opcode table"
+
+[[forms.operands]]
+name = "format"
+kind = "modifier"
+bits = "fixed format bits in opcode table"
+
+[[forms.operands]]
+name = "imm"
+kind = "immediate"
+bits = "0"
+
+[[forms.operands]]
+name = "dest"
+kind = "register"
+bits = "d4..d0 destination field and optional extension bytes"
+
+[[forms]]
+mnemonic = "mov"
+size = 2
+endian = "little"
+mask = "0x0000000000000f80"
+value = "0x0000000000000b80"
+feature = "base"
+syntax = "mov.<size>:g <src>, <dest>"
+source = "Chapter 4.2, manual p. 249 (PDF p. 267), table (7)"
+manual_heading = "MOV.size:G src, dest"
+encoding_bits = "1 s4 s3 s2 d4 d3 d2 SIZE d1 d0 s1 s0 1 0 1 1 dsp8 dsp8 dsp16/abs16 dsp16/abs16"
+encoding_bit_count = 64
+size_kind = "minimum-from-byte-cycle-table"
+
+[[forms.operands]]
+name = "size"
+kind = "modifier"
+bits = "SIZE/SIZE1/SIZE2 bits in opcode table"
+
+[[forms.operands]]
+name = "format"
+kind = "modifier"
+bits = "fixed format bits in opcode table"
+
+[[forms.operands]]
+name = "src"
+kind = "register"
+bits = "s4..s0 source field and optional extension bytes"
+
+[[forms.operands]]
+name = "dest"
+kind = "register"
+bits = "d4..d0 destination field and optional extension bytes"
+
+[[forms]]
+mnemonic = "mov"
+size = 2
+endian = "little"
+mask = "0x0000000000000f81"
+value = "0x0000000000000381"
+feature = "base"
+syntax = "mov.l:g <src>, <dest>"
+source = "Chapter 4.2, manual p. 250 (PDF p. 268), table (8)"
+manual_heading = "MOV.L:G src, dest"
+encoding_bits = "1 s4 s3 s2 d4 d3 d2 1 d1 d0 s1 s0 0 0 1 1 dsp8 dsp8 dsp16/abs16 dsp16/abs16"
+encoding_bit_count = 64
+size_kind = "minimum-from-byte-cycle-table"
+
+[[forms.operands]]
+name = "format"
+kind = "modifier"
+bits = "fixed format bits in opcode table"
+
+[[forms.operands]]
+name = "src"
+kind = "register"
+bits = "s4..s0 source field and optional extension bytes"
+
+[[forms.operands]]
+name = "dest"
+kind = "register"
+bits = "d4..d0 destination field and optional extension bytes"
+
+[[forms]]
+mnemonic = "mov"
+size = 2
+endian = "little"
+mask = "0x000000ce"
+value = "0x00000008"
+feature = "base"
+syntax = "mov.<size>:s <src>, R0L/R0"
+source = "Chapter 4.2, manual p. 251 (PDF p. 269), table (9)"
+manual_heading = "MOV.size:S src, R0L/R0"
+encoding_bits = "0 0 s1 s0 1 0 0 SIZE dsp8 abs16"
+encoding_bit_count = 32
+size_kind = "minimum-from-byte-cycle-table"
+
+[[forms.operands]]
+name = "size"
+kind = "modifier"
+bits = "SIZE/SIZE1/SIZE2 bits in opcode table"
+
+[[forms.operands]]
+name = "format"
+kind = "modifier"
+bits = "fixed format bits in opcode table"
+
+[[forms.operands]]
+name = "src"
+kind = "register"
+bits = "s4..s0 source field and optional extension bytes"
+
+[[forms.operands]]
+name = "r0l_r0"
+kind = "register"
+bits = "operand field shown in cited table"
+
+[[forms]]
+mnemonic = "mov"
+size = 1
+endian = "little"
+mask = "0x000000ce"
+value = "0x0000004e"
+feature = "base"
+syntax = "mov.<size>:s <src>, R1L/R1"
+source = "Chapter 4.2, manual p. 251 (PDF p. 269), table (10)"
+manual_heading = "MOV.size:S src, R1L/R1"
+encoding_bits = "0 1 s1 s0 1 1 1 SIZE dsp8 abs16"
+encoding_bit_count = 32
+size_kind = "minimum-from-byte-cycle-table"
+
+[[forms.operands]]
+name = "size"
+kind = "modifier"
+bits = "SIZE/SIZE1/SIZE2 bits in opcode table"
+
+[[forms.operands]]
+name = "format"
+kind = "modifier"
+bits = "fixed format bits in opcode table"
+
+[[forms.operands]]
+name = "src"
+kind = "register"
+bits = "s4..s0 source field and optional extension bytes"
+
+[[forms.operands]]
+name = "r1l_r1"
+kind = "register"
+bits = "fixed register selector bits"
+
+[[forms]]
+mnemonic = "mov"
+size = 2
+endian = "little"
+mask = "0x000000ce"
+value = "0x00000048"
+feature = "base"
+syntax = "mov.l:s <src>, A0/A1"
+source = "Chapter 4.2, manual p. 252 (PDF p. 270), table (12)"
+manual_heading = "MOV.L:S src, A0/A1"
+encoding_bits = "0 1 s1 s0 1 0 0 d0 dsp8 abs16"
+encoding_bit_count = 32
+size_kind = "minimum-from-byte-cycle-table"
+
+[[forms.operands]]
+name = "format"
+kind = "modifier"
+bits = "fixed format bits in opcode table"
+
+[[forms.operands]]
+name = "src"
+kind = "register"
+bits = "s4..s0 source field and optional extension bytes"
+
+[[forms.operands]]
+name = "a0_a1"
+kind = "register"
+bits = "fixed register selector bits"
+
+[[forms]]
+mnemonic = "mov"
+size = 2
+endian = "little"
+mask = "0x000000ce"
+value = "0x00000000"
+feature = "base"
+syntax = "mov.<size>:s R0L/R0, <dest>"
+source = "Chapter 4.2, manual p. 252 (PDF p. 270), table (11)"
+manual_heading = "MOV.size:S R0L/R0, dest"
+encoding_bits = "0 0 d1 d0 0 0 0 SIZE dsp8 abs16"
+encoding_bit_count = 32
+size_kind = "minimum-from-byte-cycle-table"
+
+[[forms.operands]]
+name = "size"
+kind = "modifier"
+bits = "SIZE/SIZE1/SIZE2 bits in opcode table"
+
+[[forms.operands]]
+name = "format"
+kind = "modifier"
+bits = "fixed format bits in opcode table"
+
+[[forms.operands]]
+name = "r0l_r0"
+kind = "register"
+bits = "operand field shown in cited table"
+
+[[forms.operands]]
+name = "dest"
+kind = "register"
+bits = "d4..d0 destination field and optional extension bytes"
+
+[[forms]]
+mnemonic = "mov"
+size = 3
+endian = "little"
+mask = "0x000000003ff0"
+value = "0x000000000fb0"
+feature = "base"
+syntax = "mov.<size>:g dsp:8[SP], <dest>"
+source = "Chapter 4.2, manual p. 253 (PDF p. 271), table (13)"
+manual_heading = "MOV.size:G dsp:8[SP], dest"
+encoding_bits = "1 0 1 1 d4 d3 d2 SIZE d1 d0 0 0 1 1 1 1 dsp8 dsp8 dsp16/abs16"
+encoding_bit_count = 48
+size_kind = "minimum-from-byte-cycle-table"
+
+[[forms.operands]]
+name = "size"
+kind = "modifier"
+bits = "SIZE/SIZE1/SIZE2 bits in opcode table"
+
+[[forms.operands]]
+name = "format"
+kind = "modifier"
+bits = "fixed format bits in opcode table"
+
+[[forms.operands]]
+name = "dsp_8_sp"
+kind = "memory"
+bits = "address/displacement extension bytes"
+
+[[forms.operands]]
+name = "dest"
+kind = "register"
+bits = "d4..d0 destination field and optional extension bytes"
+
+[[forms]]
+mnemonic = "mov"
+size = 3
+endian = "little"
+mask = "0x000000003ff0"
+value = "0x000000000fa0"
+feature = "base"
+syntax = "mov.<size>:g <src>, dsp:8[SP]"
+source = "Chapter 4.2, manual p. 253 (PDF p. 271), table (14)"
+manual_heading = "MOV.size:G src, dsp:8[SP]"
+encoding_bits = "1 0 1 0 s4 s3 s2 SIZE s1 s0 0 0 1 1 1 1 dsp8 dsp8 dsp16/abs16"
+encoding_bit_count = 48
+size_kind = "minimum-from-byte-cycle-table"
+
+[[forms.operands]]
+name = "size"
+kind = "modifier"
+bits = "SIZE/SIZE1/SIZE2 bits in opcode table"
+
+[[forms.operands]]
+name = "format"
+kind = "modifier"
+bits = "fixed format bits in opcode table"
+
+[[forms.operands]]
+name = "src"
+kind = "register"
+bits = "s4..s0 source field and optional extension bytes"
+
+[[forms.operands]]
+name = "dsp_8_sp"
+kind = "memory"
+bits = "address/displacement extension bytes"
+
+[[forms]]
+mnemonic = "mova"
+size = 3
+endian = "little"
+mask = "0x00000038f1"
+value = "0x00000018d1"
+feature = "base"
+syntax = "mova <src>, <dest>"
+source = "Chapter 4.2, manual p. 254 (PDF p. 272), table (1)"
+manual_heading = "MOVA src, dest"
+encoding_bits = "1 1 0 1 s4 s3 s2 1 s1 s0 0 1 1 DEST dsp8 dsp16/abs16"
+encoding_bit_count = 40
+size_kind = "minimum-from-byte-cycle-table"
+
+[[forms.operands]]
+name = "src"
+kind = "register"
+bits = "s4..s0 source field and optional extension bytes"
+
+[[forms.operands]]
+name = "dest"
+kind = "register"
+bits = "d4..d0 destination field and optional extension bytes"
+
+[[forms]]
+mnemonic = "movdir"
+size = 3
+endian = "little"
+mask = "0x0000000ee1ff"
+value = "0x0000000ea001"
+feature = "base"
+syntax = "movdir R0L, <dest>"
+source = "Chapter 4.2, manual p. 255 (PDF p. 273), table (1)"
+manual_heading = "MOVDir R0L, dest"
+encoding_bits = "0000 0001 1 0 1 o2 d4 d3 d2 0 d1 d0 o1 o0 1 1 1 o3 dsp8 dsp16/abs16"
+encoding_bit_count = 48
+size_kind = "minimum-from-byte-cycle-table"
+
+[[forms.operands]]
+name = "r0l"
+kind = "register"
+bits = "fixed register selector bits"
+
+[[forms.operands]]
+name = "dest"
+kind = "register"
+bits = "d4..d0 destination field and optional extension bytes"
+
+[[forms]]
+mnemonic = "movdir"
+size = 3
+endian = "little"
+mask = "0x0000000ee1ff"
+value = "0x0000000ea001"
+feature = "base"
+syntax = "movdir <src>, R0L"
+source = "Chapter 4.2, manual p. 256 (PDF p. 274), table (2)"
+manual_heading = "MOVDir src, R0L"
+encoding_bits = "0000 0001 1 0 1 o2 s4 s3 s2 0 s1 s0 o1 o0 1 1 1 o3 dsp8 dsp16/abs16"
+encoding_bit_count = 48
+size_kind = "minimum-from-byte-cycle-table"
+
+[[forms.operands]]
+name = "src"
+kind = "register"
+bits = "s4..s0 source field and optional extension bytes"
+
+[[forms.operands]]
+name = "r0l"
+kind = "register"
+bits = "fixed register selector bits"
+
+[[forms]]
+mnemonic = "movx"
+size = 3
+endian = "little"
+mask = "0x000000003ff1"
+value = "0x0000000011b0"
+feature = "base"
+syntax = "movx <imm>, <dest>"
+source = "Chapter 4.2, manual p. 257 (PDF p. 275), table (1)"
+manual_heading = "MOVX #IMM, dest"
+encoding_bits = "1 0 1 1 d4 d3 d2 0 d1 d0 0 1 0 0 0 1 dsp8 #IMM8 dsp16/abs16"
+encoding_bit_count = 48
+size_kind = "minimum-from-byte-cycle-table"
+
+[[forms.operands]]
+name = "imm"
+kind = "immediate"
+bits = "IMM field or immediate extension bytes"
+
+[[forms.operands]]
+name = "dest"
+kind = "register"
+bits = "d4..d0 destination field and optional extension bytes"
+
+[[forms]]
+mnemonic = "mul"
+size = 3
+endian = "little"
+mask = "0x0000000000003ff0"
+value = "0x0000000000001f80"
+feature = "base"
+syntax = "mul.<size> <imm>, <dest>"
+source = "Chapter 4.2, manual p. 257 (PDF p. 275), table (1)"
+manual_heading = "MUL.size #IMM, dest"
+encoding_bits = "1 0 0 0 d4 d3 d2 SIZE d1 d0 0 1 1 1 1 1 dsp8 #IMM8 dsp16/abs16 #IMM16"
+encoding_bit_count = 64
+size_kind = "minimum-from-byte-cycle-table"
+
+[[forms.operands]]
+name = "size"
+kind = "modifier"
+bits = "SIZE/SIZE1/SIZE2 bits in opcode table"
+
+[[forms.operands]]
+name = "imm"
+kind = "immediate"
+bits = "IMM field or immediate extension bytes"
+
+[[forms.operands]]
+name = "dest"
+kind = "register"
+bits = "d4..d0 destination field and optional extension bytes"
+
+[[forms]]
+mnemonic = "mul"
+size = 2
+endian = "little"
+mask = "0x0000000000000f80"
+value = "0x0000000000000c80"
+feature = "base"
+syntax = "mul.<size> <src>, <dest>"
+source = "Chapter 4.2, manual p. 258 (PDF p. 276), table (2)"
+manual_heading = "MUL.size src, dest"
+encoding_bits = "1 s4 s3 s2 d4 d3 d2 SIZE d1 d0 s1 s0 1 1 0 0 dsp8 dsp8 dsp16/abs16 dsp16/abs16"
+encoding_bit_count = 64
+size_kind = "minimum-from-byte-cycle-table"
+
+[[forms.operands]]
+name = "size"
+kind = "modifier"
+bits = "SIZE/SIZE1/SIZE2 bits in opcode table"
+
+[[forms.operands]]
+name = "src"
+kind = "register"
+bits = "s4..s0 source field and optional extension bytes"
+
+[[forms.operands]]
+name = "dest"
+kind = "register"
+bits = "d4..d0 destination field and optional extension bytes"
+
+[[forms]]
+mnemonic = "mul"
+size = 3
+endian = "little"
+mask = "0x0000003ff1ff"
+value = "0x0000001f8101"
+feature = "base"
+syntax = "mul.l <src>, R2R0"
+source = "Chapter 4.2, manual p. 259 (PDF p. 277), table (3)"
+manual_heading = "MUL.L src, R2R0"
+encoding_bits = "0000 0001 1 0 0 0 s4 s3 s2 1 s1 s0 0 1 1 1 1 1 dsp8 dsp16/abs16"
+encoding_bit_count = 48
+size_kind = "minimum-from-byte-cycle-table"
+
+[[forms.operands]]
+name = "src"
+kind = "register"
+bits = "s4..s0 source field and optional extension bytes"
+
+[[forms.operands]]
+name = "r2r0"
+kind = "register"
+bits = "fixed register selector bits"
+
+[[forms]]
+mnemonic = "mulex"
+size = 2
+endian = "little"
+mask = "0x0000003ff1"
+value = "0x0000003ec1"
+feature = "base"
+syntax = "mulex <src>"
+source = "Chapter 4.2, manual p. 260 (PDF p. 278), table (1)"
+manual_heading = "MULEX src"
+encoding_bits = "1 1 0 0 s4 s3 s2 1 s1 s0 1 1 1 1 1 0 dsp8 dsp16/abs16"
+encoding_bit_count = 40
+size_kind = "minimum-from-byte-cycle-table"
+
+[[forms.operands]]
+name = "src"
+kind = "register"
+bits = "s4..s0 source field and optional extension bytes"
+
+[[forms]]
+mnemonic = "mulu"
+size = 3
+endian = "little"
+mask = "0x0000000000003ff0"
+value = "0x0000000000000f80"
+feature = "base"
+syntax = "mulu.<size> <imm>, <dest>"
+source = "Chapter 4.2, manual p. 260 (PDF p. 278), table (1)"
+manual_heading = "MULU.size #IMM, dest"
+encoding_bits = "1 0 0 0 d4 d3 d2 SIZE d1 d0 0 0 1 1 1 1 dsp8 #IMM8 dsp16/abs16 #IMM16"
+encoding_bit_count = 64
+size_kind = "minimum-from-byte-cycle-table"
+
+[[forms.operands]]
+name = "size"
+kind = "modifier"
+bits = "SIZE/SIZE1/SIZE2 bits in opcode table"
+
+[[forms.operands]]
+name = "imm"
+kind = "immediate"
+bits = "IMM field or immediate extension bytes"
+
+[[forms.operands]]
+name = "dest"
+kind = "register"
+bits = "d4..d0 destination field and optional extension bytes"
+
+[[forms]]
+mnemonic = "mulu"
+size = 2
+endian = "little"
+mask = "0x0000000000000f80"
+value = "0x0000000000000480"
+feature = "base"
+syntax = "mulu.<size> <src>, <dest>"
+source = "Chapter 4.2, manual p. 261 (PDF p. 279), table (2)"
+manual_heading = "MULU.size src, dest"
+encoding_bits = "1 s4 s3 s2 d4 d3 d2 SIZE d1 d0 s1 s0 0 1 0 0 dsp8 dsp8 dsp16/abs16 dsp16/abs16"
+encoding_bit_count = 64
+size_kind = "minimum-from-byte-cycle-table"
+
+[[forms.operands]]
+name = "size"
+kind = "modifier"
+bits = "SIZE/SIZE1/SIZE2 bits in opcode table"
+
+[[forms.operands]]
+name = "src"
+kind = "register"
+bits = "s4..s0 source field and optional extension bytes"
+
+[[forms.operands]]
+name = "dest"
+kind = "register"
+bits = "d4..d0 destination field and optional extension bytes"
+
+[[forms]]
+mnemonic = "mulu"
+size = 3
+endian = "little"
+mask = "0x0000003ff1ff"
+value = "0x0000000f8101"
+feature = "base"
+syntax = "mulu.l <src>, R2R0"
+source = "Chapter 4.2, manual p. 262 (PDF p. 280), table (3)"
+manual_heading = "MULU.L src, R2R0"
+encoding_bits = "0000 0001 1 0 0 0 s4 s3 s2 1 s1 s0 0 0 1 1 1 1 dsp8 dsp16/abs16"
+encoding_bit_count = 48
+size_kind = "minimum-from-byte-cycle-table"
+
+[[forms.operands]]
+name = "src"
+kind = "register"
+bits = "s4..s0 source field and optional extension bytes"
+
+[[forms.operands]]
+name = "r2r0"
+kind = "register"
+bits = "fixed register selector bits"
+
+[[forms]]
+mnemonic = "neg"
+size = 2
+endian = "little"
+mask = "0x0000003ff0"
+value = "0x0000002fa0"
+feature = "base"
+syntax = "neg.<size> <dest>"
+source = "Chapter 4.2, manual p. 263 (PDF p. 281), table (1)"
+manual_heading = "NEG.size dest"
+encoding_bits = "1 0 1 0 d4 d3 d2 SIZE d1 d0 1 0 1 1 1 1 dsp8 dsp16/abs16"
+encoding_bit_count = 40
+size_kind = "minimum-from-byte-cycle-table"
+
+[[forms.operands]]
+name = "size"
+kind = "modifier"
+bits = "SIZE/SIZE1/SIZE2 bits in opcode table"
+
+[[forms.operands]]
+name = "dest"
+kind = "register"
+bits = "d4..d0 destination field and optional extension bytes"
+
+[[forms]]
+mnemonic = "nop"
+size = 1
+endian = "little"
+mask = "0xff"
+value = "0xde"
+feature = "base"
+syntax = "nop"
+source = "Chapter 4.2, manual p. 263 (PDF p. 281), table (1)"
+manual_heading = "NOP"
+encoding_bits = "1 1 0 1 1 1 1 0"
+encoding_bit_count = 8
+size_kind = "fixed"
+
+[[forms]]
+mnemonic = "or"
+size = 3
+endian = "little"
+mask = "0x0000000000003ff0"
+value = "0x0000000000002f80"
+feature = "base"
+syntax = "or.<size>:g <imm>, <dest>"
+source = "Chapter 4.2, manual p. 264 (PDF p. 282), table (1)"
+manual_heading = "OR.size:G #IMM, dest"
+encoding_bits = "1 0 0 0 d4 d3 d2 SIZE d1 d0 1 0 1 1 1 1 dsp8 #IMM8 dsp16/abs16 #IMM16"
+encoding_bit_count = 64
+size_kind = "minimum-from-byte-cycle-table"
+
+[[forms.operands]]
+name = "size"
+kind = "modifier"
+bits = "SIZE/SIZE1/SIZE2 bits in opcode table"
+
+[[forms.operands]]
+name = "format"
+kind = "modifier"
+bits = "fixed format bits in opcode table"
+
+[[forms.operands]]
+name = "imm"
+kind = "immediate"
+bits = "IMM field or immediate extension bytes"
+
+[[forms.operands]]
+name = "dest"
+kind = "register"
+bits = "d4..d0 destination field and optional extension bytes"
+
+[[forms]]
+mnemonic = "or"
+size = 2
+endian = "little"
+mask = "0x000000000000ce"
+value = "0x00000000000044"
+feature = "base"
+syntax = "or.<size>:s <imm>, <dest>"
+source = "Chapter 4.2, manual p. 265 (PDF p. 283), table (2)"
+manual_heading = "OR.size:S #IMM, dest"
+encoding_bits = "0 1 d1 d0 0 1 0 SIZE dsp8 #IMM8 abs16 #IMM16"
+encoding_bit_count = 56
+size_kind = "minimum-from-byte-cycle-table"
+
+[[forms.operands]]
+name = "size"
+kind = "modifier"
+bits = "SIZE/SIZE1/SIZE2 bits in opcode table"
+
+[[forms.operands]]
+name = "format"
+kind = "modifier"
+bits = "fixed format bits in opcode table"
+
+[[forms.operands]]
+name = "imm"
+kind = "immediate"
+bits = "IMM field or immediate extension bytes"
+
+[[forms.operands]]
+name = "dest"
+kind = "register"
+bits = "d4..d0 destination field and optional extension bytes"
+
+[[forms]]
+mnemonic = "or"
+size = 2
+endian = "little"
+mask = "0x0000000000000f80"
+value = "0x0000000000000580"
+feature = "base"
+syntax = "or.<size>:g <src>, <dest>"
+source = "Chapter 4.2, manual p. 266 (PDF p. 284), table (3)"
+manual_heading = "OR.size:G src, dest"
+encoding_bits = "1 s4 s3 s2 d4 d3 d2 SIZE d1 d0 s1 s0 0 1 0 1 dsp8 dsp8 dsp16/abs16 dsp16/abs16"
+encoding_bit_count = 64
+size_kind = "minimum-from-byte-cycle-table"
+
+[[forms.operands]]
+name = "size"
+kind = "modifier"
+bits = "SIZE/SIZE1/SIZE2 bits in opcode table"
+
+[[forms.operands]]
+name = "format"
+kind = "modifier"
+bits = "fixed format bits in opcode table"
+
+[[forms.operands]]
+name = "src"
+kind = "register"
+bits = "s4..s0 source field and optional extension bytes"
+
+[[forms.operands]]
+name = "dest"
+kind = "register"
+bits = "d4..d0 destination field and optional extension bytes"
+
+[[forms]]
+mnemonic = "popc"
+size = 2
+endian = "little"
+mask = "0xf8ff"
+value = "0xa8d3"
+feature = "base"
+syntax = "popc <dest>"
+source = "Chapter 4.2, manual p. 267 (PDF p. 285), table (1)"
+manual_heading = "POPC dest"
+encoding_bits = "1 1 0 1 0 0 1 1 1 0 1 0 1 DEST"
+encoding_bit_count = 16
+size_kind = "fixed"
+
+[[forms.operands]]
+name = "dest"
+kind = "register"
+bits = "d4..d0 destination field and optional extension bytes"
+
+[[forms]]
+mnemonic = "pop"
+size = 2
+endian = "little"
+mask = "0x0000003ff0"
+value = "0x0000002fb0"
+feature = "base"
+syntax = "pop.<size> <dest>"
+source = "Chapter 4.2, manual p. 267 (PDF p. 285), table (1)"
+manual_heading = "POP.size dest"
+encoding_bits = "1 0 1 1 d4 d3 d2 SIZE d1 d0 1 0 1 1 1 1 dsp8 dsp16/abs16"
+encoding_bit_count = 40
+size_kind = "minimum-from-byte-cycle-table"
+
+[[forms.operands]]
+name = "size"
+kind = "modifier"
+bits = "SIZE/SIZE1/SIZE2 bits in opcode table"
+
+[[forms.operands]]
+name = "dest"
+kind = "register"
+bits = "d4..d0 destination field and optional extension bytes"
+
+[[forms]]
+mnemonic = "popc"
+size = 2
+endian = "little"
+mask = "0xf8ff"
+value = "0x28d3"
+feature = "base"
+syntax = "popc <dest>"
+source = "Chapter 4.2, manual p. 268 (PDF p. 286), table (2)"
+manual_heading = "POPC dest"
+encoding_bits = "1 1 0 1 0 0 1 1 0 0 1 0 1 DEST"
+encoding_bit_count = 16
+size_kind = "minimum-from-byte-cycle-table"
+
+[[forms.operands]]
+name = "dest"
+kind = "register"
+bits = "d4..d0 destination field and optional extension bytes"
+
+[[forms]]
+mnemonic = "popm"
+size = 2
+endian = "little"
+mask = "0x00ff"
+value = "0x008e"
+feature = "base"
+syntax = "popm <dest>"
+source = "Chapter 4.2, manual p. 268 (PDF p. 286), table (1)"
+manual_heading = "POPM dest"
+encoding_bits = "1 0 0 0 1 1 1 0 DEST"
+encoding_bit_count = 16
+size_kind = "fixed"
+
+[[forms.operands]]
+name = "dest"
+kind = "register-list"
+bits = "DEST register-list byte"
+
+[[forms]]
+mnemonic = "push"
+size = 2
+endian = "little"
+mask = "0x000000fe"
+value = "0x000000ae"
+feature = "base"
+syntax = "push.<size> <imm>"
+source = "Chapter 4.2, manual p. 269 (PDF p. 287), table (1)"
+manual_heading = "PUSH.size #IMM"
+encoding_bits = "1 0 1 0 1 1 1 SIZE #IMM8 #IMM16"
+encoding_bit_count = 32
+size_kind = "fixed"
+
+[[forms.operands]]
+name = "size"
+kind = "modifier"
+bits = "SIZE/SIZE1/SIZE2 bits in opcode table"
+
+[[forms.operands]]
+name = "imm"
+kind = "immediate"
+bits = "IMM field or immediate extension bytes"
+
+[[forms]]
+mnemonic = "push"
+size = 2
+endian = "little"
+mask = "0x0000003ff0"
+value = "0x0000000ec0"
+feature = "base"
+syntax = "push.<size> <src>"
+source = "Chapter 4.2, manual p. 269 (PDF p. 287), table (2)"
+manual_heading = "PUSH.size src"
+encoding_bits = "1 1 0 0 s4 s3 s2 SIZE s1 s0 0 0 1 1 1 0 dsp8 dsp16/abs16"
+encoding_bit_count = 40
+size_kind = "minimum-from-byte-cycle-table"
+
+[[forms.operands]]
+name = "size"
+kind = "modifier"
+bits = "SIZE/SIZE1/SIZE2 bits in opcode table"
+
+[[forms.operands]]
+name = "src"
+kind = "register"
+bits = "s4..s0 source field and optional extension bytes"
+
+[[forms]]
+mnemonic = "push"
+size = 2
+endian = "little"
+mask = "0x0000003ff1"
+value = "0x00000001a0"
+feature = "base"
+syntax = "push.l <src>"
+source = "Chapter 4.2, manual p. 270 (PDF p. 288), table (4)"
+manual_heading = "PUSH.L src"
+encoding_bits = "1 0 1 0 s4 s3 s2 0 s1 s0 0 0 0 0 0 1 dsp8 dsp16/abs16"
+encoding_bit_count = 40
+size_kind = "minimum-from-byte-cycle-table"
+
+[[forms.operands]]
+name = "src"
+kind = "register"
+bits = "s4..s0 source field and optional extension bytes"
+
+[[forms]]
+mnemonic = "push"
+size = 6
+endian = "little"
+mask = "0x00000000ffff"
+value = "0x0000000053b6"
+feature = "base"
+syntax = "push.l <imm32>"
+source = "Chapter 4.2, manual p. 270 (PDF p. 288), table (3)"
+manual_heading = "PUSH.L #IMM32"
+encoding_bits = "1 0 1 1 0 1 1 0 0 1 0 1 0 0 1 1 #IMM32"
+encoding_bit_count = 48
+size_kind = "fixed"
+
+[[forms.operands]]
+name = "imm"
+kind = "immediate"
+bits = "IMM32"
+
+[[forms]]
+mnemonic = "pushc"
+size = 2
+endian = "little"
+mask = "0xf8ff"
+value = "0xa8d1"
+feature = "base"
+syntax = "pushc <src>"
+source = "Chapter 4.2, manual p. 271 (PDF p. 289), table (1)"
+manual_heading = "PUSHC src"
+encoding_bits = "1 1 0 1 0 0 0 1 1 0 1 0 1 SRC"
+encoding_bit_count = 16
+size_kind = "fixed"
+
+[[forms.operands]]
+name = "src"
+kind = "register"
+bits = "s4..s0 source field and optional extension bytes"
+
+[[forms]]
+mnemonic = "pusha"
+size = 3
+endian = "little"
+mask = "0x0000003ff1"
+value = "0x00000001b0"
+feature = "base"
+syntax = "pusha <src>"
+source = "Chapter 4.2, manual p. 271 (PDF p. 289), table (1)"
+manual_heading = "PUSHA src"
+encoding_bits = "1 0 1 1 s4 s3 s2 0 s1 s0 0 0 0 0 0 1 dsp8 dsp16/abs16"
+encoding_bit_count = 40
+size_kind = "minimum-from-byte-cycle-table"
+
+[[forms.operands]]
+name = "src"
+kind = "register"
+bits = "s4..s0 source field and optional extension bytes"
+
+[[forms]]
+mnemonic = "pushc"
+size = 2
+endian = "little"
+mask = "0xf8ff"
+value = "0x28d1"
+feature = "base"
+syntax = "pushc <src>"
+source = "Chapter 4.2, manual p. 272 (PDF p. 290), table (2)"
+manual_heading = "PUSHC src"
+encoding_bits = "1 1 0 1 0 0 0 1 0 0 1 0 1 SRC"
+encoding_bit_count = 16
+size_kind = "fixed"
+
+[[forms.operands]]
+name = "src"
+kind = "register"
+bits = "s4..s0 source field and optional extension bytes"
+
+[[forms]]
+mnemonic = "pushm"
+size = 2
+endian = "little"
+mask = "0x00ff"
+value = "0x008f"
+feature = "base"
+syntax = "pushm <src>"
+source = "Chapter 4.2, manual p. 272 (PDF p. 290), table (1)"
+manual_heading = "PUSHM src"
+encoding_bits = "1 0 0 0 1 1 1 1 SRC"
+encoding_bit_count = 16
+size_kind = "fixed"
+
+[[forms.operands]]
+name = "src"
+kind = "register-list"
+bits = "SRC register-list byte"
+
+[[forms]]
+mnemonic = "rmpa"
+size = 2
+endian = "little"
+mask = "0xefff"
+value = "0x43b8"
+feature = "base"
+syntax = "rmpa.<size>"
+source = "Chapter 4.2, manual p. 273 (PDF p. 291), table (1)"
+manual_heading = "RMPA.size"
+encoding_bits = "1 0 1 1 1 0 0 0 0 1 0 SIZE 0 0 1 1"
+encoding_bit_count = 16
+size_kind = "fixed"
+
+[[forms.operands]]
+name = "size"
+kind = "modifier"
+bits = "SIZE/SIZE1/SIZE2 bits in opcode table"
+
+[[forms]]
+mnemonic = "reit"
+size = 1
+endian = "little"
+mask = "0xff"
+value = "0x9e"
+feature = "base"
+syntax = "reit"
+source = "Chapter 4.2, manual p. 273 (PDF p. 291), table (1)"
+manual_heading = "REIT"
+encoding_bits = "1 0 0 1 1 1 1 0"
+encoding_bit_count = 8
+size_kind = "fixed"
+
+[[forms]]
+mnemonic = "rolc"
+size = 2
+endian = "little"
+mask = "0x0000003ff0"
+value = "0x0000002eb0"
+feature = "base"
+syntax = "rolc.<size> <dest>"
+source = "Chapter 4.2, manual p. 274 (PDF p. 292), table (1)"
+manual_heading = "ROLC.size dest"
+encoding_bits = "1 0 1 1 d4 d3 d2 SIZE d1 d0 1 0 1 1 1 0 dsp8 dsp16/abs16"
+encoding_bit_count = 40
+size_kind = "minimum-from-byte-cycle-table"
+
+[[forms.operands]]
+name = "size"
+kind = "modifier"
+bits = "SIZE/SIZE1/SIZE2 bits in opcode table"
+
+[[forms.operands]]
+name = "dest"
+kind = "register"
+bits = "d4..d0 destination field and optional extension bytes"
+
+[[forms]]
+mnemonic = "rorc"
+size = 2
+endian = "little"
+mask = "0x0000003ff0"
+value = "0x0000002ea0"
+feature = "base"
+syntax = "rorc.<size> <dest>"
+source = "Chapter 4.2, manual p. 274 (PDF p. 292), table (1)"
+manual_heading = "RORC.size dest"
+encoding_bits = "1 0 1 0 d4 d3 d2 SIZE d1 d0 1 0 1 1 1 0 dsp8 dsp16/abs16"
+encoding_bit_count = 40
+size_kind = "minimum-from-byte-cycle-table"
+
+[[forms.operands]]
+name = "size"
+kind = "modifier"
+bits = "SIZE/SIZE1/SIZE2 bits in opcode table"
+
+[[forms.operands]]
+name = "dest"
+kind = "register"
+bits = "d4..d0 destination field and optional extension bytes"
+
+[[forms]]
+mnemonic = "rot"
+size = 2
+endian = "little"
+mask = "0x00000030f0"
+value = "0x00000020e0"
+feature = "base"
+syntax = "rot.<size> <imm>, <dest>"
+source = "Chapter 4.2, manual p. 275 (PDF p. 293), table (1)"
+manual_heading = "ROT.size #IMM, dest"
+encoding_bits = "1 1 1 0 d4 d3 d2 SIZE d1 d0 1 0 IMM4 dsp8 dsp16/abs16"
+encoding_bit_count = 40
+size_kind = "minimum-from-byte-cycle-table"
+
+[[forms.operands]]
+name = "size"
+kind = "modifier"
+bits = "SIZE/SIZE1/SIZE2 bits in opcode table"
+
+[[forms.operands]]
+name = "imm"
+kind = "immediate"
+bits = "IMM field or immediate extension bytes"
+
+[[forms.operands]]
+name = "dest"
+kind = "register"
+bits = "d4..d0 destination field and optional extension bytes"
+
+[[forms]]
+mnemonic = "rot"
+size = 2
+endian = "little"
+mask = "0x0000003ff0"
+value = "0x0000003fa0"
+feature = "base"
+syntax = "rot.<size> R1H, <dest>"
+source = "Chapter 4.2, manual p. 276 (PDF p. 294), table (2)"
+manual_heading = "ROT.size R1H, dest"
+encoding_bits = "1 0 1 0 d4 d3 d2 SIZE d1 d0 1 1 1 1 1 1 dsp8 dsp16/abs16"
+encoding_bit_count = 40
+size_kind = "minimum-from-byte-cycle-table"
+
+[[forms.operands]]
+name = "size"
+kind = "modifier"
+bits = "SIZE/SIZE1/SIZE2 bits in opcode table"
+
+[[forms.operands]]
+name = "r1h"
+kind = "register"
+bits = "operand field shown in cited table"
+
+[[forms.operands]]
+name = "dest"
+kind = "register"
+bits = "d4..d0 destination field and optional extension bytes"
+
+[[forms]]
+mnemonic = "rts"
+size = 1
+endian = "little"
+mask = "0xff"
+value = "0xdf"
+feature = "base"
+syntax = "rts"
+source = "Chapter 4.2, manual p. 276 (PDF p. 294), table (1)"
+manual_heading = "RTS"
+encoding_bits = "1 1 0 1 1 1 1 1"
+encoding_bit_count = 8
+size_kind = "fixed"
+
+[[forms]]
+mnemonic = "sbb"
+size = 4
+endian = "little"
+mask = "0x0000000000003ff0ff"
+value = "0x0000000000002e9001"
+feature = "base"
+syntax = "sbb.<size> <imm>, <dest>"
+source = "Chapter 4.2, manual p. 277 (PDF p. 295), table (1)"
+manual_heading = "SBB.size #IMM, dest"
+encoding_bits = "0000 0001 1 0 0 1 d4 d3 d2 SIZE d1 d0 1 0 1 1 1 0 dsp8 #IMM8 dsp16/abs16 #IMM16"
+encoding_bit_count = 72
+size_kind = "minimum-from-byte-cycle-table"
+
+[[forms.operands]]
+name = "size"
+kind = "modifier"
+bits = "SIZE/SIZE1/SIZE2 bits in opcode table"
+
+[[forms.operands]]
+name = "imm"
+kind = "immediate"
+bits = "IMM field or immediate extension bytes"
+
+[[forms.operands]]
+name = "dest"
+kind = "register"
+bits = "d4..d0 destination field and optional extension bytes"
+
+[[forms]]
+mnemonic = "sbb"
+size = 3
+endian = "little"
+mask = "0x0000000000000f80ff"
+value = "0x000000000000068001"
+feature = "base"
+syntax = "sbb.<size> <src>, <dest>"
+source = "Chapter 4.2, manual p. 278 (PDF p. 296), table (2)"
+manual_heading = "SBB.size src, dest"
+encoding_bits = "0000 0001 1 s4 s3 s2 d4 d3 d2 SIZE d1 d0 s1 s0 0 1 1 0 dsp8 dsp8 dsp16/abs16 dsp16/abs16"
+encoding_bit_count = 72
+size_kind = "minimum-from-byte-cycle-table"
+
+[[forms.operands]]
+name = "size"
+kind = "modifier"
+bits = "SIZE/SIZE1/SIZE2 bits in opcode table"
+
+[[forms.operands]]
+name = "src"
+kind = "register"
+bits = "s4..s0 source field and optional extension bytes"
+
+[[forms.operands]]
+name = "dest"
+kind = "register"
+bits = "d4..d0 destination field and optional extension bytes"
+
+[[forms]]
+mnemonic = "sbjnz"
+size = 3
+endian = "little"
+mask = "0x0000000030f0"
+value = "0x0000000010f0"
+feature = "base"
+syntax = "sbjnz.<size> <imm>, <dest>, <label>"
+source = "Chapter 4.2, manual p. 279 (PDF p. 297), table (1)"
+manual_heading = "SBJNZ.size #IMM, dest, label"
+encoding_bits = "1 1 1 1 d4 d3 d2 SIZE d1 d0 0 1 IMM4 dsp8 dsp8 dsp16/abs16"
+encoding_bit_count = 48
+size_kind = "minimum-from-byte-cycle-table"
+
+[[forms.operands]]
+name = "size"
+kind = "modifier"
+bits = "SIZE/SIZE1/SIZE2 bits in opcode table"
+
+[[forms.operands]]
+name = "imm"
+kind = "immediate"
+bits = "IMM field or immediate extension bytes"
+
+[[forms.operands]]
+name = "dest"
+kind = "register"
+bits = "d4..d0 destination field and optional extension bytes"
+
+[[forms.operands]]
+name = "label"
+kind = "branch"
+bits = "label displacement or absolute target field"
+
+[[forms]]
+mnemonic = "sccnd"
+size = 2
+endian = "little"
+mask = "0x00000030f1"
+value = "0x00000030d1"
+feature = "base"
+syntax = "sc<cond> <dest>"
+source = "Chapter 4.2, manual p. 280 (PDF p. 298), table (1)"
+manual_heading = "SCCnd dest"
+encoding_bits = "1 1 0 1 d4 d3 d2 1 d1 d0 1 1 CND dsp8 dsp16/abs16"
+encoding_bit_count = 40
+size_kind = "minimum-from-byte-cycle-table"
+
+[[forms.operands]]
+name = "cond"
+kind = "modifier"
+bits = "condition-code subfield"
+
+[[forms.operands]]
+name = "dest"
+kind = "register"
+bits = "d4..d0 destination field and optional extension bytes"
+
+[[forms]]
+mnemonic = "scmpu"
+size = 2
+endian = "little"
+mask = "0xefff"
+value = "0xc3b8"
+feature = "base"
+syntax = "scmpu.<size>"
+source = "Chapter 4.2, manual p. 281 (PDF p. 299), table (1)"
+manual_heading = "SCMPU.size"
+encoding_bits = "1 0 1 1 1 0 0 0 1 1 0 SIZE 0 0 1 1"
+encoding_bit_count = 16
+size_kind = "minimum-from-byte-cycle-table"
+
+[[forms.operands]]
+name = "size"
+kind = "modifier"
+bits = "SIZE/SIZE1/SIZE2 bits in opcode table"
+
+[[forms]]
+mnemonic = "sha"
+size = 2
+endian = "little"
+mask = "0x00000030f0"
+value = "0x00000000f0"
+feature = "base"
+syntax = "sha.<size> <imm>, <dest>"
+source = "Chapter 4.2, manual p. 282 (PDF p. 300), table (1)"
+manual_heading = "SHA.size #IMM, dest"
+encoding_bits = "1 1 1 1 d4 d3 d2 SIZE d1 d0 0 0 IMM4 dsp8 dsp16/abs16"
+encoding_bit_count = 40
+size_kind = "minimum-from-byte-cycle-table"
+
+[[forms.operands]]
+name = "size"
+kind = "modifier"
+bits = "SIZE/SIZE1/SIZE2 bits in opcode table"
+
+[[forms.operands]]
+name = "imm"
+kind = "immediate"
+bits = "IMM field or immediate extension bytes"
+
+[[forms.operands]]
+name = "dest"
+kind = "register"
+bits = "d4..d0 destination field and optional extension bytes"
+
+[[forms]]
+mnemonic = "sha"
+size = 2
+endian = "little"
+mask = "0x0000003ff0"
+value = "0x0000003eb0"
+feature = "base"
+syntax = "sha.<size> R1H, <dest>"
+source = "Chapter 4.2, manual p. 283 (PDF p. 301), table (3)"
+manual_heading = "SHA.size R1H, dest"
+encoding_bits = "1 0 1 1 d4 d3 d2 SIZE d1 d0 1 1 1 1 1 0 dsp8 dsp16/abs16"
+encoding_bit_count = 40
+size_kind = "minimum-from-byte-cycle-table"
+
+[[forms.operands]]
+name = "size"
+kind = "modifier"
+bits = "SIZE/SIZE1/SIZE2 bits in opcode table"
+
+[[forms.operands]]
+name = "r1h"
+kind = "register"
+bits = "operand field shown in cited table"
+
+[[forms.operands]]
+name = "dest"
+kind = "register"
+bits = "d4..d0 destination field and optional extension bytes"
+
+[[forms]]
+mnemonic = "sha"
+size = 3
+endian = "little"
+mask = "0x000000003ff1"
+value = "0x0000000021a0"
+feature = "base"
+syntax = "sha.l <imm>, <dest>"
+source = "Chapter 4.2, manual p. 283 (PDF p. 301), table (2)"
+manual_heading = "SHA.L #IMM, dest"
+encoding_bits = "1 0 1 0 d4 d3 d2 0 d1 d0 1 0 0 0 0 1 dsp8 #IMM8 dsp16/abs16"
+encoding_bit_count = 48
+size_kind = "minimum-from-byte-cycle-table"
+
+[[forms.operands]]
+name = "imm"
+kind = "immediate"
+bits = "IMM field or immediate extension bytes"
+
+[[forms.operands]]
+name = "dest"
+kind = "register"
+bits = "d4..d0 destination field and optional extension bytes"
+
+[[forms]]
+mnemonic = "sha"
+size = 2
+endian = "little"
+mask = "0x0000003ff1"
+value = "0x00000011c0"
+feature = "base"
+syntax = "sha.l R1H, <dest>"
+source = "Chapter 4.2, manual p. 284 (PDF p. 302), table (4)"
+manual_heading = "SHA.L R1H, dest"
+encoding_bits = "1 1 0 0 d4 d3 d2 0 d1 d0 0 1 0 0 0 1 dsp8 dsp16/abs16"
+encoding_bit_count = 40
+size_kind = "minimum-from-byte-cycle-table"
+
+[[forms.operands]]
+name = "r1h"
+kind = "register"
+bits = "operand field shown in cited table"
+
+[[forms.operands]]
+name = "dest"
+kind = "register"
+bits = "d4..d0 destination field and optional extension bytes"
+
+[[forms]]
+mnemonic = "shanc"
+size = 3
+endian = "little"
+mask = "0x000000003ff1"
+value = "0x0000000021c0"
+feature = "base"
+syntax = "shanc.l <imm>, <dest>"
+source = "Chapter 4.2, manual p. 284 (PDF p. 302), table (1)"
+manual_heading = "SHANC.L #IMM, dest"
+encoding_bits = "1 1 0 0 d4 d3 d2 0 d1 d0 1 0 0 0 0 1 dsp8 #IMM8 dsp16/abs16"
+encoding_bit_count = 48
+size_kind = "minimum-from-byte-cycle-table"
+
+[[forms.operands]]
+name = "imm"
+kind = "immediate"
+bits = "IMM field or immediate extension bytes"
+
+[[forms.operands]]
+name = "dest"
+kind = "register"
+bits = "d4..d0 destination field and optional extension bytes"
+
+[[forms]]
+mnemonic = "shl"
+size = 2
+endian = "little"
+mask = "0x00000030f0"
+value = "0x00000000e0"
+feature = "base"
+syntax = "shl.<size> <imm>, <dest>"
+source = "Chapter 4.2, manual p. 285 (PDF p. 303), table (1)"
+manual_heading = "SHL.size #IMM, dest"
+encoding_bits = "1 1 1 0 d4 d3 d2 SIZE d1 d0 0 0 #IMM4 dsp8 dsp16/abs16"
+encoding_bit_count = 40
+size_kind = "minimum-from-byte-cycle-table"
+
+[[forms.operands]]
+name = "size"
+kind = "modifier"
+bits = "SIZE/SIZE1/SIZE2 bits in opcode table"
+
+[[forms.operands]]
+name = "imm"
+kind = "immediate"
+bits = "IMM field or immediate extension bytes"
+
+[[forms.operands]]
+name = "dest"
+kind = "register"
+bits = "d4..d0 destination field and optional extension bytes"
+
+[[forms]]
+mnemonic = "shl"
+size = 3
+endian = "little"
+mask = "0x000000003ff1"
+value = "0x000000002190"
+feature = "base"
+syntax = "shl.l <imm>, <dest>"
+source = "Chapter 4.2, manual p. 286 (PDF p. 304), table (2)"
+manual_heading = "SHL.L #IMM, dest"
+encoding_bits = "1 0 0 1 d4 d3 d2 0 d1 d0 1 0 0 0 0 1 dsp8 #IMM8 dsp16/abs16"
+encoding_bit_count = 48
+size_kind = "minimum-from-byte-cycle-table"
+
+[[forms.operands]]
+name = "imm"
+kind = "immediate"
+bits = "IMM field or immediate extension bytes"
+
+[[forms.operands]]
+name = "dest"
+kind = "register"
+bits = "d4..d0 destination field and optional extension bytes"
+
+[[forms]]
+mnemonic = "shl"
+size = 2
+endian = "little"
+mask = "0x0000003ff0"
+value = "0x0000003ea0"
+feature = "base"
+syntax = "shl.<size> R1H, <dest>"
+source = "Chapter 4.2, manual p. 286 (PDF p. 304), table (3)"
+manual_heading = "SHL.size R1H, dest"
+encoding_bits = "1 0 1 0 d4 d3 d2 SIZE d1 d0 1 1 1 1 1 0 dsp8 dsp16/abs16"
+encoding_bit_count = 40
+size_kind = "minimum-from-byte-cycle-table"
+
+[[forms.operands]]
+name = "size"
+kind = "modifier"
+bits = "SIZE/SIZE1/SIZE2 bits in opcode table"
+
+[[forms.operands]]
+name = "r1h"
+kind = "register"
+bits = "operand field shown in cited table"
+
+[[forms.operands]]
+name = "dest"
+kind = "register"
+bits = "d4..d0 destination field and optional extension bytes"
+
+[[forms]]
+mnemonic = "shl"
+size = 2
+endian = "little"
+mask = "0x0000003ff1"
+value = "0x00000001c0"
+feature = "base"
+syntax = "shl.l R1H, <dest>"
+source = "Chapter 4.2, manual p. 287 (PDF p. 305), table (4)"
+manual_heading = "SHL.L R1H, dest"
+encoding_bits = "1 1 0 0 d4 d3 d2 0 d1 d0 0 0 0 0 0 1 dsp8 dsp16/abs16"
+encoding_bit_count = 40
+size_kind = "minimum-from-byte-cycle-table"
+
+[[forms.operands]]
+name = "r1h"
+kind = "register"
+bits = "operand field shown in cited table"
+
+[[forms.operands]]
+name = "dest"
+kind = "register"
+bits = "d4..d0 destination field and optional extension bytes"
+
+[[forms]]
+mnemonic = "sin"
+size = 2
+endian = "little"
+mask = "0xefff"
+value = "0x83b2"
+feature = "base"
+syntax = "sin.<size>"
+source = "Chapter 4.2, manual p. 288 (PDF p. 306), table (1)"
+manual_heading = "SIN.size"
+encoding_bits = "1 0 1 1 0 0 1 0 1 0 0 SIZE 0 0 1 1"
+encoding_bit_count = 16
+size_kind = "fixed"
+
+[[forms.operands]]
+name = "size"
+kind = "modifier"
+bits = "SIZE/SIZE1/SIZE2 bits in opcode table"
+
+[[forms]]
+mnemonic = "shlnc"
+size = 3
+endian = "little"
+mask = "0x000000003ff1"
+value = "0x000000002180"
+feature = "base"
+syntax = "shlnc.l <imm>, <dest>"
+source = "Chapter 4.2, manual p. 288 (PDF p. 306), table (1)"
+manual_heading = "SHLNC.L #IMM, dest"
+encoding_bits = "1 0 0 0 d4 d3 d2 0 d1 d0 1 0 0 0 0 1 dsp8 #IMM8 dsp16/abs16"
+encoding_bit_count = 48
+size_kind = "minimum-from-byte-cycle-table"
+
+[[forms.operands]]
+name = "imm"
+kind = "immediate"
+bits = "IMM field or immediate extension bytes"
+
+[[forms.operands]]
+name = "dest"
+kind = "register"
+bits = "d4..d0 destination field and optional extension bytes"
+
+[[forms]]
+mnemonic = "smovb"
+size = 2
+endian = "little"
+mask = "0xefff"
+value = "0x83b6"
+feature = "base"
+syntax = "smovb.<size>"
+source = "Chapter 4.2, manual p. 289 (PDF p. 307), table (1)"
+manual_heading = "SMOVB.size"
+encoding_bits = "1 0 1 1 0 1 1 0 1 0 0 SIZE 0 0 1 1"
+encoding_bit_count = 16
+size_kind = "fixed"
+
+[[forms.operands]]
+name = "size"
+kind = "modifier"
+bits = "SIZE/SIZE1/SIZE2 bits in opcode table"
+
+[[forms]]
+mnemonic = "smovf"
+size = 2
+endian = "little"
+mask = "0xefff"
+value = "0x83b0"
+feature = "base"
+syntax = "smovf.<size>"
+source = "Chapter 4.2, manual p. 289 (PDF p. 307), table (1)"
+manual_heading = "SMOVF.size"
+encoding_bits = "1 0 1 1 0 0 0 0 1 0 0 SIZE 0 0 1 1"
+encoding_bit_count = 16
+size_kind = "fixed"
+
+[[forms.operands]]
+name = "size"
+kind = "modifier"
+bits = "SIZE/SIZE1/SIZE2 bits in opcode table"
+
+[[forms]]
+mnemonic = "smovu"
+size = 2
+endian = "little"
+mask = "0xefff"
+value = "0x83b8"
+feature = "base"
+syntax = "smovu.<size>"
+source = "Chapter 4.2, manual p. 290 (PDF p. 308), table (1)"
+manual_heading = "SMOVU.size"
+encoding_bits = "1 0 1 1 1 0 0 0 1 0 0 SIZE 0 0 1 1"
+encoding_bit_count = 16
+size_kind = "fixed"
+
+[[forms.operands]]
+name = "size"
+kind = "modifier"
+bits = "SIZE/SIZE1/SIZE2 bits in opcode table"
+
+[[forms]]
+mnemonic = "sout"
+size = 2
+endian = "little"
+mask = "0xefff"
+value = "0x83b4"
+feature = "base"
+syntax = "sout.<size>"
+source = "Chapter 4.2, manual p. 290 (PDF p. 308), table (1)"
+manual_heading = "SOUT.size"
+encoding_bits = "1 0 1 1 0 1 0 0 1 0 0 SIZE 0 0 1 1"
+encoding_bit_count = 16
+size_kind = "fixed"
+
+[[forms.operands]]
+name = "size"
+kind = "modifier"
+bits = "SIZE/SIZE1/SIZE2 bits in opcode table"
+
+[[forms]]
+mnemonic = "sstr"
+size = 2
+endian = "little"
+mask = "0xefff"
+value = "0x03b8"
+feature = "base"
+syntax = "sstr.<size>"
+source = "Chapter 4.2, manual p. 291 (PDF p. 309), table (1)"
+manual_heading = "SSTR.size"
+encoding_bits = "1 0 1 1 1 0 0 0 0 0 0 SIZE 0 0 1 1"
+encoding_bit_count = 16
+size_kind = "fixed"
+
+[[forms.operands]]
+name = "size"
+kind = "modifier"
+bits = "SIZE/SIZE1/SIZE2 bits in opcode table"
+
+[[forms]]
+mnemonic = "stc"
+size = 3
+endian = "little"
+mask = "0x00000038f1ff"
+value = "0x00000010d101"
+feature = "base"
+syntax = "stc <src>, <dest>"
+source = "Chapter 4.2, manual p. 291 (PDF p. 309), table (1)"
+manual_heading = "STC src, dest"
+encoding_bits = "0000 0001 1 1 0 1 d4 d3 d2 1 d1 d0 0 1 0 SRC dsp8 dsp16/abs16"
+encoding_bit_count = 48
+size_kind = "minimum-from-byte-cycle-table"
+
+[[forms.operands]]
+name = "src"
+kind = "register"
+bits = "s4..s0 source field and optional extension bytes"
+
+[[forms.operands]]
+name = "dest"
+kind = "register"
+bits = "d4..d0 destination field and optional extension bytes"
+
+[[forms]]
+mnemonic = "stc"
+size = 2
+endian = "little"
+mask = "0x00000038f1"
+value = "0x00000010d1"
+feature = "base"
+syntax = "stc <src>, <dest>"
+source = "Chapter 4.2, manual p. 292 (PDF p. 310), table (3)"
+manual_heading = "STC src, dest"
+encoding_bits = "1 1 0 1 d4 d3 d2 1 d1 d0 0 1 0 SRC dsp8 dsp16/abs16"
+encoding_bit_count = 40
+size_kind = "minimum-from-byte-cycle-table"
+
+[[forms.operands]]
+name = "src"
+kind = "register"
+bits = "s4..s0 source field and optional extension bytes"
+
+[[forms.operands]]
+name = "dest"
+kind = "register"
+bits = "d4..d0 destination field and optional extension bytes"
+
+[[forms]]
+mnemonic = "stc"
+size = 3
+endian = "little"
+mask = "0x00000038f1ff"
+value = "0x00000018d101"
+feature = "base"
+syntax = "stc <src>, <dest>"
+source = "Chapter 4.2, manual p. 292 (PDF p. 310), table (2)"
+manual_heading = "STC src, dest"
+encoding_bits = "0000 0001 1 1 0 1 d4 d3 d2 1 d1 d0 0 1 1 SRC dsp8 dsp16/abs16"
+encoding_bit_count = 48
+size_kind = "minimum-from-byte-cycle-table"
+
+[[forms.operands]]
+name = "src"
+kind = "register"
+bits = "s4..s0 source field and optional extension bytes"
+
+[[forms.operands]]
+name = "dest"
+kind = "register"
+bits = "d4..d0 destination field and optional extension bytes"
+
+[[forms]]
+mnemonic = "stctx"
+size = 7
+endian = "little"
+mask = "0x0000000000ffff"
+value = "0x0000000000d3b6"
+feature = "base"
+syntax = "stctx abs16, abs24"
+source = "Chapter 4.2, manual p. 293 (PDF p. 311), table (1)"
+manual_heading = "STCTX abs16, abs24"
+encoding_bits = "1 0 1 1 0 1 1 0 1 1 0 1 0 0 1 1 abs16 abs24"
+encoding_bit_count = 56
+size_kind = "fixed"
+
+[[forms.operands]]
+name = "abs16"
+kind = "memory"
+bits = "address/displacement extension bytes"
+
+[[forms.operands]]
+name = "abs24"
+kind = "memory"
+bits = "address/displacement extension bytes"
+
+[[forms]]
+mnemonic = "stnz"
+size = 3
+endian = "little"
+mask = "0x0000000000003ff0"
+value = "0x0000000000001f90"
+feature = "base"
+syntax = "stnz.<size> <imm>, <dest>"
+source = "Chapter 4.2, manual p. 293 (PDF p. 311), table (1)"
+manual_heading = "STNZ.size #IMM, dest"
+encoding_bits = "1 0 0 1 d4 d3 d2 SIZE d1 d0 0 1 1 1 1 1 dsp8 #IMM8 dsp16/abs16 #IMM16"
+encoding_bit_count = 64
+size_kind = "minimum-from-byte-cycle-table"
+
+[[forms.operands]]
+name = "size"
+kind = "modifier"
+bits = "SIZE/SIZE1/SIZE2 bits in opcode table"
+
+[[forms.operands]]
+name = "imm"
+kind = "immediate"
+bits = "IMM field or immediate extension bytes"
+
+[[forms.operands]]
+name = "dest"
+kind = "register"
+bits = "d4..d0 destination field and optional extension bytes"
+
+[[forms]]
+mnemonic = "stzx"
+size = 4
+endian = "little"
+mask = "0x0000000000000000003ff0"
+value = "0x0000000000000000003f90"
+feature = "base"
+syntax = "stzx.<size> <imm1>, <imm2>, <dest>"
+source = "Chapter 4.2, manual p. 294 (PDF p. 312), table (1)"
+manual_heading = "STZX.size #IMM1, #IMM2, dest"
+encoding_bits = "1 0 0 1 d4 d3 d2 SIZE d1 d0 1 1 1 1 1 1 dsp8 #IMM8-1 #IMM8-2 dsp16/abs16 #IMM16-1 #IMM16-2"
+encoding_bit_count = 88
+size_kind = "minimum-from-byte-cycle-table"
+
+[[forms.operands]]
+name = "size"
+kind = "modifier"
+bits = "SIZE/SIZE1/SIZE2 bits in opcode table"
+
+[[forms.operands]]
+name = "imm1"
+kind = "immediate"
+bits = "IMM1"
+
+[[forms.operands]]
+name = "imm2"
+kind = "immediate"
+bits = "IMM2"
+
+[[forms.operands]]
+name = "dest"
+kind = "register"
+bits = "d4..d0 destination field and optional extension bytes"
+
+[[forms]]
+mnemonic = "stz"
+size = 3
+endian = "little"
+mask = "0x0000000000003ff0"
+value = "0x0000000000000f90"
+feature = "base"
+syntax = "stz.<size> <imm>, <dest>"
+source = "Chapter 4.2, manual p. 294 (PDF p. 312), table (1)"
+manual_heading = "STZ.size #IMM, dest"
+encoding_bits = "1 0 0 1 d4 d3 d2 SIZE d1 d0 0 0 1 1 1 1 dsp8 #IMM8 dsp16/abs16 #IMM16"
+encoding_bit_count = 64
+size_kind = "minimum-from-byte-cycle-table"
+
+[[forms.operands]]
+name = "size"
+kind = "modifier"
+bits = "SIZE/SIZE1/SIZE2 bits in opcode table"
+
+[[forms.operands]]
+name = "imm"
+kind = "immediate"
+bits = "IMM field or immediate extension bytes"
+
+[[forms.operands]]
+name = "dest"
+kind = "register"
+bits = "d4..d0 destination field and optional extension bytes"
+
+[[forms]]
+mnemonic = "sub"
+size = 3
+endian = "little"
+mask = "0x0000000000003ff0"
+value = "0x0000000000003e80"
+feature = "base"
+syntax = "sub.<size>:g <imm>, <dest>"
+source = "Chapter 4.2, manual p. 295 (PDF p. 313), table (1)"
+manual_heading = "SUB.size:G #IMM, dest"
+encoding_bits = "1 0 0 0 d4 d3 d2 SIZE d1 d0 1 1 1 1 1 0 dsp8 #IMM8 dsp16/abs16 #IMM16"
+encoding_bit_count = 64
+size_kind = "minimum-from-byte-cycle-table"
+
+[[forms.operands]]
+name = "size"
+kind = "modifier"
+bits = "SIZE/SIZE1/SIZE2 bits in opcode table"
+
+[[forms.operands]]
+name = "format"
+kind = "modifier"
+bits = "fixed format bits in opcode table"
+
+[[forms.operands]]
+name = "imm"
+kind = "immediate"
+bits = "IMM field or immediate extension bytes"
+
+[[forms.operands]]
+name = "dest"
+kind = "register"
+bits = "d4..d0 destination field and optional extension bytes"
+
+[[forms]]
+mnemonic = "sub"
+size = 6
+endian = "little"
+mask = "0x000000000000003ff1"
+value = "0x000000000000003190"
+feature = "base"
+syntax = "sub.l:g <imm>, <dest>"
+source = "Chapter 4.2, manual p. 295 (PDF p. 313), table (2)"
+manual_heading = "SUB.L:G #IMM, dest"
+encoding_bits = "1 0 0 1 d4 d3 d2 0 d1 d0 1 1 0 0 0 1 dsp8 #IMM32 dsp16/abs16"
+encoding_bit_count = 72
+size_kind = "minimum-from-byte-cycle-table"
+
+[[forms.operands]]
+name = "format"
+kind = "modifier"
+bits = "fixed format bits in opcode table"
+
+[[forms.operands]]
+name = "imm"
+kind = "immediate"
+bits = "IMM field or immediate extension bytes"
+
+[[forms.operands]]
+name = "dest"
+kind = "register"
+bits = "d4..d0 destination field and optional extension bytes"
+
+[[forms]]
+mnemonic = "sub"
+size = 2
+endian = "little"
+mask = "0x000000000000ce"
+value = "0x0000000000000e"
+feature = "base"
+syntax = "sub.<size>:s <imm>, <dest>"
+source = "Chapter 4.2, manual p. 296 (PDF p. 314), table (3)"
+manual_heading = "SUB.size:S #IMM, dest"
+encoding_bits = "0 0 d1 d0 1 1 1 SIZE dsp8 #IMM8 abs16 #IMM16"
+encoding_bit_count = 56
+size_kind = "minimum-from-byte-cycle-table"
+
+[[forms.operands]]
+name = "size"
+kind = "modifier"
+bits = "SIZE/SIZE1/SIZE2 bits in opcode table"
+
+[[forms.operands]]
+name = "format"
+kind = "modifier"
+bits = "fixed format bits in opcode table"
+
+[[forms.operands]]
+name = "imm"
+kind = "immediate"
+bits = "IMM field or immediate extension bytes"
+
+[[forms.operands]]
+name = "dest"
+kind = "register"
+bits = "d4..d0 destination field and optional extension bytes"
+
+[[forms]]
+mnemonic = "sub"
+size = 2
+endian = "little"
+mask = "0x0000000000000f80"
+value = "0x0000000000000a80"
+feature = "base"
+syntax = "sub.<size>:g <src>, <dest>"
+source = "Chapter 4.2, manual p. 297 (PDF p. 315), table (4)"
+manual_heading = "SUB.size:G src, dest"
+encoding_bits = "1 s4 s3 s2 d4 d3 d2 SIZE d1 d0 s1 s0 1 0 1 0 dsp8 dsp8 dsp16/abs16 dsp16/abs16"
+encoding_bit_count = 64
+size_kind = "minimum-from-byte-cycle-table"
+
+[[forms.operands]]
+name = "size"
+kind = "modifier"
+bits = "SIZE/SIZE1/SIZE2 bits in opcode table"
+
+[[forms.operands]]
+name = "format"
+kind = "modifier"
+bits = "fixed format bits in opcode table"
+
+[[forms.operands]]
+name = "src"
+kind = "register"
+bits = "s4..s0 source field and optional extension bytes"
+
+[[forms.operands]]
+name = "dest"
+kind = "register"
+bits = "d4..d0 destination field and optional extension bytes"
+
+[[forms]]
+mnemonic = "sub"
+size = 2
+endian = "little"
+mask = "0x0000000000000f81"
+value = "0x0000000000000081"
+feature = "base"
+syntax = "sub.l:g <src>, <dest>"
+source = "Chapter 4.2, manual p. 298 (PDF p. 316), table (5)"
+manual_heading = "SUB.L:G src, dest"
+encoding_bits = "1 s4 s3 s2 d4 d3 d2 1 d1 d0 s1 s0 0 0 0 0 dsp8 dsp8 dsp16/abs16 dsp16/abs16"
+encoding_bit_count = 64
+size_kind = "minimum-from-byte-cycle-table"
+
+[[forms.operands]]
+name = "format"
+kind = "modifier"
+bits = "fixed format bits in opcode table"
+
+[[forms.operands]]
+name = "src"
+kind = "register"
+bits = "s4..s0 source field and optional extension bytes"
+
+[[forms.operands]]
+name = "dest"
+kind = "register"
+bits = "d4..d0 destination field and optional extension bytes"
+
+[[forms]]
+mnemonic = "subx"
+size = 3
+endian = "little"
+mask = "0x000000003ff1"
+value = "0x000000001190"
+feature = "base"
+syntax = "subx <imm>, <dest>"
+source = "Chapter 4.2, manual p. 299 (PDF p. 317), table (1)"
+manual_heading = "SUBX #IMM, dest"
+encoding_bits = "1 0 0 1 d4 d3 d2 0 d1 d0 0 1 0 0 0 1 dsp8 #IMM8 dsp16/abs16"
+encoding_bit_count = 48
+size_kind = "minimum-from-byte-cycle-table"
+
+[[forms.operands]]
+name = "imm"
+kind = "immediate"
+bits = "IMM field or immediate extension bytes"
+
+[[forms.operands]]
+name = "dest"
+kind = "register"
+bits = "d4..d0 destination field and optional extension bytes"
+
+[[forms]]
+mnemonic = "subx"
+size = 2
+endian = "little"
+mask = "0x0000000000000f81"
+value = "0x0000000000000080"
+feature = "base"
+syntax = "subx <src>, <dest>"
+source = "Chapter 4.2, manual p. 300 (PDF p. 318), table (2)"
+manual_heading = "SUBX src, dest"
+encoding_bits = "1 s4 s3 s2 d4 d3 d2 0 d1 d0 s1 s0 0 0 0 0 dsp8 dsp8 dsp16/abs16 dsp16/abs16"
+encoding_bit_count = 64
+size_kind = "minimum-from-byte-cycle-table"
+
+[[forms.operands]]
+name = "src"
+kind = "register"
+bits = "s4..s0 source field and optional extension bytes"
+
+[[forms.operands]]
+name = "dest"
+kind = "register"
+bits = "d4..d0 destination field and optional extension bytes"
+
+[[forms]]
+mnemonic = "tst"
+size = 2
+endian = "little"
+mask = "0x000000000000ce"
+value = "0x0000000000000c"
+feature = "base"
+syntax = "tst.<size>:s <imm>, <dest>"
+source = "Chapter 4.2, manual p. 301 (PDF p. 319), table (2)"
+manual_heading = "TST.size:S #IMM, dest"
+encoding_bits = "0 0 d1 d0 1 1 0 SIZE dsp8 #IMM8 abs16 #IMM16"
+encoding_bit_count = 56
+size_kind = "minimum-from-byte-cycle-table"
+
+[[forms.operands]]
+name = "size"
+kind = "modifier"
+bits = "SIZE/SIZE1/SIZE2 bits in opcode table"
+
+[[forms.operands]]
+name = "format"
+kind = "modifier"
+bits = "fixed format bits in opcode table"
+
+[[forms.operands]]
+name = "imm"
+kind = "immediate"
+bits = "IMM field or immediate extension bytes"
+
+[[forms.operands]]
+name = "dest"
+kind = "register"
+bits = "d4..d0 destination field and optional extension bytes"
+
+[[forms]]
+mnemonic = "tst"
+size = 3
+endian = "little"
+mask = "0x0000000000003ff0"
+value = "0x0000000000003e90"
+feature = "base"
+syntax = "tst.<size>:g <imm>, <dest>"
+source = "Chapter 4.2, manual p. 301 (PDF p. 319), table (1)"
+manual_heading = "TST.size:G #IMM, dest"
+encoding_bits = "1 0 0 1 d4 d3 d2 SIZE d1 d0 1 1 1 1 1 0 dsp8 #IMM8 dsp16/abs16 #IMM16"
+encoding_bit_count = 64
+size_kind = "minimum-from-byte-cycle-table"
+
+[[forms.operands]]
+name = "size"
+kind = "modifier"
+bits = "SIZE/SIZE1/SIZE2 bits in opcode table"
+
+[[forms.operands]]
+name = "format"
+kind = "modifier"
+bits = "fixed format bits in opcode table"
+
+[[forms.operands]]
+name = "imm"
+kind = "immediate"
+bits = "IMM field or immediate extension bytes"
+
+[[forms.operands]]
+name = "dest"
+kind = "register"
+bits = "d4..d0 destination field and optional extension bytes"
+
+[[forms]]
+mnemonic = "tst"
+size = 3
+endian = "little"
+mask = "0x0000000000000f80ff"
+value = "0x000000000000098001"
+feature = "base"
+syntax = "tst.<size>:g <src>, <dest>"
+source = "Chapter 4.2, manual p. 302 (PDF p. 320), table (3)"
+manual_heading = "TST.size:G src, dest"
+encoding_bits = "0000 0001 1 s4 s3 s2 d4 d3 d2 SIZE d1 d0 s1 s0 1 0 0 1 dsp8 dsp8 dsp16/abs16 dsp16/abs16"
+encoding_bit_count = 72
+size_kind = "minimum-from-byte-cycle-table"
+
+[[forms.operands]]
+name = "size"
+kind = "modifier"
+bits = "SIZE/SIZE1/SIZE2 bits in opcode table"
+
+[[forms.operands]]
+name = "format"
+kind = "modifier"
+bits = "fixed format bits in opcode table"
+
+[[forms.operands]]
+name = "src"
+kind = "register"
+bits = "s4..s0 source field and optional extension bytes"
+
+[[forms.operands]]
+name = "dest"
+kind = "register"
+bits = "d4..d0 destination field and optional extension bytes"
+
+[[forms]]
+mnemonic = "und"
+size = 1
+endian = "little"
+mask = "0xff"
+value = "0xff"
+feature = "base"
+syntax = "und"
+source = "Chapter 4.2, manual p. 303 (PDF p. 321), table (1)"
+manual_heading = "UND"
+encoding_bits = "1 1 1 1 1 1 1 1"
+encoding_bit_count = 8
+size_kind = "fixed"
+
+[[forms]]
+mnemonic = "wait"
+size = 2
+endian = "little"
+mask = "0xffff"
+value = "0x03b2"
+feature = "base"
+syntax = "wait"
+source = "Chapter 4.2, manual p. 303 (PDF p. 321), table (1)"
+manual_heading = "WAIT"
+encoding_bits = "1 0 1 1 0 0 1 0 0 0 0 0 0 0 1 1"
+encoding_bit_count = 16
+size_kind = "minimum-from-byte-cycle-table"
+
+[[forms]]
+mnemonic = "xchg"
+size = 2
+endian = "little"
+mask = "0x38f0"
+value = "0x08d0"
+feature = "base"
+syntax = "xchg.<size> <src>, <dest>"
+source = "Chapter 4.2, manual p. 304 (PDF p. 322), table (1)"
+manual_heading = "XCHG.size src, dest"
+encoding_bits = "1 1 0 1 d4 d3 d2 SIZE d1 d0 0 0 1 SRC dsp8 dsp16/abs16"
+encoding_bit_count = 40
+size_kind = "minimum-from-byte-cycle-table"
+
+[[forms.operands]]
+name = "size"
+kind = "modifier"
+bits = "SIZE bit in opcode table"
+
+[[forms.operands]]
+name = "src"
+kind = "register"
+bits = "three-bit SRC selector"
+
+[[forms.operands]]
+name = "dest"
+kind = "register"
+bits = "d4..d0 destination field and optional extension bytes"
+
+[[forms]]
+mnemonic = "xor"
+size = 3
+endian = "little"
+mask = "0x3ff0"
+value = "0x0e90"
+feature = "base"
+syntax = "xor.<size> <imm>, <dest>"
+source = "Chapter 4.2, manual p. 304 (PDF p. 322), table (1)"
+manual_heading = "XOR.size #IMM, dest"
+encoding_bits = "1 0 0 1 d4 d3 d2 SIZE d1 d0 0 0 1 1 1 0 dsp8 #IMM8 dsp16/abs16 #IMM16"
+encoding_bit_count = 64
+size_kind = "minimum-from-byte-cycle-table"
+
+[[forms.operands]]
+name = "size"
+kind = "modifier"
+bits = "SIZE bit in opcode table"
+
+[[forms.operands]]
+name = "imm"
+kind = "immediate"
+bits = "IMM8 for .B or IMM16 for .W"
+
+[[forms.operands]]
+name = "dest"
+kind = "register"
+bits = "d4..d0 destination field and optional extension bytes"
+
+[[forms]]
+mnemonic = "xor"
+size = 2
+endian = "little"
+mask = "0x0f80"
+value = "0x0980"
+feature = "base"
+syntax = "xor.<size> <src>, <dest>"
+source = "Chapter 4.2, manual p. 305 (PDF p. 323), table (2)"
+manual_heading = "XOR.size src, dest"
+encoding_bits = "1 s4 s3 s2 d4 d3 d2 SIZE d1 d0 s1 s0 1 0 0 1 dsp8 dsp8 dsp16/abs16 dsp16/abs16"
+encoding_bit_count = 64
+size_kind = "minimum-from-byte-cycle-table"
+
+[[forms.operands]]
+name = "size"
+kind = "modifier"
+bits = "SIZE bit in opcode table"
+
+[[forms.operands]]
+name = "src"
+kind = "register"
+bits = "s4..s0 source field and optional extension bytes"
+
+[[forms.operands]]
+name = "dest"
+kind = "register"
+bits = "d4..d0 destination field and optional extension bytes"

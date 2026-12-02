@@ -1,0 +1,3615 @@
+family = "pdp11"
+status = "approved"
+source_basis = "approved-black-box"
+implementation = "handwritten"
+cleanroom_policy = "two-team-black-box"
+notes = "Complete PDP-11 ISA specification (204 structured forms covering base, EIS, FIS, FPP/FP-11, CIS, MXPS, SPL, MFPT, CSM, multiproc, and microcode extensions), 8 addressing modes, extension-word predicates, and architectural execution semantics verified black-box against pdp11-aout-as and SIMH pdp11."
+
+[[sources]]
+name = "Stratum Independent Clean-Room Black-Box PDP-11 Assembler Verification"
+version = "2026-12-04 (verified against compiled external pdp11-aout-as 2.47.20260726 -mall-extensions)"
+rights = "Neutral architectural encoding and operand syntax facts verified via black-box output probing; implementation rights recorded separately."
+pages = "All 204 instruction forms, 16-bit little-endian word layouts, 8 addressing modes, PC-relative modes 27/37/67/77, immediate ($ vs DEC #) and deferred (@ / *) syntax"
+
+[[sources]]
+name = "Stratum Independent Clean-Room Black-Box PDP-11 Execution Verification"
+version = "2026-12-04 (verified against compiled external SIMH PDP-11 V3.8-1 11/73 + CIS simulator)"
+rights = "Neutral architectural execution, PSW N/Z/V/C condition code, addressing mode, and subroutine/trap semantics verified via black-box simulation; implementation rights recorded separately."
+pages = "Instruction execution semantics: double/single-operand ALU flags, movb register sign-extension, sub vs cmp borrow carry, swab low-byte flags, jsr/rts/sob/mul/div/ash/sxt behavior"
+
+[architecture]
+endianness = "little"
+word_bits = 16
+min_instruction_bytes = 2
+max_instruction_bytes = 6
+general_registers = ["r0", "r1", "r2", "r3", "r4", "r5", "sp", "pc"]
+sp_register_index = 6
+pc_register_index = 7
+fpp_accumulators = ["fr0", "fr1", "fr2", "fr3"]
+fpp_registers = ["fr0", "fr1", "fr2", "fr3", "fr4", "fr5"]
+psw_bits = "bits15..14=CM, bits13..12=PM, bits7..5=IPL, bit4=T, bit3=N, bit2=Z, bit1=V, bit0=C"
+
+[addressing_modes]
+operand_bits = 6
+mode_field = "bits[5:3] (or bits[11:9] for src)"
+reg_field = "bits[2:0] (or bits[8:6] for src)"
+operand_has_ext_word = "(mode == 6) || (mode == 7) || (reg == 7 && (mode == 2 || mode == 3))"
+extension_word_order = "If both src and dst require an extension word, src extension word precedes dst extension word in the instruction stream."
+pc_relative_displacement = "For mode 67 (PC-relative) and mode 77 (PC-relative deferred), ext_word = target_addr - (addr_of_ext_word + 2)."
+assembler_syntax = "pdp11-aout-as uses $imm (mode 27) and @$abs / *$abs (mode 37) because # starts a comment; both @ and * are accepted for deferred modes 1, 3, 5, 7."
+
+[[addressing_modes.modes]]
+mode = 0
+name = "register"
+dec_syntax = "Rn"
+assembler_syntax = "rn"
+has_ext_word = "false"
+[[addressing_modes.modes]]
+mode = 1
+name = "register-deferred"
+dec_syntax = "(Rn) / @Rn"
+assembler_syntax = "(rn) / @rn / *rn"
+has_ext_word = "false"
+[[addressing_modes.modes]]
+mode = 2
+name = "autoincrement"
+dec_syntax = "(Rn)+ (PC=27: #imm)"
+assembler_syntax = "(rn)+ (pc=27: $imm)"
+has_ext_word = "reg == 7"
+[[addressing_modes.modes]]
+mode = 3
+name = "autoincrement-deferred"
+dec_syntax = "@(Rn)+ (PC=37: @#abs)"
+assembler_syntax = "@(rn)+ / *(rn)+ (pc=37: @$abs / *$abs)"
+has_ext_word = "reg == 7"
+[[addressing_modes.modes]]
+mode = 4
+name = "autodecrement"
+dec_syntax = "-(Rn)"
+assembler_syntax = "-(rn)"
+has_ext_word = "false"
+[[addressing_modes.modes]]
+mode = 5
+name = "autodecrement-deferred"
+dec_syntax = "@-(Rn)"
+assembler_syntax = "@-(rn) / *-(rn)"
+has_ext_word = "false"
+[[addressing_modes.modes]]
+mode = 6
+name = "indexed"
+dec_syntax = "X(Rn) (PC=67: sym)"
+assembler_syntax = "X(rn) (pc=67: sym)"
+has_ext_word = "true"
+[[addressing_modes.modes]]
+mode = 7
+name = "indexed-deferred"
+dec_syntax = "@X(Rn) (PC=77: @sym)"
+assembler_syntax = "@X(rn) / *X(rn) (pc=77: @sym / *sym)"
+has_ext_word = "true"
+
+[[forms]]
+mnemonic = "mov"
+size = 2
+endian = "little"
+mask = "0xf000"
+value = "0x1000"
+feature = "base"
+syntax = "mov <src>,<dst>"
+octal_value = "010000"
+variable_length = true
+condition_codes = "NZV0C-"
+semantics = "dst <- src; sets N,Z from value, V=0, C unchanged"
+[[forms.operands]]
+name = "src"
+kind = "memory"
+bits = "11:6"
+constraints = "6-bit general operand (mode[11:9], reg[8:6]); emits 16-bit extension word if mode in {6,7} or (reg==7 and mode in {2,3})"
+[[forms.operands]]
+name = "dst"
+kind = "memory"
+bits = "5:0"
+constraints = "6-bit general operand (mode[5:3], reg[2:0]); emits 16-bit extension word if mode in {6,7} or (reg==7 and mode in {2,3})"
+
+[[forms]]
+mnemonic = "cmp"
+size = 2
+endian = "little"
+mask = "0xf000"
+value = "0x2000"
+feature = "base"
+syntax = "cmp <src>,<dst>"
+octal_value = "020000"
+variable_length = true
+condition_codes = "NZVC"
+semantics = "evaluates src - dst (sets N,Z,V,C; C=1 on borrow, does not write dst)"
+[[forms.operands]]
+name = "src"
+kind = "memory"
+bits = "11:6"
+constraints = "6-bit general operand (mode[11:9], reg[8:6]); emits 16-bit extension word if mode in {6,7} or (reg==7 and mode in {2,3})"
+[[forms.operands]]
+name = "dst"
+kind = "memory"
+bits = "5:0"
+constraints = "6-bit general operand (mode[5:3], reg[2:0]); emits 16-bit extension word if mode in {6,7} or (reg==7 and mode in {2,3})"
+
+[[forms]]
+mnemonic = "bit"
+size = 2
+endian = "little"
+mask = "0xf000"
+value = "0x3000"
+feature = "base"
+syntax = "bit <src>,<dst>"
+octal_value = "030000"
+variable_length = true
+condition_codes = "NZV0C-"
+semantics = "evaluates src & dst (sets N,Z, V=0, C unchanged)"
+[[forms.operands]]
+name = "src"
+kind = "memory"
+bits = "11:6"
+constraints = "6-bit general operand (mode[11:9], reg[8:6]); emits 16-bit extension word if mode in {6,7} or (reg==7 and mode in {2,3})"
+[[forms.operands]]
+name = "dst"
+kind = "memory"
+bits = "5:0"
+constraints = "6-bit general operand (mode[5:3], reg[2:0]); emits 16-bit extension word if mode in {6,7} or (reg==7 and mode in {2,3})"
+
+[[forms]]
+mnemonic = "bic"
+size = 2
+endian = "little"
+mask = "0xf000"
+value = "0x4000"
+feature = "base"
+syntax = "bic <src>,<dst>"
+octal_value = "040000"
+variable_length = true
+condition_codes = "NZV0C-"
+semantics = "dst <- dst & ~src; sets N,Z, V=0, C unchanged"
+[[forms.operands]]
+name = "src"
+kind = "memory"
+bits = "11:6"
+constraints = "6-bit general operand (mode[11:9], reg[8:6]); emits 16-bit extension word if mode in {6,7} or (reg==7 and mode in {2,3})"
+[[forms.operands]]
+name = "dst"
+kind = "memory"
+bits = "5:0"
+constraints = "6-bit general operand (mode[5:3], reg[2:0]); emits 16-bit extension word if mode in {6,7} or (reg==7 and mode in {2,3})"
+
+[[forms]]
+mnemonic = "bis"
+size = 2
+endian = "little"
+mask = "0xf000"
+value = "0x5000"
+feature = "base"
+syntax = "bis <src>,<dst>"
+octal_value = "050000"
+variable_length = true
+condition_codes = "NZV0C-"
+semantics = "dst <- dst | src; sets N,Z, V=0, C unchanged"
+[[forms.operands]]
+name = "src"
+kind = "memory"
+bits = "11:6"
+constraints = "6-bit general operand (mode[11:9], reg[8:6]); emits 16-bit extension word if mode in {6,7} or (reg==7 and mode in {2,3})"
+[[forms.operands]]
+name = "dst"
+kind = "memory"
+bits = "5:0"
+constraints = "6-bit general operand (mode[5:3], reg[2:0]); emits 16-bit extension word if mode in {6,7} or (reg==7 and mode in {2,3})"
+
+[[forms]]
+mnemonic = "add"
+size = 2
+endian = "little"
+mask = "0xf000"
+value = "0x6000"
+feature = "base"
+syntax = "add <src>,<dst>"
+octal_value = "060000"
+variable_length = true
+condition_codes = "NZVC"
+semantics = "dst <- dst + src; sets N,Z,V,C"
+[[forms.operands]]
+name = "src"
+kind = "memory"
+bits = "11:6"
+constraints = "6-bit general operand (mode[11:9], reg[8:6]); emits 16-bit extension word if mode in {6,7} or (reg==7 and mode in {2,3})"
+[[forms.operands]]
+name = "dst"
+kind = "memory"
+bits = "5:0"
+constraints = "6-bit general operand (mode[5:3], reg[2:0]); emits 16-bit extension word if mode in {6,7} or (reg==7 and mode in {2,3})"
+
+[[forms]]
+mnemonic = "movb"
+size = 2
+endian = "little"
+mask = "0xf000"
+value = "0x9000"
+feature = "base"
+syntax = "movb <src>,<dst>"
+octal_value = "110000"
+variable_length = true
+condition_codes = "NZV0C-"
+semantics = "byte dst <- byte src; if dst mode==0, sign-extends byte into 16-bit register; sets N,Z, V=0, C unchanged"
+[[forms.operands]]
+name = "src"
+kind = "memory"
+bits = "11:6"
+constraints = "6-bit general operand (mode[11:9], reg[8:6]); emits 16-bit extension word if mode in {6,7} or (reg==7 and mode in {2,3})"
+[[forms.operands]]
+name = "dst"
+kind = "memory"
+bits = "5:0"
+constraints = "6-bit general operand (mode[5:3], reg[2:0]); emits 16-bit extension word if mode in {6,7} or (reg==7 and mode in {2,3})"
+
+[[forms]]
+mnemonic = "cmpb"
+size = 2
+endian = "little"
+mask = "0xf000"
+value = "0xa000"
+feature = "base"
+syntax = "cmpb <src>,<dst>"
+octal_value = "120000"
+variable_length = true
+condition_codes = "NZVC"
+semantics = "evaluates byte(src) - byte(dst) (sets N,Z,V,C)"
+[[forms.operands]]
+name = "src"
+kind = "memory"
+bits = "11:6"
+constraints = "6-bit general operand (mode[11:9], reg[8:6]); emits 16-bit extension word if mode in {6,7} or (reg==7 and mode in {2,3})"
+[[forms.operands]]
+name = "dst"
+kind = "memory"
+bits = "5:0"
+constraints = "6-bit general operand (mode[5:3], reg[2:0]); emits 16-bit extension word if mode in {6,7} or (reg==7 and mode in {2,3})"
+
+[[forms]]
+mnemonic = "bitb"
+size = 2
+endian = "little"
+mask = "0xf000"
+value = "0xb000"
+feature = "base"
+syntax = "bitb <src>,<dst>"
+octal_value = "130000"
+variable_length = true
+condition_codes = "NZV0C-"
+semantics = "evaluates byte(src) & byte(dst) (sets N,Z, V=0, C unchanged)"
+[[forms.operands]]
+name = "src"
+kind = "memory"
+bits = "11:6"
+constraints = "6-bit general operand (mode[11:9], reg[8:6]); emits 16-bit extension word if mode in {6,7} or (reg==7 and mode in {2,3})"
+[[forms.operands]]
+name = "dst"
+kind = "memory"
+bits = "5:0"
+constraints = "6-bit general operand (mode[5:3], reg[2:0]); emits 16-bit extension word if mode in {6,7} or (reg==7 and mode in {2,3})"
+
+[[forms]]
+mnemonic = "bicb"
+size = 2
+endian = "little"
+mask = "0xf000"
+value = "0xc000"
+feature = "base"
+syntax = "bicb <src>,<dst>"
+octal_value = "140000"
+variable_length = true
+condition_codes = "NZV0C-"
+semantics = "byte dst <- byte dst & ~byte src; sets N,Z, V=0, C unchanged"
+[[forms.operands]]
+name = "src"
+kind = "memory"
+bits = "11:6"
+constraints = "6-bit general operand (mode[11:9], reg[8:6]); emits 16-bit extension word if mode in {6,7} or (reg==7 and mode in {2,3})"
+[[forms.operands]]
+name = "dst"
+kind = "memory"
+bits = "5:0"
+constraints = "6-bit general operand (mode[5:3], reg[2:0]); emits 16-bit extension word if mode in {6,7} or (reg==7 and mode in {2,3})"
+
+[[forms]]
+mnemonic = "bisb"
+size = 2
+endian = "little"
+mask = "0xf000"
+value = "0xd000"
+feature = "base"
+syntax = "bisb <src>,<dst>"
+octal_value = "150000"
+variable_length = true
+condition_codes = "NZV0C-"
+semantics = "byte dst <- byte dst | byte src; sets N,Z, V=0, C unchanged"
+[[forms.operands]]
+name = "src"
+kind = "memory"
+bits = "11:6"
+constraints = "6-bit general operand (mode[11:9], reg[8:6]); emits 16-bit extension word if mode in {6,7} or (reg==7 and mode in {2,3})"
+[[forms.operands]]
+name = "dst"
+kind = "memory"
+bits = "5:0"
+constraints = "6-bit general operand (mode[5:3], reg[2:0]); emits 16-bit extension word if mode in {6,7} or (reg==7 and mode in {2,3})"
+
+[[forms]]
+mnemonic = "sub"
+size = 2
+endian = "little"
+mask = "0xf000"
+value = "0xe000"
+feature = "base"
+syntax = "sub <src>,<dst>"
+octal_value = "160000"
+variable_length = true
+condition_codes = "NZVC"
+semantics = "dst <- dst - src; sets N,Z,V,C (C=1 on borrow)"
+[[forms.operands]]
+name = "src"
+kind = "memory"
+bits = "11:6"
+constraints = "6-bit general operand (mode[11:9], reg[8:6]); emits 16-bit extension word if mode in {6,7} or (reg==7 and mode in {2,3})"
+[[forms.operands]]
+name = "dst"
+kind = "memory"
+bits = "5:0"
+constraints = "6-bit general operand (mode[5:3], reg[2:0]); emits 16-bit extension word if mode in {6,7} or (reg==7 and mode in {2,3})"
+
+[[forms]]
+mnemonic = "swab"
+size = 2
+endian = "little"
+mask = "0xffc0"
+value = "0x00c0"
+feature = "base"
+syntax = "swab <dst>"
+octal_value = "000300"
+variable_length = true
+condition_codes = "NZV0C0"
+semantics = "swap high and low bytes of dst; N,Z set from new low byte; V=0, C=0"
+[[forms.operands]]
+name = "dst"
+kind = "memory"
+bits = "5:0"
+constraints = "6-bit general operand (mode[5:3], reg[2:0]); emits 16-bit extension word if mode in {6,7} or (reg==7 and mode in {2,3})"
+
+[[forms]]
+mnemonic = "clr"
+size = 2
+endian = "little"
+mask = "0xffc0"
+value = "0x0a00"
+feature = "base"
+syntax = "clr <dst>"
+octal_value = "005000"
+variable_length = true
+condition_codes = "N0Z1V0C0"
+semantics = "dst <- 0; N=0, Z=1, V=0, C=0"
+[[forms.operands]]
+name = "dst"
+kind = "memory"
+bits = "5:0"
+constraints = "6-bit general operand (mode[5:3], reg[2:0]); emits 16-bit extension word if mode in {6,7} or (reg==7 and mode in {2,3})"
+
+[[forms]]
+mnemonic = "com"
+size = 2
+endian = "little"
+mask = "0xffc0"
+value = "0x0a40"
+feature = "base"
+syntax = "com <dst>"
+octal_value = "005100"
+variable_length = true
+condition_codes = "NZV0C1"
+semantics = "dst <- ~dst; sets N,Z, V=0, C=1"
+[[forms.operands]]
+name = "dst"
+kind = "memory"
+bits = "5:0"
+constraints = "6-bit general operand (mode[5:3], reg[2:0]); emits 16-bit extension word if mode in {6,7} or (reg==7 and mode in {2,3})"
+
+[[forms]]
+mnemonic = "inc"
+size = 2
+endian = "little"
+mask = "0xffc0"
+value = "0x0a80"
+feature = "base"
+syntax = "inc <dst>"
+octal_value = "005200"
+variable_length = true
+condition_codes = "NZVC-"
+semantics = "dst <- dst + 1; sets N,Z,V, C unchanged"
+[[forms.operands]]
+name = "dst"
+kind = "memory"
+bits = "5:0"
+constraints = "6-bit general operand (mode[5:3], reg[2:0]); emits 16-bit extension word if mode in {6,7} or (reg==7 and mode in {2,3})"
+
+[[forms]]
+mnemonic = "dec"
+size = 2
+endian = "little"
+mask = "0xffc0"
+value = "0x0ac0"
+feature = "base"
+syntax = "dec <dst>"
+octal_value = "005300"
+variable_length = true
+condition_codes = "NZVC-"
+semantics = "dst <- dst - 1; sets N,Z,V, C unchanged"
+[[forms.operands]]
+name = "dst"
+kind = "memory"
+bits = "5:0"
+constraints = "6-bit general operand (mode[5:3], reg[2:0]); emits 16-bit extension word if mode in {6,7} or (reg==7 and mode in {2,3})"
+
+[[forms]]
+mnemonic = "neg"
+size = 2
+endian = "little"
+mask = "0xffc0"
+value = "0x0b00"
+feature = "base"
+syntax = "neg <dst>"
+octal_value = "005400"
+variable_length = true
+condition_codes = "NZVC"
+semantics = "dst <- -dst; sets N,Z, V=(result==0x8000), C=(result!=0)"
+[[forms.operands]]
+name = "dst"
+kind = "memory"
+bits = "5:0"
+constraints = "6-bit general operand (mode[5:3], reg[2:0]); emits 16-bit extension word if mode in {6,7} or (reg==7 and mode in {2,3})"
+
+[[forms]]
+mnemonic = "adc"
+size = 2
+endian = "little"
+mask = "0xffc0"
+value = "0x0b40"
+feature = "base"
+syntax = "adc <dst>"
+octal_value = "005500"
+variable_length = true
+condition_codes = "NZVC"
+semantics = "dst <- dst + C; sets N,Z,V,C"
+[[forms.operands]]
+name = "dst"
+kind = "memory"
+bits = "5:0"
+constraints = "6-bit general operand (mode[5:3], reg[2:0]); emits 16-bit extension word if mode in {6,7} or (reg==7 and mode in {2,3})"
+
+[[forms]]
+mnemonic = "sbc"
+size = 2
+endian = "little"
+mask = "0xffc0"
+value = "0x0b80"
+feature = "base"
+syntax = "sbc <dst>"
+octal_value = "005600"
+variable_length = true
+condition_codes = "NZVC"
+semantics = "dst <- dst - C; sets N,Z,V,C"
+[[forms.operands]]
+name = "dst"
+kind = "memory"
+bits = "5:0"
+constraints = "6-bit general operand (mode[5:3], reg[2:0]); emits 16-bit extension word if mode in {6,7} or (reg==7 and mode in {2,3})"
+
+[[forms]]
+mnemonic = "tst"
+size = 2
+endian = "little"
+mask = "0xffc0"
+value = "0x0bc0"
+feature = "base"
+syntax = "tst <dst>"
+octal_value = "005700"
+variable_length = true
+condition_codes = "NZV0C0"
+semantics = "evaluates dst; sets N,Z, V=0, C=0"
+[[forms.operands]]
+name = "dst"
+kind = "memory"
+bits = "5:0"
+constraints = "6-bit general operand (mode[5:3], reg[2:0]); emits 16-bit extension word if mode in {6,7} or (reg==7 and mode in {2,3})"
+
+[[forms]]
+mnemonic = "ror"
+size = 2
+endian = "little"
+mask = "0xffc0"
+value = "0x0c00"
+feature = "base"
+syntax = "ror <dst>"
+octal_value = "006000"
+variable_length = true
+condition_codes = "NZVC"
+semantics = "17-bit rotate right through C: new_C=dst[0], dst=(C<<15)|(dst>>1); V=N^C"
+[[forms.operands]]
+name = "dst"
+kind = "memory"
+bits = "5:0"
+constraints = "6-bit general operand (mode[5:3], reg[2:0]); emits 16-bit extension word if mode in {6,7} or (reg==7 and mode in {2,3})"
+
+[[forms]]
+mnemonic = "rol"
+size = 2
+endian = "little"
+mask = "0xffc0"
+value = "0x0c40"
+feature = "base"
+syntax = "rol <dst>"
+octal_value = "006100"
+variable_length = true
+condition_codes = "NZVC"
+semantics = "17-bit rotate left through C: new_C=dst[15], dst=(dst<<1)|C; V=N^C"
+[[forms.operands]]
+name = "dst"
+kind = "memory"
+bits = "5:0"
+constraints = "6-bit general operand (mode[5:3], reg[2:0]); emits 16-bit extension word if mode in {6,7} or (reg==7 and mode in {2,3})"
+
+[[forms]]
+mnemonic = "asr"
+size = 2
+endian = "little"
+mask = "0xffc0"
+value = "0x0c80"
+feature = "base"
+syntax = "asr <dst>"
+octal_value = "006200"
+variable_length = true
+condition_codes = "NZVC"
+semantics = "16-bit arithmetic shift right by 1; C=dst[0], V=N^C"
+[[forms.operands]]
+name = "dst"
+kind = "memory"
+bits = "5:0"
+constraints = "6-bit general operand (mode[5:3], reg[2:0]); emits 16-bit extension word if mode in {6,7} or (reg==7 and mode in {2,3})"
+
+[[forms]]
+mnemonic = "asl"
+size = 2
+endian = "little"
+mask = "0xffc0"
+value = "0x0cc0"
+feature = "base"
+syntax = "asl <dst>"
+octal_value = "006300"
+variable_length = true
+condition_codes = "NZVC"
+semantics = "16-bit shift left by 1; C=dst[15], V=N^C"
+[[forms.operands]]
+name = "dst"
+kind = "memory"
+bits = "5:0"
+constraints = "6-bit general operand (mode[5:3], reg[2:0]); emits 16-bit extension word if mode in {6,7} or (reg==7 and mode in {2,3})"
+
+[[forms]]
+mnemonic = "sxt"
+size = 2
+endian = "little"
+mask = "0xffc0"
+value = "0x0dc0"
+feature = "base"
+syntax = "sxt <dst>"
+octal_value = "006700"
+variable_length = true
+condition_codes = "N-ZV0C-"
+semantics = "if N==1 then dst<-0xFFFF (Z=0) else dst<-0x0000 (Z=1); V=0, C unchanged"
+[[forms.operands]]
+name = "dst"
+kind = "memory"
+bits = "5:0"
+constraints = "6-bit general operand (mode[5:3], reg[2:0]); emits 16-bit extension word if mode in {6,7} or (reg==7 and mode in {2,3})"
+
+[[forms]]
+mnemonic = "clrb"
+size = 2
+endian = "little"
+mask = "0xffc0"
+value = "0x8a00"
+feature = "base"
+syntax = "clrb <dst>"
+octal_value = "105000"
+variable_length = true
+condition_codes = "N0Z1V0C0"
+semantics = "byte dst <- 0; N=0, Z=1, V=0, C=0"
+[[forms.operands]]
+name = "dst"
+kind = "memory"
+bits = "5:0"
+constraints = "6-bit general operand (mode[5:3], reg[2:0]); emits 16-bit extension word if mode in {6,7} or (reg==7 and mode in {2,3})"
+
+[[forms]]
+mnemonic = "comb"
+size = 2
+endian = "little"
+mask = "0xffc0"
+value = "0x8a40"
+feature = "base"
+syntax = "comb <dst>"
+octal_value = "105100"
+variable_length = true
+condition_codes = "NZV0C1"
+semantics = "byte dst <- ~byte dst; sets N,Z, V=0, C=1"
+[[forms.operands]]
+name = "dst"
+kind = "memory"
+bits = "5:0"
+constraints = "6-bit general operand (mode[5:3], reg[2:0]); emits 16-bit extension word if mode in {6,7} or (reg==7 and mode in {2,3})"
+
+[[forms]]
+mnemonic = "incb"
+size = 2
+endian = "little"
+mask = "0xffc0"
+value = "0x8a80"
+feature = "base"
+syntax = "incb <dst>"
+octal_value = "105200"
+variable_length = true
+condition_codes = "NZVC-"
+semantics = "byte dst <- byte dst + 1; sets N,Z,V, C unchanged"
+[[forms.operands]]
+name = "dst"
+kind = "memory"
+bits = "5:0"
+constraints = "6-bit general operand (mode[5:3], reg[2:0]); emits 16-bit extension word if mode in {6,7} or (reg==7 and mode in {2,3})"
+
+[[forms]]
+mnemonic = "decb"
+size = 2
+endian = "little"
+mask = "0xffc0"
+value = "0x8ac0"
+feature = "base"
+syntax = "decb <dst>"
+octal_value = "105300"
+variable_length = true
+condition_codes = "NZVC-"
+semantics = "byte dst <- byte dst - 1; sets N,Z,V, C unchanged"
+[[forms.operands]]
+name = "dst"
+kind = "memory"
+bits = "5:0"
+constraints = "6-bit general operand (mode[5:3], reg[2:0]); emits 16-bit extension word if mode in {6,7} or (reg==7 and mode in {2,3})"
+
+[[forms]]
+mnemonic = "negb"
+size = 2
+endian = "little"
+mask = "0xffc0"
+value = "0x8b00"
+feature = "base"
+syntax = "negb <dst>"
+octal_value = "105400"
+variable_length = true
+condition_codes = "NZVC"
+semantics = "byte dst <- -byte dst; sets N,Z, V=(result==0x80), C=(result!=0)"
+[[forms.operands]]
+name = "dst"
+kind = "memory"
+bits = "5:0"
+constraints = "6-bit general operand (mode[5:3], reg[2:0]); emits 16-bit extension word if mode in {6,7} or (reg==7 and mode in {2,3})"
+
+[[forms]]
+mnemonic = "adcb"
+size = 2
+endian = "little"
+mask = "0xffc0"
+value = "0x8b40"
+feature = "base"
+syntax = "adcb <dst>"
+octal_value = "105500"
+variable_length = true
+condition_codes = "NZVC"
+semantics = "byte dst <- byte dst + C; sets N,Z,V,C"
+[[forms.operands]]
+name = "dst"
+kind = "memory"
+bits = "5:0"
+constraints = "6-bit general operand (mode[5:3], reg[2:0]); emits 16-bit extension word if mode in {6,7} or (reg==7 and mode in {2,3})"
+
+[[forms]]
+mnemonic = "sbcb"
+size = 2
+endian = "little"
+mask = "0xffc0"
+value = "0x8b80"
+feature = "base"
+syntax = "sbcb <dst>"
+octal_value = "105600"
+variable_length = true
+condition_codes = "NZVC"
+semantics = "byte dst <- byte dst - C; sets N,Z,V,C"
+[[forms.operands]]
+name = "dst"
+kind = "memory"
+bits = "5:0"
+constraints = "6-bit general operand (mode[5:3], reg[2:0]); emits 16-bit extension word if mode in {6,7} or (reg==7 and mode in {2,3})"
+
+[[forms]]
+mnemonic = "tstb"
+size = 2
+endian = "little"
+mask = "0xffc0"
+value = "0x8bc0"
+feature = "base"
+syntax = "tstb <dst>"
+octal_value = "105700"
+variable_length = true
+condition_codes = "NZV0C0"
+semantics = "evaluates byte dst; sets N,Z, V=0, C=0"
+[[forms.operands]]
+name = "dst"
+kind = "memory"
+bits = "5:0"
+constraints = "6-bit general operand (mode[5:3], reg[2:0]); emits 16-bit extension word if mode in {6,7} or (reg==7 and mode in {2,3})"
+
+[[forms]]
+mnemonic = "rorb"
+size = 2
+endian = "little"
+mask = "0xffc0"
+value = "0x8c00"
+feature = "base"
+syntax = "rorb <dst>"
+octal_value = "106000"
+variable_length = true
+condition_codes = "NZVC"
+semantics = "9-bit byte rotate right through C; V=N^C"
+[[forms.operands]]
+name = "dst"
+kind = "memory"
+bits = "5:0"
+constraints = "6-bit general operand (mode[5:3], reg[2:0]); emits 16-bit extension word if mode in {6,7} or (reg==7 and mode in {2,3})"
+
+[[forms]]
+mnemonic = "rolb"
+size = 2
+endian = "little"
+mask = "0xffc0"
+value = "0x8c40"
+feature = "base"
+syntax = "rolb <dst>"
+octal_value = "106100"
+variable_length = true
+condition_codes = "NZVC"
+semantics = "9-bit byte rotate left through C; V=N^C"
+[[forms.operands]]
+name = "dst"
+kind = "memory"
+bits = "5:0"
+constraints = "6-bit general operand (mode[5:3], reg[2:0]); emits 16-bit extension word if mode in {6,7} or (reg==7 and mode in {2,3})"
+
+[[forms]]
+mnemonic = "asrb"
+size = 2
+endian = "little"
+mask = "0xffc0"
+value = "0x8c80"
+feature = "base"
+syntax = "asrb <dst>"
+octal_value = "106200"
+variable_length = true
+condition_codes = "NZVC"
+semantics = "8-bit arithmetic shift right by 1; C=dst[0], V=N^C"
+[[forms.operands]]
+name = "dst"
+kind = "memory"
+bits = "5:0"
+constraints = "6-bit general operand (mode[5:3], reg[2:0]); emits 16-bit extension word if mode in {6,7} or (reg==7 and mode in {2,3})"
+
+[[forms]]
+mnemonic = "aslb"
+size = 2
+endian = "little"
+mask = "0xffc0"
+value = "0x8cc0"
+feature = "base"
+syntax = "aslb <dst>"
+octal_value = "106300"
+variable_length = true
+condition_codes = "NZVC"
+semantics = "8-bit shift left by 1; C=dst[7], V=N^C"
+[[forms.operands]]
+name = "dst"
+kind = "memory"
+bits = "5:0"
+constraints = "6-bit general operand (mode[5:3], reg[2:0]); emits 16-bit extension word if mode in {6,7} or (reg==7 and mode in {2,3})"
+
+[[forms]]
+mnemonic = "br"
+size = 2
+endian = "little"
+mask = "0xff00"
+value = "0x0100"
+feature = "base"
+syntax = "br <offset>"
+octal_value = "000400"
+condition_codes = "none"
+semantics = "unconditional branch"
+[[forms.operands]]
+name = "offset"
+kind = "branch"
+bits = "7:0"
+signed = true
+scale = 2
+constraints = "Signed 8-bit word offset (-128..+127); target = PC + 2 + 2*sext(offset)"
+
+[[forms]]
+mnemonic = "bne"
+size = 2
+endian = "little"
+mask = "0xff00"
+value = "0x0200"
+feature = "base"
+syntax = "bne <offset>"
+octal_value = "001000"
+condition_codes = "none"
+semantics = "branch if Z == 0"
+[[forms.operands]]
+name = "offset"
+kind = "branch"
+bits = "7:0"
+signed = true
+scale = 2
+constraints = "Signed 8-bit word offset (-128..+127); target = PC + 2 + 2*sext(offset)"
+
+[[forms]]
+mnemonic = "beq"
+size = 2
+endian = "little"
+mask = "0xff00"
+value = "0x0300"
+feature = "base"
+syntax = "beq <offset>"
+octal_value = "001400"
+condition_codes = "none"
+semantics = "branch if Z == 1"
+[[forms.operands]]
+name = "offset"
+kind = "branch"
+bits = "7:0"
+signed = true
+scale = 2
+constraints = "Signed 8-bit word offset (-128..+127); target = PC + 2 + 2*sext(offset)"
+
+[[forms]]
+mnemonic = "bge"
+size = 2
+endian = "little"
+mask = "0xff00"
+value = "0x0400"
+feature = "base"
+syntax = "bge <offset>"
+octal_value = "002000"
+condition_codes = "none"
+semantics = "branch if (N ^ V) == 0"
+[[forms.operands]]
+name = "offset"
+kind = "branch"
+bits = "7:0"
+signed = true
+scale = 2
+constraints = "Signed 8-bit word offset (-128..+127); target = PC + 2 + 2*sext(offset)"
+
+[[forms]]
+mnemonic = "blt"
+size = 2
+endian = "little"
+mask = "0xff00"
+value = "0x0500"
+feature = "base"
+syntax = "blt <offset>"
+octal_value = "002400"
+condition_codes = "none"
+semantics = "branch if (N ^ V) == 1"
+[[forms.operands]]
+name = "offset"
+kind = "branch"
+bits = "7:0"
+signed = true
+scale = 2
+constraints = "Signed 8-bit word offset (-128..+127); target = PC + 2 + 2*sext(offset)"
+
+[[forms]]
+mnemonic = "bgt"
+size = 2
+endian = "little"
+mask = "0xff00"
+value = "0x0600"
+feature = "base"
+syntax = "bgt <offset>"
+octal_value = "003000"
+condition_codes = "none"
+semantics = "branch if (Z | (N ^ V)) == 0"
+[[forms.operands]]
+name = "offset"
+kind = "branch"
+bits = "7:0"
+signed = true
+scale = 2
+constraints = "Signed 8-bit word offset (-128..+127); target = PC + 2 + 2*sext(offset)"
+
+[[forms]]
+mnemonic = "ble"
+size = 2
+endian = "little"
+mask = "0xff00"
+value = "0x0700"
+feature = "base"
+syntax = "ble <offset>"
+octal_value = "003400"
+condition_codes = "none"
+semantics = "branch if (Z | (N ^ V)) == 1"
+[[forms.operands]]
+name = "offset"
+kind = "branch"
+bits = "7:0"
+signed = true
+scale = 2
+constraints = "Signed 8-bit word offset (-128..+127); target = PC + 2 + 2*sext(offset)"
+
+[[forms]]
+mnemonic = "bpl"
+size = 2
+endian = "little"
+mask = "0xff00"
+value = "0x8000"
+feature = "base"
+syntax = "bpl <offset>"
+octal_value = "100000"
+condition_codes = "none"
+semantics = "branch if N == 0"
+[[forms.operands]]
+name = "offset"
+kind = "branch"
+bits = "7:0"
+signed = true
+scale = 2
+constraints = "Signed 8-bit word offset (-128..+127); target = PC + 2 + 2*sext(offset)"
+
+[[forms]]
+mnemonic = "bmi"
+size = 2
+endian = "little"
+mask = "0xff00"
+value = "0x8100"
+feature = "base"
+syntax = "bmi <offset>"
+octal_value = "100400"
+condition_codes = "none"
+semantics = "branch if N == 1"
+[[forms.operands]]
+name = "offset"
+kind = "branch"
+bits = "7:0"
+signed = true
+scale = 2
+constraints = "Signed 8-bit word offset (-128..+127); target = PC + 2 + 2*sext(offset)"
+
+[[forms]]
+mnemonic = "bhi"
+size = 2
+endian = "little"
+mask = "0xff00"
+value = "0x8200"
+feature = "base"
+syntax = "bhi <offset>"
+octal_value = "101000"
+condition_codes = "none"
+semantics = "branch if (C | Z) == 0"
+[[forms.operands]]
+name = "offset"
+kind = "branch"
+bits = "7:0"
+signed = true
+scale = 2
+constraints = "Signed 8-bit word offset (-128..+127); target = PC + 2 + 2*sext(offset)"
+
+[[forms]]
+mnemonic = "blos"
+size = 2
+endian = "little"
+mask = "0xff00"
+value = "0x8300"
+feature = "base"
+syntax = "blos <offset>"
+octal_value = "101400"
+condition_codes = "none"
+semantics = "branch if (C | Z) == 1"
+[[forms.operands]]
+name = "offset"
+kind = "branch"
+bits = "7:0"
+signed = true
+scale = 2
+constraints = "Signed 8-bit word offset (-128..+127); target = PC + 2 + 2*sext(offset)"
+
+[[forms]]
+mnemonic = "bvc"
+size = 2
+endian = "little"
+mask = "0xff00"
+value = "0x8400"
+feature = "base"
+syntax = "bvc <offset>"
+octal_value = "102000"
+condition_codes = "none"
+semantics = "branch if V == 0"
+[[forms.operands]]
+name = "offset"
+kind = "branch"
+bits = "7:0"
+signed = true
+scale = 2
+constraints = "Signed 8-bit word offset (-128..+127); target = PC + 2 + 2*sext(offset)"
+
+[[forms]]
+mnemonic = "bvs"
+size = 2
+endian = "little"
+mask = "0xff00"
+value = "0x8500"
+feature = "base"
+syntax = "bvs <offset>"
+octal_value = "102400"
+condition_codes = "none"
+semantics = "branch if V == 1"
+[[forms.operands]]
+name = "offset"
+kind = "branch"
+bits = "7:0"
+signed = true
+scale = 2
+constraints = "Signed 8-bit word offset (-128..+127); target = PC + 2 + 2*sext(offset)"
+
+[[forms]]
+mnemonic = "bcc"
+size = 2
+endian = "little"
+mask = "0xff00"
+value = "0x8600"
+feature = "base"
+syntax = "bcc <offset>"
+octal_value = "103000"
+condition_codes = "none"
+semantics = "branch if C == 0"
+[[forms.operands]]
+name = "offset"
+kind = "branch"
+bits = "7:0"
+signed = true
+scale = 2
+constraints = "Signed 8-bit word offset (-128..+127); target = PC + 2 + 2*sext(offset)"
+
+[[forms]]
+mnemonic = "bhis"
+size = 2
+endian = "little"
+mask = "0xff00"
+value = "0x8600"
+feature = "base"
+syntax = "bhis <offset>"
+octal_value = "103000"
+condition_codes = "none"
+semantics = "branch if C == 0 (alias for bcc)"
+[[forms.operands]]
+name = "offset"
+kind = "branch"
+bits = "7:0"
+signed = true
+scale = 2
+constraints = "Signed 8-bit word offset (-128..+127); target = PC + 2 + 2*sext(offset)"
+
+[[forms]]
+mnemonic = "bcs"
+size = 2
+endian = "little"
+mask = "0xff00"
+value = "0x8700"
+feature = "base"
+syntax = "bcs <offset>"
+octal_value = "103400"
+condition_codes = "none"
+semantics = "branch if C == 1"
+[[forms.operands]]
+name = "offset"
+kind = "branch"
+bits = "7:0"
+signed = true
+scale = 2
+constraints = "Signed 8-bit word offset (-128..+127); target = PC + 2 + 2*sext(offset)"
+
+[[forms]]
+mnemonic = "blo"
+size = 2
+endian = "little"
+mask = "0xff00"
+value = "0x8700"
+feature = "base"
+syntax = "blo <offset>"
+octal_value = "103400"
+condition_codes = "none"
+semantics = "branch if C == 1 (alias for bcs)"
+[[forms.operands]]
+name = "offset"
+kind = "branch"
+bits = "7:0"
+signed = true
+scale = 2
+constraints = "Signed 8-bit word offset (-128..+127); target = PC + 2 + 2*sext(offset)"
+
+[[forms]]
+mnemonic = "jmp"
+size = 2
+endian = "little"
+mask = "0xffc0"
+value = "0x0040"
+feature = "base"
+syntax = "jmp <dst>"
+octal_value = "000100"
+variable_length = true
+condition_codes = "none"
+semantics = "PC <- effective_address(dst); mode 0 illegal"
+[[forms.operands]]
+name = "dst"
+kind = "memory"
+bits = "5:0"
+constraints = "6-bit general operand (mode[5:3], reg[2:0]); emits 16-bit extension word if mode in {6,7} or (reg==7 and mode in {2,3})"
+
+[[forms]]
+mnemonic = "jsr"
+size = 2
+endian = "little"
+mask = "0xfe00"
+value = "0x0800"
+feature = "base"
+syntax = "jsr <reg>,<dst>"
+octal_value = "004000"
+variable_length = true
+condition_codes = "none"
+semantics = "tmp=ea(dst); SP-=2; mem16[SP]=reg; reg=PC_next; PC=tmp"
+[[forms.operands]]
+name = "reg"
+kind = "register"
+bits = "8:6"
+register_prefix = "r"
+register_class = "gpr"
+constraints = "3-bit general register r0..r7 (sp=r6, pc=r7)"
+[[forms.operands]]
+name = "dst"
+kind = "memory"
+bits = "5:0"
+constraints = "6-bit general operand (mode[5:3], reg[2:0]); emits 16-bit extension word if mode in {6,7} or (reg==7 and mode in {2,3})"
+
+[[forms]]
+mnemonic = "rts"
+size = 2
+endian = "little"
+mask = "0xfff8"
+value = "0x0080"
+feature = "base"
+syntax = "rts <reg>"
+octal_value = "000200"
+condition_codes = "none"
+semantics = "PC <- reg; reg <- mem16[SP]; SP += 2"
+[[forms.operands]]
+name = "reg"
+kind = "register"
+bits = "2:0"
+register_prefix = "r"
+register_class = "gpr"
+constraints = "3-bit general register r0..r7 (sp=r6, pc=r7)"
+
+[[forms]]
+mnemonic = "sob"
+size = 2
+endian = "little"
+mask = "0xfe00"
+value = "0x7e00"
+feature = "eis"
+syntax = "sob <reg>,<offset>"
+octal_value = "077000"
+condition_codes = "none"
+semantics = "reg <- reg - 1; if reg != 0 then PC <- PC_next - 2*offset6"
+[[forms.operands]]
+name = "reg"
+kind = "register"
+bits = "8:6"
+register_prefix = "r"
+register_class = "gpr"
+constraints = "3-bit general register r0..r7 (sp=r6, pc=r7)"
+[[forms.operands]]
+name = "offset"
+kind = "branch"
+bits = "5:0"
+signed = false
+scale = -2
+constraints = "6-bit unsigned backward word offset (0..63); target = PC + 2 - 2*offset"
+
+[[forms]]
+mnemonic = "mark"
+size = 2
+endian = "little"
+mask = "0xffc0"
+value = "0x0d00"
+feature = "base"
+syntax = "mark <nn>"
+octal_value = "006400"
+condition_codes = "none"
+semantics = "SP <- PC_next + 2*nn; PC <- R5; R5 <- mem16[SP]; SP += 2"
+[[forms.operands]]
+name = "nn"
+kind = "immediate"
+bits = "5:0"
+minimum = 0
+maximum = 63
+
+[[forms]]
+mnemonic = "spl"
+size = 2
+endian = "little"
+mask = "0xfff8"
+value = "0x0098"
+feature = "spl"
+syntax = "spl <priority>"
+octal_value = "000230"
+condition_codes = "none"
+semantics = "PSW[7:5] <- priority (kernel mode)"
+[[forms.operands]]
+name = "priority"
+kind = "immediate"
+bits = "2:0"
+minimum = 0
+maximum = 7
+
+[[forms]]
+mnemonic = "emt"
+size = 2
+endian = "little"
+mask = "0xff00"
+value = "0x8800"
+feature = "base"
+syntax = "emt <code8>"
+octal_value = "104000"
+condition_codes = "from-vector"
+semantics = "Emulator trap via vector 030 (octal): pushes PSW then PC"
+[[forms.operands]]
+name = "code8"
+kind = "immediate"
+bits = "7:0"
+minimum = 0
+maximum = 255
+
+[[forms]]
+mnemonic = "trap"
+size = 2
+endian = "little"
+mask = "0xff00"
+value = "0x8900"
+feature = "base"
+syntax = "trap <code8>"
+octal_value = "104400"
+condition_codes = "from-vector"
+semantics = "Trap via vector 034 (octal): pushes PSW then PC"
+[[forms.operands]]
+name = "code8"
+kind = "immediate"
+bits = "7:0"
+minimum = 0
+maximum = 255
+
+[[forms]]
+mnemonic = "sys"
+size = 2
+endian = "little"
+mask = "0xff00"
+value = "0x8900"
+feature = "base"
+syntax = "sys <code8>"
+octal_value = "104400"
+condition_codes = "from-vector"
+semantics = "Assembler alias for trap <code8>"
+[[forms.operands]]
+name = "code8"
+kind = "immediate"
+bits = "7:0"
+minimum = 0
+maximum = 255
+
+[[forms]]
+mnemonic = "halt"
+size = 2
+endian = "little"
+mask = "0xffff"
+value = "0x0000"
+feature = "base"
+syntax = "halt"
+octal_value = "000000"
+condition_codes = "none"
+semantics = "Halt processor (or trap in user mode)"
+
+[[forms]]
+mnemonic = "wait"
+size = 2
+endian = "little"
+mask = "0xffff"
+value = "0x0001"
+feature = "base"
+syntax = "wait"
+octal_value = "000001"
+condition_codes = "none"
+semantics = "Wait for interrupt"
+
+[[forms]]
+mnemonic = "rti"
+size = 2
+endian = "little"
+mask = "0xffff"
+value = "0x0002"
+feature = "base"
+syntax = "rti"
+octal_value = "000002"
+condition_codes = "restored"
+semantics = "Return from interrupt: pops PC then PSW from SP"
+
+[[forms]]
+mnemonic = "bpt"
+size = 2
+endian = "little"
+mask = "0xffff"
+value = "0x0003"
+feature = "base"
+syntax = "bpt"
+octal_value = "000003"
+condition_codes = "none"
+semantics = "Breakpoint trap via vector 014 (octal)"
+
+[[forms]]
+mnemonic = "iot"
+size = 2
+endian = "little"
+mask = "0xffff"
+value = "0x0004"
+feature = "base"
+syntax = "iot"
+octal_value = "000004"
+condition_codes = "none"
+semantics = "I/O trap via vector 020 (octal)"
+
+[[forms]]
+mnemonic = "reset"
+size = 2
+endian = "little"
+mask = "0xffff"
+value = "0x0005"
+feature = "base"
+syntax = "reset"
+octal_value = "000005"
+condition_codes = "none"
+semantics = "Reset UNIBUS / external peripherals"
+
+[[forms]]
+mnemonic = "rtt"
+size = 2
+endian = "little"
+mask = "0xffff"
+value = "0x0006"
+feature = "base"
+syntax = "rtt"
+octal_value = "000006"
+condition_codes = "restored"
+semantics = "Return from trap (suppresses immediate T-bit trace trap)"
+
+[[forms]]
+mnemonic = "mfpt"
+size = 2
+endian = "little"
+mask = "0xffff"
+value = "0x0007"
+feature = "mfpt"
+syntax = "mfpt"
+octal_value = "000007"
+condition_codes = "none"
+semantics = "Move processor type code into R0"
+
+[[forms]]
+mnemonic = "ldub"
+size = 2
+endian = "little"
+mask = "0xffff"
+value = "0xf003"
+feature = "ucode"
+syntax = "ldub"
+octal_value = "170003"
+condition_codes = "none"
+semantics = "Load microcode / diagnostic instruction"
+
+[[forms]]
+mnemonic = "med"
+size = 2
+endian = "little"
+mask = "0xffff"
+value = "0x7d80"
+feature = "ucode"
+syntax = "med"
+octal_value = "076600"
+condition_codes = "none"
+semantics = "Maintenance / diagnostic instruction"
+
+[[forms]]
+mnemonic = "xfc"
+size = 2
+endian = "little"
+mask = "0xffc0"
+value = "0x7dc0"
+feature = "ucode"
+syntax = "xfc <code6>"
+octal_value = "076700"
+condition_codes = "none"
+semantics = "Extended function code"
+[[forms.operands]]
+name = "code6"
+kind = "immediate"
+bits = "5:0"
+minimum = 0
+maximum = 63
+
+[[forms]]
+mnemonic = "mtps"
+size = 2
+endian = "little"
+mask = "0xffc0"
+value = "0x8d00"
+feature = "mxps"
+syntax = "mtps <dst>"
+octal_value = "106400"
+variable_length = true
+condition_codes = "from-src"
+semantics = "PSW[7:0] <- byte(src) (preserving T bit 4)"
+[[forms.operands]]
+name = "dst"
+kind = "memory"
+bits = "5:0"
+constraints = "6-bit general operand (mode[5:3], reg[2:0]); emits 16-bit extension word if mode in {6,7} or (reg==7 and mode in {2,3})"
+
+[[forms]]
+mnemonic = "mfps"
+size = 2
+endian = "little"
+mask = "0xffc0"
+value = "0x8dc0"
+feature = "mxps"
+syntax = "mfps <dst>"
+octal_value = "106700"
+variable_length = true
+condition_codes = "NZV0C-"
+semantics = "dst <- PSW[7:0] (sign-extended if dst mode==0)"
+[[forms.operands]]
+name = "dst"
+kind = "memory"
+bits = "5:0"
+constraints = "6-bit general operand (mode[5:3], reg[2:0]); emits 16-bit extension word if mode in {6,7} or (reg==7 and mode in {2,3})"
+
+[[forms]]
+mnemonic = "mfpi"
+size = 2
+endian = "little"
+mask = "0xffc0"
+value = "0x0d40"
+feature = "base"
+syntax = "mfpi <dst>"
+octal_value = "006500"
+variable_length = true
+condition_codes = "NZV0C-"
+semantics = "Push word from previous instruction space onto current stack"
+[[forms.operands]]
+name = "dst"
+kind = "memory"
+bits = "5:0"
+constraints = "6-bit general operand (mode[5:3], reg[2:0]); emits 16-bit extension word if mode in {6,7} or (reg==7 and mode in {2,3})"
+
+[[forms]]
+mnemonic = "mtpi"
+size = 2
+endian = "little"
+mask = "0xffc0"
+value = "0x0d80"
+feature = "base"
+syntax = "mtpi <dst>"
+octal_value = "006600"
+variable_length = true
+condition_codes = "NZV0C-"
+semantics = "Pop word from current stack into previous instruction space"
+[[forms.operands]]
+name = "dst"
+kind = "memory"
+bits = "5:0"
+constraints = "6-bit general operand (mode[5:3], reg[2:0]); emits 16-bit extension word if mode in {6,7} or (reg==7 and mode in {2,3})"
+
+[[forms]]
+mnemonic = "mfpd"
+size = 2
+endian = "little"
+mask = "0xffc0"
+value = "0x8d40"
+feature = "base"
+syntax = "mfpd <dst>"
+octal_value = "106500"
+variable_length = true
+condition_codes = "NZV0C-"
+semantics = "Push word from previous data space onto current stack"
+[[forms.operands]]
+name = "dst"
+kind = "memory"
+bits = "5:0"
+constraints = "6-bit general operand (mode[5:3], reg[2:0]); emits 16-bit extension word if mode in {6,7} or (reg==7 and mode in {2,3})"
+
+[[forms]]
+mnemonic = "mtpd"
+size = 2
+endian = "little"
+mask = "0xffc0"
+value = "0x8d80"
+feature = "base"
+syntax = "mtpd <dst>"
+octal_value = "106600"
+variable_length = true
+condition_codes = "NZV0C-"
+semantics = "Pop word from current stack into previous data space"
+[[forms.operands]]
+name = "dst"
+kind = "memory"
+bits = "5:0"
+constraints = "6-bit general operand (mode[5:3], reg[2:0]); emits 16-bit extension word if mode in {6,7} or (reg==7 and mode in {2,3})"
+
+[[forms]]
+mnemonic = "csm"
+size = 2
+endian = "little"
+mask = "0xffc0"
+value = "0x0e00"
+feature = "csm"
+syntax = "csm <dst>"
+octal_value = "007000"
+variable_length = true
+condition_codes = "NZVC"
+semantics = "Call supervisor mode"
+[[forms.operands]]
+name = "dst"
+kind = "memory"
+bits = "5:0"
+constraints = "6-bit general operand (mode[5:3], reg[2:0]); emits 16-bit extension word if mode in {6,7} or (reg==7 and mode in {2,3})"
+
+[[forms]]
+mnemonic = "tstset"
+size = 2
+endian = "little"
+mask = "0xffc0"
+value = "0x0e40"
+feature = "multiproc"
+syntax = "tstset <dst>"
+octal_value = "007100"
+variable_length = true
+condition_codes = "NZV0C-"
+semantics = "Atomic test and set dst[15]"
+[[forms.operands]]
+name = "dst"
+kind = "memory"
+bits = "5:0"
+constraints = "6-bit general operand (mode[5:3], reg[2:0]); emits 16-bit extension word if mode in {6,7} or (reg==7 and mode in {2,3})"
+
+[[forms]]
+mnemonic = "wrtlck"
+size = 2
+endian = "little"
+mask = "0xffc0"
+value = "0x0e80"
+feature = "multiproc"
+syntax = "wrtlck <dst>"
+octal_value = "007200"
+variable_length = true
+condition_codes = "NZV0C-"
+semantics = "Write lock"
+[[forms.operands]]
+name = "dst"
+kind = "memory"
+bits = "5:0"
+constraints = "6-bit general operand (mode[5:3], reg[2:0]); emits 16-bit extension word if mode in {6,7} or (reg==7 and mode in {2,3})"
+
+[[forms]]
+mnemonic = "nop"
+size = 2
+endian = "little"
+mask = "0xffff"
+value = "0x00a0"
+feature = "base"
+syntax = "nop"
+octal_value = "000240"
+condition_codes = "none"
+semantics = "Condition code operation (none)"
+
+[[forms]]
+mnemonic = "clc"
+size = 2
+endian = "little"
+mask = "0xffff"
+value = "0x00a1"
+feature = "base"
+syntax = "clc"
+octal_value = "000241"
+condition_codes = "C=0"
+semantics = "Condition code operation (C=0)"
+
+[[forms]]
+mnemonic = "clv"
+size = 2
+endian = "little"
+mask = "0xffff"
+value = "0x00a2"
+feature = "base"
+syntax = "clv"
+octal_value = "000242"
+condition_codes = "V=0"
+semantics = "Condition code operation (V=0)"
+
+[[forms]]
+mnemonic = "clz"
+size = 2
+endian = "little"
+mask = "0xffff"
+value = "0x00a4"
+feature = "base"
+syntax = "clz"
+octal_value = "000244"
+condition_codes = "Z=0"
+semantics = "Condition code operation (Z=0)"
+
+[[forms]]
+mnemonic = "cln"
+size = 2
+endian = "little"
+mask = "0xffff"
+value = "0x00a8"
+feature = "base"
+syntax = "cln"
+octal_value = "000250"
+condition_codes = "N=0"
+semantics = "Condition code operation (N=0)"
+
+[[forms]]
+mnemonic = "ccc"
+size = 2
+endian = "little"
+mask = "0xffff"
+value = "0x00af"
+feature = "base"
+syntax = "ccc"
+octal_value = "000257"
+condition_codes = "N=0,Z=0,V=0,C=0"
+semantics = "Condition code operation (N=0,Z=0,V=0,C=0)"
+
+[[forms]]
+mnemonic = "sec"
+size = 2
+endian = "little"
+mask = "0xffff"
+value = "0x00b1"
+feature = "base"
+syntax = "sec"
+octal_value = "000261"
+condition_codes = "C=1"
+semantics = "Condition code operation (C=1)"
+
+[[forms]]
+mnemonic = "sev"
+size = 2
+endian = "little"
+mask = "0xffff"
+value = "0x00b2"
+feature = "base"
+syntax = "sev"
+octal_value = "000262"
+condition_codes = "V=1"
+semantics = "Condition code operation (V=1)"
+
+[[forms]]
+mnemonic = "sez"
+size = 2
+endian = "little"
+mask = "0xffff"
+value = "0x00b4"
+feature = "base"
+syntax = "sez"
+octal_value = "000264"
+condition_codes = "Z=1"
+semantics = "Condition code operation (Z=1)"
+
+[[forms]]
+mnemonic = "sen"
+size = 2
+endian = "little"
+mask = "0xffff"
+value = "0x00b8"
+feature = "base"
+syntax = "sen"
+octal_value = "000270"
+condition_codes = "N=1"
+semantics = "Condition code operation (N=1)"
+
+[[forms]]
+mnemonic = "scc"
+size = 2
+endian = "little"
+mask = "0xffff"
+value = "0x00bf"
+feature = "base"
+syntax = "scc"
+octal_value = "000277"
+condition_codes = "N=1,Z=1,V=1,C=1"
+semantics = "Condition code operation (N=1,Z=1,V=1,C=1)"
+
+[[forms]]
+mnemonic = "mul"
+size = 2
+endian = "little"
+mask = "0xfe00"
+value = "0x7000"
+feature = "eis"
+syntax = "mul <src>,<reg>"
+octal_value = "070000"
+variable_length = true
+condition_codes = "NZV0C"
+semantics = "32-bit signed product reg * src; if reg even writes (reg:reg+1), if odd writes reg; C=1 if product not representable in signed 16 bits"
+[[forms.operands]]
+name = "dst"
+kind = "memory"
+bits = "5:0"
+constraints = "6-bit general operand (mode[5:3], reg[2:0]); emits 16-bit extension word if mode in {6,7} or (reg==7 and mode in {2,3})"
+[[forms.operands]]
+name = "reg"
+kind = "register"
+bits = "8:6"
+register_prefix = "r"
+register_class = "gpr"
+constraints = "3-bit general register r0..r7 (sp=r6, pc=r7)"
+
+[[forms]]
+mnemonic = "div"
+size = 2
+endian = "little"
+mask = "0xfe00"
+value = "0x7200"
+feature = "eis"
+syntax = "div <src>,<reg>"
+octal_value = "071000"
+variable_length = true
+condition_codes = "NZVC"
+semantics = "32-bit/16-bit signed division (reg:reg+1) / src -> reg=quotient, reg+1=remainder"
+[[forms.operands]]
+name = "dst"
+kind = "memory"
+bits = "5:0"
+constraints = "6-bit general operand (mode[5:3], reg[2:0]); emits 16-bit extension word if mode in {6,7} or (reg==7 and mode in {2,3})"
+[[forms.operands]]
+name = "reg"
+kind = "register"
+bits = "8:6"
+register_prefix = "r"
+register_class = "gpr"
+constraints = "3-bit general register r0..r7 (sp=r6, pc=r7)"
+
+[[forms]]
+mnemonic = "ash"
+size = 2
+endian = "little"
+mask = "0xfe00"
+value = "0x7400"
+feature = "eis"
+syntax = "ash <src>,<reg>"
+octal_value = "072000"
+variable_length = true
+condition_codes = "NZVC"
+semantics = "Arithmetic shift 16-bit reg by 6-bit signed count src[5:0] (-32..+31)"
+[[forms.operands]]
+name = "dst"
+kind = "memory"
+bits = "5:0"
+constraints = "6-bit general operand (mode[5:3], reg[2:0]); emits 16-bit extension word if mode in {6,7} or (reg==7 and mode in {2,3})"
+[[forms.operands]]
+name = "reg"
+kind = "register"
+bits = "8:6"
+register_prefix = "r"
+register_class = "gpr"
+constraints = "3-bit general register r0..r7 (sp=r6, pc=r7)"
+
+[[forms]]
+mnemonic = "ashc"
+size = 2
+endian = "little"
+mask = "0xfe00"
+value = "0x7600"
+feature = "eis"
+syntax = "ashc <src>,<reg>"
+octal_value = "073000"
+variable_length = true
+condition_codes = "NZVC"
+semantics = "Arithmetic shift 32-bit pair (reg:reg+1) by 6-bit signed count src[5:0] (-32..+31)"
+[[forms.operands]]
+name = "dst"
+kind = "memory"
+bits = "5:0"
+constraints = "6-bit general operand (mode[5:3], reg[2:0]); emits 16-bit extension word if mode in {6,7} or (reg==7 and mode in {2,3})"
+[[forms.operands]]
+name = "reg"
+kind = "register"
+bits = "8:6"
+register_prefix = "r"
+register_class = "gpr"
+constraints = "3-bit general register r0..r7 (sp=r6, pc=r7)"
+
+[[forms]]
+mnemonic = "xor"
+size = 2
+endian = "little"
+mask = "0xfe00"
+value = "0x7800"
+feature = "eis"
+syntax = "xor <reg>,<dst>"
+octal_value = "074000"
+variable_length = true
+condition_codes = "NZV0C-"
+semantics = "dst <- dst ^ reg; sets N,Z, V=0, C unchanged"
+[[forms.operands]]
+name = "reg"
+kind = "register"
+bits = "8:6"
+register_prefix = "r"
+register_class = "gpr"
+constraints = "3-bit general register r0..r7 (sp=r6, pc=r7)"
+[[forms.operands]]
+name = "dst"
+kind = "memory"
+bits = "5:0"
+constraints = "6-bit general operand (mode[5:3], reg[2:0]); emits 16-bit extension word if mode in {6,7} or (reg==7 and mode in {2,3})"
+
+[[forms]]
+mnemonic = "fadd"
+size = 2
+endian = "little"
+mask = "0xfff8"
+value = "0x7a00"
+feature = "fis"
+syntax = "fadd <reg>"
+octal_value = "075000"
+condition_codes = "NZV0C0"
+semantics = "KEV11 FIS fadd using stack addressed by reg"
+[[forms.operands]]
+name = "reg"
+kind = "register"
+bits = "2:0"
+register_prefix = "r"
+register_class = "gpr"
+constraints = "3-bit general register r0..r7 (sp=r6, pc=r7)"
+
+[[forms]]
+mnemonic = "fsub"
+size = 2
+endian = "little"
+mask = "0xfff8"
+value = "0x7a08"
+feature = "fis"
+syntax = "fsub <reg>"
+octal_value = "075010"
+condition_codes = "NZV0C0"
+semantics = "KEV11 FIS fsub using stack addressed by reg"
+[[forms.operands]]
+name = "reg"
+kind = "register"
+bits = "2:0"
+register_prefix = "r"
+register_class = "gpr"
+constraints = "3-bit general register r0..r7 (sp=r6, pc=r7)"
+
+[[forms]]
+mnemonic = "fmul"
+size = 2
+endian = "little"
+mask = "0xfff8"
+value = "0x7a10"
+feature = "fis"
+syntax = "fmul <reg>"
+octal_value = "075020"
+condition_codes = "NZV0C0"
+semantics = "KEV11 FIS fmul using stack addressed by reg"
+[[forms.operands]]
+name = "reg"
+kind = "register"
+bits = "2:0"
+register_prefix = "r"
+register_class = "gpr"
+constraints = "3-bit general register r0..r7 (sp=r6, pc=r7)"
+
+[[forms]]
+mnemonic = "fdiv"
+size = 2
+endian = "little"
+mask = "0xfff8"
+value = "0x7a18"
+feature = "fis"
+syntax = "fdiv <reg>"
+octal_value = "075030"
+condition_codes = "NZV0C0"
+semantics = "KEV11 FIS fdiv using stack addressed by reg"
+[[forms.operands]]
+name = "reg"
+kind = "register"
+bits = "2:0"
+register_prefix = "r"
+register_class = "gpr"
+constraints = "3-bit general register r0..r7 (sp=r6, pc=r7)"
+
+[[forms]]
+mnemonic = "cfcc"
+size = 2
+endian = "little"
+mask = "0xffff"
+value = "0xf000"
+feature = "fpp"
+syntax = "cfcc"
+octal_value = "170000"
+condition_codes = "NZVC"
+semantics = "FP-11 control instruction cfcc"
+
+[[forms]]
+mnemonic = "setf"
+size = 2
+endian = "little"
+mask = "0xffff"
+value = "0xf001"
+feature = "fpp"
+syntax = "setf"
+octal_value = "170001"
+condition_codes = "N/A"
+semantics = "FP-11 control instruction setf"
+
+[[forms]]
+mnemonic = "seti"
+size = 2
+endian = "little"
+mask = "0xffff"
+value = "0xf002"
+feature = "fpp"
+syntax = "seti"
+octal_value = "170002"
+condition_codes = "N/A"
+semantics = "FP-11 control instruction seti"
+
+[[forms]]
+mnemonic = "setd"
+size = 2
+endian = "little"
+mask = "0xffff"
+value = "0xf009"
+feature = "fpp"
+syntax = "setd"
+octal_value = "170011"
+condition_codes = "N/A"
+semantics = "FP-11 control instruction setd"
+
+[[forms]]
+mnemonic = "setl"
+size = 2
+endian = "little"
+mask = "0xffff"
+value = "0xf00a"
+feature = "fpp"
+syntax = "setl"
+octal_value = "170012"
+condition_codes = "N/A"
+semantics = "FP-11 control instruction setl"
+
+[[forms]]
+mnemonic = "ldfps"
+size = 2
+endian = "little"
+mask = "0xffc0"
+value = "0xf040"
+feature = "fpp"
+syntax = "ldfps <dst>"
+octal_value = "170100"
+variable_length = true
+semantics = "FP-11 status instruction ldfps"
+[[forms.operands]]
+name = "dst"
+kind = "memory"
+bits = "5:0"
+constraints = "6-bit general operand (mode[5:3], reg[2:0]); emits 16-bit extension word if mode in {6,7} or (reg==7 and mode in {2,3})"
+
+[[forms]]
+mnemonic = "stfps"
+size = 2
+endian = "little"
+mask = "0xffc0"
+value = "0xf080"
+feature = "fpp"
+syntax = "stfps <dst>"
+octal_value = "170200"
+variable_length = true
+semantics = "FP-11 status instruction stfps"
+[[forms.operands]]
+name = "dst"
+kind = "memory"
+bits = "5:0"
+constraints = "6-bit general operand (mode[5:3], reg[2:0]); emits 16-bit extension word if mode in {6,7} or (reg==7 and mode in {2,3})"
+
+[[forms]]
+mnemonic = "stst"
+size = 2
+endian = "little"
+mask = "0xffc0"
+value = "0xf0c0"
+feature = "fpp"
+syntax = "stst <dst>"
+octal_value = "170300"
+variable_length = true
+semantics = "FP-11 status instruction stst"
+[[forms.operands]]
+name = "dst"
+kind = "memory"
+bits = "5:0"
+constraints = "6-bit general operand (mode[5:3], reg[2:0]); emits 16-bit extension word if mode in {6,7} or (reg==7 and mode in {2,3})"
+
+[[forms]]
+mnemonic = "clrf"
+size = 2
+endian = "little"
+mask = "0xffc0"
+value = "0xf100"
+feature = "fpp"
+syntax = "clrf <fdst>"
+octal_value = "170400"
+variable_length = true
+semantics = "FP-11 unary floating-point operation clrf"
+[[forms.operands]]
+name = "fdst"
+kind = "memory"
+bits = "5:0"
+constraints = "6-bit FPP destination operand (mode 0 selects fr0..fr5; modes 1..7 access memory)"
+
+[[forms]]
+mnemonic = "tstf"
+size = 2
+endian = "little"
+mask = "0xffc0"
+value = "0xf140"
+feature = "fpp"
+syntax = "tstf <fdst>"
+octal_value = "170500"
+variable_length = true
+semantics = "FP-11 unary floating-point operation tstf"
+[[forms.operands]]
+name = "fdst"
+kind = "memory"
+bits = "5:0"
+constraints = "6-bit FPP destination operand (mode 0 selects fr0..fr5; modes 1..7 access memory)"
+
+[[forms]]
+mnemonic = "absf"
+size = 2
+endian = "little"
+mask = "0xffc0"
+value = "0xf180"
+feature = "fpp"
+syntax = "absf <fdst>"
+octal_value = "170600"
+variable_length = true
+semantics = "FP-11 unary floating-point operation absf"
+[[forms.operands]]
+name = "fdst"
+kind = "memory"
+bits = "5:0"
+constraints = "6-bit FPP destination operand (mode 0 selects fr0..fr5; modes 1..7 access memory)"
+
+[[forms]]
+mnemonic = "negf"
+size = 2
+endian = "little"
+mask = "0xffc0"
+value = "0xf1c0"
+feature = "fpp"
+syntax = "negf <fdst>"
+octal_value = "170700"
+variable_length = true
+semantics = "FP-11 unary floating-point operation negf"
+[[forms.operands]]
+name = "fdst"
+kind = "memory"
+bits = "5:0"
+constraints = "6-bit FPP destination operand (mode 0 selects fr0..fr5; modes 1..7 access memory)"
+
+[[forms]]
+mnemonic = "clrd"
+size = 2
+endian = "little"
+mask = "0xffc0"
+value = "0xf100"
+feature = "fpp"
+syntax = "clrd <fdst>"
+octal_value = "170400"
+variable_length = true
+semantics = "FP-11 unary floating-point operation clrd"
+[[forms.operands]]
+name = "fdst"
+kind = "memory"
+bits = "5:0"
+constraints = "6-bit FPP destination operand (mode 0 selects fr0..fr5; modes 1..7 access memory)"
+
+[[forms]]
+mnemonic = "tstd"
+size = 2
+endian = "little"
+mask = "0xffc0"
+value = "0xf140"
+feature = "fpp"
+syntax = "tstd <fdst>"
+octal_value = "170500"
+variable_length = true
+semantics = "FP-11 unary floating-point operation tstd"
+[[forms.operands]]
+name = "fdst"
+kind = "memory"
+bits = "5:0"
+constraints = "6-bit FPP destination operand (mode 0 selects fr0..fr5; modes 1..7 access memory)"
+
+[[forms]]
+mnemonic = "absd"
+size = 2
+endian = "little"
+mask = "0xffc0"
+value = "0xf180"
+feature = "fpp"
+syntax = "absd <fdst>"
+octal_value = "170600"
+variable_length = true
+semantics = "FP-11 unary floating-point operation absd"
+[[forms.operands]]
+name = "fdst"
+kind = "memory"
+bits = "5:0"
+constraints = "6-bit FPP destination operand (mode 0 selects fr0..fr5; modes 1..7 access memory)"
+
+[[forms]]
+mnemonic = "negd"
+size = 2
+endian = "little"
+mask = "0xffc0"
+value = "0xf1c0"
+feature = "fpp"
+syntax = "negd <fdst>"
+octal_value = "170700"
+variable_length = true
+semantics = "FP-11 unary floating-point operation negd"
+[[forms.operands]]
+name = "fdst"
+kind = "memory"
+bits = "5:0"
+constraints = "6-bit FPP destination operand (mode 0 selects fr0..fr5; modes 1..7 access memory)"
+
+[[forms]]
+mnemonic = "mulf"
+size = 2
+endian = "little"
+mask = "0xff00"
+value = "0xf200"
+feature = "fpp"
+syntax = "mulf <fsrc>,<ac>"
+octal_value = "171000"
+variable_length = true
+semantics = "FP-11 binary floating-point operation mulf"
+[[forms.operands]]
+name = "fsrc"
+kind = "memory"
+bits = "5:0"
+constraints = "6-bit FPP source operand (mode 0 selects fr0..fr5; modes 1..7 access memory)"
+[[forms.operands]]
+name = "ac"
+kind = "register"
+bits = "7:6"
+register_prefix = "fr"
+register_class = "fpr"
+minimum = 0
+maximum = 3
+constraints = "2-bit FPP accumulator fr0..fr3 (ac0..ac3)"
+
+[[forms]]
+mnemonic = "modf"
+size = 2
+endian = "little"
+mask = "0xff00"
+value = "0xf300"
+feature = "fpp"
+syntax = "modf <fsrc>,<ac>"
+octal_value = "171400"
+variable_length = true
+semantics = "FP-11 binary floating-point operation modf"
+[[forms.operands]]
+name = "fsrc"
+kind = "memory"
+bits = "5:0"
+constraints = "6-bit FPP source operand (mode 0 selects fr0..fr5; modes 1..7 access memory)"
+[[forms.operands]]
+name = "ac"
+kind = "register"
+bits = "7:6"
+register_prefix = "fr"
+register_class = "fpr"
+minimum = 0
+maximum = 3
+constraints = "2-bit FPP accumulator fr0..fr3 (ac0..ac3)"
+
+[[forms]]
+mnemonic = "addf"
+size = 2
+endian = "little"
+mask = "0xff00"
+value = "0xf400"
+feature = "fpp"
+syntax = "addf <fsrc>,<ac>"
+octal_value = "172000"
+variable_length = true
+semantics = "FP-11 binary floating-point operation addf"
+[[forms.operands]]
+name = "fsrc"
+kind = "memory"
+bits = "5:0"
+constraints = "6-bit FPP source operand (mode 0 selects fr0..fr5; modes 1..7 access memory)"
+[[forms.operands]]
+name = "ac"
+kind = "register"
+bits = "7:6"
+register_prefix = "fr"
+register_class = "fpr"
+minimum = 0
+maximum = 3
+constraints = "2-bit FPP accumulator fr0..fr3 (ac0..ac3)"
+
+[[forms]]
+mnemonic = "ldf"
+size = 2
+endian = "little"
+mask = "0xff00"
+value = "0xf500"
+feature = "fpp"
+syntax = "ldf <fsrc>,<ac>"
+octal_value = "172400"
+variable_length = true
+semantics = "FP-11 binary floating-point operation ldf"
+[[forms.operands]]
+name = "fsrc"
+kind = "memory"
+bits = "5:0"
+constraints = "6-bit FPP source operand (mode 0 selects fr0..fr5; modes 1..7 access memory)"
+[[forms.operands]]
+name = "ac"
+kind = "register"
+bits = "7:6"
+register_prefix = "fr"
+register_class = "fpr"
+minimum = 0
+maximum = 3
+constraints = "2-bit FPP accumulator fr0..fr3 (ac0..ac3)"
+
+[[forms]]
+mnemonic = "subf"
+size = 2
+endian = "little"
+mask = "0xff00"
+value = "0xf600"
+feature = "fpp"
+syntax = "subf <fsrc>,<ac>"
+octal_value = "173000"
+variable_length = true
+semantics = "FP-11 binary floating-point operation subf"
+[[forms.operands]]
+name = "fsrc"
+kind = "memory"
+bits = "5:0"
+constraints = "6-bit FPP source operand (mode 0 selects fr0..fr5; modes 1..7 access memory)"
+[[forms.operands]]
+name = "ac"
+kind = "register"
+bits = "7:6"
+register_prefix = "fr"
+register_class = "fpr"
+minimum = 0
+maximum = 3
+constraints = "2-bit FPP accumulator fr0..fr3 (ac0..ac3)"
+
+[[forms]]
+mnemonic = "cmpf"
+size = 2
+endian = "little"
+mask = "0xff00"
+value = "0xf700"
+feature = "fpp"
+syntax = "cmpf <fsrc>,<ac>"
+octal_value = "173400"
+variable_length = true
+semantics = "FP-11 binary floating-point operation cmpf"
+[[forms.operands]]
+name = "fsrc"
+kind = "memory"
+bits = "5:0"
+constraints = "6-bit FPP source operand (mode 0 selects fr0..fr5; modes 1..7 access memory)"
+[[forms.operands]]
+name = "ac"
+kind = "register"
+bits = "7:6"
+register_prefix = "fr"
+register_class = "fpr"
+minimum = 0
+maximum = 3
+constraints = "2-bit FPP accumulator fr0..fr3 (ac0..ac3)"
+
+[[forms]]
+mnemonic = "divf"
+size = 2
+endian = "little"
+mask = "0xff00"
+value = "0xf900"
+feature = "fpp"
+syntax = "divf <fsrc>,<ac>"
+octal_value = "174400"
+variable_length = true
+semantics = "FP-11 binary floating-point operation divf"
+[[forms.operands]]
+name = "fsrc"
+kind = "memory"
+bits = "5:0"
+constraints = "6-bit FPP source operand (mode 0 selects fr0..fr5; modes 1..7 access memory)"
+[[forms.operands]]
+name = "ac"
+kind = "register"
+bits = "7:6"
+register_prefix = "fr"
+register_class = "fpr"
+minimum = 0
+maximum = 3
+constraints = "2-bit FPP accumulator fr0..fr3 (ac0..ac3)"
+
+[[forms]]
+mnemonic = "muld"
+size = 2
+endian = "little"
+mask = "0xff00"
+value = "0xf200"
+feature = "fpp"
+syntax = "muld <fsrc>,<ac>"
+octal_value = "171000"
+variable_length = true
+semantics = "FP-11 binary floating-point operation muld"
+[[forms.operands]]
+name = "fsrc"
+kind = "memory"
+bits = "5:0"
+constraints = "6-bit FPP source operand (mode 0 selects fr0..fr5; modes 1..7 access memory)"
+[[forms.operands]]
+name = "ac"
+kind = "register"
+bits = "7:6"
+register_prefix = "fr"
+register_class = "fpr"
+minimum = 0
+maximum = 3
+constraints = "2-bit FPP accumulator fr0..fr3 (ac0..ac3)"
+
+[[forms]]
+mnemonic = "modd"
+size = 2
+endian = "little"
+mask = "0xff00"
+value = "0xf300"
+feature = "fpp"
+syntax = "modd <fsrc>,<ac>"
+octal_value = "171400"
+variable_length = true
+semantics = "FP-11 binary floating-point operation modd"
+[[forms.operands]]
+name = "fsrc"
+kind = "memory"
+bits = "5:0"
+constraints = "6-bit FPP source operand (mode 0 selects fr0..fr5; modes 1..7 access memory)"
+[[forms.operands]]
+name = "ac"
+kind = "register"
+bits = "7:6"
+register_prefix = "fr"
+register_class = "fpr"
+minimum = 0
+maximum = 3
+constraints = "2-bit FPP accumulator fr0..fr3 (ac0..ac3)"
+
+[[forms]]
+mnemonic = "addd"
+size = 2
+endian = "little"
+mask = "0xff00"
+value = "0xf400"
+feature = "fpp"
+syntax = "addd <fsrc>,<ac>"
+octal_value = "172000"
+variable_length = true
+semantics = "FP-11 binary floating-point operation addd"
+[[forms.operands]]
+name = "fsrc"
+kind = "memory"
+bits = "5:0"
+constraints = "6-bit FPP source operand (mode 0 selects fr0..fr5; modes 1..7 access memory)"
+[[forms.operands]]
+name = "ac"
+kind = "register"
+bits = "7:6"
+register_prefix = "fr"
+register_class = "fpr"
+minimum = 0
+maximum = 3
+constraints = "2-bit FPP accumulator fr0..fr3 (ac0..ac3)"
+
+[[forms]]
+mnemonic = "ldd"
+size = 2
+endian = "little"
+mask = "0xff00"
+value = "0xf500"
+feature = "fpp"
+syntax = "ldd <fsrc>,<ac>"
+octal_value = "172400"
+variable_length = true
+semantics = "FP-11 binary floating-point operation ldd"
+[[forms.operands]]
+name = "fsrc"
+kind = "memory"
+bits = "5:0"
+constraints = "6-bit FPP source operand (mode 0 selects fr0..fr5; modes 1..7 access memory)"
+[[forms.operands]]
+name = "ac"
+kind = "register"
+bits = "7:6"
+register_prefix = "fr"
+register_class = "fpr"
+minimum = 0
+maximum = 3
+constraints = "2-bit FPP accumulator fr0..fr3 (ac0..ac3)"
+
+[[forms]]
+mnemonic = "subd"
+size = 2
+endian = "little"
+mask = "0xff00"
+value = "0xf600"
+feature = "fpp"
+syntax = "subd <fsrc>,<ac>"
+octal_value = "173000"
+variable_length = true
+semantics = "FP-11 binary floating-point operation subd"
+[[forms.operands]]
+name = "fsrc"
+kind = "memory"
+bits = "5:0"
+constraints = "6-bit FPP source operand (mode 0 selects fr0..fr5; modes 1..7 access memory)"
+[[forms.operands]]
+name = "ac"
+kind = "register"
+bits = "7:6"
+register_prefix = "fr"
+register_class = "fpr"
+minimum = 0
+maximum = 3
+constraints = "2-bit FPP accumulator fr0..fr3 (ac0..ac3)"
+
+[[forms]]
+mnemonic = "cmpd"
+size = 2
+endian = "little"
+mask = "0xff00"
+value = "0xf700"
+feature = "fpp"
+syntax = "cmpd <fsrc>,<ac>"
+octal_value = "173400"
+variable_length = true
+semantics = "FP-11 binary floating-point operation cmpd"
+[[forms.operands]]
+name = "fsrc"
+kind = "memory"
+bits = "5:0"
+constraints = "6-bit FPP source operand (mode 0 selects fr0..fr5; modes 1..7 access memory)"
+[[forms.operands]]
+name = "ac"
+kind = "register"
+bits = "7:6"
+register_prefix = "fr"
+register_class = "fpr"
+minimum = 0
+maximum = 3
+constraints = "2-bit FPP accumulator fr0..fr3 (ac0..ac3)"
+
+[[forms]]
+mnemonic = "divd"
+size = 2
+endian = "little"
+mask = "0xff00"
+value = "0xf900"
+feature = "fpp"
+syntax = "divd <fsrc>,<ac>"
+octal_value = "174400"
+variable_length = true
+semantics = "FP-11 binary floating-point operation divd"
+[[forms.operands]]
+name = "fsrc"
+kind = "memory"
+bits = "5:0"
+constraints = "6-bit FPP source operand (mode 0 selects fr0..fr5; modes 1..7 access memory)"
+[[forms.operands]]
+name = "ac"
+kind = "register"
+bits = "7:6"
+register_prefix = "fr"
+register_class = "fpr"
+minimum = 0
+maximum = 3
+constraints = "2-bit FPP accumulator fr0..fr3 (ac0..ac3)"
+
+[[forms]]
+mnemonic = "stf"
+size = 2
+endian = "little"
+mask = "0xff00"
+value = "0xf800"
+feature = "fpp"
+syntax = "stf <ac>,<fdst>"
+octal_value = "174000"
+variable_length = true
+semantics = "FP-11 store accumulator stf"
+[[forms.operands]]
+name = "ac"
+kind = "register"
+bits = "7:6"
+register_prefix = "fr"
+register_class = "fpr"
+minimum = 0
+maximum = 3
+constraints = "2-bit FPP accumulator fr0..fr3 (ac0..ac3)"
+[[forms.operands]]
+name = "fdst"
+kind = "memory"
+bits = "5:0"
+constraints = "6-bit FPP destination operand (mode 0 selects fr0..fr5; modes 1..7 access memory)"
+
+[[forms]]
+mnemonic = "std"
+size = 2
+endian = "little"
+mask = "0xff00"
+value = "0xf800"
+feature = "fpp"
+syntax = "std <ac>,<fdst>"
+octal_value = "174000"
+variable_length = true
+semantics = "FP-11 store accumulator std"
+[[forms.operands]]
+name = "ac"
+kind = "register"
+bits = "7:6"
+register_prefix = "fr"
+register_class = "fpr"
+minimum = 0
+maximum = 3
+constraints = "2-bit FPP accumulator fr0..fr3 (ac0..ac3)"
+[[forms.operands]]
+name = "fdst"
+kind = "memory"
+bits = "5:0"
+constraints = "6-bit FPP destination operand (mode 0 selects fr0..fr5; modes 1..7 access memory)"
+
+[[forms]]
+mnemonic = "stexp"
+size = 2
+endian = "little"
+mask = "0xff00"
+value = "0xfa00"
+feature = "fpp"
+syntax = "stexp <ac>,<dst>"
+octal_value = "175000"
+variable_length = true
+semantics = "FP-11 convert/store to integer stexp"
+[[forms.operands]]
+name = "ac"
+kind = "register"
+bits = "7:6"
+register_prefix = "fr"
+register_class = "fpr"
+minimum = 0
+maximum = 3
+constraints = "2-bit FPP accumulator fr0..fr3 (ac0..ac3)"
+[[forms.operands]]
+name = "dst"
+kind = "memory"
+bits = "5:0"
+constraints = "6-bit general operand (mode[5:3], reg[2:0]); emits 16-bit extension word if mode in {6,7} or (reg==7 and mode in {2,3})"
+
+[[forms]]
+mnemonic = "stcfi"
+size = 2
+endian = "little"
+mask = "0xff00"
+value = "0xfb00"
+feature = "fpp"
+syntax = "stcfi <ac>,<dst>"
+octal_value = "175400"
+variable_length = true
+semantics = "FP-11 convert/store to integer stcfi"
+[[forms.operands]]
+name = "ac"
+kind = "register"
+bits = "7:6"
+register_prefix = "fr"
+register_class = "fpr"
+minimum = 0
+maximum = 3
+constraints = "2-bit FPP accumulator fr0..fr3 (ac0..ac3)"
+[[forms.operands]]
+name = "dst"
+kind = "memory"
+bits = "5:0"
+constraints = "6-bit general operand (mode[5:3], reg[2:0]); emits 16-bit extension word if mode in {6,7} or (reg==7 and mode in {2,3})"
+
+[[forms]]
+mnemonic = "stcfl"
+size = 2
+endian = "little"
+mask = "0xff00"
+value = "0xfb00"
+feature = "fpp"
+syntax = "stcfl <ac>,<dst>"
+octal_value = "175400"
+variable_length = true
+semantics = "FP-11 convert/store to integer stcfl"
+[[forms.operands]]
+name = "ac"
+kind = "register"
+bits = "7:6"
+register_prefix = "fr"
+register_class = "fpr"
+minimum = 0
+maximum = 3
+constraints = "2-bit FPP accumulator fr0..fr3 (ac0..ac3)"
+[[forms.operands]]
+name = "dst"
+kind = "memory"
+bits = "5:0"
+constraints = "6-bit general operand (mode[5:3], reg[2:0]); emits 16-bit extension word if mode in {6,7} or (reg==7 and mode in {2,3})"
+
+[[forms]]
+mnemonic = "stcdi"
+size = 2
+endian = "little"
+mask = "0xff00"
+value = "0xfb00"
+feature = "fpp"
+syntax = "stcdi <ac>,<dst>"
+octal_value = "175400"
+variable_length = true
+semantics = "FP-11 convert/store to integer stcdi"
+[[forms.operands]]
+name = "ac"
+kind = "register"
+bits = "7:6"
+register_prefix = "fr"
+register_class = "fpr"
+minimum = 0
+maximum = 3
+constraints = "2-bit FPP accumulator fr0..fr3 (ac0..ac3)"
+[[forms.operands]]
+name = "dst"
+kind = "memory"
+bits = "5:0"
+constraints = "6-bit general operand (mode[5:3], reg[2:0]); emits 16-bit extension word if mode in {6,7} or (reg==7 and mode in {2,3})"
+
+[[forms]]
+mnemonic = "stcdl"
+size = 2
+endian = "little"
+mask = "0xff00"
+value = "0xfb00"
+feature = "fpp"
+syntax = "stcdl <ac>,<dst>"
+octal_value = "175400"
+variable_length = true
+semantics = "FP-11 convert/store to integer stcdl"
+[[forms.operands]]
+name = "ac"
+kind = "register"
+bits = "7:6"
+register_prefix = "fr"
+register_class = "fpr"
+minimum = 0
+maximum = 3
+constraints = "2-bit FPP accumulator fr0..fr3 (ac0..ac3)"
+[[forms.operands]]
+name = "dst"
+kind = "memory"
+bits = "5:0"
+constraints = "6-bit general operand (mode[5:3], reg[2:0]); emits 16-bit extension word if mode in {6,7} or (reg==7 and mode in {2,3})"
+
+[[forms]]
+mnemonic = "ldexp"
+size = 2
+endian = "little"
+mask = "0xff00"
+value = "0xfd00"
+feature = "fpp"
+syntax = "ldexp <src>,<ac>"
+octal_value = "176400"
+variable_length = true
+semantics = "FP-11 load/convert from integer ldexp"
+[[forms.operands]]
+name = "dst"
+kind = "memory"
+bits = "5:0"
+constraints = "6-bit general operand (mode[5:3], reg[2:0]); emits 16-bit extension word if mode in {6,7} or (reg==7 and mode in {2,3})"
+[[forms.operands]]
+name = "ac"
+kind = "register"
+bits = "7:6"
+register_prefix = "fr"
+register_class = "fpr"
+minimum = 0
+maximum = 3
+constraints = "2-bit FPP accumulator fr0..fr3 (ac0..ac3)"
+
+[[forms]]
+mnemonic = "ldcif"
+size = 2
+endian = "little"
+mask = "0xff00"
+value = "0xfe00"
+feature = "fpp"
+syntax = "ldcif <src>,<ac>"
+octal_value = "177000"
+variable_length = true
+semantics = "FP-11 load/convert from integer ldcif"
+[[forms.operands]]
+name = "dst"
+kind = "memory"
+bits = "5:0"
+constraints = "6-bit general operand (mode[5:3], reg[2:0]); emits 16-bit extension word if mode in {6,7} or (reg==7 and mode in {2,3})"
+[[forms.operands]]
+name = "ac"
+kind = "register"
+bits = "7:6"
+register_prefix = "fr"
+register_class = "fpr"
+minimum = 0
+maximum = 3
+constraints = "2-bit FPP accumulator fr0..fr3 (ac0..ac3)"
+
+[[forms]]
+mnemonic = "ldclf"
+size = 2
+endian = "little"
+mask = "0xff00"
+value = "0xfe00"
+feature = "fpp"
+syntax = "ldclf <src>,<ac>"
+octal_value = "177000"
+variable_length = true
+semantics = "FP-11 load/convert from integer ldclf"
+[[forms.operands]]
+name = "dst"
+kind = "memory"
+bits = "5:0"
+constraints = "6-bit general operand (mode[5:3], reg[2:0]); emits 16-bit extension word if mode in {6,7} or (reg==7 and mode in {2,3})"
+[[forms.operands]]
+name = "ac"
+kind = "register"
+bits = "7:6"
+register_prefix = "fr"
+register_class = "fpr"
+minimum = 0
+maximum = 3
+constraints = "2-bit FPP accumulator fr0..fr3 (ac0..ac3)"
+
+[[forms]]
+mnemonic = "ldcid"
+size = 2
+endian = "little"
+mask = "0xff00"
+value = "0xfe00"
+feature = "fpp"
+syntax = "ldcid <src>,<ac>"
+octal_value = "177000"
+variable_length = true
+semantics = "FP-11 load/convert from integer ldcid"
+[[forms.operands]]
+name = "dst"
+kind = "memory"
+bits = "5:0"
+constraints = "6-bit general operand (mode[5:3], reg[2:0]); emits 16-bit extension word if mode in {6,7} or (reg==7 and mode in {2,3})"
+[[forms.operands]]
+name = "ac"
+kind = "register"
+bits = "7:6"
+register_prefix = "fr"
+register_class = "fpr"
+minimum = 0
+maximum = 3
+constraints = "2-bit FPP accumulator fr0..fr3 (ac0..ac3)"
+
+[[forms]]
+mnemonic = "ldcld"
+size = 2
+endian = "little"
+mask = "0xff00"
+value = "0xfe00"
+feature = "fpp"
+syntax = "ldcld <src>,<ac>"
+octal_value = "177000"
+variable_length = true
+semantics = "FP-11 load/convert from integer ldcld"
+[[forms.operands]]
+name = "dst"
+kind = "memory"
+bits = "5:0"
+constraints = "6-bit general operand (mode[5:3], reg[2:0]); emits 16-bit extension word if mode in {6,7} or (reg==7 and mode in {2,3})"
+[[forms.operands]]
+name = "ac"
+kind = "register"
+bits = "7:6"
+register_prefix = "fr"
+register_class = "fpr"
+minimum = 0
+maximum = 3
+constraints = "2-bit FPP accumulator fr0..fr3 (ac0..ac3)"
+
+[[forms]]
+mnemonic = "stcfd"
+size = 2
+endian = "little"
+mask = "0xff00"
+value = "0xfc00"
+feature = "fpp"
+syntax = "stcfd <ac>,<fdst>"
+octal_value = "176000"
+variable_length = true
+semantics = "FP-11 store converting float/double stcfd"
+[[forms.operands]]
+name = "ac"
+kind = "register"
+bits = "7:6"
+register_prefix = "fr"
+register_class = "fpr"
+minimum = 0
+maximum = 3
+constraints = "2-bit FPP accumulator fr0..fr3 (ac0..ac3)"
+[[forms.operands]]
+name = "fdst"
+kind = "memory"
+bits = "5:0"
+constraints = "6-bit FPP destination operand (mode 0 selects fr0..fr5; modes 1..7 access memory)"
+
+[[forms]]
+mnemonic = "stcdf"
+size = 2
+endian = "little"
+mask = "0xff00"
+value = "0xfc00"
+feature = "fpp"
+syntax = "stcdf <ac>,<fdst>"
+octal_value = "176000"
+variable_length = true
+semantics = "FP-11 store converting float/double stcdf"
+[[forms.operands]]
+name = "ac"
+kind = "register"
+bits = "7:6"
+register_prefix = "fr"
+register_class = "fpr"
+minimum = 0
+maximum = 3
+constraints = "2-bit FPP accumulator fr0..fr3 (ac0..ac3)"
+[[forms.operands]]
+name = "fdst"
+kind = "memory"
+bits = "5:0"
+constraints = "6-bit FPP destination operand (mode 0 selects fr0..fr5; modes 1..7 access memory)"
+
+[[forms]]
+mnemonic = "ldcfd"
+size = 2
+endian = "little"
+mask = "0xff00"
+value = "0xff00"
+feature = "fpp"
+syntax = "ldcfd <fsrc>,<ac>"
+octal_value = "177400"
+variable_length = true
+semantics = "FP-11 load converting float/double ldcfd"
+[[forms.operands]]
+name = "fsrc"
+kind = "memory"
+bits = "5:0"
+constraints = "6-bit FPP source operand (mode 0 selects fr0..fr5; modes 1..7 access memory)"
+[[forms.operands]]
+name = "ac"
+kind = "register"
+bits = "7:6"
+register_prefix = "fr"
+register_class = "fpr"
+minimum = 0
+maximum = 3
+constraints = "2-bit FPP accumulator fr0..fr3 (ac0..ac3)"
+
+[[forms]]
+mnemonic = "ldcdf"
+size = 2
+endian = "little"
+mask = "0xff00"
+value = "0xff00"
+feature = "fpp"
+syntax = "ldcdf <fsrc>,<ac>"
+octal_value = "177400"
+variable_length = true
+semantics = "FP-11 load converting float/double ldcdf"
+[[forms.operands]]
+name = "fsrc"
+kind = "memory"
+bits = "5:0"
+constraints = "6-bit FPP source operand (mode 0 selects fr0..fr5; modes 1..7 access memory)"
+[[forms.operands]]
+name = "ac"
+kind = "register"
+bits = "7:6"
+register_prefix = "fr"
+register_class = "fpr"
+minimum = 0
+maximum = 3
+constraints = "2-bit FPP accumulator fr0..fr3 (ac0..ac3)"
+
+[[forms]]
+mnemonic = "l2dr"
+size = 2
+endian = "little"
+mask = "0xfff8"
+value = "0x7c10"
+feature = "cis"
+syntax = "l2dr <reg>"
+octal_value = "076020"
+semantics = "CIS load 2-word descriptor via reg"
+[[forms.operands]]
+name = "reg"
+kind = "register"
+bits = "2:0"
+register_prefix = "r"
+register_class = "gpr"
+constraints = "3-bit general register r0..r7 (sp=r6, pc=r7)"
+
+[[forms]]
+mnemonic = "l2d"
+size = 2
+endian = "little"
+mask = "0xfff8"
+value = "0x7c10"
+feature = "cis"
+syntax = "l2d <reg>"
+octal_value = "076020"
+semantics = "CIS load 2-word descriptor via reg (alias for l2dr)"
+[[forms.operands]]
+name = "reg"
+kind = "register"
+bits = "2:0"
+register_prefix = "r"
+register_class = "gpr"
+constraints = "3-bit general register r0..r7 (sp=r6, pc=r7)"
+
+[[forms]]
+mnemonic = "l3dr"
+size = 2
+endian = "little"
+mask = "0xfff8"
+value = "0x7c30"
+feature = "cis"
+syntax = "l3dr <reg>"
+octal_value = "076060"
+semantics = "CIS load 3-word descriptor via reg"
+[[forms.operands]]
+name = "reg"
+kind = "register"
+bits = "2:0"
+register_prefix = "r"
+register_class = "gpr"
+constraints = "3-bit general register r0..r7 (sp=r6, pc=r7)"
+
+[[forms]]
+mnemonic = "l3d"
+size = 2
+endian = "little"
+mask = "0xfff8"
+value = "0x7c30"
+feature = "cis"
+syntax = "l3d <reg>"
+octal_value = "076060"
+semantics = "CIS load 3-word descriptor via reg (alias for l3dr)"
+[[forms.operands]]
+name = "reg"
+kind = "register"
+bits = "2:0"
+register_prefix = "r"
+register_class = "gpr"
+constraints = "3-bit general register r0..r7 (sp=r6, pc=r7)"
+
+[[forms]]
+mnemonic = "movc"
+size = 2
+endian = "little"
+mask = "0xffff"
+value = "0x7c18"
+feature = "cis"
+syntax = "movc"
+octal_value = "076030"
+semantics = "CIS character/decimal instruction movc"
+
+[[forms]]
+mnemonic = "movrc"
+size = 2
+endian = "little"
+mask = "0xffff"
+value = "0x7c19"
+feature = "cis"
+syntax = "movrc"
+octal_value = "076031"
+semantics = "CIS character/decimal instruction movrc"
+
+[[forms]]
+mnemonic = "movtc"
+size = 2
+endian = "little"
+mask = "0xffff"
+value = "0x7c1a"
+feature = "cis"
+syntax = "movtc"
+octal_value = "076032"
+semantics = "CIS character/decimal instruction movtc"
+
+[[forms]]
+mnemonic = "locc"
+size = 2
+endian = "little"
+mask = "0xffff"
+value = "0x7c20"
+feature = "cis"
+syntax = "locc"
+octal_value = "076040"
+semantics = "CIS character/decimal instruction locc"
+
+[[forms]]
+mnemonic = "skpc"
+size = 2
+endian = "little"
+mask = "0xffff"
+value = "0x7c21"
+feature = "cis"
+syntax = "skpc"
+octal_value = "076041"
+semantics = "CIS character/decimal instruction skpc"
+
+[[forms]]
+mnemonic = "scanc"
+size = 2
+endian = "little"
+mask = "0xffff"
+value = "0x7c22"
+feature = "cis"
+syntax = "scanc"
+octal_value = "076042"
+semantics = "CIS character/decimal instruction scanc"
+
+[[forms]]
+mnemonic = "spanc"
+size = 2
+endian = "little"
+mask = "0xffff"
+value = "0x7c23"
+feature = "cis"
+syntax = "spanc"
+octal_value = "076043"
+semantics = "CIS character/decimal instruction spanc"
+
+[[forms]]
+mnemonic = "cmpc"
+size = 2
+endian = "little"
+mask = "0xffff"
+value = "0x7c24"
+feature = "cis"
+syntax = "cmpc"
+octal_value = "076044"
+semantics = "CIS character/decimal instruction cmpc"
+
+[[forms]]
+mnemonic = "matc"
+size = 2
+endian = "little"
+mask = "0xffff"
+value = "0x7c25"
+feature = "cis"
+syntax = "matc"
+octal_value = "076045"
+semantics = "CIS character/decimal instruction matc"
+
+[[forms]]
+mnemonic = "addn"
+size = 2
+endian = "little"
+mask = "0xffff"
+value = "0x7c28"
+feature = "cis"
+syntax = "addn"
+octal_value = "076050"
+semantics = "CIS character/decimal instruction addn"
+
+[[forms]]
+mnemonic = "subn"
+size = 2
+endian = "little"
+mask = "0xffff"
+value = "0x7c29"
+feature = "cis"
+syntax = "subn"
+octal_value = "076051"
+semantics = "CIS character/decimal instruction subn"
+
+[[forms]]
+mnemonic = "cmpn"
+size = 2
+endian = "little"
+mask = "0xffff"
+value = "0x7c2a"
+feature = "cis"
+syntax = "cmpn"
+octal_value = "076052"
+semantics = "CIS character/decimal instruction cmpn"
+
+[[forms]]
+mnemonic = "cvtnl"
+size = 2
+endian = "little"
+mask = "0xffff"
+value = "0x7c2b"
+feature = "cis"
+syntax = "cvtnl"
+octal_value = "076053"
+semantics = "CIS character/decimal instruction cvtnl"
+
+[[forms]]
+mnemonic = "cvtpn"
+size = 2
+endian = "little"
+mask = "0xffff"
+value = "0x7c2c"
+feature = "cis"
+syntax = "cvtpn"
+octal_value = "076054"
+semantics = "CIS character/decimal instruction cvtpn"
+
+[[forms]]
+mnemonic = "cvtnp"
+size = 2
+endian = "little"
+mask = "0xffff"
+value = "0x7c2d"
+feature = "cis"
+syntax = "cvtnp"
+octal_value = "076055"
+semantics = "CIS character/decimal instruction cvtnp"
+
+[[forms]]
+mnemonic = "ashn"
+size = 2
+endian = "little"
+mask = "0xffff"
+value = "0x7c2e"
+feature = "cis"
+syntax = "ashn"
+octal_value = "076056"
+semantics = "CIS character/decimal instruction ashn"
+
+[[forms]]
+mnemonic = "cvtln"
+size = 2
+endian = "little"
+mask = "0xffff"
+value = "0x7c2f"
+feature = "cis"
+syntax = "cvtln"
+octal_value = "076057"
+semantics = "CIS character/decimal instruction cvtln"
+
+[[forms]]
+mnemonic = "addp"
+size = 2
+endian = "little"
+mask = "0xffff"
+value = "0x7c38"
+feature = "cis"
+syntax = "addp"
+octal_value = "076070"
+semantics = "CIS character/decimal instruction addp"
+
+[[forms]]
+mnemonic = "subp"
+size = 2
+endian = "little"
+mask = "0xffff"
+value = "0x7c39"
+feature = "cis"
+syntax = "subp"
+octal_value = "076071"
+semantics = "CIS character/decimal instruction subp"
+
+[[forms]]
+mnemonic = "cmpp"
+size = 2
+endian = "little"
+mask = "0xffff"
+value = "0x7c3a"
+feature = "cis"
+syntax = "cmpp"
+octal_value = "076072"
+semantics = "CIS character/decimal instruction cmpp"
+
+[[forms]]
+mnemonic = "cvtpl"
+size = 2
+endian = "little"
+mask = "0xffff"
+value = "0x7c3b"
+feature = "cis"
+syntax = "cvtpl"
+octal_value = "076073"
+semantics = "CIS character/decimal instruction cvtpl"
+
+[[forms]]
+mnemonic = "mulp"
+size = 2
+endian = "little"
+mask = "0xffff"
+value = "0x7c3c"
+feature = "cis"
+syntax = "mulp"
+octal_value = "076074"
+semantics = "CIS character/decimal instruction mulp"
+
+[[forms]]
+mnemonic = "divp"
+size = 2
+endian = "little"
+mask = "0xffff"
+value = "0x7c3d"
+feature = "cis"
+syntax = "divp"
+octal_value = "076075"
+semantics = "CIS character/decimal instruction divp"
+
+[[forms]]
+mnemonic = "ashp"
+size = 2
+endian = "little"
+mask = "0xffff"
+value = "0x7c3e"
+feature = "cis"
+syntax = "ashp"
+octal_value = "076076"
+semantics = "CIS character/decimal instruction ashp"
+
+[[forms]]
+mnemonic = "cvtlp"
+size = 2
+endian = "little"
+mask = "0xffff"
+value = "0x7c3f"
+feature = "cis"
+syntax = "cvtlp"
+octal_value = "076077"
+semantics = "CIS character/decimal instruction cvtlp"
+
+[[forms]]
+mnemonic = "movci"
+size = 2
+endian = "little"
+mask = "0xffff"
+value = "0x7c58"
+feature = "cis"
+syntax = "movci"
+octal_value = "076130"
+semantics = "CIS character/decimal instruction movci"
+
+[[forms]]
+mnemonic = "movrci"
+size = 2
+endian = "little"
+mask = "0xffff"
+value = "0x7c59"
+feature = "cis"
+syntax = "movrci"
+octal_value = "076131"
+semantics = "CIS character/decimal instruction movrci"
+
+[[forms]]
+mnemonic = "movtci"
+size = 2
+endian = "little"
+mask = "0xffff"
+value = "0x7c5a"
+feature = "cis"
+syntax = "movtci"
+octal_value = "076132"
+semantics = "CIS character/decimal instruction movtci"
+
+[[forms]]
+mnemonic = "locci"
+size = 2
+endian = "little"
+mask = "0xffff"
+value = "0x7c60"
+feature = "cis"
+syntax = "locci"
+octal_value = "076140"
+semantics = "CIS character/decimal instruction locci"
+
+[[forms]]
+mnemonic = "skpci"
+size = 2
+endian = "little"
+mask = "0xffff"
+value = "0x7c61"
+feature = "cis"
+syntax = "skpci"
+octal_value = "076141"
+semantics = "CIS character/decimal instruction skpci"
+
+[[forms]]
+mnemonic = "scanci"
+size = 2
+endian = "little"
+mask = "0xffff"
+value = "0x7c62"
+feature = "cis"
+syntax = "scanci"
+octal_value = "076142"
+semantics = "CIS character/decimal instruction scanci"
+
+[[forms]]
+mnemonic = "spanci"
+size = 2
+endian = "little"
+mask = "0xffff"
+value = "0x7c63"
+feature = "cis"
+syntax = "spanci"
+octal_value = "076143"
+semantics = "CIS character/decimal instruction spanci"
+
+[[forms]]
+mnemonic = "cmpci"
+size = 2
+endian = "little"
+mask = "0xffff"
+value = "0x7c64"
+feature = "cis"
+syntax = "cmpci"
+octal_value = "076144"
+semantics = "CIS character/decimal instruction cmpci"
+
+[[forms]]
+mnemonic = "matci"
+size = 2
+endian = "little"
+mask = "0xffff"
+value = "0x7c65"
+feature = "cis"
+syntax = "matci"
+octal_value = "076145"
+semantics = "CIS character/decimal instruction matci"
+
+[[forms]]
+mnemonic = "addni"
+size = 2
+endian = "little"
+mask = "0xffff"
+value = "0x7c68"
+feature = "cis"
+syntax = "addni"
+octal_value = "076150"
+semantics = "CIS character/decimal instruction addni"
+
+[[forms]]
+mnemonic = "subni"
+size = 2
+endian = "little"
+mask = "0xffff"
+value = "0x7c69"
+feature = "cis"
+syntax = "subni"
+octal_value = "076151"
+semantics = "CIS character/decimal instruction subni"
+
+[[forms]]
+mnemonic = "cmpni"
+size = 2
+endian = "little"
+mask = "0xffff"
+value = "0x7c6a"
+feature = "cis"
+syntax = "cmpni"
+octal_value = "076152"
+semantics = "CIS character/decimal instruction cmpni"
+
+[[forms]]
+mnemonic = "cvtnli"
+size = 2
+endian = "little"
+mask = "0xffff"
+value = "0x7c6b"
+feature = "cis"
+syntax = "cvtnli"
+octal_value = "076153"
+semantics = "CIS character/decimal instruction cvtnli"
+
+[[forms]]
+mnemonic = "cvtpni"
+size = 2
+endian = "little"
+mask = "0xffff"
+value = "0x7c6c"
+feature = "cis"
+syntax = "cvtpni"
+octal_value = "076154"
+semantics = "CIS character/decimal instruction cvtpni"
+
+[[forms]]
+mnemonic = "cvtnpi"
+size = 2
+endian = "little"
+mask = "0xffff"
+value = "0x7c6d"
+feature = "cis"
+syntax = "cvtnpi"
+octal_value = "076155"
+semantics = "CIS character/decimal instruction cvtnpi"
+
+[[forms]]
+mnemonic = "ashni"
+size = 2
+endian = "little"
+mask = "0xffff"
+value = "0x7c6e"
+feature = "cis"
+syntax = "ashni"
+octal_value = "076156"
+semantics = "CIS character/decimal instruction ashni"
+
+[[forms]]
+mnemonic = "cvtlni"
+size = 2
+endian = "little"
+mask = "0xffff"
+value = "0x7c6f"
+feature = "cis"
+syntax = "cvtlni"
+octal_value = "076157"
+semantics = "CIS character/decimal instruction cvtlni"
+
+[[forms]]
+mnemonic = "addpi"
+size = 2
+endian = "little"
+mask = "0xffff"
+value = "0x7c78"
+feature = "cis"
+syntax = "addpi"
+octal_value = "076170"
+semantics = "CIS character/decimal instruction addpi"
+
+[[forms]]
+mnemonic = "subpi"
+size = 2
+endian = "little"
+mask = "0xffff"
+value = "0x7c79"
+feature = "cis"
+syntax = "subpi"
+octal_value = "076171"
+semantics = "CIS character/decimal instruction subpi"
+
+[[forms]]
+mnemonic = "cmppi"
+size = 2
+endian = "little"
+mask = "0xffff"
+value = "0x7c7a"
+feature = "cis"
+syntax = "cmppi"
+octal_value = "076172"
+semantics = "CIS character/decimal instruction cmppi"
+
+[[forms]]
+mnemonic = "cvtpli"
+size = 2
+endian = "little"
+mask = "0xffff"
+value = "0x7c7b"
+feature = "cis"
+syntax = "cvtpli"
+octal_value = "076173"
+semantics = "CIS character/decimal instruction cvtpli"
+
+[[forms]]
+mnemonic = "mulpi"
+size = 2
+endian = "little"
+mask = "0xffff"
+value = "0x7c7c"
+feature = "cis"
+syntax = "mulpi"
+octal_value = "076174"
+semantics = "CIS character/decimal instruction mulpi"
+
+[[forms]]
+mnemonic = "divpi"
+size = 2
+endian = "little"
+mask = "0xffff"
+value = "0x7c7d"
+feature = "cis"
+syntax = "divpi"
+octal_value = "076175"
+semantics = "CIS character/decimal instruction divpi"
+
+[[forms]]
+mnemonic = "ashpi"
+size = 2
+endian = "little"
+mask = "0xffff"
+value = "0x7c7e"
+feature = "cis"
+syntax = "ashpi"
+octal_value = "076176"
+semantics = "CIS character/decimal instruction ashpi"
+
+[[forms]]
+mnemonic = "cvtlpi"
+size = 2
+endian = "little"
+mask = "0xffff"
+value = "0x7c7f"
+feature = "cis"
+syntax = "cvtlpi"
+octal_value = "076177"
+semantics = "CIS character/decimal instruction cvtlpi"

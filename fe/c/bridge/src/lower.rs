@@ -12,12 +12,13 @@ use stratum_hir::{
     Param, RecordKind, StorageClass as HirStorage,
 };
 
-/// The result of lowering a translation unit into HIR.
+/// The result of lowering a translation unit into HIR via [`lower`] or
+/// [`lower_with_data_model`].
 #[derive(Debug)]
 pub struct LowerResult {
-    /// The populated HIR context. Its root is the lowered `Module`.
+    /// The populated [`HirContext`]. Its root is the lowered [`HirNode::Module`].
     pub hir: HirContext,
-    /// Diagnostics emitted during lowering (invalid literals, etc.).
+    /// [`Diagnostic`]s emitted during lowering (for example, invalid literals).
     pub diagnostics: Vec<Diagnostic>,
 }
 
@@ -31,20 +32,24 @@ impl LowerResult {
     }
 }
 
-/// Lowers `ast` into a fresh [`HirContext`], returning it alongside any diagnostics.
+/// Lowers `ast` ([`CAst`]) into a fresh [`HirContext`] using [`CDataModel::default`],
+/// returning a [`LowerResult`] with the HIR and any diagnostics.
 ///
 /// # Errors
 ///
-/// Returns an error if lowering cannot resolve an AST symbol or allocate HIR storage.
+/// Returns an [`Error`](crate::Error) if lowering cannot resolve an AST symbol or allocate HIR
+/// storage.
 pub fn lower(ast: &CAst) -> crate::error::Result<LowerResult> {
     lower_with_data_model(ast, CDataModel::default())
 }
 
-/// Lowers `ast` using an explicit C data model for implementation-defined integer layout.
+/// Lowers `ast` ([`CAst`]) using an explicit [`CDataModel`] for implementation-defined integer
+/// layout.
 ///
 /// # Errors
 ///
-/// Returns an error if lowering cannot resolve an AST symbol or allocate HIR storage.
+/// Returns an [`Error`](crate::Error) if lowering cannot resolve an AST symbol or allocate HIR
+/// storage.
 pub fn lower_with_data_model(
     ast: &CAst,
     data_model: CDataModel,
@@ -111,11 +116,11 @@ pub(crate) enum CGenericType {
     SignedInteger(IntegerRank),
     UnsignedInteger(IntegerRank),
     Float(FloatRank),
-    Pointer(Box<CGenericType>),
-    Array(Box<CGenericType>),
+    Pointer(Box<Self>),
+    Array(Box<Self>),
     Function {
-        params: Vec<CGenericType>,
-        ret: Box<CGenericType>,
+        params: Vec<Self>,
+        ret: Box<Self>,
         variadic: bool,
     },
     Tag {
@@ -918,21 +923,20 @@ impl<'a> CLowering<'a> {
         specifiers: &DeclSpecifiers,
         declarator: &Declarator,
     ) -> crate::error::Result<(Vec<Param>, stratum_hir::HirTypeId, bool)> {
-        let fn_index = declarator
-            .derivations
-            .iter()
-            .position(|d| matches!(d, Derivation::Function { .. }));
+        let fn_derivation =
+            declarator
+                .derivations
+                .iter()
+                .enumerate()
+                .find_map(|(idx, d)| match d {
+                    Derivation::Function { params, variadic } => Some((idx, params, *variadic)),
+                    _ => None,
+                });
         let mut params = Vec::new();
         let mut variadic = false;
-        if let Some(idx) = fn_index
-            && let Some(Derivation::Function {
-                params: c_params,
-                variadic: is_variadic,
-            }) = declarator.derivations.get(idx)
-        {
-            variadic = *is_variadic;
-            let c_params = c_params.clone();
-            for p in &c_params {
+        let ret_derivations = if let Some((idx, c_params, is_variadic)) = fn_derivation {
+            variadic = is_variadic;
+            for p in c_params {
                 let name = match p.declarator.name {
                     Some(n) => Some(self.lower_symbol(cx, n)?),
                     None => None,
@@ -940,20 +944,17 @@ impl<'a> CLowering<'a> {
                 let ty = self.lower_type(cx, &p.specifiers, &p.declarator.derivations)?;
                 params.push(Param { name, ty });
             }
-        }
-        // The return type is the base specifiers wrapped by any derivations that appear
-        // *outside* (after) the function derivation, e.g. `int *f(void)`.
-        let ret = match fn_index {
-            Some(idx) => {
-                let derivations = declarator.derivations.get(idx + 1..).unwrap_or_default();
-                self.lower_type(cx, specifiers, derivations)?
-            }
-            None => self.lower_type(cx, specifiers, &[])?,
+            // The return type is the base specifiers wrapped by any derivations that appear
+            // *outside* (after) the function derivation, e.g. `int *f(void)`.
+            declarator.derivations.get(idx + 1..).unwrap_or_default()
+        } else {
+            &[]
         };
+        let ret = self.lower_type(cx, specifiers, ret_derivations)?;
         Ok((params, ret, variadic))
     }
 
-    /// Lowers a C initialiser (a scalar expression or a braced list) into a [`HirInit`].
+    /// Lowers a C initializer (a scalar expression or a braced list) into a [`HirInit`].
     pub(crate) fn lower_init(
         &mut self,
         cx: &mut HirContext,
@@ -2132,7 +2133,7 @@ mod tests {
             .lower_declaration(
                 &mut hir,
                 &typedef_specs,
-                std::slice::from_ref(&init),
+                core::slice::from_ref(&init),
                 node,
                 &mut out,
             )
@@ -2140,7 +2141,7 @@ mod tests {
         lowering
             .lower_declaration(&mut hir, &int_specs(), &[init], node, &mut out)
             .unwrap();
-        assert!(out.is_empty());
+        assert_eq!(out, [] as [stratum_arena::Id<stratum_hir::HirNode>; 0]);
     }
 
     #[test]
@@ -2162,6 +2163,16 @@ mod tests {
             .lower_function(&mut hir, &int_specs(), &Declarator::default(), None, node)
             .unwrap();
         assert!(hir.dump(function).contains("function <anonymous>() -> i32"));
+        let ptr_only = Declarator {
+            name: None,
+            derivations: vec![Derivation::Pointer {
+                qualifiers: Vec::new(),
+            }],
+        };
+        let ptr_fn = lowering
+            .lower_function(&mut hir, &int_specs(), &ptr_only, None, node)
+            .unwrap();
+        assert!(hir.dump(ptr_fn).contains("function <anonymous>() -> i32"));
     }
 
     #[test]
@@ -2170,5 +2181,59 @@ mod tests {
         specs.storage.push(StorageClass::Typedef);
         let flags = CLowering::decl_flags(&specs);
         assert_eq!(flags.storage, None);
+    }
+
+    #[test]
+    fn pop_scope_at_root_keeps_root_scope_intact() {
+        let ast = CAst::new();
+        let mut lowering = CLowering::new(&ast);
+        lowering.pop_scope();
+        assert_eq!(lowering.scopes.len(), 1);
+        assert_eq!(lowering.type_aliases.len(), 1);
+    }
+
+    #[test]
+    fn non_translation_unit_root_lowers_to_empty_module() {
+        let mut ast = CAst::new();
+        let sym = ast.intern("0").unwrap();
+        let root = ast.alloc(CNode::IntLiteral(sym), span()).unwrap();
+        ast.set_root(root);
+
+        let lowered = lower(&ast).unwrap();
+        assert_eq!(lowered.hir.dump_root(), "module\n");
+    }
+
+    #[test]
+    fn generic_binary_add_with_pointer_and_float_has_no_type() {
+        let mut ast = CAst::new();
+        let ptr_sym = ast.intern("p").unwrap();
+        let float_sym = ast.intern("1.0").unwrap();
+        let ptr_expr = ast.alloc(CNode::Ident(ptr_sym), span()).unwrap();
+        let float_expr = ast.alloc(CNode::FloatLiteral(float_sym), span()).unwrap();
+        let ptr_plus_float = ast
+            .alloc(
+                CNode::Binary {
+                    op: BinaryOp::Add,
+                    lhs: ptr_expr,
+                    rhs: float_expr,
+                },
+                span(),
+            )
+            .unwrap();
+        let float_plus_ptr = ast
+            .alloc(
+                CNode::Binary {
+                    op: BinaryOp::Add,
+                    lhs: float_expr,
+                    rhs: ptr_expr,
+                },
+                span(),
+            )
+            .unwrap();
+
+        let mut lowering = CLowering::new(&ast);
+        lowering.define_type(ptr_sym, ptr(CGenericType::SignedInteger(IntegerRank::Int)));
+        assert_eq!(lowering.generic_expr_type(ptr_plus_float), None);
+        assert_eq!(lowering.generic_expr_type(float_plus_ptr), None);
     }
 }

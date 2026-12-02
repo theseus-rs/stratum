@@ -1,0 +1,1019 @@
+# Machine-readable assembly support registry.
+#
+# GNU as is the byte-identity compatibility target for the Stratum GAS frontend (fe/gas/*):
+# the project goal is output that is byte-for-byte identical to GNU as for every supported
+# ISA family. GNU as is used ONLY as a black-box byte oracle (its output is captured offline
+# into checked-in golden fixtures under fixtures/gas/); its assembler source is never read or
+# derived from. Instruction tables are derived from pinned official ISA specifications (bare
+# hardware encoding facts only), first-party Stratum implementations, or (for
+# `cleanroom-black-box` families) Stratum's two-team clean-room black-box policy. See
+# docs/gas-compatibility.md, docs/gas-isa-rollout.md, and docs/provenance/README.md.
+# For GNU as oracle families, `binutils_target` mirrors oracle/targets.tsv; keep them consistent.
+
+# Execution verification policy (`emulator` / `emulator_bin` per family):
+#   - `native`: clean-room `#![no_std]` Rust crate under `emu/<family>` (frozen unless no
+#     external runner exists, the ISA core is compact, and an active consumer requires it).
+#   - `qemu-user` / `qemu-system` / `simh` / `wasmtime` / `gdb-sim`: black-box external
+#     execution via `stratum_emu_external` and `oracle/emulator`.
+#   - `none`: encoding/disassembly + GNU as golden oracle verification only.
+# See docs/emulator-policy.md for the full policy.
+
+[baselines]
+binutils = "2.47"
+policy = "byte-identical GNU as compatibility for ISA families with maintained assembler paths; binutils used only as a black-box golden oracle; tables derived from pinned official specifications (bare hardware facts only), first-party Stratum code, or audited two-team cleanroom-black-box specifications"
+
+[[families]]
+name = "x86"
+binutils_target = "x86_64-linux-gnu" # GNU as registry key: i386
+stratum_architectures = ["x86", "x86_64"]
+aliases = ["i8086", "i386", "i486", "i586", "i686", "x86_64", "amd64"]
+endianness = ["little"]
+pointer_widths = [16, 32, 64]
+object_formats = ["elf", "macho", "pe"]
+emulator = "qemu-user"
+emulator_bin = "qemu-x86_64"
+notes = "First-party x86/x86-64 codec derived from bare hardware encoding facts in Intel SDM (325462-093US) and AMD64 APM Vol. 3 (24594 Rev. 3.39): 13 core baseline NOP, near/far return, INT3, SYSCALL, UD2, and 64-bit MOV forms plus 5,326 table-driven legacy, REX, ModRM/SIB (16/32/64-bit memory), moffs, rel8/16/32, +rd, imm8/16/32/64, VEX, EVEX, SSE/AVX/AVX2/AVX-512, system, and x87 forms and one exact 1-15-byte raw form (5,340 total forms). Undeclared encodings (such as XOP, REX2/APX, and AMX) remain raw."
+
+[[families]]
+name = "arm"
+binutils_target = "arm-linux-gnueabi"
+stratum_architectures = ["arm"]
+aliases = ["arm", "armv5te", "armv6", "armv7", "thumb", "thumbv7"]
+endianness = ["little", "big"]
+pointer_widths = [32]
+object_formats = ["elf", "macho", "pe"]
+emulator = "qemu-user"
+emulator_bin = "qemu-arm"
+notes = "First-party A32/T16/T32 codec derived from bare hardware encoding facts in ARM DDI 0487 Issue M.d: 1,099 A32, 83 T16, and 1,038 T32 forms (2,220 structured forms with typed core/VFP register, memory, shift, and condition-code operands, anchored by 125 A32 data-processing/NOP forms) plus exact A32 raw-word, T16 raw-halfword, and T32 raw-word forms (2,223 total forms). Unallocated words are preserved losslessly as raw instructions."
+
+[[families]]
+name = "aarch64"
+binutils_target = "aarch64-linux-gnu"
+stratum_architectures = ["aarch64"]
+aliases = ["aarch64", "aarch64_be", "arm64"]
+endianness = ["little", "big"]
+pointer_widths = [64]
+object_formats = ["elf", "macho", "pe"]
+emulator = "qemu-user"
+emulator_bin = "qemu-aarch64"
+notes = "First-party A64 codec derived from bare hardware encoding facts in ARM DDI 0487 Issue M.d Chapter C4: all 4,993 disjoint A64 encoding forms with typed GPR/FP/SIMD/SVE register, memory, shift, extend, predicate, and condition-code operands (anchored by 11 core base forms) plus 1 raw 32-bit fallback form (4,994 total forms). Unallocated 32-bit words round-trip losslessly as raw instructions."
+
+[[families]]
+name = "alpha"
+binutils_target = "alpha-linux-gnu"
+stratum_architectures = ["alpha"]
+aliases = ["alpha", "alphaeb", "alphaev56", "alphaev6"]
+endianness = ["little", "big"]
+pointer_widths = [64]
+object_formats = ["elf"]
+emulator = "qemu-user"
+emulator_bin = "qemu-alpha"
+notes = "Complete Compaq Alpha Architecture Handbook Version 4 Table C-8 scope: all 503 non-reserved common-architecture numeric assignments, the documented nop alias, and one raw preservation form (505 total). Exact manifest equality, format-boundary tests in both byte orders, and exhaustive function-selector classification prove the declared machine-code scope; OS-specific PAL names and other pseudos are excluded."
+
+[[families]]
+name = "arc"
+binutils_target = "arc-elf"
+stratum_architectures = ["arc"]
+aliases = ["arc", "arceb", "arc-unknown-elf", "arcv2", "hs38", "hs38_linux"]
+endianness = ["little", "big"]
+pointer_widths = [32]
+object_formats = ["elf"]
+emulator = "none"
+emulator_bin = ""
+notes = "The complete declared ARCv2 Baseline/Compact control-core scope contains 15 parameterized assignments plus architecture-sized raw16/raw32 forms (17 public forms). All selector values and both byte orders are tested; all 65,536 primary halfwords are exhaustively length-classified and re-encoded. Other general operations and the Vector DSP profile are intentionally outside this scope."
+
+[[families]]
+name = "bfin"
+binutils_target = "bfin-elf"
+stratum_architectures = ["bfin"]
+aliases = ["bfin", "blackfin", "bfin-unknown-elf"]
+endianness = ["little"]
+pointer_widths = [32]
+object_formats = ["elf"]
+emulator = "gdb-sim"
+emulator_bin = "bfin-elf-run"
+notes = "The complete declared Blackfin Revision 2.2 core-16 system/control/cache subset contains 31 parameterized Table C-22 assignments plus exact raw16/raw32 forms (33 public forms). Every possible halfword is exhaustively classified and re-encoded; reserved and undeclared halfwords remain raw. The rest of Table C-22, all Table C-23 32-bit assignments, DSP operations, and packet grouping are intentionally outside the declared structured scope."
+
+[[families]]
+name = "cr16"
+binutils_target = "cr16-elf"
+stratum_architectures = ["cr16"]
+aliases = ["cr16", "cr16c", "compactrisc", "cr16-unknown-elf"]
+endianness = ["little"]
+pointer_widths = [32]
+object_formats = ["elf"]
+emulator = "gdb-sim"
+emulator_bin = "cr16-elf-run"
+notes = "Complete CR16C Revision 3.1 Appendix B scope: all 270 non-reserved rows lower to 320 concrete codecs, plus documented nop and exact raw 16/32/48-bit preservation (324 public forms). Generation accounts for every instruction bit; every form round-trips without cached bytes and all 65,536 first words are exhaustively classified."
+
+[[families]]
+name = "cris"
+binutils_target = "cris-elf"
+stratum_architectures = ["cris"]
+aliases = ["cris", "crisv32", "etrax-fs", "cris-unknown-elf"]
+endianness = ["little"]
+pointer_widths = [32]
+object_formats = ["elf"]
+emulator = "qemu-user"
+emulator_bin = "qemu-cris"
+notes = "Complete declared CRIS v32 Tables 2.32/2.34 scope: 36 quick-immediate and variable-size register selector families plus one exact raw halfword form (37 public forms). The checked public-manual manifest proves pairwise disjointness and exactly partitions all 65,536 first words into 31,504 structured and 34,032 raw encodings; exhaustive cache-free tests prove lossless little-endian round trips. The companion stratum_gas_cris adapter covers the criself GAS surface (144 golden vectors) without substituting CRIS v32 backend encodings for legacy criself forms."
+
+[[families]]
+name = "crx"
+binutils_target = "crx-elf"
+stratum_architectures = ["crx"]
+aliases = ["crx", "compactrisc-crx", "crx-unknown-elf"]
+endianness = ["little"]
+pointer_widths = [32]
+object_formats = ["elf"]
+emulator = "none"
+emulator_bin = ""
+notes = "Structured clean-room National Semiconductor CompactRISC CRX 16/32/48-bit little-endian-halfword codec covering ALU/cst4, shifts, branches, cmpb, indexed memory modes, bit ops, stack/multi-reg, coprocessor, ram/rim, and 0x3008 extended forms, plus raw insn16/insn8 preservation fallback."
+
+[[families]]
+name = "d10v"
+binutils_target = "d10v-elf"
+stratum_architectures = ["d10v"]
+aliases = ["d10v", "d10v-unknown-elf"]
+endianness = ["big"]
+pointer_widths = [32]
+object_formats = ["elf"]
+emulator = "gdb-sim"
+emulator_bin = "d10v-elf-run"
+notes = "Structured clean-room Mitsubishi/Renesas D10V 32-bit big-endian VLIW packet codec covering short 15-bit MU/IU/Either sub-instructions, dual-issue packet placement, and long 32-bit forms, plus raw insn32/insn8 preservation fallback."
+
+[[families]]
+name = "d30v"
+binutils_target = "d30v-elf"
+stratum_architectures = ["d30v"]
+aliases = ["d30v", "d30v-unknown-elf"]
+endianness = ["big"]
+pointer_widths = [32]
+object_formats = ["elf"]
+emulator = "none"
+emulator_bin = ""
+notes = "Structured clean-room Mitsubishi/Renesas D30V 64-bit big-endian VLIW packet codec covering short 31-bit MU/IU/Either sub-instructions, execution predicates, SIMD halfword forms, and long 64-bit split-immediate forms, plus raw insn64/insn8 preservation fallback."
+
+[[families]]
+name = "dlx"
+binutils_target = "dlx-elf"
+stratum_architectures = ["dlx"]
+aliases = ["dlx", "dlx-unknown-elf"]
+endianness = ["big"]
+pointer_widths = [32]
+object_formats = ["elf"]
+emulator = "native"
+emulator_bin = "stratum_emu_dlx"
+notes = "DLX opcode-table instruction words are assembled and disassembled directly, including register aliases, load/store addressing spellings, branches, jumps, and return pseudos. Exact 16-bit and 32-bit words round-trip through raw insn/.short/.word/.long/.inst forms."
+
+[[families]]
+name = "epiphany"
+binutils_target = "epiphany-elf"
+stratum_architectures = ["epiphany"]
+aliases = ["epiphany", "epiphany32", "epiphany-unknown-elf"]
+endianness = ["little"]
+pointer_widths = [32]
+object_formats = ["elf"]
+emulator = "none"
+emulator_bin = ""
+notes = "Structured clean-room Adapteva Epiphany-III/IV 16-bit and 32-bit little-endian codec covering ALU, shifts, FPU/IALU2, load/store, conditional branches, TESTSET, and system instructions, plus raw insn16/insn32/insn8 preservation fallback."
+
+[[families]]
+name = "fr30"
+binutils_target = "fr30-elf"
+stratum_architectures = ["fr30"]
+aliases = ["fr30", "fr30-unknown-elf"]
+endianness = ["big"]
+pointer_widths = [32]
+object_formats = ["elf"]
+emulator = "none"
+emulator_bin = ""
+notes = "Structured clean-room Fujitsu FR30 16/32/48-bit big-endian codec covering ALU, shifts, delay-slot branches, DMOV, stack/register-list, and coprocessor instructions, plus raw insn16/insn8 preservation fallback."
+
+[[families]]
+name = "frv"
+binutils_target = "frv-elf"
+stratum_architectures = ["frv"]
+aliases = ["frv", "frv-unknown-elf"]
+endianness = ["big"]
+pointer_widths = [32]
+object_formats = ["elf"]
+emulator = "gdb-sim"
+emulator_bin = "frv-elf-run"
+notes = "Structured clean-room Fujitsu FR-V 32-bit big-endian VLIW codec covering integer, predicated, floating-point, media/SIMD, coprocessor, and packing-bit instructions, plus raw insn32/insn8 preservation fallback."
+
+[[families]]
+name = "h8300"
+binutils_target = "h8300-elf"
+stratum_architectures = ["h8300"]
+aliases = ["h8300", "h8/300", "h8300h", "h8300hn", "h8300s", "h8300sn", "h8300sx", "h8300sxn", "h8300-unknown-elf"]
+endianness = ["big"]
+pointer_widths = [16]
+object_formats = ["elf"]
+emulator = "gdb-sim"
+emulator_bin = "h8300-elf-run"
+notes = "The production backend implements all 156 reviewed forms of the original base H8/300 CPU directly from the official Hitachi programming manual, including ALU, bit, branch, jump, control-register, load/store, multiply/divide, and system forms. The broader aliases remain compatibility target names only; H8/300H, H8S, and H8SX instruction extensions are outside the backend's declared scope. H8 data is big-endian and .word is a 16-bit quantity."
+
+[[families]]
+name = "ip2k"
+binutils_target = "ip2k-elf"
+stratum_architectures = ["ip2k"]
+aliases = ["ip2k", "ip2022", "ip2022ext", "ip2k-unknown-elf"]
+endianness = ["big"]
+pointer_widths = [16]
+object_formats = ["elf"]
+emulator = "none"
+emulator_bin = ""
+notes = "Structured clean-room Ubicom/Scenix IP2K 16-bit big-endian Harvard codec covering file-register addressing, literal ALU, bit operations, jumps/calls, and system instructions, plus raw insn16/insn8 preservation fallback."
+
+[[families]]
+name = "iq2000"
+binutils_target = "iq2000-elf"
+stratum_architectures = ["iq2000"]
+aliases = ["iq2000", "iq10", "iq2000-unknown-elf"]
+endianness = ["big"]
+pointer_widths = [32]
+object_formats = ["elf"]
+emulator = "gdb-sim"
+emulator_bin = "iq2000-elf-run"
+notes = "Structured clean-room Vitesse/Sitera IQ2000/IQ10 32-bit big-endian codec covering ALU, shift/mask, memory, branch, coprocessor, and packet instructions, plus raw insn32/insn8 preservation fallback."
+
+[[families]]
+name = "kvx"
+binutils_target = "kvx-elf"
+stratum_architectures = ["kvx"]
+aliases = ["kvx", "kv3-1", "kv3-2", "kvx-unknown-elf"]
+endianness = ["little"]
+pointer_widths = [32, 64]
+object_formats = ["elf"]
+emulator = "none"
+emulator_bin = ""
+notes = "Two-team clean-room KVX KV3-v1 and KV3-v2 codec covering 32-bit syllables, 64-/96-bit IMMX immediate extensions, BCU/ALU/LSU/MAU/FP instruction groups, ELF header mode flags (kv3-v1 0x1308 / kv3-v2 0x2308), and lossless insn32/insn/insn8 raw preservation."
+
+[[families]]
+name = "m32c"
+binutils_target = "m32c-elf"
+stratum_architectures = ["m32c"]
+aliases = ["m32c", "m16c", "m32c-unknown-elf", "m16c-unknown-elf"]
+endianness = ["little"]
+pointer_widths = [32]
+object_formats = ["elf"]
+emulator = "gdb-sim"
+emulator_bin = "m32c-elf-run"
+notes = "The M32C/80 backend implements all 203 Chapter 4.2 instruction-code forms from the pinned official Renesas REJ09B0319-0100 manual in a first-party structured codec; no compatibility fixture supplies production machine facts. GAS .byte/.short/.3byte/.word/.long/.int raw data directives remain frontend behavior and use M32C little-endian text-section encoding, with .word emitted as a 32-bit quantity."
+
+[[families]]
+name = "m32r"
+binutils_target = "m32r-elf"
+stratum_architectures = ["m32r"]
+aliases = ["m32r"]
+endianness = ["big"]
+pointer_widths = [32]
+object_formats = ["elf"]
+emulator = "gdb-sim"
+emulator_bin = "m32r-elf-run"
+notes = "The clean-room backend implements 100 approved big-endian M32R base and DSP forms from the official Renesas M32R Family Software Manual, including register, immediate, branch, control-register, and register-indirect memory fields. M32RLE's distinct 32-bit instruction packing, M32RX/M32R2 extensions, parallel packets, raw directives, and full GAS compatibility are outside the declared backend scope and are rejected."
+
+[[families]]
+name = "m68hc11"
+binutils_target = "m68hc11-elf"
+stratum_architectures = ["m68hc11"]
+aliases = ["m68hc11"]
+endianness = ["big"]
+pointer_widths = [16]
+object_formats = ["elf"]
+emulator = "gdb-sim"
+emulator_bin = "m68hc11-elf-run"
+notes = "The clean-room backend implements all 316 M68HC11 base forms recorded from the official NXP/Freescale M68HC11 Reference Manual, including typed immediate, direct, extended, X/Y-indexed, absolute-target, and resolved PC-relative operands. The test instruction is feature-gated. M68HC12/HCS12/S12X/XGATE, source syntax, pseudo-instructions, directives, relaxation, and relocation selection are outside this backend scope."
+
+[[families]]
+name = "mcore"
+binutils_target = "mcore-elf"
+stratum_architectures = ["mcore"]
+aliases = ["mcore", "mcorele", "mcorebe", "mcoreeb", "mcore-elf", "mcore-pe", "mcore-unknown-elf", "mcore-unknown-pe"]
+endianness = ["little", "big"]
+pointer_widths = [32]
+object_formats = ["elf", "pe"]
+emulator = "gdb-sim"
+emulator_bin = "mcore-elf-run"
+notes = "Structured clean-room Motorola M-CORE 16-bit little- and big-endian codec covering ALU, shifts, memory, branches, system, and control-register instructions, plus raw insn16/insn8 preservation fallback."
+
+[[families]]
+name = "mep"
+binutils_target = "mep-elf"
+stratum_architectures = ["mep"]
+aliases = ["mep", "meple", "mepbe", "mepeb", "mep-elf", "mep-unknown-elf"]
+endianness = ["little", "big"]
+pointer_widths = [32]
+object_formats = ["elf"]
+emulator = "none"
+emulator_bin = ""
+notes = "Structured clean-room Toshiba MeP 16-bit and 32-bit bi-endian codec covering base RISC, short SP/TP addressing, hardware repeat loops, DSP/MAC, and coprocessor instructions, plus raw insn16/insn8 preservation fallback."
+
+[[families]]
+name = "metag"
+binutils_target = "metag-linux-gnu"
+stratum_architectures = ["metag"]
+aliases = ["metag", "meta", "metag-elf", "metag-unknown-elf"]
+endianness = ["little"]
+pointer_widths = [32]
+object_formats = ["elf"]
+emulator = "none"
+emulator_bin = ""
+notes = "Structured clean-room Imagination Technologies MetaG/META21 32-bit little-endian dual-unit codec covering GP core, FPU, and DSP extension instructions, plus raw insn32/insn8 preservation fallback."
+
+[[families]]
+name = "microblaze"
+binutils_target = "microblaze-elf"
+stratum_architectures = ["microblaze"]
+aliases = ["microblaze"]
+endianness = ["big", "little"]
+pointer_widths = [32]
+object_formats = ["elf"]
+emulator = "qemu-user"
+emulator_bin = "qemu-microblaze"
+notes = "The clean-room backend implements all 270 structured forms recorded from AMD's public MicroBlaze Processor Reference Guide (UG984), with typed operand fields, feature gates, and target-endian 32-bit words. The backend does not claim GAS source parsing, pseudo-instruction expansion, raw directives, relaxation, or forms outside the recorded UG984 scope."
+
+[[families]]
+name = "mn10200"
+binutils_target = "mn10200-elf"
+stratum_architectures = ["mn10200"]
+aliases = ["mn10200", "mn102", "mn10200-elf", "mn10200-unknown-elf"]
+endianness = ["little"]
+pointer_widths = [32]
+object_formats = ["elf"]
+emulator = "none"
+emulator_bin = ""
+notes = "Structured clean-room Matsushita/Panasonic MN10200 1-to-5-byte little-endian codec covering 24-bit data/address/special registers, ALU, shifts, bit operations, memory transfers, branches, calls, and control instructions, plus raw insn8 preservation fallback."
+
+[[families]]
+name = "mn10300"
+binutils_target = "mn10300-elf"
+stratum_architectures = ["mn10300"]
+aliases = ["mn10300", "am30", "am33", "am33_2", "am33-2", "am33_2.0", "am33-2.0", "mn10300-elf", "mn10300-unknown-elf"]
+endianness = ["little"]
+pointer_widths = [32]
+object_formats = ["elf"]
+emulator = "gdb-sim"
+emulator_bin = "mn10300-elf-run"
+notes = "Structured clean-room Matsushita/Panasonic MN10300/AM30/AM33/AM33_2 1-to-7-byte little-endian codec covering base ALU/memory/branches, AM30 UDF DSP, AM33 unified GPR/MAC/dual-issue forms, and AM33_2 FPU, plus raw insn8 preservation fallback."
+
+[[families]]
+name = "mt"
+binutils_target = "mt-elf"
+stratum_architectures = ["mt"]
+aliases = ["mt", "mrisc", "ms1", "ms1-64-001", "ms1-16-002", "ms1-16-003", "ms2", "mt-elf", "mt-unknown-elf"]
+endianness = ["big"]
+pointer_widths = [32]
+object_formats = ["elf"]
+emulator = "none"
+emulator_bin = ""
+notes = "Structured clean-room Morpho Technologies MT (MS1/MS2) 32-bit big-endian codec covering core mRISC ALU/shift/memory/branch/loop/system instructions and MS1/MS2 reconfigurable array coprocessor forms, plus raw insn32/insn8 preservation fallback."
+
+[[families]]
+name = "ia64"
+binutils_target = "ia64-linux-gnu"
+stratum_architectures = ["ia64"]
+aliases = ["ia64", "itanium", "itanium64"]
+endianness = ["little"]
+pointer_widths = [64]
+object_formats = ["elf"]
+emulator = "none"
+emulator_bin = ""
+notes = "The complete declared IA-64 scope is the architectural 128-bit raw bundle container. All 2^128 bundle values round-trip through one bundle/insn form, including reserved and implementation-specific template/slot values. A Cartesian proof covers every byte value at every position; structured slot interpretation, template legality, and scheduling are explicitly outside this raw-container scope."
+
+[[families]]
+name = "riscv"
+binutils_target = "riscv64-linux-gnu"
+stratum_architectures = ["riscv64"]
+aliases = ["riscv32", "riscv64", "riscv64gc"]
+endianness = ["little"]
+pointer_widths = [32, 64]
+object_formats = ["elf"]
+emulator = "qemu-user"
+emulator_bin = "qemu-riscv64"
+notes = "First-party RV32/RV64 codec derived from bare hardware encoding facts in The RISC-V Instruction Set Manual (riscv-isa-release-4c5188d-2026-12-04): 909 ratified RV32/RV64/C/V/Z* assignments (897 unique regular forms + 12 architectural aliases/hints) plus c.insn and insn raw forms (911 total forms). Reserved, unallocated, custom, and longer-than-32-bit encodings round-trip cache-free through c.insn and insn."
+
+[[families]]
+name = "powerpc"
+binutils_target = "powerpc-linux-gnu" # GNU as registry key: ppc
+stratum_architectures = ["powerpc", "powerpc64"]
+aliases = ["powerpc", "ppc", "powerpc64", "ppc64", "powerpc64le", "ppc64le"]
+endianness = ["little", "big"]
+pointer_widths = [32, 64]
+object_formats = ["elf", "macho"]
+emulator = "qemu-user"
+emulator_bin = "qemu-powerpc"
+notes = "First-party PowerPC codec derived from bare hardware encoding facts in OpenPOWER Foundation Power ISA Version 3.1C: 305 pairwise-disjoint scalar fixed-point, branch, CR, trap, system-call, and SPR/MSR forms plus 1 raw 32-bit preservation form (306 total forms). Book I/II update-form and bcctr legality rules classify 2,391,823,724 valid 32-bit words; the remaining 1,903,143,572 words are raw-preserved."
+
+[[families]]
+name = "parisc"
+binutils_target = "hppa-linux-gnu" # GNU as registry key: hppa
+stratum_architectures = ["parisc", "parisc64"]
+aliases = ["parisc", "pa-risc", "hppa", "hppa1.0", "hppa1.1", "hppa2.0", "hppa2.0n", "hppa2.0w", "hppa64"]
+endianness = ["big"]
+pointer_widths = [32, 64]
+object_formats = ["elf"]
+emulator = "qemu-user"
+emulator_bin = "qemu-hppa"
+notes = "Declared PA-RISC 1.1 backend: 14 pinned default-completer baseline assignments plus 30 extended PA-RISC 1.1 ALU, shift-add, bitfield, displacement load/store, branch, and break forms plus one raw form (45 public forms). The baseline selector/alias proofs recognize 265,217 fixed 32-bit words; all undeclared PA-RISC 1.1/2.0 words are preserved losslessly as raw words."
+
+[[families]]
+name = "mips"
+binutils_target = "mips-linux-gnu"
+stratum_architectures = ["mips", "mips64"]
+aliases = ["mips", "mipsel", "mips64", "mips64el"]
+endianness = ["little", "big"]
+pointer_widths = [32, 64]
+object_formats = ["elf"]
+emulator = "qemu-user"
+emulator_bin = "qemu-mips"
+notes = "Two-team clean-room MIPS32/MIPS64 fixed 32-bit codec (docs/provenance/cleanroom/mips.toml) covering 343 structured forms (279 pairwise-disjoint core forms plus 64 canonical/shorthand aliases) and 1 lossless raw 32-bit preservation form (344 total forms) in both MIPS32 and MIPS64 byte orders. MIPS16, microMIPS, and undeclared encodings remain raw-only."
+
+[[families]]
+name = "m6800"
+binutils_target = "" # not in GNU as 74-family oracle matrix
+stratum_architectures = ["m6800"]
+aliases = ["m6800", "mc6800", "6800", "motorola6800", "motorola-6800"]
+endianness = ["big"]
+pointer_widths = [16]
+object_formats = []
+emulator = "native"
+emulator_bin = "stratum_emu_m6800"
+notes = "All 197 documented Motorola MC6800 machine-code slots are assembled and disassembled directly. The 59 unassigned byte values round-trip through raw insn/.byte forms."
+
+[[families]]
+name = "m6805"
+binutils_target = "" # not in GNU as 74-family oracle matrix
+stratum_architectures = ["m6805"]
+aliases = ["m6805", "mc6805", "6805", "motorola6805", "motorola-6805"]
+endianness = ["big"]
+pointer_widths = [16]
+object_formats = []
+emulator = "native"
+emulator_bin = "stratum_emu_m6805"
+notes = "All 205 documented Motorola M6805 HMOS/M146805 CMOS family machine-code slots are assembled and disassembled directly. The 51 unassigned byte values round-trip through raw insn/.byte forms."
+
+[[families]]
+name = "m6809"
+binutils_target = "" # not in GNU as 74-family oracle matrix
+stratum_architectures = ["m6809"]
+aliases = ["m6809", "mc6809", "6809", "motorola6809", "motorola-6809"]
+endianness = ["big"]
+pointer_widths = [16]
+object_formats = []
+emulator = "native"
+emulator_bin = "stratum_emu_m6809"
+notes = "Documented Motorola MC6809/MC6809E primary, page-2, and page-3 opcode-map slots are assembled and disassembled directly. Unassigned byte values round-trip through raw insn/.byte forms."
+
+[[families]]
+name = "sparc"
+binutils_target = "sparc64-linux-gnu"
+stratum_architectures = ["sparc", "sparc64"]
+aliases = ["sparc", "sparc64", "sparcv9"]
+endianness = ["big"]
+pointer_widths = [32, 64]
+object_formats = ["elf", "macho"]
+emulator = "qemu-user"
+emulator_bin = "qemu-sparc64"
+notes = "The complete declared SPARC V8/V9 union contains 166 checked signatures across fixed forms, conditions, integer, memory, floating-point, state-register, and alias groups. Exact manifest equality and a 4,721,676-word Cartesian primary-selector proof cover V8 big-endian and V9 in both byte orders; excluded and reserved words round-trip raw."
+
+[[families]]
+name = "systemz"
+binutils_target = "s390x-linux-gnu" # GNU as registry key: s390
+stratum_architectures = ["s390x"]
+aliases = ["s390", "s390x", "systemz"]
+endianness = ["big"]
+pointer_widths = [32, 64]
+object_formats = ["elf"]
+emulator = "qemu-user"
+emulator_bin = "qemu-s390x"
+notes = "The complete declared SA22-7832-13 scope contains 130 exact Appendix B assignments across RR/I/RRE/RI/RIL/RX/RS/SI/RXY/RSY/SIY, 20 explicit aliases/adapters, and three architecture-length raw forms (153 public forms). Every 16-bit instruction and every first-two-byte length/selector combination is exhaustively classified and cache-free re-encoded; format fields have factorized exhaustive proofs. All other IBM Z assignments remain raw."
+
+[[families]]
+name = "loongarch"
+binutils_target = "loongarch64-linux-gnu"
+stratum_architectures = ["loongarch64"]
+aliases = ["loongarch64", "la64"]
+endianness = ["little"]
+pointer_widths = [64]
+object_formats = ["elf"]
+emulator = "qemu-user"
+emulator_bin = "qemu-loongarch64"
+notes = "Two-team clean-room LoongArch64 (LA64) fixed 32-bit little-endian codec covering integer, bitfield, load/store, atomic, branch/jump, CSR/TLB, floating-point, and all 22 FCMP condition forms, with lossless raw insn/insn32/insn8 preservation. LA32, LSX, LASX, LBT, and LVZ are outside declared scope."
+
+[[families]]
+name = "wasm"
+binutils_target = "wasm32-elf" # GNU as registry key: wasm32
+stratum_architectures = ["wasm32", "wasm64"]
+aliases = ["wasm32", "wasm64"]
+endianness = ["little"]
+pointer_widths = [32, 64]
+object_formats = ["wasm"]
+emulator = "wasmtime"
+emulator_bin = "wasmtime"
+notes = "The complete declared WebAssembly scope is assembled and disassembled directly: MVP scalar/control/memory/numeric forms, multi-value, sign-extension, reference-types, bulk-memory, non-trapping conversions, tail calls, typed function references, all 236 standard SIMD128 forms, and all 67 WebAssembly 2.0 atomic forms. wasm32 and wasm64 default-memory offsets are supported; invalid and undeclared-proposal bytes round-trip through raw insn/.byte/.inst forms. Stratum assembly is not WAT compatibility."
+
+[[families]]
+name = "avr"
+binutils_target = "avr-elf"
+stratum_architectures = ["avr"]
+aliases = ["avr"]
+endianness = ["little"]
+pointer_widths = [16]
+object_formats = ["elf"]
+emulator = "native"
+emulator_bin = "stratum_emu_avr"
+notes = "The complete declared DS40002198C union is assembled and disassembled directly: all 144 syntax forms across AVR, AVRe/AVRe+, AVRxm, AVRxt, and AVRrc, with explicit lds16/sts16 reduced-core spellings and exact pointer-update legality. All 65,536 primary words are classified and re-encoded exhaustively; reserved and architecturally undefined primary words round-trip through raw insn/.word/.inst forms. Per-device availability is intentionally outside the union codec."
+
+[[families]]
+name = "xtensa"
+binutils_target = "xtensa-linux-gnu"
+stratum_architectures = ["xtensa"]
+aliases = ["xtensa", "xtensaeb", "xtensalx", "xtensa-lx", "lx106", "lx6", "lx7"]
+endianness = ["little", "big"]
+pointer_widths = [32]
+object_formats = ["elf"]
+emulator = "qemu-user"
+emulator_bin = "qemu-xtensa"
+notes = "Two-team clean-room little- and big-endian Xtensa codec covering 197 structured 24-bit core, Code Density 16-bit, windowed, loop, boolean, FPU, cache, and system instruction forms plus 3 lossless raw insn24/insn16/insn8 preservation forms (200 total forms). Configurable TIE, FLIX, and customer-defined opcode extensions remain raw-only."
+
+[[families]]
+name = "bpf"
+binutils_target = "bpf-none"
+stratum_architectures = ["bpf"]
+aliases = ["bpf", "ebpf", "bpfel", "bpfeb"]
+endianness = ["little", "big"]
+pointer_widths = [64]
+object_formats = ["elf"]
+emulator = "native"
+emulator_bin = "stratum_emu_bpf"
+notes = "All 170 semantic eBPF assignments in RFC 9669 are assembled and disassembled directly in bpfel/bpfeb order, including ALU32/ALU64, signed ALU selectors, endian/bswap, memory, packet, atomic, all registered call subtypes, jump, and long-jump forms. The 172-form inventory adds raw 64-/128-bit preservation. Classic cBPF and unregistered platform extensions such as callx are outside the structured scope."
+
+[[families]]
+name = "csky"
+binutils_target = "csky-elf"
+stratum_architectures = ["csky"]
+aliases = ["csky", "cskybe"]
+endianness = ["little", "big"]
+pointer_widths = [32]
+object_formats = ["elf"]
+emulator = "none"
+emulator_bin = ""
+notes = "Two-team clean-room C-SKY V2 codec covering 258 structured 16-bit and halfword-ordered 32-bit integer, shift, bit, memory, branch, jump, system, and CK860F FPU forms in both byte orders, plus 8 lossless insn16/insn/insn8 raw preservation forms (266 total forms)."
+
+[[families]]
+name = "hexagon"
+binutils_target = "" # not in GNU as 74-family oracle matrix
+stratum_architectures = ["hexagon"]
+aliases = ["hexagon", "qdsp6"]
+endianness = ["little"]
+pointer_widths = [32]
+object_formats = ["elf"]
+emulator = "qemu-user"
+emulator_bin = "qemu-hexagon"
+notes = "Declared V68 standalone backend: 4 baseline standalone forms (NOP, TRAP0, JUMPR, dealloc_return) plus 42 extended core V68 ALU, shift, compare, load/store, branch, and frame forms plus raw 32-bit preservation (47 public forms). Packet construction, duplex/compound forms, and HVX remain outside this structured subset and are preserved losslessly as raw words."
+
+[[families]]
+name = "msp430"
+binutils_target = "msp430-elf"
+stratum_architectures = ["msp430"]
+aliases = ["msp430"]
+endianness = ["little"]
+pointer_widths = [16]
+object_formats = ["elf"]
+emulator = "native"
+emulator_bin = "stratum_emu_msp430"
+notes = "The complete base MSP430 CPU and MSP430X CPUX instruction sets are assembled and disassembled directly: all documented double/single-operand, jump, extension-word, repeat, compact 20-bit address, CALLA, multi-register, multi-bit shift, and emulated forms. Reserved selectors and extension fields round-trip through raw insn operands."
+
+[[families]]
+name = "m68k"
+binutils_target = "m68k-linux-gnu"
+stratum_architectures = ["m68k"]
+aliases = ["m68k", "m68000"]
+endianness = ["big"]
+pointer_widths = [32]
+object_formats = ["elf", "macho"]
+emulator = "qemu-user"
+emulator_bin = "qemu-m68k"
+notes = "The complete MC68000/MC68008 Table A-3 instruction set is assembled and disassembled directly, including MOVEP/MOVEM, EXG/CMPM, memory shifts/rotates, register and predecrement BCD/multiprecision forms, and CCR/SR/USP transfers with instruction-specific effective-address legality. Reserved and later-family primary words round-trip through raw insn operands."
+
+[[families]]
+name = "ft32"
+binutils_target = "ft32-elf"
+stratum_architectures = ["ft32"]
+aliases = ["ft32", "ft32-unknown-elf"]
+endianness = ["little"]
+pointer_widths = [32]
+object_formats = ["elf"]
+emulator = "gdb-sim"
+emulator_bin = "ft32-elf-run"
+notes = "Structured clean-room FTDI/Bridgetek FT32 32-bit little-endian codec covering ALU, compare, bit/string/extended operations, memory, stack, and control-flow instructions, plus raw insn32/insn8 preservation fallback."
+
+[[families]]
+name = "lm32"
+binutils_target = "lm32-elf"
+stratum_architectures = ["lm32"]
+aliases = ["lm32", "lm32-unknown-elf", "latticemico32"]
+endianness = ["big"]
+pointer_widths = [32]
+object_formats = ["elf"]
+emulator = "native"
+emulator_bin = "stratum_emu_lm32"
+notes = "LatticeMico32 instruction words are assembled and disassembled directly for the complete public-manual instruction set, including signed and unsigned divide/modulus, branch, memory, CSR, fixed exception, configured shift, and alias forms. Reserved selectors and unnamed raise payloads round-trip through raw insn/.word/.inst forms."
+
+[[families]]
+name = "moxie"
+binutils_target = "moxie-elf"
+stratum_architectures = ["moxie"]
+aliases = ["moxie", "moxie-unknown-elf", "moxiebox"]
+endianness = ["little", "big"]
+pointer_widths = [32]
+object_formats = ["elf"]
+emulator = "native"
+emulator_bin = "stratum_emu_moxie"
+notes = "All 68 named Moxie form-1, form-2, and form-3 encodings from the public architecture reference are assembled and disassembled directly. Every possible first word round-trips exactly in both documented byte orders; unallocated encodings use raw insn/.word/.inst forms. The canonical moxie-unknown-elf target is big-endian."
+
+[[families]]
+name = "mmix"
+binutils_target = "mmix"
+stratum_architectures = ["mmix"]
+aliases = ["mmix", "mmix-unknown-elf"]
+endianness = ["big"]
+pointer_widths = [64]
+object_formats = ["elf"]
+emulator = "none"
+emulator_bin = ""
+notes = "All 256 MMIX opcode bytes are assembled and disassembled through the 148 genuine MMIXAL operation names and documented SET/LDA aliases, including integer, floating-point, signed forward/backward control flow, memory, system, special-register, and rounding-mode forms. Reserved operand patterns round-trip through raw insn/.word/.long/.inst forms."
+
+[[families]]
+name = "pj"
+binutils_target = "pj-elf"
+stratum_architectures = ["pj"]
+aliases = ["pj", "pjl", "picojava", "pj-unknown-elf", "pjl-unknown-elf"]
+endianness = ["little", "big"]
+pointer_widths = [32]
+object_formats = ["elf"]
+emulator = "none"
+emulator_bin = ""
+notes = "Two-team clean-room picoJava codec covering all 244 primary bytecodes, 97 0xff-prefixed extended bytecodes, wide Format 1/2 subforms, PC-aligned tableswitch/lookupswitch payloads, invokeinterface, breakpoint, and ipush, plus lossless raw preservation; pj and pjl use big-endian bytecode order while pjl selects little-endian data."
+
+[[families]]
+name = "mos6502"
+binutils_target = "" # not in GNU as 74-family oracle matrix
+stratum_architectures = ["mos6502"]
+aliases = ["mos6502", "m6502", "6502"]
+endianness = ["little"]
+pointer_widths = [16]
+object_formats = []
+emulator = "native"
+emulator_bin = "stratum_emu_mos6502"
+notes = "Documented NMOS MOS 6502 implied, accumulator, immediate, zero-page, absolute, indexed, indirect, and relative branch forms are assembled and disassembled directly. Undocumented or reserved opcode bytes round-trip through raw insn operands for lossless inspection."
+
+[[families]]
+name = "wdc65816"
+binutils_target = "" # not in GNU as 74-family oracle matrix
+stratum_architectures = ["wdc65816"]
+aliases = ["wdc65816", "w65c816", "w65c816s", "65c816", "65816", "w65c802", "65c802", "65802"]
+endianness = ["little"]
+pointer_widths = [32]
+object_formats = []
+emulator = "native"
+emulator_bin = "stratum_emu_wdc65816"
+notes = "WDC 65C816 all 256 functional opcode slots are assembled and disassembled directly, including long addressing, stack-relative, block-move, and native-mode forms. The 24-bit long address space is represented in 32-bit target facts."
+
+[[families]]
+name = "mcs51"
+binutils_target = "" # not in GNU as 74-family oracle matrix
+stratum_architectures = ["mcs51"]
+aliases = ["mcs51", "mcs-51", "8051", "i8051"]
+endianness = ["big"]
+pointer_widths = [16]
+object_formats = ["elf"]
+emulator = "native"
+emulator_bin = "stratum_emu_mcs51"
+notes = "Intel MCS-51 / 8051 core instruction forms are assembled and disassembled directly, including bit, direct, relative, 11-bit absolute, 16-bit absolute, register, indirect-register, MOVX, and MOVC forms. The reserved A5 opcode byte round-trips through raw insn operands for lossless inspection."
+
+[[families]]
+name = "mcs48"
+binutils_target = "" # not in GNU as 74-family oracle matrix
+stratum_architectures = ["mcs48"]
+aliases = ["mcs48", "mcs-48", "8039", "i8039", "intel8039", "intel-8039", "8048", "i8048", "8049", "i8049", "8035", "i8035", "8748", "i8748", "8749", "i8749"]
+endianness = ["big"]
+pointer_widths = [8]
+object_formats = ["elf"]
+emulator = "native"
+emulator_bin = "stratum_emu_mcs48"
+notes = "Two-team clean-room MCS-48 / 8039 codec and native emulator covering all 230 defined opcodes (96 instruction forms) across accumulator, register, indirect, immediate, port, expander-port, branch, call, jump, bank-select, timer/counter, and interrupt operations, plus lossless raw insn preservation for all 26 unassigned opcode bytes."
+
+[[families]]
+name = "i8085"
+binutils_target = "" # not in GNU as 74-family oracle matrix
+stratum_architectures = ["i8085"]
+aliases = ["i8085", "8085", "intel8085", "intel-8085"]
+endianness = ["little"]
+pointer_widths = [16]
+object_formats = []
+emulator = "native"
+emulator_bin = "stratum_emu_i8085"
+notes = "Documented Intel 8085 register, memory-through-HL, register-pair, stack-pair, immediate, direct-address, restart, I/O, RIM, and SIM forms are assembled and disassembled directly. The ten undocumented or reserved opcode bytes round-trip through raw insn operands for lossless inspection."
+
+[[families]]
+name = "pdp11"
+binutils_target = "pdp11-aout"
+stratum_architectures = ["pdp11"]
+aliases = ["pdp11", "pdp-11", "pdp_11"]
+endianness = ["little"]
+pointer_widths = [16]
+object_formats = []
+emulator = "native"
+emulator_bin = "stratum_emu_pdp11"
+notes = "Two-team clean-room PDP-11 codec and native emulator covering double-operand, single-operand, branch, SOB, trap, subroutine, condition-code, EIS, FIS, CIS, and FP-11/FPP forms across all 8 addressing modes, plus lossless raw insn/insn8 preservation."
+
+[[families]]
+name = "z80"
+binutils_target = "z80-elf"
+stratum_architectures = ["z80"]
+aliases = ["z80", "zilog-z80", "zilog_z80"]
+endianness = ["little"]
+pointer_widths = [16]
+object_formats = ["elf"]
+emulator = "native"
+emulator_bin = "stratum_emu_z80"
+notes = "Documented Zilog Z80 root, CB-prefixed, ED-prefixed, IX/IY indexed, and indexed bit-operation forms are assembled and disassembled directly. Undocumented or reserved opcode bytes round-trip through raw insn operands for lossless inspection."
+
+[[families]]
+name = "superh"
+binutils_target = "sh-elf" # GNU as registry key: sh
+stratum_architectures = ["superh"]
+aliases = ["superh", "sh", "sh4", "sheb", "sh4eb"]
+endianness = ["little", "big"]
+pointer_widths = [32]
+object_formats = ["elf"]
+emulator = "qemu-user"
+emulator_bin = "qemu-sh4"
+notes = "All 234 assignment rows in the Renesas SH-4 Software Manual Revision 6.00 are encoded, including integer, branch, system/cache, single/double FPU, FPU-control, and graphics forms. The 235-form inventory adds raw preservation; exhaustive tests cover all 65,536 words in both byte orders. SH-2A 32-bit, SH-4A, DSP, and device-specific additions are outside the declared SH-4 scope."
+
+[[families]]
+name = "nds32"
+binutils_target = "nds32le-elf"
+stratum_architectures = ["nds32"]
+aliases = ["nds32", "nds32le", "nds32be", "nds32-elf", "nds32-unknown-elf"]
+endianness = ["little", "big"]
+pointer_widths = [32]
+object_formats = ["elf"]
+emulator = "none"
+emulator_bin = ""
+notes = "Structured clean-room AndesStar V3 32-bit codec covering ALU1, ALU2, immediate ALU, 20-bit immediate, scaled and post-increment memory, branch, jump, and system instructions, plus lossless raw preservation."
+
+[[families]]
+name = "nios2"
+binutils_target = ""
+stratum_architectures = ["nios2"]
+aliases = ["nios2", "nios2el", "nios2eb", "nios2-elf", "nios2-unknown-elf"]
+endianness = ["little", "big"]
+pointer_widths = [32]
+object_formats = ["elf"]
+emulator = "qemu-user"
+emulator_bin = "qemu-nios2"
+notes = "Structured clean-room Altera/Intel Nios II Classic 32-bit codec covering R-type, I-type, and J-type ALU, shifts, memory, cache, branches, jumps, control registers, system forms, and standard pseudo-instructions, plus lossless raw preservation. Upstream GNU Binutils removed nios2 before the 2.47 baseline, so Stratum validates Nios II against the public Altera/Intel reference manual and qemu-nios2."
+
+[[families]]
+name = "ns32k"
+binutils_target = "ns32k-pc532-mach"
+stratum_architectures = ["ns32k"]
+aliases = ["ns32k", "ns32000", "ns32532", "ns32k-unknown-elf"]
+endianness = ["little"]
+pointer_widths = [32]
+object_formats = ["elf"]
+emulator = "none"
+emulator_bin = ""
+notes = "Structured clean-room National Semiconductor Series 32000 variable-length little-endian codec covering Format 0 branches, Format 1 control ops, Format 2 quick-immediate ops, and Format 4 general two-operand byte/word/double forms, plus lossless raw preservation."
+
+[[families]]
+name = "or1k"
+binutils_target = "or1k-elf"
+stratum_architectures = ["or1k"]
+aliases = ["or1k", "or32", "openrisc", "or1k-elf", "or1k-unknown-elf"]
+endianness = ["big"]
+pointer_widths = [32]
+object_formats = ["elf"]
+emulator = "qemu-user"
+emulator_bin = "qemu-or1k"
+notes = "Structured clean-room OpenRISC 1000 (ORBIS32) 32-bit big-endian codec covering ALU, shifts, extensions, loads/stores, set-flag comparisons, branches/jumps, system traps, and SPR access, plus lossless raw preservation."
+
+[[families]]
+name = "pru"
+binutils_target = "pru-elf"
+stratum_architectures = ["pru"]
+aliases = ["pru", "pru-elf", "pru-unknown-elf"]
+endianness = ["little"]
+pointer_widths = [32]
+object_formats = ["elf"]
+emulator = "gdb-sim"
+emulator_bin = "pru-elf-run"
+notes = "Structured clean-room Texas Instruments PRU 32-bit little-endian codec covering 26 canonical Format 1 ALU/shift/bit, Format 2 JMP/JAL/LDI/HALT/SLP, and Format 6 LBBO/SBBO/LBCO/SBCO block-transfer forms plus the MOV alias and 3 lossless raw preservation forms (30 total forms)."
+
+[[families]]
+name = "rl78"
+binutils_target = "rl78-elf"
+stratum_architectures = ["rl78"]
+aliases = ["rl78", "rl78-elf", "rl78-unknown-elf"]
+endianness = ["little"]
+pointer_widths = [16]
+object_formats = ["elf"]
+emulator = "gdb-sim"
+emulator_bin = "rl78-elf-run"
+notes = "Structured clean-room Renesas RL78 variable-length little-endian codec covering 8-bit/16-bit ALU, moves, shifts, bit operations, memory addressing, stack, and control instructions, plus lossless raw preservation."
+
+[[families]]
+name = "rx"
+binutils_target = "rx-elf"
+stratum_architectures = ["rx"]
+aliases = ["rx", "rx-elf", "rx-unknown-elf"]
+endianness = ["little", "big"]
+pointer_widths = [32]
+object_formats = ["elf"]
+emulator = "qemu-system"
+emulator_bin = "qemu-system-rx"
+notes = "Structured clean-room Renesas RX variable-length codec covering compact short-immediate forms, 2-byte/3-byte register ALU and moves, shifts, memory loads/stores, branches, and control instructions, plus lossless raw preservation."
+
+[[families]]
+name = "s12z"
+binutils_target = "s12z-elf"
+stratum_architectures = ["s12z"]
+aliases = ["s12z", "s12z-elf", "s12z-unknown-elf"]
+endianness = ["big"]
+pointer_widths = [32]
+object_formats = ["elf"]
+emulator = "none"
+emulator_bin = ""
+notes = "Structured clean-room NXP/Freescale S12Z variable-length big-endian codec covering transfers, ALU, page-2 extended ops, immediates, memory addressing, stack, and branches, plus lossless raw preservation."
+
+[[families]]
+name = "score"
+binutils_target = "score-elf"
+stratum_architectures = ["score"]
+aliases = ["score", "score7", "score-elf", "score-unknown-elf"]
+endianness = ["big", "little"]
+pointer_widths = [32]
+object_formats = ["elf"]
+emulator = "none"
+emulator_bin = ""
+notes = "Structured clean-room Sunplus S+core SCORE7 32-bit codec covering three-register ALU, unary/move, 16-/14-/5-bit immediates, memory, branches, and system forms, plus lossless raw preservation."
+
+[[families]]
+name = "spu"
+binutils_target = "spu-elf"
+stratum_architectures = ["spu"]
+aliases = ["spu", "spu-elf", "spu-unknown-elf"]
+endianness = ["big"]
+pointer_widths = [32]
+object_formats = ["elf"]
+emulator = "none"
+emulator_bin = ""
+notes = "Structured clean-room Cell Broadband Engine SPU 32-bit big-endian SIMD codec covering RR/RRR/RI7/RI8/RI10/RI16/RI18 integer, logical, shift, SIMD, memory, branch, and channel/control instructions, plus lossless raw preservation."
+
+[[families]]
+name = "tic30"
+binutils_target = "tic30-coff"
+stratum_architectures = ["tic30"]
+aliases = ["tic30", "tms320c30", "c30", "tic30-unknown-coff"]
+endianness = ["little", "big"]
+pointer_widths = [32]
+object_formats = []
+emulator = "none"
+emulator_bin = ""
+notes = "Structured clean-room Texas Instruments TMS320C30 32-bit DSP codec covering no-operand, two-operand, three-operand integer and floating-point ALU, memory, and control instructions, plus lossless raw preservation."
+
+[[families]]
+name = "tic4x"
+binutils_target = "tic4x-coff"
+stratum_architectures = ["tic4x"]
+aliases = ["tic4x", "tms320c4x", "c4x", "c40", "tic4x-unknown-coff"]
+endianness = ["little", "big"]
+pointer_widths = [32]
+object_formats = []
+emulator = "none"
+emulator_bin = ""
+notes = "Structured clean-room Texas Instruments TMS320C4x 32-bit DSP codec covering no-operand, two-operand, three-operand integer/floating-point ALU, stack, memory, and control instructions, plus lossless raw preservation."
+
+[[families]]
+name = "tic54x"
+binutils_target = "tic54x-coff"
+stratum_architectures = ["tic54x"]
+aliases = ["tic54x", "c54x", "tms320c54x"]
+endianness = ["little", "big"]
+pointer_widths = [16]
+object_formats = []
+emulator = "none"
+emulator_bin = ""
+notes = "Structured clean-room Texas Instruments TMS320C54x 16-bit DSP codec covering accumulator ALU/shifts, auxiliary register operations, memory, repeat/frame, interrupt/trap, and idle/control forms, plus lossless raw preservation."
+
+[[families]]
+name = "tic6x"
+binutils_target = "tic6x-elf"
+stratum_architectures = ["tic6x"]
+aliases = ["tic6x", "c6x", "c6000", "tms320c6x"]
+endianness = ["little", "big"]
+pointer_widths = [32]
+object_formats = ["elf"]
+emulator = "none"
+emulator_bin = ""
+notes = "Structured clean-room Texas Instruments TMS320C6x 32-bit VLIW DSP codec covering .L/.S/.D/.M functional-unit register/immediate ALU, moves, memory, branches, and NOP forms, plus lossless raw preservation."
+
+[[families]]
+name = "tilegx"
+binutils_target = "tilegx-linux-gnu"
+stratum_architectures = ["tilegx"]
+aliases = ["tilegx", "tilegxbe", "tile-gx"]
+endianness = ["little", "big"]
+pointer_widths = [64]
+object_formats = ["elf"]
+emulator = "none"
+emulator_bin = ""
+notes = "Structured clean-room Tilera TILE-Gx 64-bit VLIW bundle codec covering X0/X1 register ALU, 8-/16-bit immediates, moves, loads/stores, and nop/fnop bundles, plus lossless raw 64-bit bundle preservation."
+
+[[families]]
+name = "tilepro"
+binutils_target = "tilepro-linux-gnu"
+stratum_architectures = ["tilepro"]
+aliases = ["tilepro", "tilepro64"]
+endianness = ["little", "big"]
+pointer_widths = [32]
+object_formats = ["elf"]
+emulator = "none"
+emulator_bin = ""
+notes = "Structured clean-room Tilera TILEPro 64-bit VLIW bundle codec covering X0 register ALU, 8-bit immediates, moves, loads/stores, and nop/fnop bundles, plus lossless raw 64-bit bundle preservation."
+
+[[families]]
+name = "v850"
+binutils_target = "v850-elf"
+stratum_architectures = ["v850"]
+aliases = ["v850", "v850e", "v850e2", "rh850"]
+endianness = ["little"]
+pointer_widths = [32]
+object_formats = ["elf"]
+emulator = "gdb-sim"
+emulator_bin = "v850-elf-run"
+notes = "Structured clean-room NEC/Renesas V850 16/32-bit little-endian codec covering Format I/II/IV/VI ALU, shifts, element-pointer short loads/stores, branches, and system instructions, plus lossless raw preservation."
+
+[[families]]
+name = "vax"
+binutils_target = "vax-netbsdelf"
+stratum_architectures = ["vax"]
+aliases = ["vax", "vax-unknown-elf", "vax-dec-netbsdelf"]
+endianness = ["little"]
+pointer_widths = [32]
+object_formats = ["elf"]
+emulator = "simh"
+emulator_bin = "vax"
+notes = "Structured clean-room DEC VAX variable-length little-endian codec covering core opcodes, register/literal/immediate/deferred/displacement operand specifiers, and branch displacements, plus lossless raw preservation."
+
+[[families]]
+name = "visium"
+binutils_target = "visium-elf"
+stratum_architectures = ["visium"]
+aliases = ["visium", "visium-elf", "gr6"]
+endianness = ["big"]
+pointer_widths = [32]
+object_formats = ["elf"]
+emulator = "none"
+emulator_bin = ""
+notes = "Structured clean-room Visium GR6 32-bit big-endian even-parity codec covering three-register ALU, shifts, 16-bit immediates, multiply/divide, indexed memory, and conditional branches, plus lossless raw preservation."
+
+[[families]]
+name = "xgate"
+binutils_target = "xgate-elf"
+stratum_architectures = ["xgate"]
+aliases = ["xgate", "xgate-elf"]
+endianness = ["big"]
+pointer_widths = [16]
+object_formats = ["elf"]
+emulator = "none"
+emulator_bin = ""
+notes = "Structured clean-room Freescale S12X XGATE 16-bit big-endian codec covering inherent ops, register ALU, bitfield forms, shifts, 8-bit immediates, indexed load/store, transfers, semaphores, and branches, plus lossless raw preservation."
+
+[[families]]
+name = "xstormy16"
+binutils_target = "xstormy16-elf"
+stratum_architectures = ["xstormy16"]
+aliases = ["xstormy16", "xstormy16-elf"]
+endianness = ["little"]
+pointer_widths = [16]
+object_formats = ["elf"]
+emulator = "none"
+emulator_bin = ""
+notes = "Structured clean-room Sanyo Xstormy16 16/32-bit little-endian codec covering register/immediate ALU, moves, shifts, bit operations, memory indirect moves, stack, and relative branches, plus lossless raw preservation."
+
+[[families]]
+name = "z8k"
+binutils_target = "z8k-coff"
+stratum_architectures = ["z8k"]
+aliases = ["z8k", "z8000", "z8001", "z8002"]
+endianness = ["big"]
+pointer_widths = [16]
+object_formats = []
+emulator = "none"
+emulator_bin = ""
+notes = "Structured clean-room Zilog Z8000 (Z8001/Z8002) 16/32-bit big-endian codec covering word/byte ALU, loads/stores, addressing modes, unary ops, shifts/rotates, and stack operations, plus lossless raw preservation."

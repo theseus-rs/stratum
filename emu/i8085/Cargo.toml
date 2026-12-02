@@ -1,0 +1,23 @@
+[package]
+name = "stratum_emu_i8085"
+description = "Intel 8085 8-bit CPU emulator for Stratum"
+authors.workspace = true
+categories = ["emulators", "no-std"]
+edition.workspace = true
+keywords = ["emulator", "cpu", "i8085", "no-std", "stratum"]
+license.workspace = true
+repository.workspace = true
+rust-version.workspace = true
+version.workspace = true
+readme = "README.md"
+documentation = "https://docs.rs/stratum_emu_i8085"
+
+[dependencies]
+stratum_emu.workspace = true
+
+[dev-dependencies]
+stratum_asm.workspace = true
+stratum_asm_i8085.workspace = true
+
+[lints]
+workspace = true

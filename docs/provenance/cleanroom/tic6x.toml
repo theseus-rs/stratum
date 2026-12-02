@@ -1,0 +1,63 @@
+family = "tic6x"
+status = "approved"
+source_basis = "approved-black-box"
+implementation = "handwritten"
+cleanroom_policy = "two-team-black-box"
+notes = "Approved under Stratum two-team clean-room black-box specification policy (see docs/provenance/cleanroom/process-log.md). be/asm/tic6x and its companion frontend encoder crate are publishable with AUDIT.md and THIRD_PARTY_NOTICES.md."
+
+[[sources]]
+name = "Stratum Independent Two-Team Clean-Room Texas Instruments TMS320C6000 (TIC6X) Specification"
+version = "2026-12-04"
+rights = "Neutral architectural facts verified through Stratum two-team clean-room specification (publishable with AUDIT.md and THIRD_PARTY_NOTICES.md); implementation rights recorded separately."
+pages = "TMS320C6x 32-bit VLIW DSP instruction encodings covering .L, .S, .D, and .M functional-unit register/immediate ALU, moves, memory, branches, and multi-cycle NOP forms"
+
+[[sources]]
+name = "Compiled External tic6x-elf-as Black-Box Oracle"
+version = "2.47.20260726"
+rights = "External compiled black-box assembler oracle used solely via deliberate machine-code output probing across the clean-room boundary; zero oracle source code read or incorporated."
+pages = "Black-box byte-emission probing of tic6x instruction encodings, widths, endianness, and operand field masks via tic6x-elf-as"
+
+[[forms]]
+mnemonic = "nop"
+size = 4
+endian = "little"
+mask = "0xfffe1fff"
+value = "0x00000000"
+feature = "base"
+syntax = "nop <count>"
+
+[[forms]]
+mnemonic = "add"
+size = 4
+endian = "little"
+mask = "0xf0001fff"
+value = "0x00000078"
+feature = "base"
+syntax = "add .L1 <src1>,<src2>,<dst>"
+
+[[forms]]
+mnemonic = "sub"
+size = 4
+endian = "little"
+mask = "0xf0001fff"
+value = "0x000000f8"
+feature = "base"
+syntax = "sub .L1 <src1>,<src2>,<dst>"
+
+[[forms]]
+mnemonic = "mvk"
+size = 4
+endian = "little"
+mask = "0xf000007f"
+value = "0x00000028"
+feature = "base"
+syntax = "mvk .S1 <cst16>,<dst>"
+
+[[forms]]
+mnemonic = "b"
+size = 4
+endian = "little"
+mask = "0xff83ffff"
+value = "0x00000362"
+feature = "base"
+syntax = "b .S2 <src2>"

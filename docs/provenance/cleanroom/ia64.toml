@@ -1,0 +1,306 @@
+family = "ia64"
+status = "approved"
+source_basis = "public-spec-plus-approved-black-box"
+implementation = "handwritten"
+cleanroom_policy = "two-team-black-box"
+notes = "Frontend-scoped hybrid Tier 1 + Tier 2 provenance record for the companion IA-64 assembly frontend crate (while be/asm/ia64 remains pure Tier 1 public-specification in docs/provenance/backends/families.json for the 128-bit raw bundle container). Bare 128-bit bundle widths, template bit codes, 41-bit slot bit positions, and A1/A4/M1/M4/B4/imm21 instruction encodings are pinned to Intel Itanium Architecture SDM Vol. 3 (323207, Rev. 2.3). Frontend-specific standalone single-instruction implicit bundle template selection (0x01 MII;; / 0x05 MLX;; / 0x0d MFI;; / 0x11 MIB;; with nop padding in unused slots) and register aliases are verified as Tier 2 cleanroom-black-box behavior against the compiled external IA-64 assembler oracle (2.47)."
+
+[[sources]]
+name = "Intel Itanium Architecture Software Developer's Manual, Volume 3: Instruction Set Reference"
+version = "Revision 2.3, May 2010, Document Number 323207; PDF SHA-256 67cdd91b3d3781fc432fc1c2c1b31053d1f611ddc5064209431fc32029ffe6f2"
+rights = "Copyrighted official vendor specification; copyright retained by Intel Corporation; only uncopyrightable bare hardware encoding facts recorded."
+pages = "Chapter 4 Figure 4-1, Table 4-2 (bundle templates), Table 4-3 (major encoding assignments), and A1/A4/M1/M4/B4/imm21 slot bit layouts (https://www.intel.com/content/dam/www/public/us/en/documents/manuals/itanium-architecture-vol-3-manual.pdf)"
+
+[[sources]]
+name = "Stratum Independent Clean-Room Black-Box IA-64 Bundling Verification"
+version = "2026-12-04 (verified against compiled external ia64-linux-gnu-as 2.47.20260726 black-box oracle)"
+rights = "Neutral frontend bundling and alias behavior verified via black-box output probing; implementation rights recorded separately."
+pages = "Standalone single-instruction implicit stop-bit bundle selection (MII_STOP=0x01, MLX_STOP=0x05, MFI_STOP=0x0d, MIB_STOP=0x11), unused-slot nop padding, and ABI register aliases (gp=r1, sp=r12, tp=r13, rp=b0)"
+
+[[forms]]
+mnemonic = "nop.m"
+size = 16
+endian = "little"
+mask = "0xfffffffffffffffffffffe00001fffff"
+value = "0x00040000000000020000000100000001"
+feature = "ia64-bundle-imm21"
+syntax = "nop.m <imm21>"
+
+[[forms]]
+mnemonic = "nop.i"
+size = 16
+endian = "little"
+mask = "0xffffffffffffc00003ffffffffffffff"
+value = "0x00040000000000020000000100000001"
+feature = "ia64-bundle-imm21"
+syntax = "nop.i <imm21>"
+
+[[forms]]
+mnemonic = "nop.f"
+size = 16
+endian = "little"
+mask = "0xffffffffffffc00003ffffffffffffff"
+value = "0x0004000000000002000000010000000d"
+feature = "ia64-bundle-imm21"
+syntax = "nop.f <imm21>"
+
+[[forms]]
+mnemonic = "nop.b"
+size = 16
+endian = "little"
+mask = "0xffffc00003ffffffffffffffffffffff"
+value = "0x00002000000000020000000100000011"
+feature = "ia64-bundle-imm21"
+syntax = "nop.b <imm21>"
+
+[[forms]]
+mnemonic = "nop.x"
+size = 16
+endian = "little"
+mask = "0xffffc00003ffffffffffffffffffffff"
+value = "0x00040000000000000000000100000005"
+feature = "ia64-bundle-imm21"
+syntax = "nop.x <imm21>"
+
+[[forms]]
+mnemonic = "break.m"
+size = 16
+endian = "little"
+mask = "0xfffffffffffffffffffffe00001fffff"
+value = "0x00040000000000020000000000000001"
+feature = "ia64-bundle-imm21"
+syntax = "break.m <imm21>"
+
+[[forms]]
+mnemonic = "break.i"
+size = 16
+endian = "little"
+mask = "0xffffffffffffc00003ffffffffffffff"
+value = "0x00040000000000020000000000000001"
+feature = "ia64-bundle-imm21"
+syntax = "break.i <imm21>"
+
+[[forms]]
+mnemonic = "break.f"
+size = 16
+endian = "little"
+mask = "0xffffffffffffc00003ffffffffffffff"
+value = "0x0004000000000002000000000000000d"
+feature = "ia64-bundle-imm21"
+syntax = "break.f <imm21>"
+
+[[forms]]
+mnemonic = "break.b"
+size = 16
+endian = "little"
+mask = "0xffffc00003ffffffffffffffffffffff"
+value = "0x00002000000000020000000000000011"
+feature = "ia64-bundle-imm21"
+syntax = "break.b <imm21>"
+
+[[forms]]
+mnemonic = "break.x"
+size = 16
+endian = "little"
+mask = "0xffffc00003ffffffffffffffffffffff"
+value = "0x00000000000000000000000100000005"
+feature = "ia64-bundle-imm21"
+syntax = "break.x <imm21>"
+
+[[forms]]
+mnemonic = "hint.m"
+size = 16
+endian = "little"
+mask = "0xfffffffffffffffffffffe00001fffff"
+value = "0x00040000000000020000000180000001"
+feature = "ia64-bundle-imm21"
+syntax = "hint.m <imm21>"
+
+[[forms]]
+mnemonic = "hint.i"
+size = 16
+endian = "little"
+mask = "0xffffffffffffc00003ffffffffffffff"
+value = "0x00040000000000020000000180000001"
+feature = "ia64-bundle-imm21"
+syntax = "hint.i <imm21>"
+
+[[forms]]
+mnemonic = "hint.f"
+size = 16
+endian = "little"
+mask = "0xffffffffffffc00003ffffffffffffff"
+value = "0x0004000000000002000000018000000d"
+feature = "ia64-bundle-imm21"
+syntax = "hint.f <imm21>"
+
+[[forms]]
+mnemonic = "hint.b"
+size = 16
+endian = "little"
+mask = "0xffffc00003ffffffffffffffffffffff"
+value = "0x00002000000000020000000180000011"
+feature = "ia64-bundle-imm21"
+syntax = "hint.b <imm21>"
+
+[[forms]]
+mnemonic = "hint.x"
+size = 16
+endian = "little"
+mask = "0xffffc00003ffffffffffffffffffffff"
+value = "0x00040000000000000000000180000005"
+feature = "ia64-bundle-imm21"
+syntax = "hint.x <imm21>"
+
+[[forms]]
+mnemonic = "add"
+size = 16
+endian = "little"
+mask = "0xfffffffffffffffffffffe00000007ff"
+value = "0x00040000000000020000200000000001"
+feature = "ia64-bundle-a1"
+syntax = "add <r1> = <r2>, <r3>"
+
+[[forms]]
+mnemonic = "sub"
+size = 16
+endian = "little"
+mask = "0xfffffffffffffffffffffe00000007ff"
+value = "0x00040000000000020000200500000001"
+feature = "ia64-bundle-a1"
+syntax = "sub <r1> = <r2>, <r3>"
+
+[[forms]]
+mnemonic = "and"
+size = 16
+endian = "little"
+mask = "0xfffffffffffffffffffffe00000007ff"
+value = "0x00040000000000020000200c00000001"
+feature = "ia64-bundle-a1"
+syntax = "and <r1> = <r2>, <r3>"
+
+[[forms]]
+mnemonic = "andcm"
+size = 16
+endian = "little"
+mask = "0xfffffffffffffffffffffe00000007ff"
+value = "0x00040000000000020000200d00000001"
+feature = "ia64-bundle-a1"
+syntax = "andcm <r1> = <r2>, <r3>"
+
+[[forms]]
+mnemonic = "or"
+size = 16
+endian = "little"
+mask = "0xfffffffffffffffffffffe00000007ff"
+value = "0x00040000000000020000200e00000001"
+feature = "ia64-bundle-a1"
+syntax = "or <r1> = <r2>, <r3>"
+
+[[forms]]
+mnemonic = "xor"
+size = 16
+endian = "little"
+mask = "0xfffffffffffffffffffffe00000007ff"
+value = "0x00040000000000020000200f00000001"
+feature = "ia64-bundle-a1"
+syntax = "xor <r1> = <r2>, <r3>"
+
+[[forms]]
+mnemonic = "adds"
+size = 16
+endian = "little"
+mask = "0xfffffffffffffffffffffe00000007ff"
+value = "0x00040000000000020000210000000001"
+feature = "ia64-bundle-a4"
+syntax = "adds <r1> = <imm14>, <r3>"
+
+[[forms]]
+mnemonic = "mov"
+size = 16
+endian = "little"
+mask = "0xfffffffffffffffffffffe00000007ff"
+value = "0x00040000000000020000210000000001"
+feature = "ia64-bundle-a4"
+syntax = "mov <r1> = <r3|imm14>"
+
+[[forms]]
+mnemonic = "ld1"
+size = 16
+endian = "little"
+mask = "0xfffffffffffffffffffffe00000007ff"
+value = "0x00040000000000020000100000000001"
+feature = "ia64-bundle-m1"
+syntax = "ld1 <r1> = [<r3>]"
+
+[[forms]]
+mnemonic = "ld2"
+size = 16
+endian = "little"
+mask = "0xfffffffffffffffffffffe00000007ff"
+value = "0x00040000000000020000100800000001"
+feature = "ia64-bundle-m1"
+syntax = "ld2 <r1> = [<r3>]"
+
+[[forms]]
+mnemonic = "ld4"
+size = 16
+endian = "little"
+mask = "0xfffffffffffffffffffffe00000007ff"
+value = "0x00040000000000020000101000000001"
+feature = "ia64-bundle-m1"
+syntax = "ld4 <r1> = [<r3>]"
+
+[[forms]]
+mnemonic = "ld8"
+size = 16
+endian = "little"
+mask = "0xfffffffffffffffffffffe00000007ff"
+value = "0x00040000000000020000101800000001"
+feature = "ia64-bundle-m1"
+syntax = "ld8 <r1> = [<r3>]"
+
+[[forms]]
+mnemonic = "st1"
+size = 16
+endian = "little"
+mask = "0xfffffffffffffffffffffe00000007ff"
+value = "0x00040000000000020000118000000001"
+feature = "ia64-bundle-m4"
+syntax = "st1 [<r3>] = <r2>"
+
+[[forms]]
+mnemonic = "st2"
+size = 16
+endian = "little"
+mask = "0xfffffffffffffffffffffe00000007ff"
+value = "0x00040000000000020000118800000001"
+feature = "ia64-bundle-m4"
+syntax = "st2 [<r3>] = <r2>"
+
+[[forms]]
+mnemonic = "st4"
+size = 16
+endian = "little"
+mask = "0xfffffffffffffffffffffe00000007ff"
+value = "0x00040000000000020000119000000001"
+feature = "ia64-bundle-m4"
+syntax = "st4 [<r3>] = <r2>"
+
+[[forms]]
+mnemonic = "st8"
+size = 16
+endian = "little"
+mask = "0xfffffffffffffffffffffe00000007ff"
+value = "0x00040000000000020000119800000001"
+feature = "ia64-bundle-m4"
+syntax = "st8 [<r3>] = <r2>"
+
+[[forms]]
+mnemonic = "br.ret.sptk.many"
+size = 16
+endian = "little"
+mask = "0xffffffffffffffffffffffffffffffff"
+value = "0x00840008800002000000000100000011"
+feature = "ia64-bundle-b4"
+syntax = "br.ret.sptk.many <b2>"

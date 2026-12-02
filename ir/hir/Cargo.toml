@@ -2,13 +2,15 @@
 name = "stratum_hir"
 description = "Shared high-level intermediate representation for the Stratum compiler"
 authors.workspace = true
-categories.workspace = true
+categories = ["compilers", "no-std"]
 edition.workspace = true
-keywords.workspace = true
+keywords = ["hir", "ir", "compiler", "ast", "stratum"]
 license.workspace = true
 repository.workspace = true
 rust-version.workspace = true
 version.workspace = true
+readme = "README.md"
+documentation = "https://docs.rs/stratum_hir"
 
 [dependencies]
 stratum_arena.workspace = true

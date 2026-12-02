@@ -1,4 +1,8 @@
 //! Self-emitted PE fixtures used by tests and examples.
+//!
+//! Provides runnable Windows console "Hello, world!" builders ([`hello_world_x86_64_windows`] and
+//! [`hello_world_aarch64_windows`]) printing [`HELLO_MESSAGE`] via `kernel32.dll`, plus
+//! structural fixtures ([`machine_fixture`], [`pe32_import_fixture`], and [`directory_fixture`]).
 
 use crate::consts::{IMAGE_BASE64, SECTION_ALIGNMENT};
 use stratum_oir::{
@@ -18,6 +22,7 @@ const IDATA_RVA: u32 = SECTION_ALIGNMENT * 2;
 const EDATA_RVA: u32 = SECTION_ALIGNMENT * 3;
 const RELOC_RVA: u32 = SECTION_ALIGNMENT * 4;
 const X64_CODE_LEN: u32 = 60;
+const ARM64_CODE_LEN: u32 = 17 * 4;
 const IMPORTS: [&str; 3] = ["GetStdHandle", "WriteFile", "ExitProcess"];
 const DLL_NAME: &str = "kernel32.dll";
 
@@ -38,7 +43,8 @@ fn build_imports(thunk_width: u32) -> Result<Imports> {
     let n = IMPORTS.len();
     let lookup_off = 40u32;
     let entries = u32::try_from(n.checked_add(1).ok_or(Error::ValueOutOfRange("imports"))?)
-        .map_err(|_| Error::ValueOutOfRange("imports"))?
+        .ok()
+        .ok_or(Error::ValueOutOfRange("imports"))?
         .saturating_mul(thunk_width);
     let addr_off = lookup_off + entries;
     let names_off = addr_off + entries;
@@ -46,7 +52,9 @@ fn build_imports(thunk_width: u32) -> Result<Imports> {
     let mut cursor = names_off;
     for (slot, import) in hint_name_offsets.iter_mut().zip(IMPORTS) {
         *slot = cursor;
-        let len = u32::try_from(import.len()).map_err(|_| Error::ValueOutOfRange("name"))?;
+        let len = u32::try_from(import.len())
+            .ok()
+            .ok_or(Error::ValueOutOfRange("name"))?;
         let entry_len = align_even(2 + len + 1);
         cursor = cursor.saturating_add(entry_len);
     }
@@ -57,7 +65,7 @@ fn build_imports(thunk_width: u32) -> Result<Imports> {
     w.write_u32(0);
     w.write_u32(IDATA_RVA + dll_off);
     w.write_u32(IDATA_RVA + addr_off);
-    w.write_zeros(20);
+    w.write_zeros(20)?;
     for _ in 0..2 {
         for slot in hint_name_offsets {
             if thunk_width == 8 {
@@ -76,10 +84,12 @@ fn build_imports(thunk_width: u32) -> Result<Imports> {
         w.write_u16(0);
         w.write_bytes(import.as_bytes());
         w.write_u8(0);
-        if align_even(
-            2 + u32::try_from(import.len()).map_err(|_| Error::ValueOutOfRange("name"))? + 1,
-        ) != 2 + u32::try_from(import.len()).map_err(|_| Error::ValueOutOfRange("name"))? + 1
-        {
+        let name_len = 2
+            + u32::try_from(import.len())
+                .ok()
+                .ok_or(Error::ValueOutOfRange("name"))?
+            + 1;
+        if align_even(name_len) != name_len {
             w.write_u8(0);
         }
     }
@@ -105,7 +115,11 @@ fn push_u32(code: &mut Vec<u8>, value: u32) {
 
 fn rip_call(code: &mut Vec<u8>, target: u32) -> Result<()> {
     let next = TEXT_RVA
-        .checked_add(u32::try_from(code.len()).map_err(|_| Error::ValueOutOfRange("code"))?)
+        .checked_add(
+            u32::try_from(code.len())
+                .ok()
+                .ok_or(Error::ValueOutOfRange("code"))?,
+        )
         .and_then(|v| v.checked_add(6))
         .ok_or(Error::ValueOutOfRange("code"))?;
     let disp = target.wrapping_sub(next);
@@ -116,7 +130,11 @@ fn rip_call(code: &mut Vec<u8>, target: u32) -> Result<()> {
 
 fn rip_lea_rdx(code: &mut Vec<u8>, target: u32) -> Result<()> {
     let next = TEXT_RVA
-        .checked_add(u32::try_from(code.len()).map_err(|_| Error::ValueOutOfRange("code"))?)
+        .checked_add(
+            u32::try_from(code.len())
+                .ok()
+                .ok_or(Error::ValueOutOfRange("code"))?,
+        )
         .and_then(|v| v.checked_add(7))
         .ok_or(Error::ValueOutOfRange("code"))?;
     let disp = target.wrapping_sub(next);
@@ -143,6 +161,84 @@ fn build_x64_code(imports: &Imports, msg_rva: u32, len: u32) -> Result<Vec<u8>> 
     Ok(code)
 }
 
+fn arm64_pc_relative_immediate(pc: u32, target: u32, page_relative: bool) -> Result<u32> {
+    let (pc, target) = if page_relative {
+        (pc & !0x0fff, target & !0x0fff)
+    } else {
+        (pc, target)
+    };
+    let delta = i64::from(target) - i64::from(pc);
+    let immediate = if page_relative { delta / 0x1000 } else { delta };
+    if !(-(1_i64 << 20)..(1_i64 << 20)).contains(&immediate) {
+        return Err(Error::ValueOutOfRange("ARM64 PC-relative address"));
+    }
+    u32::try_from(immediate & 0x1f_ffff)
+        .ok()
+        .ok_or(Error::ValueOutOfRange("ARM64 PC-relative address"))
+}
+
+fn arm64_adr(rd: u32, pc: u32, target: u32) -> Result<u32> {
+    let immediate = arm64_pc_relative_immediate(pc, target, false)?;
+    Ok(0x1000_0000 | ((immediate & 3) << 29) | ((immediate >> 2) << 5) | rd)
+}
+
+fn arm64_adrp(rd: u32, pc: u32, target: u32) -> Result<u32> {
+    let immediate = arm64_pc_relative_immediate(pc, target, true)?;
+    Ok(0x9000_0000 | ((immediate & 3) << 29) | ((immediate >> 2) << 5) | rd)
+}
+
+fn arm64_ldr_x(rt: u32, rn: u32, offset: u32) -> Result<u32> {
+    if !offset.is_multiple_of(8) || offset / 8 > 0x0fff {
+        return Err(Error::ValueOutOfRange("ARM64 IAT load offset"));
+    }
+    Ok(0xf940_0000 | ((offset / 8) << 10) | (rn << 5) | rt)
+}
+
+fn push_arm64_iat_load(code: &mut Vec<u8>, target: u32) -> Result<()> {
+    const X16: u32 = 16;
+    let pc = TEXT_RVA
+        .checked_add(
+            u32::try_from(code.len())
+                .ok()
+                .ok_or(Error::ValueOutOfRange("ARM64 code"))?,
+        )
+        .ok_or(Error::ValueOutOfRange("ARM64 code"))?;
+    push_u32(code, arm64_adrp(X16, pc, target)?);
+    push_u32(code, arm64_ldr_x(X16, X16, target & 0x0fff)?);
+    Ok(())
+}
+
+fn build_arm64_code(imports: &Imports, msg_rva: u32, len: u32) -> Result<Vec<u8>> {
+    let mut code = Vec::new();
+    push_u32(&mut code, 0xd100_43ff); // sub sp, sp, #16
+    push_u32(&mut code, 0x1280_0140); // mov w0, #-11 (STD_OUTPUT_HANDLE)
+    push_arm64_iat_load(&mut code, first_iat(imports)?)?;
+    push_u32(&mut code, 0xd63f_0200); // blr x16 (GetStdHandle)
+
+    let message_pc = TEXT_RVA
+        .checked_add(
+            u32::try_from(code.len())
+                .ok()
+                .ok_or(Error::ValueOutOfRange("ARM64 code"))?,
+        )
+        .ok_or(Error::ValueOutOfRange("ARM64 code"))?;
+    push_u32(&mut code, arm64_adr(1, message_pc, msg_rva)?); // x1 = message
+    if len > 0xffff {
+        return Err(Error::ValueOutOfRange("ARM64 message length"));
+    }
+    push_u32(&mut code, 0x5280_0002 | (len << 5)); // mov w2, #len
+    push_u32(&mut code, 0x9100_03e3); // mov x3, sp (bytes written)
+    push_u32(&mut code, 0xd280_0004); // mov x4, #0 (no OVERLAPPED)
+    push_arm64_iat_load(&mut code, second_iat(imports)?)?;
+    push_u32(&mut code, 0xd63f_0200); // blr x16 (WriteFile)
+
+    push_u32(&mut code, 0x5280_0000); // mov w0, #0
+    push_arm64_iat_load(&mut code, third_iat(imports)?)?;
+    push_u32(&mut code, 0xd63f_0200); // blr x16 (ExitProcess)
+    push_u32(&mut code, 0xd420_0000); // brk #0 if ExitProcess returns
+    Ok(code)
+}
+
 fn first_iat(imports: &Imports) -> Result<u32> {
     imports.iat.first().copied().ok_or(Error::Malformed("IAT"))
 }
@@ -156,8 +252,12 @@ fn third_iat(imports: &Imports) -> Result<u32> {
 }
 
 fn add_common_sections(module: &mut ObjectModule, text: Vec<u8>, imports: Vec<u8>) -> Result<()> {
-    let text_size = u64::try_from(text.len()).map_err(|_| Error::ValueOutOfRange("text"))?;
-    let idata_size = u64::try_from(imports.len()).map_err(|_| Error::ValueOutOfRange("idata"))?;
+    let text_size = u64::try_from(text.len())
+        .ok()
+        .ok_or(Error::ValueOutOfRange("text"))?;
+    let idata_size = u64::try_from(imports.len())
+        .ok()
+        .ok_or(Error::ValueOutOfRange("idata"))?;
     let text_name = module.intern(".text")?;
     let text_id = module.add_section(Section {
         name: text_name,
@@ -171,7 +271,7 @@ fn add_common_sections(module: &mut ObjectModule, text: Vec<u8>, imports: Vec<u8
     let sym_name = module.intern("main")?;
     module.add_symbol(SymbolEntry {
         name: sym_name,
-        value: u64::from(TEXT_RVA),
+        value: 0,
         size: 0,
         section: Some(text_id),
         kind: SymbolKind::Function,
@@ -208,11 +308,15 @@ fn add_common_sections(module: &mut ObjectModule, text: Vec<u8>, imports: Vec<u8
 /// Returns an error if any RVA, code length, or model table exceeds representable bounds.
 pub fn hello_world_x86_64_windows() -> Result<ObjectModule> {
     let message = HELLO_MESSAGE.as_bytes();
-    let len = u32::try_from(message.len()).map_err(|_| Error::ValueOutOfRange("message"))?;
+    let len = u32::try_from(message.len())
+        .ok()
+        .ok_or(Error::ValueOutOfRange("message"))?;
     let imports = build_imports64()?;
     let msg_rva = TEXT_RVA + X64_CODE_LEN;
     let mut code = build_x64_code(&imports, msg_rva, len)?;
-    let code_len = u32::try_from(code.len()).map_err(|_| Error::ValueOutOfRange("code"))?;
+    let code_len = u32::try_from(code.len())
+        .ok()
+        .ok_or(Error::ValueOutOfRange("code"))?;
     debug_assert_eq!(code_len, X64_CODE_LEN, "unexpected x64 sample code length");
     code.extend_from_slice(message);
     let mut module = ObjectModule::new(BinaryFormat::Pe, TargetSpec::x86_64());
@@ -228,16 +332,13 @@ pub fn hello_world_x86_64_windows() -> Result<ObjectModule> {
 /// Returns an error if any RVA, code length, or model table exceeds representable bounds.
 pub fn hello_world_aarch64_windows() -> Result<ObjectModule> {
     let imports = build_imports64()?;
-    let mut code = Vec::new();
-    for instruction in [
-        0xA9BB_7BFD_u32,
-        0x9100_03FD,
-        0xD280_0000,
-        0xD63F_0200,
-        0xD420_0000,
-    ] {
-        code.extend_from_slice(&instruction.to_le_bytes());
-    }
+    let message_len = u32::try_from(HELLO_MESSAGE.len())
+        .ok()
+        .ok_or(Error::ValueOutOfRange("ARM64 message"))?;
+    let message_rva = TEXT_RVA
+        .checked_add(ARM64_CODE_LEN)
+        .ok_or(Error::ValueOutOfRange("ARM64 message"))?;
+    let mut code = build_arm64_code(&imports, message_rva, message_len)?;
     code.extend_from_slice(HELLO_MESSAGE.as_bytes());
     let mut module = ObjectModule::new(BinaryFormat::Pe, TargetSpec::aarch64());
     add_common_sections(&mut module, code, imports.bytes)?;
@@ -302,7 +403,9 @@ pub fn directory_fixture() -> Result<ObjectModule> {
         address: u64::from(EDATA_RVA),
         align: u64::from(SECTION_ALIGNMENT),
         flags: SectionFlags::read_only(),
-        size: u64::try_from(export.len()).map_err(|_| Error::ValueOutOfRange("edata"))?,
+        size: u64::try_from(export.len())
+            .ok()
+            .ok_or(Error::ValueOutOfRange("edata"))?,
         data: export,
     };
     module.add_section(export_section)?;
@@ -320,7 +423,9 @@ pub fn directory_fixture() -> Result<ObjectModule> {
         address: u64::from(RELOC_RVA),
         align: u64::from(SECTION_ALIGNMENT),
         flags: SectionFlags::read_only(),
-        size: u64::try_from(reloc.len()).map_err(|_| Error::ValueOutOfRange("reloc"))?,
+        size: u64::try_from(reloc.len())
+            .ok()
+            .ok_or(Error::ValueOutOfRange("reloc"))?,
         data: reloc,
     };
     module.add_section(reloc_section)?;
@@ -378,10 +483,21 @@ mod coverage_tests {
         assert_eq!(module.target().arch, Architecture::Aarch64);
         assert_eq!(module.imports().len(), IMPORTS.len());
         assert_eq!(image_base64(), IMAGE_BASE64);
+        assert!(arm64_pc_relative_immediate(0, u32::MAX, false).is_err());
+        assert!(arm64_ldr_x(0, 0, 1).is_err());
+        assert!(arm64_ldr_x(0, 0, 0x8000).is_err());
+        assert!(build_arm64_code(&build_imports64().unwrap(), TEXT_RVA, 0x1_0000).is_err());
     }
 
     #[test]
     fn unsupported_machine_fixture_is_rejected() {
         assert!(machine_fixture(Architecture::Wasm32).is_err());
+    }
+
+    #[test]
+    fn directory_fixture_is_reachable_in_the_unit_linkage() {
+        let module = directory_fixture().unwrap();
+        assert_eq!(module.exports().len(), 1);
+        assert!(module.section_count() >= 4);
     }
 }

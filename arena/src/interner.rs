@@ -26,7 +26,12 @@ impl fmt::Debug for Symbol {
     }
 }
 
-/// Interns strings so that each distinct string is stored once and compared by handle.
+/// Interns strings so that each distinct string is stored once and compared by [`Symbol`].
+///
+/// Insert strings with [`Interner::intern`] and retrieve them with [`Interner::resolve`] or
+/// [`Interner::try_resolve`]. Existing entries can also be probed without inserting via
+/// [`Interner::get`]. Up to `u32::MAX` distinct strings can be interned before
+/// [`Interner::intern`] returns [`Error::InternerFull`](crate::Error::InternerFull).
 ///
 /// # Examples
 ///

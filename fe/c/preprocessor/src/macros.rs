@@ -154,6 +154,12 @@ mod tests {
         assert!(parse_define(&unterminated, Span::point(FileId::from_raw(0), 0)).is_err());
         let malformed = tokens("F(,)", &mut interner);
         assert!(parse_define(&malformed, Span::point(FileId::from_raw(0), 0)).is_err());
+        let missing_comma_ident = tokens("F(a b)", &mut interner);
+        assert!(parse_define(&missing_comma_ident, Span::point(FileId::from_raw(0), 0)).is_err());
+        let missing_comma_ellipsis = tokens("F(a ...)", &mut interner);
+        assert!(
+            parse_define(&missing_comma_ellipsis, Span::point(FileId::from_raw(0), 0)).is_err()
+        );
     }
 
     #[test]

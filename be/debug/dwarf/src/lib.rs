@@ -15,7 +15,8 @@ pub use table::{DebugTable, FuncEntry, LineEntry};
 
 #[cfg(test)]
 mod tests {
-    use super::{DebugTable, FuncEntry, LineEntry, decode, encode};
+    use super::{DebugTable, FuncEntry, LineEntry, apply_to_object, decode, encode, from_object};
+    use stratum_oir::{BinaryFormat, ObjectModule, TargetSpec};
 
     extern crate alloc;
     use alloc::string::ToString;
@@ -81,5 +82,17 @@ mod tests {
         let bytes = encode(&table).unwrap();
         let head = bytes.get(..3).unwrap();
         assert!(decode(head).is_err());
+    }
+
+    #[test]
+    fn object_adapter_round_trips_table() {
+        let table = sample_table();
+        assert!(!table.is_empty());
+        assert!(DebugTable::new().is_empty());
+
+        let mut module = ObjectModule::new(BinaryFormat::Elf, TargetSpec::x86_64());
+        apply_to_object(&mut module, &table).unwrap();
+        let back = from_object(&module).unwrap();
+        assert_eq!(back, table);
     }
 }

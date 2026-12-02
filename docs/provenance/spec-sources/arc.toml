@@ -1,0 +1,16 @@
+family = "arc"
+status = "approval-required"
+implementation_usable = false
+retrieved = "2026-12-04"
+notes = "Converted to Tier 2 cleanroom-black-box (docs/provenance/cleanroom/arc.toml). Synopsys official dw/doc.php locator currently serves an HTML Marketo registration form (mktoForm_7270) rather than an unauthenticated PDF, so fresh SHA-256 download verification could not be completed. Third-party mirrors are prohibited. External compiled black-box oracle arc-elf-as (2.47) is verified in stratum-gas-oracle:2.47."
+
+[[sources]]
+title = "DesignWare ARCv2 ISA Programmer's Reference Public Edition Manual for ARC HS Processors"
+publisher = "Synopsys, Inc."
+version = "6359-001, December 2019 (previously recorded PDF SHA-256 06d32173d31c36f37857bcc7ab4c17d5757f45f1b13b05e866e25a58f285d83e in be/asm/arc/AUDIT.md; not re-downloadable unauthenticated on 2026-12-04)"
+url = "https://www.synopsys.com/dw/doc.php/iip/DWC_ARCv2HS/ARC_V2_ProgrammersReference_hs3x4x_public.pdf"
+access = "official"
+rights = "Copyrighted official vendor specification; copyright retained by Synopsys, Inc. Download currently gated by a registration form; Stratum records only uncopyrightable bare hardware encoding facts."
+opcode_level = true
+use_for_implementation = false
+notes = "Checked 2026-12-04: Synopsys URL returned HTTP 200 text/html (82,088 bytes Marketo download form mktoForm_7270), and https://www.synopsys.com/dw/ip.php?dom=arc_sw&c=ARCv2_ISA_Programmers_Reference_Manual redirected to 404. Resolved via Tier 2 clean-room black-box specification in docs/provenance/cleanroom/arc.toml (verified against arc-elf-as 2.47)."

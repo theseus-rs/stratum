@@ -1,0 +1,21 @@
+[package]
+name = "stratum_gas_iq2000"
+version.workspace = true
+authors.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+description = "GNU as-compatible IQ2000 instruction adapter"
+categories = ["compilers", "parsing", "no-std"]
+keywords = ["gas", "assembler", "assembly", "iq2000", "stratum"]
+rust-version.workspace = true
+readme = "README.md"
+documentation = "https://docs.rs/stratum_gas_iq2000"
+
+[dependencies]
+stratum_asm.workspace = true
+stratum_asm_iq2000.workspace = true
+stratum_oir.workspace = true
+
+[lints]
+workspace = true

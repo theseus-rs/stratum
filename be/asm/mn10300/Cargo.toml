@@ -1,0 +1,20 @@
+[package]
+name = "stratum_asm_mn10300"
+description = "MN10300/AM30/AM33/AM33_2 structured assembly backend for Stratum"
+authors.workspace = true
+categories = ["compilers", "encoding", "no-std"]
+edition.workspace = true
+keywords = ["assembly", "isa", "encoder", "mn10300", "stratum"]
+license.workspace = true
+repository.workspace = true
+rust-version.workspace = true
+version.workspace = true
+readme = "README.md"
+documentation = "https://docs.rs/stratum_asm_mn10300"
+exclude = ["spec/", "cleanroom/", "tests/*.tsv", "*.py"]
+
+[dependencies]
+stratum_asm.workspace = true
+
+[lints]
+workspace = true

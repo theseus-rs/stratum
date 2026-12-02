@@ -17,7 +17,7 @@ use stratum_hir::{
     HirType, HirTypeId, IntWidth, Param, PostfixOp, Qualifiers, RecordKind, StorageClass,
 };
 
-type TestResult<T = ()> = Result<T, Box<dyn std::error::Error>>;
+type TestResult<T = ()> = Result<T, Box<dyn core::error::Error>>;
 
 /// Lowers `src` to a [`HirContext`], asserting no errors were produced.
 fn lower_result(src: &str) -> TestResult<LowerResult> {

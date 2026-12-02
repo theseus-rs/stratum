@@ -1,0 +1,68 @@
+# v850 instruction -> machine-code byte fixtures.
+# Generated offline from GNU as 2.47 (v850-elf). Each line: HEXBYTES<TAB>INSTRUCTION.
+0000	nop
+0110	mov r1, r2
+0512	mov 5, r2
+40160100	movhi 1, r0, r2
+21160800	movea 8, r1, r2
+2110	not r1, r2
+4320	divh r3, r4
+e531	cmp r5, r6
+6732	cmp 7, r6
+4741	and r7, r8
+0951	or r9, r10
+2b61	xor r11, r12
+c321	add r3, r4
+4622	add 6, r4
+a531	sub r5, r6
+8741	subr r7, r8
+e950	mulh r9, r10
+e352	mulh 3, r10
+6b61	tst r11, r12
+c110	satadd r1, r2
+a320	satsub r3, r4
+8530	satsubr r5, r6
+042b	sld.b 4[ep], r5
+882b	sst.b r5, 8[ep]
+c32a	shl 3, r5
+832a	shr 3, r5
+a32a	sar 3, r5
+6100	jmp [r1]
+e0876001	ei
+e0076001	di
+e0072001	halt
+e0074001	reti
+01170000	ld.b 0[r1], r2
+01170100	ld.b 1[r1], r2
+0117ffff	ld.b -1[r1], r2
+21170000	ld.h 0[r1], r2
+21170200	ld.h 2[r1], r2
+21170100	ld.w 0[r1], r2
+21170500	ld.w 4[r1], r2
+41170000	st.b r2, 0[r1]
+41170100	st.b r2, 1[r1]
+61170000	st.h r2, 0[r1]
+61170200	st.h r2, 2[r1]
+61170100	st.w r2, 0[r1]
+61170500	st.w r2, 4[r1]
+012c	sld.h 2[ep], r5
+022d	sld.w 4[ep], r5
+812c	sst.h r5, 2[ep]
+032d	sst.w r5, 4[ep]
+01160a00	addi 10, r1, r2
+4f1a	add 15, r3
+e00f0000	setf v, r1
+e1170000	setf c, r2
+e21f0000	setf z, r3
+e3270000	setf nh, r4
+af05	bgt 4
+ae05	bge 4
+a605	blt 4
+a705	ble 4
+ab05	bh 4
+a905	bnl 4
+a205	be 4
+aa05	bne 4
+a505	br 4
+80ff0800	jarl 8, r31
+80070800	jr 8

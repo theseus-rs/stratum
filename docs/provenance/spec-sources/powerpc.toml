@@ -1,0 +1,17 @@
+family = "powerpc"
+status = "official"
+implementation_usable = true
+retrieved = "2026-12-04"
+notes = "Official OpenPOWER Foundation Power ISA Version 3.1C PDF downloaded and SHA-256 verified for Tier 1 be/asm/powerpc and fe/gas/ppc (bare hardware encoding facts only; both crates publishable under Apache-2.0 OR MIT alongside AUDIT.md and THIRD_PARTY_NOTICES.md)."
+
+[[sources]]
+title = "Power ISA Version 3.1C"
+publisher = "OpenPOWER Foundation"
+version = "Version 3.1C, May 26, 2024; PDF SHA-256 56372d23ece7e9e2c1b381a639443982a3e16e38109df1c141d655b779b61fdb"
+url = "https://files.openpower.foundation/s/9izgC5Rogi5Ywmm/download/OPF_PowerISA_v3.1C.pdf"
+sha256 = "56372d23ece7e9e2c1b381a639443982a3e16e38109df1c141d655b779b61fdb"
+access = "official"
+rights = "Copyrighted official specification (OpenPOWER Foundation / IBM Corporation; OpenPOWER Power ISA EULA in PDF front matter). Stratum records only uncopyrightable bare hardware encoding facts for software interoperability."
+opcode_level = true
+use_for_implementation = true
+notes = "Verified HTTP 200 application/pdf (6,425,593 bytes, linked from https://openpowerfoundation.org/specifications/isa/). Book I Section 1.6 defines 32-bit A/B/D/DS/I/M/X/XL/XO/XS instruction formats and Book I/III define fixed-point, branch, load/store, system call, and SPR/MSR encodings."

@@ -1,5 +1,3 @@
-//! C preprocessor: includes, macros, and conditionals.
-
 #![doc = include_str!("../README.md")]
 #![no_std]
 
@@ -17,6 +15,7 @@ pub mod alloc_prelude {
     pub use alloc::vec::Vec;
 }
 
+/// Error and result types for the C preprocessor.
 pub mod error;
 pub mod eval;
 pub mod include;

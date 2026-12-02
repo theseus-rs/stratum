@@ -1,12 +1,19 @@
 use core::fmt;
 
+/// Errors returned when lowering C AST to HIR or raising HIR back to C.
 #[derive(Debug)]
 pub enum Error {
+    /// An underlying arena or interner capacity error.
     Arena(stratum_arena::Error),
+    /// An error from the C AST context.
     Ast(stratum_c_ast::Error),
+    /// An error from the HIR context.
     Hir(stratum_hir::Error),
+    /// Lowering emitted diagnostics that prevented crossing [`HirBridge`](stratum_hir::HirBridge).
     LoweringDiagnostics,
+    /// An unexpected C AST node kind was encountered in the named lowering context.
     UnexpectedAstNode(&'static str),
+    /// An unexpected HIR node kind was encountered in the named raising context.
     UnexpectedHirNode(&'static str),
 }
 
@@ -63,13 +70,14 @@ impl From<stratum_hir::Error> for Error {
     }
 }
 
+/// Convenience result alias for `stratum_c_bridge` operations.
 pub type Result<T> = core::result::Result<T, Error>;
 
 #[cfg(test)]
 mod tests {
     use super::Error;
     use crate::alloc_prelude::*;
-    use std::error::Error as _;
+    use core::error::Error as _;
 
     #[test]
     fn display_and_source_cover_all_variants() {
@@ -83,7 +91,7 @@ mod tests {
         ];
 
         for err in cases {
-            assert!(!err.to_string().is_empty());
+            assert_ne!(err.to_string(), "");
             if matches!(
                 err,
                 Error::LoweringDiagnostics

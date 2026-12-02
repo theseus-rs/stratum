@@ -1,0 +1,1265 @@
+family = "mcore"
+status = "approved"
+source_basis = "public-spec-plus-approved-black-box"
+implementation = "handwritten"
+cleanroom_policy = "two-team-black-box"
+notes = "Approved under Stratum two-team clean-room black-box specification policy (adopted 2026-12-02; see docs/provenance/cleanroom/process-log.md). be/asm/mcore and its companion frontend encoder crate are publishable with AUDIT.md and THIRD_PARTY_NOTICES.md."
+mnemonics_basis = "Optional mnemonic inventory for the M-CORE instruction set; bit-level encodings and operand layouts are established under Stratum's two-team clean-room black-box specification policy (cleanroom-black-box)."
+mnemonics = [
+  "abs", "addc", "addi", "addu", "and", "andi", "andn", "asr", "asrc",
+  "bclri", "bf", "bgeni", "bgenr", "bkpt", "bmaski", "br", "brev", "bseti", "bsr", "bt", "btsti",
+  "clrf", "clrt", "cmphs", "cmplt", "cmplti", "cmpne", "cmpnei",
+  "decf", "decgt", "declt", "decne", "dect", "divs", "divu", "doze",
+  "ff1", "incf", "inct", "ixh", "ixw",
+  "jmp", "jmpi", "jsr", "jsri",
+  "ld.b", "ld.h", "ld.w", "ldm", "ldq", "loopt", "lrw",
+  "lsl", "lsr", "lslc", "lsrc", "lsli", "lsri",
+  "mfcr", "mov", "movi", "movf", "movt", "mtcr", "mult", "mvc", "mvcv",
+  "not", "or", "rotli", "rsub", "rsubi", "rte", "rfi",
+  "sextb", "sexth", "st.b", "st.h", "st.w", "stm", "stq", "stop",
+  "subc", "subu", "subi", "sync", "trap", "tst", "tstnbz", "wait",
+  "xor", "xsr", "xtrb0", "xtrb1", "xtrb2", "xtrb3", "zextb", "zexth",
+]
+
+[[sources]]
+name = "M-CORE MMC2001 Reference Manual"
+version = "Revision 1.1"
+rights = "Public NXP-hosted Motorola/Freescale product reference manual; copyright retained by publisher; used only for neutral ISA facts."
+pages = "Section 2.6 Operand Addressing Capabilities; Section 2.7 Instruction Set Overview; Table 2-1 M-CORE Instruction Set"
+url = "https://www.nxp.com/docs/en/data-sheet/MMC2001RM.pdf"
+
+[[sources]]
+name = "M-CORE Applications Binary Interface Standards Manual"
+version = "Public NXP reference manual copy"
+rights = "Public NXP-hosted Motorola/Freescale ABI manual; copyright retained by publisher; used only for neutral ABI/register/data-size facts."
+pages = "Section 2.1 Underlying Processor Primitives"
+url = "https://www.nxp.com/docs/en/reference-manual/MCOREABISM.pdf"
+[[sources]]
+name = "Stratum Independent Clean-Room M-CORE ISA Specification"
+version = "2026-12-01"
+rights = "Neutral architectural facts verified through two-team clean-room specification; implementation rights recorded separately."
+pages = "16-bit bi-endian M-CORE ALU, memory, branch, and system encodings"
+
+[[forms]]
+mnemonic = "bkpt"
+size = 2
+endian = "target"
+mask = "0xffff"
+value = "0x0000"
+feature = "mcore"
+syntax = "bkpt"
+
+[[forms]]
+mnemonic = "sync"
+size = 2
+endian = "target"
+mask = "0xffff"
+value = "0x0001"
+feature = "mcore"
+syntax = "sync"
+
+[[forms]]
+mnemonic = "rte"
+size = 2
+endian = "target"
+mask = "0xffff"
+value = "0x0002"
+feature = "mcore"
+syntax = "rte"
+
+[[forms]]
+mnemonic = "rfe"
+size = 2
+endian = "target"
+mask = "0xffff"
+value = "0x0002"
+feature = "alias"
+syntax = "rfe"
+
+[[forms]]
+mnemonic = "rfi"
+size = 2
+endian = "target"
+mask = "0xffff"
+value = "0x0003"
+feature = "mcore"
+syntax = "rfi"
+
+[[forms]]
+mnemonic = "stop"
+size = 2
+endian = "target"
+mask = "0xffff"
+value = "0x0004"
+feature = "mcore"
+syntax = "stop"
+
+[[forms]]
+mnemonic = "wait"
+size = 2
+endian = "target"
+mask = "0xffff"
+value = "0x0005"
+feature = "mcore"
+syntax = "wait"
+
+[[forms]]
+mnemonic = "doze"
+size = 2
+endian = "target"
+mask = "0xffff"
+value = "0x0006"
+feature = "mcore"
+syntax = "doze"
+
+[[forms]]
+mnemonic = "idly4"
+size = 2
+endian = "target"
+mask = "0xffff"
+value = "0x0007"
+feature = "mcore"
+syntax = "idly4"
+
+[[forms]]
+mnemonic = "trap"
+size = 2
+endian = "target"
+mask = "0xfffc"
+value = "0x0008"
+feature = "mcore"
+syntax = "trap <imm2>"
+
+[[forms]]
+mnemonic = "rts"
+size = 2
+endian = "target"
+mask = "0xffff"
+value = "0x00cf"
+feature = "mcore"
+syntax = "rts"
+
+[[forms]]
+mnemonic = "setc"
+size = 2
+endian = "target"
+mask = "0xffff"
+value = "0x0c00"
+feature = "mcore"
+syntax = "setc"
+
+[[forms]]
+mnemonic = "clrc"
+size = 2
+endian = "target"
+mask = "0xffff"
+value = "0x0f00"
+feature = "mcore"
+syntax = "clrc"
+
+[[forms]]
+mnemonic = "nop"
+size = 2
+endian = "target"
+mask = "0xffff"
+value = "0x1200"
+feature = "mcore"
+syntax = "nop"
+
+[[forms]]
+mnemonic = "psrclr"
+size = 2
+endian = "target"
+mask = "0xfff8"
+value = "0x11f0"
+feature = "mcore"
+syntax = "psrclr <flags3>"
+
+[[forms]]
+mnemonic = "psrset"
+size = 2
+endian = "target"
+mask = "0xfff8"
+value = "0x11f8"
+feature = "mcore"
+syntax = "psrset <flags3>"
+
+[[forms]]
+mnemonic = "divu"
+size = 2
+endian = "target"
+mask = "0xfff0"
+value = "0x2c10"
+feature = "mcore"
+syntax = "divu <rx>,r1"
+
+[[forms]]
+mnemonic = "divs"
+size = 2
+endian = "target"
+mask = "0xfff0"
+value = "0x3210"
+feature = "mcore"
+syntax = "divs <rx>,r1"
+
+[[forms]]
+mnemonic = "xsr"
+size = 2
+endian = "target"
+mask = "0xfff0"
+value = "0x3800"
+feature = "mcore"
+syntax = "xsr <rx>"
+
+[[forms]]
+mnemonic = "asrc"
+size = 2
+endian = "target"
+mask = "0xfff0"
+value = "0x3a00"
+feature = "mcore"
+syntax = "asrc <rx>"
+
+[[forms]]
+mnemonic = "lslc"
+size = 2
+endian = "target"
+mask = "0xfff0"
+value = "0x3c00"
+feature = "mcore"
+syntax = "lslc <rx>"
+
+[[forms]]
+mnemonic = "lsrc"
+size = 2
+endian = "target"
+mask = "0xfff0"
+value = "0x3e00"
+feature = "mcore"
+syntax = "lsrc <rx>"
+
+[[forms]]
+mnemonic = "mvc"
+size = 2
+endian = "target"
+mask = "0xfff0"
+value = "0x0020"
+feature = "mcore"
+syntax = "mvc <rx>"
+
+[[forms]]
+mnemonic = "mvcv"
+size = 2
+endian = "target"
+mask = "0xfff0"
+value = "0x0030"
+feature = "mcore"
+syntax = "mvcv <rx>"
+
+[[forms]]
+mnemonic = "ldq"
+size = 2
+endian = "target"
+mask = "0xfff0"
+value = "0x0040"
+feature = "mcore"
+syntax = "ldq r4-r7,(<rx>)"
+
+[[forms]]
+mnemonic = "stq"
+size = 2
+endian = "target"
+mask = "0xfff0"
+value = "0x0050"
+feature = "mcore"
+syntax = "stq r4-r7,(<rx>)"
+
+[[forms]]
+mnemonic = "ldm"
+size = 2
+endian = "target"
+mask = "0xfff0"
+value = "0x0060"
+feature = "mcore"
+syntax = "ldm <rx>-r15,(r0)"
+
+[[forms]]
+mnemonic = "stm"
+size = 2
+endian = "target"
+mask = "0xfff0"
+value = "0x0070"
+feature = "mcore"
+syntax = "stm <rx>-r15,(r0)"
+
+[[forms]]
+mnemonic = "dect"
+size = 2
+endian = "target"
+mask = "0xfff0"
+value = "0x0080"
+feature = "mcore"
+syntax = "dect <rx>"
+
+[[forms]]
+mnemonic = "decf"
+size = 2
+endian = "target"
+mask = "0xfff0"
+value = "0x0090"
+feature = "mcore"
+syntax = "decf <rx>"
+
+[[forms]]
+mnemonic = "inct"
+size = 2
+endian = "target"
+mask = "0xfff0"
+value = "0x00a0"
+feature = "mcore"
+syntax = "inct <rx>"
+
+[[forms]]
+mnemonic = "incf"
+size = 2
+endian = "target"
+mask = "0xfff0"
+value = "0x00b0"
+feature = "mcore"
+syntax = "incf <rx>"
+
+[[forms]]
+mnemonic = "jmp"
+size = 2
+endian = "target"
+mask = "0xfff0"
+value = "0x00c0"
+feature = "mcore"
+syntax = "jmp <rx>"
+
+[[forms]]
+mnemonic = "jsr"
+size = 2
+endian = "target"
+mask = "0xfff0"
+value = "0x00d0"
+feature = "mcore"
+syntax = "jsr <rx>"
+
+[[forms]]
+mnemonic = "ff1"
+size = 2
+endian = "target"
+mask = "0xfff0"
+value = "0x00e0"
+feature = "mcore"
+syntax = "ff1 <rx>"
+
+[[forms]]
+mnemonic = "brev"
+size = 2
+endian = "target"
+mask = "0xfff0"
+value = "0x00f0"
+feature = "mcore"
+syntax = "brev <rx>"
+
+[[forms]]
+mnemonic = "xtrb3"
+size = 2
+endian = "target"
+mask = "0xfff0"
+value = "0x0100"
+feature = "mcore"
+syntax = "xtrb3 r1,<rx>"
+
+[[forms]]
+mnemonic = "xtrb2"
+size = 2
+endian = "target"
+mask = "0xfff0"
+value = "0x0110"
+feature = "mcore"
+syntax = "xtrb2 r1,<rx>"
+
+[[forms]]
+mnemonic = "xtrb1"
+size = 2
+endian = "target"
+mask = "0xfff0"
+value = "0x0120"
+feature = "mcore"
+syntax = "xtrb1 r1,<rx>"
+
+[[forms]]
+mnemonic = "xtrb0"
+size = 2
+endian = "target"
+mask = "0xfff0"
+value = "0x0130"
+feature = "mcore"
+syntax = "xtrb0 r1,<rx>"
+
+[[forms]]
+mnemonic = "zextb"
+size = 2
+endian = "target"
+mask = "0xfff0"
+value = "0x0140"
+feature = "mcore"
+syntax = "zextb <rx>"
+
+[[forms]]
+mnemonic = "sextb"
+size = 2
+endian = "target"
+mask = "0xfff0"
+value = "0x0150"
+feature = "mcore"
+syntax = "sextb <rx>"
+
+[[forms]]
+mnemonic = "zexth"
+size = 2
+endian = "target"
+mask = "0xfff0"
+value = "0x0160"
+feature = "mcore"
+syntax = "zexth <rx>"
+
+[[forms]]
+mnemonic = "sexth"
+size = 2
+endian = "target"
+mask = "0xfff0"
+value = "0x0170"
+feature = "mcore"
+syntax = "sexth <rx>"
+
+[[forms]]
+mnemonic = "declt"
+size = 2
+endian = "target"
+mask = "0xfff0"
+value = "0x0180"
+feature = "mcore"
+syntax = "declt <rx>"
+
+[[forms]]
+mnemonic = "tstnbz"
+size = 2
+endian = "target"
+mask = "0xfff0"
+value = "0x0190"
+feature = "mcore"
+syntax = "tstnbz <rx>"
+
+[[forms]]
+mnemonic = "decgt"
+size = 2
+endian = "target"
+mask = "0xfff0"
+value = "0x01a0"
+feature = "mcore"
+syntax = "decgt <rx>"
+
+[[forms]]
+mnemonic = "decne"
+size = 2
+endian = "target"
+mask = "0xfff0"
+value = "0x01b0"
+feature = "mcore"
+syntax = "decne <rx>"
+
+[[forms]]
+mnemonic = "clrt"
+size = 2
+endian = "target"
+mask = "0xfff0"
+value = "0x01c0"
+feature = "mcore"
+syntax = "clrt <rx>"
+
+[[forms]]
+mnemonic = "clrf"
+size = 2
+endian = "target"
+mask = "0xfff0"
+value = "0x01d0"
+feature = "mcore"
+syntax = "clrf <rx>"
+
+[[forms]]
+mnemonic = "abs"
+size = 2
+endian = "target"
+mask = "0xfff0"
+value = "0x01e0"
+feature = "mcore"
+syntax = "abs <rx>"
+
+[[forms]]
+mnemonic = "not"
+size = 2
+endian = "target"
+mask = "0xfff0"
+value = "0x01f0"
+feature = "mcore"
+syntax = "not <rx>"
+
+[[forms]]
+mnemonic = "tstle"
+size = 2
+endian = "target"
+mask = "0xfff0"
+value = "0x2200"
+feature = "alias"
+syntax = "tstle <rx>"
+
+[[forms]]
+mnemonic = "neg"
+size = 2
+endian = "target"
+mask = "0xfff0"
+value = "0x2800"
+feature = "alias"
+syntax = "neg <rx>"
+
+[[forms]]
+mnemonic = "tstne"
+size = 2
+endian = "target"
+mask = "0xfff0"
+value = "0x2a00"
+feature = "alias"
+syntax = "tstne <rx>"
+
+[[forms]]
+mnemonic = "tstlt"
+size = 2
+endian = "target"
+mask = "0xfff0"
+value = "0x37f0"
+feature = "alias"
+syntax = "tstlt <rx>"
+
+[[forms]]
+mnemonic = "movt"
+size = 2
+endian = "target"
+mask = "0xff00"
+value = "0x0200"
+feature = "mcore"
+syntax = "movt <rx>,<ry>"
+
+[[forms]]
+mnemonic = "mult"
+size = 2
+endian = "target"
+mask = "0xff00"
+value = "0x0300"
+feature = "mcore"
+syntax = "mult <rx>,<ry>"
+
+[[forms]]
+mnemonic = "subu"
+size = 2
+endian = "target"
+mask = "0xff00"
+value = "0x0500"
+feature = "mcore"
+syntax = "subu <rx>,<ry>"
+
+[[forms]]
+mnemonic = "sub"
+size = 2
+endian = "target"
+mask = "0xff00"
+value = "0x0500"
+feature = "alias"
+syntax = "sub <rx>,<ry>"
+
+[[forms]]
+mnemonic = "addc"
+size = 2
+endian = "target"
+mask = "0xff00"
+value = "0x0600"
+feature = "mcore"
+syntax = "addc <rx>,<ry>"
+
+[[forms]]
+mnemonic = "rolc"
+size = 2
+endian = "target"
+mask = "0xff00"
+value = "0x0600"
+feature = "alias"
+syntax = "rolc <rx>,<ry>"
+
+[[forms]]
+mnemonic = "rotlc"
+size = 2
+endian = "target"
+mask = "0xff00"
+value = "0x0600"
+feature = "alias"
+syntax = "rotlc <rx>,<ry>"
+
+[[forms]]
+mnemonic = "subc"
+size = 2
+endian = "target"
+mask = "0xff00"
+value = "0x0700"
+feature = "mcore"
+syntax = "subc <rx>,<ry>"
+
+[[forms]]
+mnemonic = "movf"
+size = 2
+endian = "target"
+mask = "0xff00"
+value = "0x0a00"
+feature = "mcore"
+syntax = "movf <rx>,<ry>"
+
+[[forms]]
+mnemonic = "lsr"
+size = 2
+endian = "target"
+mask = "0xff00"
+value = "0x0b00"
+feature = "mcore"
+syntax = "lsr <rx>,<ry>"
+
+[[forms]]
+mnemonic = "cmphs"
+size = 2
+endian = "target"
+mask = "0xff00"
+value = "0x0c00"
+feature = "mcore"
+syntax = "cmphs <rx>,<ry>"
+
+[[forms]]
+mnemonic = "cmplt"
+size = 2
+endian = "target"
+mask = "0xff00"
+value = "0x0d00"
+feature = "mcore"
+syntax = "cmplt <rx>,<ry>"
+
+[[forms]]
+mnemonic = "tst"
+size = 2
+endian = "target"
+mask = "0xff00"
+value = "0x0e00"
+feature = "mcore"
+syntax = "tst <rx>,<ry>"
+
+[[forms]]
+mnemonic = "cmpne"
+size = 2
+endian = "target"
+mask = "0xff00"
+value = "0x0f00"
+feature = "mcore"
+syntax = "cmpne <rx>,<ry>"
+
+[[forms]]
+mnemonic = "mov"
+size = 2
+endian = "target"
+mask = "0xff00"
+value = "0x1200"
+feature = "mcore"
+syntax = "mov <rx>,<ry>"
+
+[[forms]]
+mnemonic = "bgenr"
+size = 2
+endian = "target"
+mask = "0xff00"
+value = "0x1300"
+feature = "mcore"
+syntax = "bgenr <rx>,<ry>"
+
+[[forms]]
+mnemonic = "rsub"
+size = 2
+endian = "target"
+mask = "0xff00"
+value = "0x1400"
+feature = "mcore"
+syntax = "rsub <rx>,<ry>"
+
+[[forms]]
+mnemonic = "ixw"
+size = 2
+endian = "target"
+mask = "0xff00"
+value = "0x1500"
+feature = "mcore"
+syntax = "ixw <rx>,<ry>"
+
+[[forms]]
+mnemonic = "and"
+size = 2
+endian = "target"
+mask = "0xff00"
+value = "0x1600"
+feature = "mcore"
+syntax = "and <rx>,<ry>"
+
+[[forms]]
+mnemonic = "xor"
+size = 2
+endian = "target"
+mask = "0xff00"
+value = "0x1700"
+feature = "mcore"
+syntax = "xor <rx>,<ry>"
+
+[[forms]]
+mnemonic = "asr"
+size = 2
+endian = "target"
+mask = "0xff00"
+value = "0x1a00"
+feature = "mcore"
+syntax = "asr <rx>,<ry>"
+
+[[forms]]
+mnemonic = "lsl"
+size = 2
+endian = "target"
+mask = "0xff00"
+value = "0x1b00"
+feature = "mcore"
+syntax = "lsl <rx>,<ry>"
+
+[[forms]]
+mnemonic = "addu"
+size = 2
+endian = "target"
+mask = "0xff00"
+value = "0x1c00"
+feature = "mcore"
+syntax = "addu <rx>,<ry>"
+
+[[forms]]
+mnemonic = "add"
+size = 2
+endian = "target"
+mask = "0xff00"
+value = "0x1c00"
+feature = "alias"
+syntax = "add <rx>,<ry>"
+
+[[forms]]
+mnemonic = "ixh"
+size = 2
+endian = "target"
+mask = "0xff00"
+value = "0x1d00"
+feature = "mcore"
+syntax = "ixh <rx>,<ry>"
+
+[[forms]]
+mnemonic = "or"
+size = 2
+endian = "target"
+mask = "0xff00"
+value = "0x1e00"
+feature = "mcore"
+syntax = "or <rx>,<ry>"
+
+[[forms]]
+mnemonic = "andn"
+size = 2
+endian = "target"
+mask = "0xff00"
+value = "0x1f00"
+feature = "mcore"
+syntax = "andn <rx>,<ry>"
+
+[[forms]]
+mnemonic = "mulsh"
+size = 2
+endian = "target"
+mask = "0xff00"
+value = "0x6800"
+feature = "mcore"
+syntax = "mulsh <rx>,<ry>"
+
+[[forms]]
+mnemonic = "muls.h"
+size = 2
+endian = "target"
+mask = "0xff00"
+value = "0x6800"
+feature = "alias"
+syntax = "muls.h <rx>,<ry>"
+
+[[forms]]
+mnemonic = "mfcr"
+size = 2
+endian = "target"
+mask = "0xfe00"
+value = "0x1000"
+feature = "mcore"
+syntax = "mfcr <rx>,<cr>"
+
+[[forms]]
+mnemonic = "mtcr"
+size = 2
+endian = "target"
+mask = "0xfe00"
+value = "0x1800"
+feature = "mcore"
+syntax = "mtcr <rx>,<cr>"
+
+[[forms]]
+mnemonic = "addi"
+size = 2
+endian = "target"
+mask = "0xfe00"
+value = "0x2000"
+feature = "mcore"
+syntax = "addi <rx>,<imm5>"
+
+[[forms]]
+mnemonic = "cmplti"
+size = 2
+endian = "target"
+mask = "0xfe00"
+value = "0x2200"
+feature = "mcore"
+syntax = "cmplti <rx>,<imm5>"
+
+[[forms]]
+mnemonic = "cmplei"
+size = 2
+endian = "target"
+mask = "0xfe00"
+value = "0x2200"
+feature = "alias"
+syntax = "cmplei <rx>,<imm5>"
+
+[[forms]]
+mnemonic = "subi"
+size = 2
+endian = "target"
+mask = "0xfe00"
+value = "0x2400"
+feature = "mcore"
+syntax = "subi <rx>,<imm5>"
+
+[[forms]]
+mnemonic = "rsubi"
+size = 2
+endian = "target"
+mask = "0xfe00"
+value = "0x2800"
+feature = "mcore"
+syntax = "rsubi <rx>,<imm5>"
+
+[[forms]]
+mnemonic = "cmpnei"
+size = 2
+endian = "target"
+mask = "0xfe00"
+value = "0x2a00"
+feature = "mcore"
+syntax = "cmpnei <rx>,<imm5>"
+
+[[forms]]
+mnemonic = "bmaski"
+size = 2
+endian = "target"
+mask = "0xfe00"
+value = "0x2c00"
+feature = "mcore"
+syntax = "bmaski <rx>,<imm5>"
+
+[[forms]]
+mnemonic = "andi"
+size = 2
+endian = "target"
+mask = "0xfe00"
+value = "0x2e00"
+feature = "mcore"
+syntax = "andi <rx>,<imm5>"
+
+[[forms]]
+mnemonic = "bclri"
+size = 2
+endian = "target"
+mask = "0xfe00"
+value = "0x3000"
+feature = "mcore"
+syntax = "bclri <rx>,<imm5>"
+
+[[forms]]
+mnemonic = "mclri"
+size = 2
+endian = "target"
+mask = "0xfe00"
+value = "0x3000"
+feature = "alias"
+syntax = "mclri <rx>,<imm5>"
+
+[[forms]]
+mnemonic = "bgeni"
+size = 2
+endian = "target"
+mask = "0xfe00"
+value = "0x3200"
+feature = "mcore"
+syntax = "bgeni <rx>,<imm5>"
+
+[[forms]]
+mnemonic = "mgeni"
+size = 2
+endian = "target"
+mask = "0xfe00"
+value = "0x3200"
+feature = "alias"
+syntax = "mgeni <rx>,<imm5>"
+
+[[forms]]
+mnemonic = "bseti"
+size = 2
+endian = "target"
+mask = "0xfe00"
+value = "0x3400"
+feature = "mcore"
+syntax = "bseti <rx>,<imm5>"
+
+[[forms]]
+mnemonic = "mseti"
+size = 2
+endian = "target"
+mask = "0xfe00"
+value = "0x3400"
+feature = "alias"
+syntax = "mseti <rx>,<imm5>"
+
+[[forms]]
+mnemonic = "btsti"
+size = 2
+endian = "target"
+mask = "0xfe00"
+value = "0x3600"
+feature = "mcore"
+syntax = "btsti <rx>,<imm5>"
+
+[[forms]]
+mnemonic = "mtsti"
+size = 2
+endian = "target"
+mask = "0xfe00"
+value = "0x3600"
+feature = "alias"
+syntax = "mtsti <rx>,<imm5>"
+
+[[forms]]
+mnemonic = "rotli"
+size = 2
+endian = "target"
+mask = "0xfe00"
+value = "0x3800"
+feature = "mcore"
+syntax = "rotli <rx>,<imm5>"
+
+[[forms]]
+mnemonic = "rori"
+size = 2
+endian = "target"
+mask = "0xfe00"
+value = "0x3800"
+feature = "alias"
+syntax = "rori <rx>,<imm5>"
+
+[[forms]]
+mnemonic = "rotri"
+size = 2
+endian = "target"
+mask = "0xfe00"
+value = "0x3800"
+feature = "alias"
+syntax = "rotri <rx>,<imm5>"
+
+[[forms]]
+mnemonic = "asri"
+size = 2
+endian = "target"
+mask = "0xfe00"
+value = "0x3a00"
+feature = "mcore"
+syntax = "asri <rx>,<imm5>"
+
+[[forms]]
+mnemonic = "lsli"
+size = 2
+endian = "target"
+mask = "0xfe00"
+value = "0x3c00"
+feature = "mcore"
+syntax = "lsli <rx>,<imm5>"
+
+[[forms]]
+mnemonic = "lsri"
+size = 2
+endian = "target"
+mask = "0xfe00"
+value = "0x3e00"
+feature = "mcore"
+syntax = "lsri <rx>,<imm5>"
+
+[[forms]]
+mnemonic = "movi"
+size = 2
+endian = "target"
+mask = "0xf800"
+value = "0x6000"
+feature = "mcore"
+syntax = "movi <rx>,<imm7>"
+
+[[forms]]
+mnemonic = "jmpi"
+size = 2
+endian = "target"
+mask = "0xff00"
+value = "0x7000"
+feature = "mcore"
+syntax = "jmpi <disp8>"
+
+[[forms]]
+mnemonic = "jsri"
+size = 2
+endian = "target"
+mask = "0xff00"
+value = "0x7f00"
+feature = "mcore"
+syntax = "jsri <disp8>"
+
+[[forms]]
+mnemonic = "jbsr"
+size = 2
+endian = "target"
+mask = "0xff00"
+value = "0x7f00"
+feature = "alias"
+syntax = "jbsr <disp8>"
+
+[[forms]]
+mnemonic = "lrw"
+size = 2
+endian = "target"
+mask = "0xf000"
+value = "0x7000"
+feature = "mcore"
+syntax = "lrw <rx>,<disp8>"
+
+[[forms]]
+mnemonic = "ld.w"
+size = 2
+endian = "target"
+mask = "0xf000"
+value = "0x8000"
+feature = "mcore"
+syntax = "ld.w <rz>,(<rx>,<disp4>)"
+
+[[forms]]
+mnemonic = "ldw"
+size = 2
+endian = "target"
+mask = "0xf000"
+value = "0x8000"
+feature = "alias"
+syntax = "ldw <rz>,(<rx>,<disp4>)"
+
+[[forms]]
+mnemonic = "ld"
+size = 2
+endian = "target"
+mask = "0xf000"
+value = "0x8000"
+feature = "alias"
+syntax = "ld <rz>,(<rx>,<disp4>)"
+
+[[forms]]
+mnemonic = "st.w"
+size = 2
+endian = "target"
+mask = "0xf000"
+value = "0x9000"
+feature = "mcore"
+syntax = "st.w <rz>,(<rx>,<disp4>)"
+
+[[forms]]
+mnemonic = "stw"
+size = 2
+endian = "target"
+mask = "0xf000"
+value = "0x9000"
+feature = "alias"
+syntax = "stw <rz>,(<rx>,<disp4>)"
+
+[[forms]]
+mnemonic = "st"
+size = 2
+endian = "target"
+mask = "0xf000"
+value = "0x9000"
+feature = "alias"
+syntax = "st <rz>,(<rx>,<disp4>)"
+
+[[forms]]
+mnemonic = "ld.b"
+size = 2
+endian = "target"
+mask = "0xf000"
+value = "0xa000"
+feature = "mcore"
+syntax = "ld.b <rz>,(<rx>,<disp4>)"
+
+[[forms]]
+mnemonic = "ldb"
+size = 2
+endian = "target"
+mask = "0xf000"
+value = "0xa000"
+feature = "alias"
+syntax = "ldb <rz>,(<rx>,<disp4>)"
+
+[[forms]]
+mnemonic = "st.b"
+size = 2
+endian = "target"
+mask = "0xf000"
+value = "0xb000"
+feature = "mcore"
+syntax = "st.b <rz>,(<rx>,<disp4>)"
+
+[[forms]]
+mnemonic = "stb"
+size = 2
+endian = "target"
+mask = "0xf000"
+value = "0xb000"
+feature = "alias"
+syntax = "stb <rz>,(<rx>,<disp4>)"
+
+[[forms]]
+mnemonic = "ld.h"
+size = 2
+endian = "target"
+mask = "0xf000"
+value = "0xc000"
+feature = "mcore"
+syntax = "ld.h <rz>,(<rx>,<disp4>)"
+
+[[forms]]
+mnemonic = "ldh"
+size = 2
+endian = "target"
+mask = "0xf000"
+value = "0xc000"
+feature = "alias"
+syntax = "ldh <rz>,(<rx>,<disp4>)"
+
+[[forms]]
+mnemonic = "st.h"
+size = 2
+endian = "target"
+mask = "0xf000"
+value = "0xd000"
+feature = "mcore"
+syntax = "st.h <rz>,(<rx>,<disp4>)"
+
+[[forms]]
+mnemonic = "sth"
+size = 2
+endian = "target"
+mask = "0xf000"
+value = "0xd000"
+feature = "alias"
+syntax = "sth <rz>,(<rx>,<disp4>)"
+
+[[forms]]
+mnemonic = "bt"
+size = 2
+endian = "target"
+mask = "0xf800"
+value = "0xe000"
+feature = "mcore"
+syntax = "bt <disp11>"
+
+[[forms]]
+mnemonic = "jbt"
+size = 2
+endian = "target"
+mask = "0xf800"
+value = "0xe000"
+feature = "alias"
+syntax = "jbt <disp11>"
+
+[[forms]]
+mnemonic = "bf"
+size = 2
+endian = "target"
+mask = "0xf800"
+value = "0xe800"
+feature = "mcore"
+syntax = "bf <disp11>"
+
+[[forms]]
+mnemonic = "jbf"
+size = 2
+endian = "target"
+mask = "0xf800"
+value = "0xe800"
+feature = "alias"
+syntax = "jbf <disp11>"
+
+[[forms]]
+mnemonic = "br"
+size = 2
+endian = "target"
+mask = "0xf800"
+value = "0xf000"
+feature = "mcore"
+syntax = "br <disp11>"
+
+[[forms]]
+mnemonic = "jbr"
+size = 2
+endian = "target"
+mask = "0xf800"
+value = "0xf000"
+feature = "alias"
+syntax = "jbr <disp11>"
+
+[[forms]]
+mnemonic = "bsr"
+size = 2
+endian = "target"
+mask = "0xf800"
+value = "0xf800"
+feature = "mcore"
+syntax = "bsr <disp11>"
+
+[[forms]]
+mnemonic = "loopt"
+size = 2
+endian = "target"
+mask = "0xff00"
+value = "0x0400"
+feature = "mcore"
+syntax = "loopt <rx>,<disp4>"

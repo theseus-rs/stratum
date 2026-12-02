@@ -1,0 +1,34 @@
+# Neutral machine facts transcribed from Analog Devices, Blackfin Processor Programming Reference,
+# Revision 2.2 (February 2013), Appendix C, Table C-22, sheets 1-3 (printed pages C-142-C-144).
+# opcode	mnemonic	mask	value	operand	published_syntax	sheet
+1	nop	0xffff	0x0000	none	NOP	1
+2	rts	0xffff	0x0010	none	RTS	1
+3	rti	0xffff	0x0011	none	RTI	1
+4	rtx	0xffff	0x0012	none	RTX	1
+5	rtn	0xffff	0x0013	none	RTN	1
+6	rte	0xffff	0x0014	none	RTE	1
+7	idle	0xffff	0x0020	none	IDLE	1
+8	csync	0xffff	0x0023	none	CSYNC	1
+9	ssync	0xffff	0x0024	none	SSYNC	1
+10	emuexcpt	0xffff	0x0025	none	EMUEXCPT	1
+11	abort	0xffff	0x002f	none	ABORT	1
+12	cli	0xfff8	0x0030	dreg	CLI Dreg	1
+13	sti	0xfff8	0x0040	dreg	STI Dreg	1
+14	jump	0xfff8	0x0050	preg	JUMP (Preg)	1
+15	call	0xfff8	0x0060	preg	CALL (Preg)	2
+16	call_pc	0xfff8	0x0070	preg	CALL (PC+Preg)	2
+17	jump_pc	0xfff8	0x0080	preg	JUMP (PC+Preg)	2
+18	raise	0xfff0	0x0090	uimm4	RAISE uimm4	2
+19	excpt	0xfff0	0x00a0	uimm4	EXCPT uimm4	2
+20	testset	0xfff8	0x00b0	preg0_5	TESTSET (Preg)	2
+21	dreg_from_cc	0xfff8	0x0200	dreg	Dreg = CC	2
+22	cc_from_dreg	0xfff8	0x0208	dreg	CC = Dreg	2
+23	cc_not	0xffff	0x0218	none	CC = !CC	2
+24	prefetch	0xfff8	0x0240	preg	PREFETCH [Preg]	2
+25	flushinv	0xfff8	0x0248	preg	FLUSHINV [Preg]	2
+26	flush	0xfff8	0x0250	preg	FLUSH [Preg]	2
+27	iflush	0xfff8	0x0258	preg	IFLUSH [Preg]	2
+28	prefetch_postinc	0xfff8	0x0260	preg	PREFETCH [Preg++]	2
+29	flushinv_postinc	0xfff8	0x0268	preg	FLUSHINV [Preg++]	3
+30	flush_postinc	0xfff8	0x0270	preg	FLUSH [Preg++]	3
+31	iflush_postinc	0xfff8	0x0278	preg	IFLUSH [Preg++]	3

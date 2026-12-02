@@ -2,13 +2,15 @@
 name = "stratum_pe"
 description = "PE/COFF read/write codec mapping to and from the Stratum object model"
 authors.workspace = true
-categories.workspace = true
+categories = ["compilers", "encoding", "no-std"]
 edition.workspace = true
-keywords.workspace = true
+keywords = ["object-file", "pe", "binary", "codec", "stratum"]
 license.workspace = true
 repository.workspace = true
 rust-version.workspace = true
 version.workspace = true
+readme = "README.md"
+documentation = "https://docs.rs/stratum_pe"
 
 [dependencies]
 stratum_oir.workspace = true

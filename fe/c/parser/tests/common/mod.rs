@@ -4,7 +4,10 @@
 //! stable S-expression dump so test groups can make precise, readable assertions about the
 //! shape of the produced [`CAst`](stratum_c_ast::CAst).
 
-#![allow(dead_code)]
+#![allow(
+    dead_code,
+    reason = "shared integration test helper module; not every test binary uses every helper"
+)]
 
 use stratum_arena::Interner;
 use stratum_c_lexer::Dialect;

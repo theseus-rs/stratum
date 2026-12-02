@@ -1,0 +1,38 @@
+family = "dlx"
+status = "public-mirror"
+implementation_usable = false
+retrieved = "2026-12-04"
+notes = "Converted to Tier 2 cleanroom-black-box (docs/provenance/cleanroom/dlx.toml). University course pages and third-party mirrors are excluded under Stratum's Tier 1 official-host-only policy, so DLX implementation provenance is anchored in Tier 2 clean-room black-box verification against dlx-elf-as."
+
+[[sources]]
+title = "The DLX Instruction Set Architecture Handbook"
+publisher = "Phil Sailer and Dave Kaeli / Morgan Kaufmann"
+version = "Author web page for the 1996 handbook"
+url = "https://ece.northeastern.edu/personal/sailer/DLX_Handbook/dlx_handbook.html"
+access = "academic"
+rights = "Public author page identifying the published handbook; handbook copyright retained by publisher/authors."
+opcode_level = false
+use_for_implementation = false
+notes = "Bibliographic/canonical source identification only; the public page does not contain opcode tables."
+
+[[sources]]
+title = "The DLX Instruction Set Architecture"
+publisher = "University of Texas at Austin, CS378 course material"
+version = "Spring 2015 lecture PDF"
+url = "https://www.cs.utexas.edu/~pingali/CS378/2015sp/lectures/DLX.pdf"
+access = "academic"
+rights = "Public course PDF; copyright retained by author/university."
+opcode_level = true
+use_for_implementation = false
+notes = "University course mirror excluded from Tier 1 implementation use; DLX is maintained under Tier 2 cleanroom-black-box (docs/provenance/cleanroom/dlx.toml)."
+
+[[sources]]
+title = "DLX instructions"
+publisher = "University of Crete, HY425 course material"
+version = "Spring 2002 opcode table page"
+url = "https://www.csd.uoc.gr/~hy425/2002s/dlxmap.html"
+access = "academic"
+rights = "Public course page; copyright retained by author/university."
+opcode_level = true
+use_for_implementation = false
+notes = "University course mirror excluded from Tier 1 implementation use; DLX is maintained under Tier 2 cleanroom-black-box (docs/provenance/cleanroom/dlx.toml)."

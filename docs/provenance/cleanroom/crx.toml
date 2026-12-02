@@ -1,0 +1,966 @@
+family = "crx"
+status = "approved"
+source_basis = "approved-black-box"
+implementation = "handwritten"
+cleanroom_policy = "two-team-black-box"
+notes = "Approved under Stratum two-team clean-room black-box specification policy (adopted 2026-12-02; see docs/provenance/cleanroom/process-log.md). be/asm/crx and its companion frontend encoder crate are publishable with AUDIT.md and THIRD_PARTY_NOTICES.md."
+
+[[sources]]
+name = "Stratum Independent Two-Team Clean-Room CompactRISC CRX Specification"
+version = "2026-12-01"
+rights = "Neutral architectural facts verified through Stratum two-team clean-room specification (publishable with AUDIT.md and THIRD_PARTY_NOTICES.md); implementation rights recorded separately."
+pages = "CRX 16/32/48-bit encoding formats, ALU/cst4, shifts, branches, cmpb, memory modes, bit ops, stack, coprocessor, and extended forms"
+
+[[forms]]
+mnemonic = "nop"
+size = 2
+endian = "little"
+mask = "0xffff"
+value = "0x3002"
+feature = "crx"
+syntax = "nop"
+
+[[forms]]
+mnemonic = "retx"
+size = 2
+endian = "little"
+mask = "0xffff"
+value = "0x3003"
+feature = "crx"
+syntax = "retx"
+
+[[forms]]
+mnemonic = "di"
+size = 2
+endian = "little"
+mask = "0xffff"
+value = "0x3004"
+feature = "crx"
+syntax = "di"
+
+[[forms]]
+mnemonic = "ei"
+size = 2
+endian = "little"
+mask = "0xffff"
+value = "0x3005"
+feature = "crx"
+syntax = "ei"
+
+[[forms]]
+mnemonic = "wait"
+size = 2
+endian = "little"
+mask = "0xffff"
+value = "0x3006"
+feature = "crx"
+syntax = "wait"
+
+[[forms]]
+mnemonic = "eiwait"
+size = 2
+endian = "little"
+mask = "0xffff"
+value = "0x3007"
+feature = "crx"
+syntax = "eiwait"
+
+[[forms]]
+mnemonic = "addub"
+size = 2
+endian = "little"
+mask = "0xff00"
+value = "0x1000"
+feature = "crx"
+syntax = "addub <rs>,<rd>"
+
+[[forms]]
+mnemonic = "adduw"
+size = 2
+endian = "little"
+mask = "0xff00"
+value = "0x5000"
+feature = "crx"
+syntax = "adduw <rs>,<rd>"
+
+[[forms]]
+mnemonic = "addud"
+size = 2
+endian = "little"
+mask = "0xff00"
+value = "0x9000"
+feature = "crx"
+syntax = "addud <rs>,<rd>"
+
+[[forms]]
+mnemonic = "addb"
+size = 2
+endian = "little"
+mask = "0xff00"
+value = "0x1100"
+feature = "crx"
+syntax = "addb <rs>,<rd>"
+
+[[forms]]
+mnemonic = "addw"
+size = 2
+endian = "little"
+mask = "0xff00"
+value = "0x5100"
+feature = "crx"
+syntax = "addw <rs>,<rd>"
+
+[[forms]]
+mnemonic = "addd"
+size = 2
+endian = "little"
+mask = "0xff00"
+value = "0x9100"
+feature = "crx"
+syntax = "addd <rs>,<rd>"
+
+[[forms]]
+mnemonic = "addcb"
+size = 2
+endian = "little"
+mask = "0xff00"
+value = "0x1200"
+feature = "crx"
+syntax = "addcb <rs>,<rd>"
+
+[[forms]]
+mnemonic = "addcw"
+size = 2
+endian = "little"
+mask = "0xff00"
+value = "0x5200"
+feature = "crx"
+syntax = "addcw <rs>,<rd>"
+
+[[forms]]
+mnemonic = "addcd"
+size = 2
+endian = "little"
+mask = "0xff00"
+value = "0x9200"
+feature = "crx"
+syntax = "addcd <rs>,<rd>"
+
+[[forms]]
+mnemonic = "andb"
+size = 2
+endian = "little"
+mask = "0xff00"
+value = "0x1300"
+feature = "crx"
+syntax = "andb <rs>,<rd>"
+
+[[forms]]
+mnemonic = "andw"
+size = 2
+endian = "little"
+mask = "0xff00"
+value = "0x5300"
+feature = "crx"
+syntax = "andw <rs>,<rd>"
+
+[[forms]]
+mnemonic = "andd"
+size = 2
+endian = "little"
+mask = "0xff00"
+value = "0x9300"
+feature = "crx"
+syntax = "andd <rs>,<rd>"
+
+[[forms]]
+mnemonic = "cmpb"
+size = 2
+endian = "little"
+mask = "0xff00"
+value = "0x1400"
+feature = "crx"
+syntax = "cmpb <rs>,<rd>"
+
+[[forms]]
+mnemonic = "cmpw"
+size = 2
+endian = "little"
+mask = "0xff00"
+value = "0x5400"
+feature = "crx"
+syntax = "cmpw <rs>,<rd>"
+
+[[forms]]
+mnemonic = "cmpd"
+size = 2
+endian = "little"
+mask = "0xff00"
+value = "0x9400"
+feature = "crx"
+syntax = "cmpd <rs>,<rd>"
+
+[[forms]]
+mnemonic = "movb"
+size = 2
+endian = "little"
+mask = "0xff00"
+value = "0x1500"
+feature = "crx"
+syntax = "movb <rs>,<rd>"
+
+[[forms]]
+mnemonic = "movw"
+size = 2
+endian = "little"
+mask = "0xff00"
+value = "0x5500"
+feature = "crx"
+syntax = "movw <rs>,<rd>"
+
+[[forms]]
+mnemonic = "movd"
+size = 2
+endian = "little"
+mask = "0xff00"
+value = "0x9500"
+feature = "crx"
+syntax = "movd <rs>,<rd>"
+
+[[forms]]
+mnemonic = "orb"
+size = 2
+endian = "little"
+mask = "0xff00"
+value = "0x1600"
+feature = "crx"
+syntax = "orb <rs>,<rd>"
+
+[[forms]]
+mnemonic = "orw"
+size = 2
+endian = "little"
+mask = "0xff00"
+value = "0x5600"
+feature = "crx"
+syntax = "orw <rs>,<rd>"
+
+[[forms]]
+mnemonic = "ord"
+size = 2
+endian = "little"
+mask = "0xff00"
+value = "0x9600"
+feature = "crx"
+syntax = "ord <rs>,<rd>"
+
+[[forms]]
+mnemonic = "subb"
+size = 2
+endian = "little"
+mask = "0xff00"
+value = "0x1700"
+feature = "crx"
+syntax = "subb <rs>,<rd>"
+
+[[forms]]
+mnemonic = "subw"
+size = 2
+endian = "little"
+mask = "0xff00"
+value = "0x5700"
+feature = "crx"
+syntax = "subw <rs>,<rd>"
+
+[[forms]]
+mnemonic = "subd"
+size = 2
+endian = "little"
+mask = "0xff00"
+value = "0x9700"
+feature = "crx"
+syntax = "subd <rs>,<rd>"
+
+[[forms]]
+mnemonic = "subcb"
+size = 2
+endian = "little"
+mask = "0xff00"
+value = "0x1800"
+feature = "crx"
+syntax = "subcb <rs>,<rd>"
+
+[[forms]]
+mnemonic = "subcw"
+size = 2
+endian = "little"
+mask = "0xff00"
+value = "0x5800"
+feature = "crx"
+syntax = "subcw <rs>,<rd>"
+
+[[forms]]
+mnemonic = "subcd"
+size = 2
+endian = "little"
+mask = "0xff00"
+value = "0x9800"
+feature = "crx"
+syntax = "subcd <rs>,<rd>"
+
+[[forms]]
+mnemonic = "xorb"
+size = 2
+endian = "little"
+mask = "0xff00"
+value = "0x1900"
+feature = "crx"
+syntax = "xorb <rs>,<rd>"
+
+[[forms]]
+mnemonic = "xorw"
+size = 2
+endian = "little"
+mask = "0xff00"
+value = "0x5900"
+feature = "crx"
+syntax = "xorw <rs>,<rd>"
+
+[[forms]]
+mnemonic = "xord"
+size = 2
+endian = "little"
+mask = "0xff00"
+value = "0x9900"
+feature = "crx"
+syntax = "xord <rs>,<rd>"
+
+[[forms]]
+mnemonic = "mulb"
+size = 2
+endian = "little"
+mask = "0xff00"
+value = "0x1a00"
+feature = "crx"
+syntax = "mulb <rs>,<rd>"
+
+[[forms]]
+mnemonic = "mulw"
+size = 2
+endian = "little"
+mask = "0xff00"
+value = "0x5a00"
+feature = "crx"
+syntax = "mulw <rs>,<rd>"
+
+[[forms]]
+mnemonic = "muld"
+size = 2
+endian = "little"
+mask = "0xff00"
+value = "0x9a00"
+feature = "crx"
+syntax = "muld <rs>,<rd>"
+
+[[forms]]
+mnemonic = "sextbw"
+size = 4
+endian = "little"
+mask = "0xffffff00"
+value = "0x30083000"
+feature = "crx"
+syntax = "sextbw <rs>,<rd>"
+
+[[forms]]
+mnemonic = "sextbd"
+size = 4
+endian = "little"
+mask = "0xffffff00"
+value = "0x30083100"
+feature = "crx"
+syntax = "sextbd <rs>,<rd>"
+
+[[forms]]
+mnemonic = "sextwd"
+size = 4
+endian = "little"
+mask = "0xffffff00"
+value = "0x30083200"
+feature = "crx"
+syntax = "sextwd <rs>,<rd>"
+
+[[forms]]
+mnemonic = "zextbw"
+size = 4
+endian = "little"
+mask = "0xffffff00"
+value = "0x30083400"
+feature = "crx"
+syntax = "zextbw <rs>,<rd>"
+
+[[forms]]
+mnemonic = "zextbd"
+size = 4
+endian = "little"
+mask = "0xffffff00"
+value = "0x30083500"
+feature = "crx"
+syntax = "zextbd <rs>,<rd>"
+
+[[forms]]
+mnemonic = "zextwd"
+size = 4
+endian = "little"
+mask = "0xffffff00"
+value = "0x30083600"
+feature = "crx"
+syntax = "zextwd <rs>,<rd>"
+
+[[forms]]
+mnemonic = "mulsbw"
+size = 4
+endian = "little"
+mask = "0xffffff00"
+value = "0x30083b00"
+feature = "crx"
+syntax = "mulsbw <rs>,<rd>"
+
+[[forms]]
+mnemonic = "mulubw"
+size = 4
+endian = "little"
+mask = "0xffffff00"
+value = "0x30083c00"
+feature = "crx"
+syntax = "mulubw <rs>,<rd>"
+
+[[forms]]
+mnemonic = "mulswd"
+size = 4
+endian = "little"
+mask = "0xffffff00"
+value = "0x30083d00"
+feature = "crx"
+syntax = "mulswd <rs>,<rd>"
+
+[[forms]]
+mnemonic = "muluwd"
+size = 4
+endian = "little"
+mask = "0xffffff00"
+value = "0x30083e00"
+feature = "crx"
+syntax = "muluwd <rs>,<rd>"
+
+[[forms]]
+mnemonic = "bswap"
+size = 4
+endian = "little"
+mask = "0xffffff00"
+value = "0x30083f00"
+feature = "crx"
+syntax = "bswap <rs>,<rd>"
+
+[[forms]]
+mnemonic = "macsb"
+size = 4
+endian = "little"
+mask = "0xffffff00"
+value = "0x30084000"
+feature = "crx"
+syntax = "macsb <rs>,<rd>"
+
+[[forms]]
+mnemonic = "macub"
+size = 4
+endian = "little"
+mask = "0xffffff00"
+value = "0x30084100"
+feature = "crx"
+syntax = "macub <rs>,<rd>"
+
+[[forms]]
+mnemonic = "macqb"
+size = 4
+endian = "little"
+mask = "0xffffff00"
+value = "0x30084200"
+feature = "crx"
+syntax = "macqb <rs>,<rd>"
+
+[[forms]]
+mnemonic = "macsw"
+size = 4
+endian = "little"
+mask = "0xffffff00"
+value = "0x30085000"
+feature = "crx"
+syntax = "macsw <rs>,<rd>"
+
+[[forms]]
+mnemonic = "macuw"
+size = 4
+endian = "little"
+mask = "0xffffff00"
+value = "0x30085100"
+feature = "crx"
+syntax = "macuw <rs>,<rd>"
+
+[[forms]]
+mnemonic = "macqw"
+size = 4
+endian = "little"
+mask = "0xffffff00"
+value = "0x30085200"
+feature = "crx"
+syntax = "macqw <rs>,<rd>"
+
+[[forms]]
+mnemonic = "macsd"
+size = 4
+endian = "little"
+mask = "0xffffff00"
+value = "0x30086000"
+feature = "crx"
+syntax = "macsd <rs>,<rd>"
+
+[[forms]]
+mnemonic = "macud"
+size = 4
+endian = "little"
+mask = "0xffffff00"
+value = "0x30086100"
+feature = "crx"
+syntax = "macud <rs>,<rd>"
+
+[[forms]]
+mnemonic = "macqd"
+size = 4
+endian = "little"
+mask = "0xffffff00"
+value = "0x30086200"
+feature = "crx"
+syntax = "macqd <rs>,<rd>"
+
+[[forms]]
+mnemonic = "mullsd"
+size = 4
+endian = "little"
+mask = "0xffffff00"
+value = "0x30086500"
+feature = "crx"
+syntax = "mullsd <rs>,<rd>"
+
+[[forms]]
+mnemonic = "mullud"
+size = 4
+endian = "little"
+mask = "0xffffff00"
+value = "0x30086600"
+feature = "crx"
+syntax = "mullud <rs>,<rd>"
+
+[[forms]]
+mnemonic = "maxsb"
+size = 4
+endian = "little"
+mask = "0xffffff00"
+value = "0x30088000"
+feature = "crx"
+syntax = "maxsb <rs>,<rd>"
+
+[[forms]]
+mnemonic = "minsb"
+size = 4
+endian = "little"
+mask = "0xffffff00"
+value = "0x30088100"
+feature = "crx"
+syntax = "minsb <rs>,<rd>"
+
+[[forms]]
+mnemonic = "maxub"
+size = 4
+endian = "little"
+mask = "0xffffff00"
+value = "0x30088200"
+feature = "crx"
+syntax = "maxub <rs>,<rd>"
+
+[[forms]]
+mnemonic = "minub"
+size = 4
+endian = "little"
+mask = "0xffffff00"
+value = "0x30088300"
+feature = "crx"
+syntax = "minub <rs>,<rd>"
+
+[[forms]]
+mnemonic = "absb"
+size = 4
+endian = "little"
+mask = "0xffffff00"
+value = "0x30088400"
+feature = "crx"
+syntax = "absb <rs>,<rd>"
+
+[[forms]]
+mnemonic = "negb"
+size = 4
+endian = "little"
+mask = "0xffffff00"
+value = "0x30088500"
+feature = "crx"
+syntax = "negb <rs>,<rd>"
+
+[[forms]]
+mnemonic = "cntl0b"
+size = 4
+endian = "little"
+mask = "0xffffff00"
+value = "0x30088600"
+feature = "crx"
+syntax = "cntl0b <rs>,<rd>"
+
+[[forms]]
+mnemonic = "cntl1b"
+size = 4
+endian = "little"
+mask = "0xffffff00"
+value = "0x30088700"
+feature = "crx"
+syntax = "cntl1b <rs>,<rd>"
+
+[[forms]]
+mnemonic = "popcntb"
+size = 4
+endian = "little"
+mask = "0xffffff00"
+value = "0x30088800"
+feature = "crx"
+syntax = "popcntb <rs>,<rd>"
+
+[[forms]]
+mnemonic = "rotlb"
+size = 4
+endian = "little"
+mask = "0xffffff00"
+value = "0x30088900"
+feature = "crx"
+syntax = "rotlb <rs>,<rd>"
+
+[[forms]]
+mnemonic = "rotrb"
+size = 4
+endian = "little"
+mask = "0xffffff00"
+value = "0x30088a00"
+feature = "crx"
+syntax = "rotrb <rs>,<rd>"
+
+[[forms]]
+mnemonic = "mulqb"
+size = 4
+endian = "little"
+mask = "0xffffff00"
+value = "0x30088b00"
+feature = "crx"
+syntax = "mulqb <rs>,<rd>"
+
+[[forms]]
+mnemonic = "addqb"
+size = 4
+endian = "little"
+mask = "0xffffff00"
+value = "0x30088c00"
+feature = "crx"
+syntax = "addqb <rs>,<rd>"
+
+[[forms]]
+mnemonic = "subqb"
+size = 4
+endian = "little"
+mask = "0xffffff00"
+value = "0x30088d00"
+feature = "crx"
+syntax = "subqb <rs>,<rd>"
+
+[[forms]]
+mnemonic = "cntlsb"
+size = 4
+endian = "little"
+mask = "0xffffff00"
+value = "0x30088e00"
+feature = "crx"
+syntax = "cntlsb <rs>,<rd>"
+
+[[forms]]
+mnemonic = "maxsw"
+size = 4
+endian = "little"
+mask = "0xffffff00"
+value = "0x30089000"
+feature = "crx"
+syntax = "maxsw <rs>,<rd>"
+
+[[forms]]
+mnemonic = "minsw"
+size = 4
+endian = "little"
+mask = "0xffffff00"
+value = "0x30089100"
+feature = "crx"
+syntax = "minsw <rs>,<rd>"
+
+[[forms]]
+mnemonic = "maxuw"
+size = 4
+endian = "little"
+mask = "0xffffff00"
+value = "0x30089200"
+feature = "crx"
+syntax = "maxuw <rs>,<rd>"
+
+[[forms]]
+mnemonic = "minuw"
+size = 4
+endian = "little"
+mask = "0xffffff00"
+value = "0x30089300"
+feature = "crx"
+syntax = "minuw <rs>,<rd>"
+
+[[forms]]
+mnemonic = "absw"
+size = 4
+endian = "little"
+mask = "0xffffff00"
+value = "0x30089400"
+feature = "crx"
+syntax = "absw <rs>,<rd>"
+
+[[forms]]
+mnemonic = "negw"
+size = 4
+endian = "little"
+mask = "0xffffff00"
+value = "0x30089500"
+feature = "crx"
+syntax = "negw <rs>,<rd>"
+
+[[forms]]
+mnemonic = "cntl0w"
+size = 4
+endian = "little"
+mask = "0xffffff00"
+value = "0x30089600"
+feature = "crx"
+syntax = "cntl0w <rs>,<rd>"
+
+[[forms]]
+mnemonic = "cntl1w"
+size = 4
+endian = "little"
+mask = "0xffffff00"
+value = "0x30089700"
+feature = "crx"
+syntax = "cntl1w <rs>,<rd>"
+
+[[forms]]
+mnemonic = "popcntw"
+size = 4
+endian = "little"
+mask = "0xffffff00"
+value = "0x30089800"
+feature = "crx"
+syntax = "popcntw <rs>,<rd>"
+
+[[forms]]
+mnemonic = "rotlw"
+size = 4
+endian = "little"
+mask = "0xffffff00"
+value = "0x30089900"
+feature = "crx"
+syntax = "rotlw <rs>,<rd>"
+
+[[forms]]
+mnemonic = "rotrw"
+size = 4
+endian = "little"
+mask = "0xffffff00"
+value = "0x30089a00"
+feature = "crx"
+syntax = "rotrw <rs>,<rd>"
+
+[[forms]]
+mnemonic = "mulqw"
+size = 4
+endian = "little"
+mask = "0xffffff00"
+value = "0x30089b00"
+feature = "crx"
+syntax = "mulqw <rs>,<rd>"
+
+[[forms]]
+mnemonic = "addqw"
+size = 4
+endian = "little"
+mask = "0xffffff00"
+value = "0x30089c00"
+feature = "crx"
+syntax = "addqw <rs>,<rd>"
+
+[[forms]]
+mnemonic = "subqw"
+size = 4
+endian = "little"
+mask = "0xffffff00"
+value = "0x30089d00"
+feature = "crx"
+syntax = "subqw <rs>,<rd>"
+
+[[forms]]
+mnemonic = "cntlsw"
+size = 4
+endian = "little"
+mask = "0xffffff00"
+value = "0x30089e00"
+feature = "crx"
+syntax = "cntlsw <rs>,<rd>"
+
+[[forms]]
+mnemonic = "maxsd"
+size = 4
+endian = "little"
+mask = "0xffffff00"
+value = "0x3008a000"
+feature = "crx"
+syntax = "maxsd <rs>,<rd>"
+
+[[forms]]
+mnemonic = "minsd"
+size = 4
+endian = "little"
+mask = "0xffffff00"
+value = "0x3008a100"
+feature = "crx"
+syntax = "minsd <rs>,<rd>"
+
+[[forms]]
+mnemonic = "maxud"
+size = 4
+endian = "little"
+mask = "0xffffff00"
+value = "0x3008a200"
+feature = "crx"
+syntax = "maxud <rs>,<rd>"
+
+[[forms]]
+mnemonic = "minud"
+size = 4
+endian = "little"
+mask = "0xffffff00"
+value = "0x3008a300"
+feature = "crx"
+syntax = "minud <rs>,<rd>"
+
+[[forms]]
+mnemonic = "absd"
+size = 4
+endian = "little"
+mask = "0xffffff00"
+value = "0x3008a400"
+feature = "crx"
+syntax = "absd <rs>,<rd>"
+
+[[forms]]
+mnemonic = "negd"
+size = 4
+endian = "little"
+mask = "0xffffff00"
+value = "0x3008a500"
+feature = "crx"
+syntax = "negd <rs>,<rd>"
+
+[[forms]]
+mnemonic = "cntl0d"
+size = 4
+endian = "little"
+mask = "0xffffff00"
+value = "0x3008a600"
+feature = "crx"
+syntax = "cntl0d <rs>,<rd>"
+
+[[forms]]
+mnemonic = "cntl1d"
+size = 4
+endian = "little"
+mask = "0xffffff00"
+value = "0x3008a700"
+feature = "crx"
+syntax = "cntl1d <rs>,<rd>"
+
+[[forms]]
+mnemonic = "popcntd"
+size = 4
+endian = "little"
+mask = "0xffffff00"
+value = "0x3008a800"
+feature = "crx"
+syntax = "popcntd <rs>,<rd>"
+
+[[forms]]
+mnemonic = "rotld"
+size = 4
+endian = "little"
+mask = "0xffffff00"
+value = "0x3008a900"
+feature = "crx"
+syntax = "rotld <rs>,<rd>"
+
+[[forms]]
+mnemonic = "rotrd"
+size = 4
+endian = "little"
+mask = "0xffffff00"
+value = "0x3008aa00"
+feature = "crx"
+syntax = "rotrd <rs>,<rd>"
+
+[[forms]]
+mnemonic = "mulqd"
+size = 4
+endian = "little"
+mask = "0xffffff00"
+value = "0x3008ab00"
+feature = "crx"
+syntax = "mulqd <rs>,<rd>"
+
+[[forms]]
+mnemonic = "addqd"
+size = 4
+endian = "little"
+mask = "0xffffff00"
+value = "0x3008ac00"
+feature = "crx"
+syntax = "addqd <rs>,<rd>"
+
+[[forms]]
+mnemonic = "subqd"
+size = 4
+endian = "little"
+mask = "0xffffff00"
+value = "0x3008ad00"
+feature = "crx"
+syntax = "subqd <rs>,<rd>"
+
+[[forms]]
+mnemonic = "cntlsd"
+size = 4
+endian = "little"
+mask = "0xffffff00"
+value = "0x3008ae00"
+feature = "crx"
+syntax = "cntlsd <rs>,<rd>"

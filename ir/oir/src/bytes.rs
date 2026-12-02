@@ -195,24 +195,20 @@ impl<'a> ByteReader<'a> {
     /// Returns [`Error::MalformedLeb128`] on overflow or [`Error::UnexpectedEof`] if the
     /// buffer ends mid-value.
     pub fn read_sleb128(&mut self) -> Result<i64> {
-        let mut result: i64 = 0;
+        let mut result: i128 = 0;
         let mut shift: u32 = 0;
-        loop {
+        for _ in 0..10 {
             let byte = self.read_u8()?;
-            if shift >= 64 {
-                return Err(Error::MalformedLeb128);
-            }
-            result |= i64::from(byte & 0x7f)
-                .checked_shl(shift)
-                .ok_or(Error::MalformedLeb128)?;
+            result |= i128::from(byte & 0x7f) << shift;
             shift += 7;
             if byte & 0x80 == 0 {
-                if shift < 64 && byte & 0x40 != 0 {
-                    result |= (-1_i64).wrapping_shl(shift);
+                if byte & 0x40 != 0 {
+                    result |= (-1_i128) << shift;
                 }
-                return Ok(result);
+                return i64::try_from(result).map_err(|_| Error::MalformedLeb128);
             }
         }
+        Err(Error::MalformedLeb128)
     }
 
     fn read_array<const N: usize>(&mut self) -> Result<[u8; N]> {
@@ -246,6 +242,11 @@ enum FixupWidth {
     W64,
 }
 
+enum ResolvedFixupValue {
+    W32(u32),
+    W64(u64),
+}
+
 impl ByteWriter {
     /// Creates an empty writer.
     #[must_use]
@@ -256,6 +257,18 @@ impl ByteWriter {
             labels: Vec::new(),
             fixups: Vec::new(),
         }
+    }
+
+    /// Fallibly reserves capacity for at least `additional` more bytes.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`Error::ValueOutOfRange`] if the requested capacity overflows or the allocator
+    /// cannot reserve it.
+    pub fn try_reserve_exact(&mut self, additional: usize) -> Result<()> {
+        self.data
+            .try_reserve_exact(additional)
+            .map_err(|_| Error::ValueOutOfRange("byte writer capacity"))
     }
 
     /// The number of bytes written so far (also the offset of the next write).
@@ -302,8 +315,20 @@ impl ByteWriter {
     }
 
     /// Appends `count` zero bytes.
-    pub fn write_zeros(&mut self, count: usize) {
-        self.data.resize(self.data.len().saturating_add(count), 0);
+    ///
+    /// # Errors
+    ///
+    /// Returns [`Error::ValueOutOfRange`] if the new length overflows or the allocator cannot
+    /// reserve the requested capacity.
+    pub fn write_zeros(&mut self, count: usize) -> Result<()> {
+        let end = self
+            .data
+            .len()
+            .checked_add(count)
+            .ok_or(Error::ValueOutOfRange("byte writer length"))?;
+        self.try_reserve_exact(count)?;
+        self.data.resize(end, 0);
+        Ok(())
     }
 
     /// Appends an unsigned LEB128 value.
@@ -338,14 +363,20 @@ impl ByteWriter {
     /// Pads the buffer with zero bytes until its length is a multiple of `align`.
     ///
     /// An `align` of `0` or `1` is a no-op.
-    pub fn align_to(&mut self, align: usize) {
+    ///
+    /// # Errors
+    ///
+    /// Returns [`Error::ValueOutOfRange`] if the required padding cannot be represented or
+    /// reserved.
+    pub fn align_to(&mut self, align: usize) -> Result<()> {
         if align <= 1 {
-            return;
+            return Ok(());
         }
         let rem = self.data.len() % align;
         if rem != 0 {
-            self.write_zeros(align - rem);
+            self.write_zeros(align - rem)?;
         }
+        Ok(())
     }
 
     /// Overwrites four bytes at `offset` with `value`, in the writer's endianness.
@@ -429,8 +460,12 @@ impl ByteWriter {
     /// Returns [`Error::UndefinedLabel`] if a fixup references a label that was never
     /// defined, or [`Error::ValueOutOfRange`] if a resolved value does not fit a 32-bit slot.
     pub fn apply_fixups(&mut self) -> Result<()> {
-        let pending = core::mem::take(&mut self.fixups);
-        for fixup in pending {
+        let mut resolved_fixups = Vec::new();
+        resolved_fixups
+            .try_reserve_exact(self.fixups.len())
+            .ok()
+            .ok_or(Error::ValueOutOfRange("fixup count"))?;
+        for &fixup in &self.fixups {
             let base = self
                 .labels
                 .iter()
@@ -439,15 +474,22 @@ impl ByteWriter {
             let resolved = i128::from(base) + i128::from(fixup.addend);
             let resolved = u64::try_from(resolved)
                 .map_err(|_| Error::ValueOutOfRange("negative fixup result"))?;
-            match fixup.width {
-                FixupWidth::W32 => {
-                    let narrow = u32::try_from(resolved)
-                        .map_err(|_| Error::ValueOutOfRange("fixup exceeds 32 bits"))?;
-                    self.patch_u32(fixup.at, narrow)?;
-                }
-                FixupWidth::W64 => self.patch_u64(fixup.at, resolved)?,
+            let value = match fixup.width {
+                FixupWidth::W32 => ResolvedFixupValue::W32(
+                    u32::try_from(resolved)
+                        .map_err(|_| Error::ValueOutOfRange("fixup exceeds 32 bits"))?,
+                ),
+                FixupWidth::W64 => ResolvedFixupValue::W64(resolved),
+            };
+            resolved_fixups.push((fixup.at, value));
+        }
+        for (at, value) in resolved_fixups {
+            match value {
+                ResolvedFixupValue::W32(narrow) => self.patch_u32(at, narrow)?,
+                ResolvedFixupValue::W64(wide) => self.patch_u64(at, wide)?,
             }
         }
+        self.fixups.clear();
         Ok(())
     }
 
@@ -477,10 +519,16 @@ mod tests {
     #[test]
     fn round_trips_fixed_width_integers() {
         let mut w = ByteWriter::new(Endianness::Little);
+        w.try_reserve_exact(16).unwrap();
+        assert_eq!(w.position(), 0);
         w.write_u8(0x12);
+        assert_eq!(w.position(), 1);
         w.write_u16(0x3456);
+        assert_eq!(w.position(), 3);
         w.write_u32(0x89ab_cdef);
+        assert_eq!(w.position(), 7);
         w.write_u64(0x0102_0304_0506_0708);
+        assert_eq!(w.position(), 15);
         let bytes = w.finish().unwrap();
 
         let mut r = ByteReader::new(&bytes, Endianness::Little);
@@ -489,13 +537,26 @@ mod tests {
         assert_eq!(r.read_u32().unwrap(), 0x89ab_cdef);
         assert_eq!(r.read_u64().unwrap(), 0x0102_0304_0506_0708);
         assert!(r.is_empty());
+
+        let mut oversized = ByteWriter::new(Endianness::Little);
+        assert!(oversized.try_reserve_exact(usize::MAX).is_err());
     }
 
     #[test]
     fn endianness_is_honoured() {
         let mut be = ByteWriter::new(Endianness::Big);
+        be.write_u16(0x0102);
         be.write_u32(0x0a0b_0c0d);
-        assert_eq!(be.as_bytes(), &[0x0a, 0x0b, 0x0c, 0x0d]);
+        be.write_u64(0x1112_1314_1516_1718);
+        be.write_bytes(&[0xaa, 0xbb]);
+        assert_eq!(be.as_bytes().get(..6), Some(&[1, 2, 10, 11, 12, 13][..]));
+
+        let bytes = be.finish().unwrap();
+        let mut reader = ByteReader::new(&bytes, Endianness::Big);
+        assert_eq!(reader.read_u16().unwrap(), 0x0102);
+        assert_eq!(reader.read_u32().unwrap(), 0x0a0b_0c0d);
+        assert_eq!(reader.read_u64().unwrap(), 0x1112_1314_1516_1718);
+        assert_eq!(reader.read_bytes(2).unwrap(), [0xaa, 0xbb]);
 
         let mut le = ByteWriter::new(Endianness::Little);
         le.write_u32(0x0a0b_0c0d);
@@ -547,13 +608,59 @@ mod tests {
         let mut w = ByteWriter::new(Endianness::Little);
         w.fixup_u64(1, 0);
         assert!(matches!(w.apply_fixups(), Err(Error::UndefinedLabel)));
+        w.define_label(1, 9);
+        w.apply_fixups().unwrap();
+        assert_eq!(w.as_bytes(), 9_u64.to_le_bytes());
+    }
+
+    #[test]
+    fn failed_fixup_batches_are_transactional_and_retryable() {
+        let mut undefined = ByteWriter::new(Endianness::Little);
+        undefined.fixup_u32(1, 0);
+        undefined.fixup_u64(2, 1);
+        undefined.define_label(1, 7);
+        assert!(matches!(
+            undefined.apply_fixups(),
+            Err(Error::UndefinedLabel)
+        ));
+        assert_eq!(undefined.as_bytes(), &[0; 12]);
+        undefined.define_label(2, 9);
+        undefined.apply_fixups().unwrap();
+        assert_eq!(
+            undefined.as_bytes().get(..4),
+            Some(&7_u32.to_le_bytes()[..])
+        );
+        assert_eq!(
+            undefined.as_bytes().get(4..12),
+            Some(&10_u64.to_le_bytes()[..])
+        );
+
+        let mut oversized = ByteWriter::new(Endianness::Little);
+        oversized.fixup_u32(3, 0);
+        oversized.fixup_u64(4, 0);
+        oversized.define_label(3, u64::MAX);
+        oversized.define_label(4, 11);
+        assert!(oversized.apply_fixups().is_err());
+        assert_eq!(oversized.as_bytes(), &[0; 12]);
+        oversized.define_label(3, 5);
+        oversized.apply_fixups().unwrap();
+
+        let mut negative = ByteWriter::new(Endianness::Little);
+        negative.fixup_u64(5, -2);
+        negative.define_label(5, 1);
+        assert!(negative.apply_fixups().is_err());
+        negative.define_label(5, 2);
+        negative.apply_fixups().unwrap();
+        assert_eq!(negative.as_bytes(), &[0; 8]);
     }
 
     #[test]
     fn align_pads_with_zeros() {
         let mut w = ByteWriter::new(Endianness::Little);
         w.write_u8(1);
-        w.align_to(4);
+        w.align_to(4).unwrap();
+        assert_eq!(w.as_bytes(), &[1, 0, 0, 0]);
+        w.align_to(4).unwrap();
         assert_eq!(w.as_bytes(), &[1, 0, 0, 0]);
     }
 
@@ -580,19 +687,65 @@ mod tests {
     }
 
     #[test]
+    fn cursor_position_seek_and_skip_are_checked() {
+        let mut r = ByteReader::new(&[1, 2, 3, 4], Endianness::Little);
+        assert_eq!(r.position(), 0);
+        assert_eq!(r.remaining(), 4);
+        r.seek(1).unwrap();
+        assert_eq!(r.position(), 1);
+        r.skip(2).unwrap();
+        assert_eq!(r.position(), 3);
+        assert_eq!(r.remaining(), 1);
+        r.seek(4).unwrap();
+        assert!(r.is_empty());
+        assert!(r.seek(5).is_err());
+        assert!(r.skip(1).is_err());
+    }
+
+    #[test]
     fn leb128_overflow_is_rejected() {
         let mut unsigned = ByteReader::new(&[0xFF; 11], Endianness::Little);
         assert!(unsigned.read_uleb128().is_err());
+
+        let overlong = [
+            0x80, 0x80, 0x80, 0x80, 0x80, 0x80, 0x80, 0x80, 0x80, 0x80, 0x00,
+        ];
+        let mut overlong = ByteReader::new(&overlong, Endianness::Little);
+        assert!(matches!(
+            overlong.read_uleb128(),
+            Err(Error::MalformedLeb128)
+        ));
+
         let mut signed = ByteReader::new(&[0xFF; 11], Endianness::Little);
         assert!(signed.read_sleb128().is_err());
+
+        let mut positive = [0x80; 10];
+        positive[9] = 0x01;
+        let mut positive = ByteReader::new(&positive, Endianness::Little);
+        assert!(positive.read_sleb128().is_err());
+
+        let mut negative = [0xff; 10];
+        negative[9] = 0x7e;
+        let mut negative = ByteReader::new(&negative, Endianness::Little);
+        assert!(negative.read_sleb128().is_err());
     }
 
     #[test]
     fn align_to_one_is_a_no_op() {
         let mut w = ByteWriter::new(Endianness::Little);
         w.write_u8(1);
-        w.align_to(1);
+        w.align_to(1).unwrap();
         assert_eq!(w.finish().unwrap().len(), 1);
+    }
+
+    #[test]
+    fn zero_padding_and_alignment_reject_unmaterializable_lengths() {
+        let mut zeros = ByteWriter::new(Endianness::Little);
+        assert!(zeros.write_zeros(usize::MAX).is_err());
+
+        let mut aligned = ByteWriter::new(Endianness::Little);
+        aligned.write_u8(1);
+        assert!(aligned.align_to(usize::MAX).is_err());
     }
 
     #[test]

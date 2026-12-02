@@ -1,0 +1,97 @@
+# RL78 core instruction bytes captured offline from the GNU as 2.47 oracle (first-party Stratum vectors; see oracle/verify_fixtures.py).
+00	nop
+5105	mov a, #5
+0c03	add a, #3
+1c04	addc a, #4
+2c05	sub a, #5
+3c06	subc a, #6
+5c07	and a, #7
+6c08	or a, #8
+7c09	xor a, #9
+4c0a	cmp a, #10
+60	mov a, x
+63	mov a, b
+62	mov a, c
+65	mov a, d
+64	mov a, e
+67	mov a, h
+66	mov a, l
+70	mov x, a
+73	mov b, a
+72	mov c, a
+75	mov d, a
+74	mov e, a
+77	mov h, a
+76	mov l, a
+81	inc a
+91	dec a
+e1	oneb a
+f1	clrb a
+3119	shl a, 1
+311a	shr a, 1
+311b	sar a, 1
+61eb	rol a, 1
+61db	ror a, 1
+c1	push ax
+c0	pop ax
+d7	ret
+61fc	reti
+61ed	halt
+61fd	stop
+61cc	brk
+717afa	ei
+717bfa	di
+303412	movw ax, #0x1234
+6108	add a, x
+610b	add a, b
+610a	add a, c
+610d	add a, d
+610c	add a, e
+610f	add a, h
+610e	add a, l
+6118	addc a, x
+6128	sub a, x
+6138	subc a, x
+6148	cmp a, x
+6158	and a, x
+6168	or a, x
+6178	xor a, x
+80	inc x
+90	dec x
+e0	oneb x
+f0	clrb x
+c3	push bc
+c5	push de
+c7	push hl
+c2	pop bc
+c4	pop de
+c6	pop hl
+327856	movw bc, #0x5678
+34bc9a	movw de, #0x9abc
+36f0de	movw hl, #0xdef0
+13	movw ax, bc
+15	movw ax, de
+17	movw ax, hl
+12	movw bc, ax
+14	movw de, ax
+16	movw hl, ax
+8f3412	mov a, !0x1234
+9f3412	mov !0x1234, a
+af3412	movw ax, !0x1234
+bf3412	movw !0x1234, ax
+0f3412	add a, !0x1234
+1f3412	addc a, !0x1234
+2f3412	sub a, !0x1234
+3f3412	subc a, !0x1234
+4f3412	cmp a, !0x1234
+5f3412	and a, !0x1234
+6f3412	or a, !0x1234
+7f3412	xor a, !0x1234
+a03412	inc !0x1234
+b03412	dec !0x1234
+e53412	oneb !0x1234
+f53412	clrb !0x1234
+8b	mov a, [hl]
+9b	mov [hl], a
+89	mov a, [de]
+99	mov [de], a

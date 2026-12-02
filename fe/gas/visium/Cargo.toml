@@ -1,0 +1,18 @@
+[package]
+name = "stratum_gas_visium"
+description = "GNU Assembler (GAS) compatible Visium instruction adapter stub for Stratum"
+authors.workspace = true
+categories = ["compilers", "parsing", "no-std"]
+edition.workspace = true
+keywords = ["gas", "assembler", "assembly", "visium", "stratum"]
+license.workspace = true
+repository.workspace = true
+rust-version.workspace = true
+version.workspace = true
+readme = "README.md"
+documentation = "https://docs.rs/stratum_gas_visium"
+
+[dependencies]
+
+[lints]
+workspace = true

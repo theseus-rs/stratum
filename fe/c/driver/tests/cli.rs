@@ -1,11 +1,13 @@
+//! Integration tests (`cli`) for `stratum_c_driver`.
+
+#![cfg(feature = "std")]
+
 use std::fs;
 use std::path::PathBuf;
 use std::process::Command;
 
 fn fixture_path(name: &str) -> PathBuf {
-    let mut path = std::env::temp_dir();
-    path.push(format!("stratum-driver-{name}-{}", std::process::id()));
-    path
+    std::env::temp_dir().join(format!("stratum-driver-{name}-{}", std::process::id()))
 }
 
 #[test]
@@ -30,7 +32,7 @@ fn binary_emits_each_stage_and_uses_include_dirs() {
     let dir = fixture_path("include-dir");
     let input = dir.join("stages.c");
     let header = dir.join("hdr.h");
-    fs::create_dir(&dir).unwrap();
+    fs::create_dir_all(&dir).unwrap();
     fs::write(&header, "#define VALUE 7\nint from_header;\n").unwrap();
     fs::write(
         &input,
@@ -148,8 +150,8 @@ fn binary_enforces_requested_std() {
         .unwrap();
 
     assert_eq!(output.status.code(), Some(1));
-    assert!(output.stdout.is_empty());
-    assert!(!output.stderr.is_empty());
+    assert_eq!(output.stdout, [] as [u8; 0]);
+    assert_ne!(output.stderr, [] as [u8; 0]);
 
     fs::remove_file(input).unwrap();
 }
@@ -191,4 +193,26 @@ fn binary_reports_malformed_arguments_and_missing_files() {
         .unwrap();
     assert_eq!(missing_file.status.code(), Some(2));
     assert!(String::from_utf8_lossy(&missing_file.stderr).contains("cannot read"));
+}
+
+#[test]
+fn binary_prints_version_and_embedded_license_notices() {
+    let version = Command::new(env!("CARGO_BIN_EXE_stratum-c"))
+        .arg("--version")
+        .output()
+        .unwrap();
+    assert!(version.status.success());
+    let version_out = String::from_utf8_lossy(&version.stdout);
+    assert!(version_out.contains("stratum-c"));
+    assert!(version_out.contains("Apache-2.0 OR MIT"));
+
+    let license = Command::new(env!("CARGO_BIN_EXE_stratum-c"))
+        .arg("--license")
+        .output()
+        .unwrap();
+    assert!(license.status.success());
+    let license_out = String::from_utf8_lossy(&license.stdout);
+    assert!(license_out.contains("MIT License"));
+    assert!(license_out.contains("Apache License"));
+    assert!(license_out.contains("Third-Party Notices"));
 }

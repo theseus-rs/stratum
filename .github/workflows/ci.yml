@@ -11,15 +11,79 @@ on:
 permissions:
   contents: read
 
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
 jobs:
   checks:
     name: Checks
     uses: ./.github/workflows/checks.yml
+    with:
+      release: true
+
+  coverage:
+    name: Coverage
+    needs: [ checks ]
+    runs-on: macos-26
+    env:
+      CARGO_INCREMENTAL: 0
+      CARGO_LLVM_COV_TARGET_DIR: ${{ runner.temp }}/stratum-llvm-cov-target
+      CARGO_TERM_COLOR: always
+      GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      RUST_BACKTRACE: 1
+      RUST_LOG: info
+      RUST_LOG_SPAN_EVENTS: full
+    steps:
+      - name: Checkout source code
+        uses: actions/checkout@v7
+
+      - name: Install Rust nightly and llvm-tools
+        run: |
+          rustup toolchain install nightly --profile minimal --component llvm-tools-preview
+
+      - name: Install cargo-llvm-cov and cargo-nextest
+        uses: taiki-e/install-action@v2
+        with:
+          tool: cargo-llvm-cov,cargo-nextest
+
+      - name: Coverage tests
+        run: |
+          python3 scripts/test-llvm-cov-lcov.py
+          cargo +nightly llvm-cov clean --workspace
+          # LLVM's instantiation-group summary is not a physical source-line or
+          # physical branch metric; require 100% logical functions here and 100%
+          # merged physical source lines and branches from LCOV below.
+          cargo +nightly llvm-cov nextest --branch --cargo-profile coverage --workspace --all-features --lcov --output-path lcov.info --fail-under-functions 100 --fail-uncovered-functions 0
+          python3 scripts/check-llvm-cov-lcov.py lcov.info
+
+          # cargo-llvm-cov 0.8.x hides successful llvm-cov stderr with --output-path.
+          # Run a visible report and reject stale profile/object hash mismatches.
+          coverage_diagnostics="$(mktemp)"
+          set -o pipefail
+          cargo +nightly llvm-cov report --branch --profile coverage 2>&1 | tee "$coverage_diagnostics"
+          if grep -Fq 'functions have mismatched data' "$coverage_diagnostics"; then
+            echo 'LLVM coverage profile/object hash mismatch' >&2
+            exit 1
+          fi
+          rm -f "$coverage_diagnostics"
+
+      - name: Upload to codecov.io
+        uses: codecov/codecov-action@v7
+        with:
+          files: lcov.info
+          fail_ci_if_error: true
+          verbose: true
+        env:
+          CODECOV_TOKEN: ${{ secrets.CODECOV_TOKEN }}
 
   build:
     name: ${{ matrix.platform }}
     needs: [ checks ]
     runs-on: ${{ matrix.os }}
+    env:
+      CARGO_INCREMENTAL: 0
+      CARGO_TERM_COLOR: always
     strategy:
       fail-fast: false
       matrix:
@@ -320,108 +384,81 @@ jobs:
 
     steps:
       - name: Checkout source code
-        uses: actions/checkout@v6
+        uses: actions/checkout@v7
 
       - name: Install Rust
         if: ${{ !matrix.cross }}
-        uses: dtolnay/rust-toolchain@master
+        run: |
+          rustup show active-toolchain
+          rustup component add clippy
+
+      - name: Cache Rust build artifacts
+        if: ${{ !matrix.cross }}
+        uses: swatinem/rust-cache@v2
         with:
-          components: clippy
-          targets: ${{ matrix.target }}
-          toolchain: stable
+          shared-key: ci-${{ matrix.platform }}
+
+      - name: Install cargo-nextest
+        if: ${{ !matrix.cross }}
+        uses: taiki-e/install-action@v2
+        with:
+          tool: cargo-nextest
 
       - name: Install Rust
         if: ${{ matrix.cross && !matrix.build_std }}
-        uses: dtolnay/rust-toolchain@master
-        with:
-          components: clippy
-          toolchain: stable
+        run: |
+          rustup show active-toolchain
+          if [ "${{ matrix.skip_link }}" = "true" ]; then
+            rustup component add clippy
+          fi
 
       - name: Install Rust nightly
         if: ${{ matrix.cross && matrix.build_std }}
-        uses: dtolnay/rust-toolchain@master
-        with:
-          components: clippy, rust-src
-          toolchain: nightly
+        run: rustup toolchain install nightly --profile minimal --component rust-src
 
       - name: Install cross
         if: ${{ matrix.cross }}
-        uses: taiki-e/install-action@main
+        uses: taiki-e/install-action@v2
         with:
           tool: cross
 
       - name: Run clippy
         if: ${{ !matrix.cross }}
-        env:
-          CARGO_TERM_COLOR: always
         run: |
-          cargo clippy --workspace --target ${{ matrix.target }} -- -D warnings
+          cargo clippy --workspace --all-targets --all-features -- -D warnings
 
-      - name: Run clippy
-        if: ${{ matrix.cross && !matrix.build_std && !matrix.no_default_features }}
+      - name: Run no_std clippy
+        if: ${{ matrix.platform == 'linux-x64' }}
+        run: |
+          cargo clippy --workspace --no-default-features -- -D warnings
+
+      - name: Run clippy (skip-link target)
+        if: ${{ matrix.cross && matrix.skip_link == true && !matrix.no_default_features }}
         env:
-          CARGO_TERM_COLOR: always
           RUSTFLAGS: ${{ matrix.rustflags }}
         run: |
-          cross clippy --workspace --target ${{ matrix.target }} -- -D warnings
+          cross clippy --workspace --all-features --target ${{ matrix.target }} -- -D warnings
 
-      - name: Run clippy
-        if: ${{ matrix.cross && matrix.no_default_features }}
+      - name: Run clippy (skip-link no_std target)
+        if: ${{ matrix.cross && matrix.skip_link == true && matrix.no_default_features }}
         env:
-          CARGO_TERM_COLOR: always
           RUSTFLAGS: ${{ matrix.rustflags }}
         run: |
           cross clippy --workspace --no-default-features --target ${{ matrix.target }} -- -D warnings
 
-      - name: Run clippy
-        if: ${{ matrix.cross && matrix.build_std }}
-        env:
-          CARGO_TERM_COLOR: always
-          RUSTFLAGS: ${{ matrix.rustflags }}
-        run: |
-          cross +nightly clippy -Z build-std --workspace --target ${{ matrix.target }} -- -D warnings
-
       - name: Tests
-        if: ${{ !matrix.cross && matrix.platform != 'macos-arm' }}
+        if: ${{ !matrix.cross }}
         env:
-          CARGO_TERM_COLOR: always
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           RUST_BACKTRACE: 1
           RUST_LOG: info
         run: |
-          cargo test --profile release-tests --workspace --all-features
-
-      - name: Install cargo-llvm-cov
-        if: ${{ matrix.platform == 'macos-arm' }}
-        uses: taiki-e/install-action@main
-        with:
-          tool: cargo-llvm-cov
-
-      - name: Tests
-        if: ${{ matrix.platform == 'macos-arm' }}
-        env:
-          CARGO_TERM_COLOR: always
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          RUST_BACKTRACE: 1
-          RUST_LOG: info
-          RUST_LOG_SPAN_EVENTS: full
-        run: |
-          cargo llvm-cov --profile release-tests --workspace --lcov --output-path lcov.info
-
-#      - name: Upload to codecov.io
-#        if: ${{ matrix.platform == 'macos-arm' }}
-#        uses: codecov/codecov-action@v5
-#        with:
-#          files: lcov.info
-#          fail_ci_if_error: true
-#          verbose: true
-#        env:
-#          CODECOV_TOKEN: ${{ secrets.CODECOV_TOKEN }}
+          cargo nextest run --cargo-profile release-tests --workspace --all-features
+          cargo test --doc --profile release-tests --workspace --all-features
 
       - name: Tests
         if: ${{ matrix.cross && matrix.run_tests != false && !matrix.build_std }}
         env:
-          CARGO_TERM_COLOR: always
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           RUST_BACKTRACE: 1
           RUSTFLAGS: ${{ matrix.rustflags }}
@@ -432,7 +469,6 @@ jobs:
       - name: Tests
         if: ${{ matrix.cross && matrix.run_tests != false && matrix.build_std }}
         env:
-          CARGO_TERM_COLOR: always
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           RUST_BACKTRACE: 1
           RUSTFLAGS: ${{ matrix.rustflags }}
@@ -440,32 +476,9 @@ jobs:
         run: |
           cross +nightly test -Z build-std --profile release-tests --workspace --all-features --target ${{ matrix.target }}
 
-      - name: Check
-        if: ${{ matrix.cross && matrix.skip_link == true && !matrix.no_default_features }}
-        env:
-          CARGO_TERM_COLOR: always
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          RUST_BACKTRACE: 1
-          RUSTFLAGS: ${{ matrix.rustflags }}
-          RUST_LOG: info
-        run: |
-          cross check --workspace --all-features --target ${{ matrix.target }}
-
-      - name: Check
-        if: ${{ matrix.cross && matrix.skip_link == true && matrix.no_default_features }}
-        env:
-          CARGO_TERM_COLOR: always
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          RUST_BACKTRACE: 1
-          RUSTFLAGS: ${{ matrix.rustflags }}
-          RUST_LOG: info
-        run: |
-          cross check --workspace --no-default-features --target ${{ matrix.target }}
-
       - name: Build
         if: ${{ matrix.cross && matrix.run_tests == false && matrix.skip_link != true && !matrix.build_std && !matrix.no_default_features }}
         env:
-          CARGO_TERM_COLOR: always
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           RUST_BACKTRACE: 1
           RUSTFLAGS: ${{ matrix.rustflags }}
@@ -474,9 +487,8 @@ jobs:
           cross build --workspace --all-features --target ${{ matrix.target }}
 
       - name: Build
-        if: ${{ matrix.cross && matrix.run_tests == false && matrix.skip_link != true && matrix.no_default_features }}
+        if: ${{ matrix.cross && matrix.run_tests == false && matrix.skip_link != true && !matrix.build_std && matrix.no_default_features }}
         env:
-          CARGO_TERM_COLOR: always
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           RUST_BACKTRACE: 1
           RUSTFLAGS: ${{ matrix.rustflags }}
@@ -487,7 +499,6 @@ jobs:
       - name: Build
         if: ${{ matrix.cross && matrix.run_tests == false && matrix.skip_link != true && matrix.build_std }}
         env:
-          CARGO_TERM_COLOR: always
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           RUST_BACKTRACE: 1
           RUSTFLAGS: ${{ matrix.rustflags }}

@@ -444,7 +444,11 @@ impl DebugInfo {
 
 #[cfg(test)]
 mod tests {
-    use super::{DebugFileFormat, DebugInfo, ExternalDebugFile, LineRecord};
+    use super::{
+        CompileUnitRecord, DebugFileFormat, DebugInfo, DebugSymbolKind, DebugSymbolRecord,
+        DebugTypeKind, DebugTypeRecord, ExternalDebugFile, FunctionRecord, LexicalScopeRecord,
+        LineRecord, SourceFileRecord,
+    };
     use crate::alloc_prelude::*;
     use stratum_diagnostics::{FileId, Span};
 
@@ -460,6 +464,7 @@ mod tests {
             span: span(0, 1),
         };
         assert_eq!(record.end(), 0x1004);
+        assert!(!record.contains(0x0fff));
         assert!(record.contains(0x1000));
         assert!(record.contains(0x1003));
         assert!(!record.contains(0x1004));
@@ -519,6 +524,17 @@ mod tests {
             )
             .is_err()
         );
+        let checked_pdb = ExternalDebugFile::new(
+            DebugFileFormat::Pdb,
+            "app.pdb".to_string(),
+            vec![2; 16],
+            Some(3),
+        )
+        .unwrap();
+        assert_eq!(checked_pdb.format(), DebugFileFormat::Pdb);
+        assert_eq!(checked_pdb.pdb_guid(), Some([2; 16]));
+        assert_eq!(checked_pdb.pdb_age(), Some(3));
+
         let pdb = ExternalDebugFile::pdb("app.pdb".to_string(), [2; 16], 3);
         assert_eq!(pdb.path(), "app.pdb");
         assert_eq!(pdb.pdb_guid(), Some([2; 16]));
@@ -539,5 +555,88 @@ mod tests {
         assert_eq!(app.pdb_age(), Some(2));
         let other = debug.external_files().get(1).unwrap();
         assert_eq!(other.path(), "other.pdb");
+
+        let dwo = ExternalDebugFile::new(
+            DebugFileFormat::Other(1),
+            "app.pdb".to_string(),
+            vec![4],
+            None,
+        )
+        .unwrap();
+        debug.upsert_external_file(dwo.clone());
+        assert_eq!(debug.external_files().len(), 3);
+        assert_eq!(debug.external_files().get(2), Some(&dwo));
+    }
+
+    #[test]
+    fn is_empty_reflects_each_metadata_table() {
+        let mut interner = stratum_arena::Interner::new();
+        let name = interner.intern("main").unwrap();
+
+        let mut with_func = DebugInfo::new();
+        with_func.add_function(FunctionRecord {
+            name,
+            address: 0x1000,
+            length: 4,
+        });
+        assert!(!with_func.is_empty());
+        assert_eq!(with_func.functions().len(), 1);
+
+        let mut with_source = DebugInfo::new();
+        with_source.add_source(SourceFileRecord {
+            file: 0,
+            path: "main.rs".to_string(),
+            checksum_kind: 0,
+            checksum: Vec::new(),
+        });
+        assert!(!with_source.is_empty());
+        assert_eq!(with_source.sources().len(), 1);
+
+        let mut with_unit = DebugInfo::new();
+        with_unit.add_compile_unit(CompileUnitRecord {
+            name: "main".to_string(),
+            object: "main.o".to_string(),
+            files: vec![0],
+        });
+        assert!(!with_unit.is_empty());
+        assert_eq!(with_unit.compile_units().len(), 1);
+
+        let mut with_type = DebugInfo::new();
+        with_type.add_type(DebugTypeRecord {
+            id: 1,
+            kind: DebugTypeKind::Primitive,
+            name: "i32".to_string(),
+            size: 4,
+            references: Vec::new(),
+            fields: Vec::new(),
+            raw_kind: 0,
+            raw: Vec::new(),
+        });
+        assert!(!with_type.is_empty());
+        assert_eq!(with_type.types().len(), 1);
+
+        let mut with_symbol = DebugInfo::new();
+        with_symbol.add_symbol(DebugSymbolRecord {
+            name: "main".to_string(),
+            address: 0x1000,
+            length: 4,
+            ty: None,
+            kind: DebugSymbolKind::Function,
+            raw_kind: 0,
+            raw: Vec::new(),
+        });
+        assert!(!with_symbol.is_empty());
+        assert_eq!(with_symbol.symbols().len(), 1);
+
+        let mut with_scope = DebugInfo::new();
+        with_scope.add_scope(LexicalScopeRecord {
+            id: 0,
+            parent: None,
+            address: 0x1000,
+            length: 4,
+            variables: Vec::new(),
+        });
+        assert!(!with_scope.is_empty());
+        assert_eq!(with_scope.scopes().len(), 1);
     }
 }

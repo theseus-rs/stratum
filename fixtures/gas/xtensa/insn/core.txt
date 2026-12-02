@@ -1,0 +1,116 @@
+# Captured offline from xtensa-linux-gnu-as --no-transform as a black-box byte oracle.
+# Each line: HEXBYTES<TAB>INSTRUCTION (24-bit core + 16-bit Code Density + FPU + Boolean + System).
+f02000	nop
+000000	ill
+6df0	ill.n
+0df0	ret.n
+3df0	nop.n
+800000	ret
+900000	retw
+1df0	retw.n
+402380	add a2, a3, a4
+7056c0	sub a5, a6, a7
+402390	addx2 a2, a3, a4
+4023a0	addx4 a2, a3, a4
+4023b0	addx8 a2, a3, a4
+4023d0	subx2 a2, a3, a4
+4023e0	subx4 a2, a3, a4
+4023f0	subx8 a2, a3, a4
+402310	and a2, a3, a4
+705620	or a5, a6, a7
+a08930	xor a8, a9, a10
+302320	mov a2, a3
+302160	abs a2, a3
+504060	neg a4, a5
+22c30c	addi a2, a3, 12
+22c3f0	addi a2, a3, -16
+22d301	addmi a2, a3, 256
+22d3fe	addmi a2, a3, -512
+22a02a	movi a2, 42
+32af9c	movi a3, -100
+4a23	add.n a2, a3, a4
+5b23	addi.n a2, a3, 5
+0b23	addi.n a2, a3, -1
+2d03	mov.n a2, a3
+1c02	movi.n a2, 16
+7c02	movi.n a2, -16
+220304	l8ui a2, a3, 4
+221304	l16ui a2, a3, 8
+229308	l16si a2, a3, 16
+222303	l32i a2, a3, 12
+2853	l32i.n a2, a3, 20
+224304	s8i a2, a3, 4
+225304	s16i a2, a3, 8
+226303	s32i a2, a3, 12
+2963	s32i.n a2, a3, 24
+22b302	l32ai a2, a3, 8
+22f302	s32ri a2, a3, 8
+22e304	s32c1i a2, a3, 16
+b02311	slli a2, a3, 5
+302741	srli a2, a3, 7
+302321	srai a2, a3, 3
+0023a1	sll a2, a3
+302091	srl a2, a3
+3020b1	sra a2, a3
+402381	src a2, a3, a4
+001240	ssl a2
+000340	ssr a3
+002440	ssa8l a4
+003540	ssa8b a5
+004c40	ssai 12
+302474	extui a2, a3, 4, 8
+402383	moveqz a2, a3, a4
+402393	movnez a2, a3, a4
+4023a3	movltz a2, a3, a4
+4023b3	movgez a2, a3, a4
+364100	entry sp, 32
+201300	movsp a2, a3
+a00200	jx a2
+c00200	callx0 a2
+d00300	callx4 a3
+e00400	callx8 a4
+f00500	callx12 a5
+c02000	memw
+002000	isync
+302000	dsync
+202000	esync
+102000	rsync
+d02000	extw
+200303	rsr a2, sar
+300313	wsr a3, sar
+400361	xsr a4, sar
+200303	rsr.sar a2
+300313	wsr.sar a3
+402382	mull a2, a3, a4
+4023b2	mulsh a2, a3, a4
+4023a2	muluh a2, a3, a4
+402343	min a2, a3, a4
+402353	max a2, a3, a4
+402363	minu a2, a3, a4
+402373	maxu a2, a3, a4
+802323	sext a2, a3, 15
+002333	clamps a2, a3, 7
+20f340	nsau a2, a3
+005000	syscall
+005100	simcall
+204100	break 1, 2
+2df3	break.n 3
+007000	waiti 0
+206400	rsil a2, 4
+003000	rfe
+003200	rfde
+003400	rfwo
+003500	rfwu
+30120a	add.s f1, f2, f3
+60451a	sub.s f4, f5, f6
+90782a	mul.s f7, f8, f9
+30124a	madd.s f1, f2, f3
+60455a	msub.s f4, f5, f6
+1012fa	abs.s f1, f2
+6034fa	neg.s f3, f4
+0056fa	mov.s f5, f6
+200102	andb b0, b1, b2
+503422	orb b3, b4, b5
+806742	xorb b6, b7, b8
+009400	all4 b0, b4
+008400	any4 b0, b4

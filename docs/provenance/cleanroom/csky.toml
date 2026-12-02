@@ -1,0 +1,9488 @@
+family = "csky"
+status = "approved"
+source_basis = "approved-black-box"
+implementation = "handwritten"
+cleanroom_policy = "two-team-black-box"
+notes = "Approved under Stratum two-team clean-room black-box specification policy (2026-12-04). All instruction masks, values, halfword-ordered 32-bit layouts, register aliases, ELF flags, and operand bitfields are independently extracted and round-trip verified against the compiled external csky-elf-as 2.47.20260726 black-box oracle. Family-specific fields: [elf], [registers], [pseudos], and optional operand property `encoding = \"one-hot-shift\"` for integer indexed loads/stores (ldr32.*/str32.* encode shift s in 0..3 as 1<<s)."
+
+[[sources]]
+name = "Stratum Independent Two-Team Clean-Room C-SKY V2 Specification"
+version = "2026-12-04 (verified against compiled external csky-elf-as 2.47.20260726 black-box oracle)"
+rights = "Neutral architectural facts verified through Stratum two-team clean-room black-box specification (publishable with AUDIT.md and THIRD_PARTY_NOTICES.md); implementation rights recorded separately."
+pages = "C-SKY V2 (CK801/CK802/CK810/CK860/CK860F) 16-bit and halfword-ordered 32-bit integer, bitfield, branch, memory, system, and floating-point encodings, ELF flags, and relocations"
+
+[elf]
+machine = "EM_CSKY (252)"
+class = "ELF32"
+endianness = ["little", "big"]
+default_elf_flags = "0x2100001f"
+observed_elf_flags = { default = "0x21000008", ck801 = "0x2100000a", ck802 = "0x21000010", ck810 = "0x21000008", ck860 = "0x2100000b", ck810f = "0x21002008", ck860f = "0x2100200b" }
+word_order_32 = "halfword-stream: two 16-bit halfwords (hw0, hw1) emitted in fetch order, each in target byte order; canonical 32-bit word is (hw0 << 16) | hw1"
+relocations = { R_CKCORE_ADDR32 = 1, R_CKCORE_PCREL_IMM26BY2 = 19, R_CKCORE_PCREL_IMM16BY2 = 20, R_CKCORE_PCREL_JSR_IMM11BY2 = 21, R_CKCORE_PCREL_IMM18BY2 = 43, R_CKCORE_PCREL_BLOOP_IMM12BY4 = 50 }
+
+[registers]
+gpr = ["r0", "r1", "r2", "r3", "r4", "r5", "r6", "r7", "r8", "r9", "r10", "r11", "r12", "r13", "r14", "r15", "r16", "r17", "r18", "r19", "r20", "r21", "r22", "r23", "r24", "r25", "r26", "r27", "r28", "r29", "r30", "r31"]
+gpr_aliases = { a0 = "r0", a1 = "r1", a2 = "r2", a3 = "r3", l0 = "r4", l1 = "r5", t0 = "r12", t1 = "r13", sp = "r14", lr = "r15", fp = "r23", gb = "r28", tls = "r31" }
+fpr = ["vr0", "vr1", "vr2", "vr3", "vr4", "vr5", "vr6", "vr7", "vr8", "vr9", "vr10", "vr11", "vr12", "vr13", "vr14", "vr15", "vr16", "vr17", "vr18", "vr19", "vr20", "vr21", "vr22", "vr23", "vr24", "vr25", "vr26", "vr27", "vr28", "vr29", "vr30", "vr31"]
+fpr_aliases = { fr0 = "vr0", fr1 = "vr1", fr2 = "vr2", fr3 = "vr3", fr4 = "vr4", fr5 = "vr5", fr6 = "vr6", fr7 = "vr7", fr8 = "vr8", fr9 = "vr9", fr10 = "vr10", fr11 = "vr11", fr12 = "vr12", fr13 = "vr13", fr14 = "vr14", fr15 = "vr15", fr16 = "vr16", fr17 = "vr17", fr18 = "vr18", fr19 = "vr19", fr20 = "vr20", fr21 = "vr21", fr22 = "vr22", fr23 = "vr23", fr24 = "vr24", fr25 = "vr25", fr26 = "vr26", fr27 = "vr27", fr28 = "vr28", fr29 = "vr29", fr30 = "vr30", fr31 = "vr31" }
+cr = ["cr0", "cr1", "cr2", "cr3", "cr4", "cr5", "cr6", "cr7", "cr8", "cr9", "cr10", "cr11", "cr12", "cr13", "cr14", "cr15", "cr16", "cr17", "cr18", "cr19", "cr20", "cr21", "cr22", "cr23", "cr24", "cr25", "cr26", "cr27", "cr28", "cr29", "cr30", "cr31"]
+cr_aliases = { psr = "cr0", vbr = "cr1", epsr = "cr2", fpsr = "cr3", epc = "cr4", gcr = "cr11", gsr = "cr12", cpid = "cr13", ccr = "cr18", capr = "cr19", pacr = "cr20", prsr = "cr21" }
+
+[pseudos]
+bgeni = "expands imm in 0..15 to movi rz, (1 << imm), and imm in 16..31 to movih32 rz, (1 << (imm - 16))"
+not32 = "expands to nor32 rz, rx, rx"
+push16 = "0x14c0 | (lr_bit << 4) | list_count (r4..r11, optional lr)"
+pop16 = "0x1480 | (lr_bit << 4) | list_count (r4..r11, optional lr)"
+push32 = "0xebe0_0000 | (lr_bit << 4) | (r4_count) | (r16_count << 5) | (r28_bit << 8)"
+pop32 = "0xebc0_0000 | (lr_bit << 4) | (r4_count) | (r16_count << 5) | (r28_bit << 8)"
+ldm32 = "0xd080_0000 | (rx << 16) | (r4_start_or_mask)"
+stm32 = "0xd480_0000 | (rx << 16) | (r4_start_or_mask)"
+jmpi = "0xeac0_0000 + 32-bit literal pool entry (PC-relative word offset)"
+jsri = "0xeae0_0000 + 32-bit literal pool entry (PC-relative word offset)"
+lrw16 = "0x1000 | (rz << 8) | pcrel_word_off (plus 32-bit literal pool entry)"
+grs32 = "0xcc20_0000 | (rz << 21) | (pcrel_halfword_off & 0x3ffff)"
+
+[[forms]]
+mnemonic = "nop16"
+size = 2
+endian = "target"
+mask = "0xffff"
+value = "0x6c03"
+feature = "ck801"
+syntax = "nop16"
+
+[[forms]]
+mnemonic = "rts16"
+size = 2
+endian = "target"
+mask = "0xffff"
+value = "0x783c"
+feature = "ck801"
+syntax = "rts16"
+
+[[forms]]
+mnemonic = "bkpt16"
+size = 2
+endian = "target"
+mask = "0xffff"
+value = "0x0000"
+feature = "ck801"
+syntax = "bkpt16"
+
+[[forms]]
+mnemonic = "nie"
+size = 2
+endian = "target"
+mask = "0xffff"
+value = "0x1460"
+feature = "ck801"
+syntax = "nie"
+
+[[forms]]
+mnemonic = "nir"
+size = 2
+endian = "target"
+mask = "0xffff"
+value = "0x1461"
+feature = "ck801"
+syntax = "nir"
+
+[[forms]]
+mnemonic = "ipush16"
+size = 2
+endian = "target"
+mask = "0xffff"
+value = "0x1462"
+feature = "ck801"
+syntax = "ipush16"
+
+[[forms]]
+mnemonic = "ipop16"
+size = 2
+endian = "target"
+mask = "0xffff"
+value = "0x1463"
+feature = "ck801"
+syntax = "ipop16"
+
+[[forms]]
+mnemonic = "nop32"
+size = 4
+endian = "target"
+mask = "0xffffffff"
+value = "0xc4004820"
+feature = "ck801"
+syntax = "nop32"
+
+[[forms]]
+mnemonic = "rts32"
+size = 4
+endian = "target"
+mask = "0xffffffff"
+value = "0xe8cf0000"
+feature = "ck801"
+syntax = "rts32"
+
+[[forms]]
+mnemonic = "rte32"
+size = 4
+endian = "target"
+mask = "0xffffffff"
+value = "0xc0004020"
+feature = "ck801"
+syntax = "rte32"
+
+[[forms]]
+mnemonic = "rfi32"
+size = 4
+endian = "target"
+mask = "0xffffffff"
+value = "0xc0004420"
+feature = "ck810"
+syntax = "rfi32"
+
+[[forms]]
+mnemonic = "sync32"
+size = 4
+endian = "target"
+mask = "0xffffffff"
+value = "0xc0000420"
+feature = "ck801"
+syntax = "sync32"
+
+[[forms]]
+mnemonic = "wait"
+size = 4
+endian = "target"
+mask = "0xffffffff"
+value = "0xc0004c20"
+feature = "ck801"
+syntax = "wait"
+
+[[forms]]
+mnemonic = "doze"
+size = 4
+endian = "target"
+mask = "0xffffffff"
+value = "0xc0005020"
+feature = "ck801"
+syntax = "doze"
+
+[[forms]]
+mnemonic = "stop"
+size = 4
+endian = "target"
+mask = "0xffffffff"
+value = "0xc0004820"
+feature = "ck801"
+syntax = "stop"
+
+[[forms]]
+mnemonic = "idly4"
+size = 4
+endian = "target"
+mask = "0xffffffff"
+value = "0xc0601c20"
+feature = "ck801"
+syntax = "idly4"
+
+[[forms]]
+mnemonic = "jmp16"
+size = 2
+endian = "target"
+mask = "0xffc3"
+value = "0x7800"
+feature = "ck801"
+syntax = "jmp16 <rz>"
+
+[[forms.operands]]
+name = "rz"
+kind = "register"
+bits = "5:2"
+register_prefix = "r"
+register_class = "gpr_low16"
+
+[[forms.operands.fields]]
+instruction_lsb = 2
+value_lsb = 0
+width = 4
+
+[[forms]]
+mnemonic = "jsr16"
+size = 2
+endian = "target"
+mask = "0xffc3"
+value = "0x7bc1"
+feature = "ck801"
+syntax = "jsr16 <rz>"
+
+[[forms.operands]]
+name = "rz"
+kind = "register"
+bits = "5:2"
+register_prefix = "r"
+register_class = "gpr_low16"
+
+[[forms.operands.fields]]
+instruction_lsb = 2
+value_lsb = 0
+width = 4
+
+[[forms]]
+mnemonic = "tstnbz16"
+size = 2
+endian = "target"
+mask = "0xffc3"
+value = "0x6803"
+feature = "ck801"
+syntax = "tstnbz16 <rz>"
+
+[[forms.operands]]
+name = "rz"
+kind = "register"
+bits = "5:2"
+register_prefix = "r"
+register_class = "gpr_low16"
+
+[[forms.operands.fields]]
+instruction_lsb = 2
+value_lsb = 0
+width = 4
+
+[[forms]]
+mnemonic = "mvcv"
+size = 2
+endian = "target"
+mask = "0xfc3f"
+value = "0x6403"
+feature = "ck801"
+syntax = "mvcv <rz>"
+
+[[forms.operands]]
+name = "rz"
+kind = "register"
+bits = "9:6"
+register_prefix = "r"
+register_class = "gpr_low16"
+
+[[forms.operands.fields]]
+instruction_lsb = 6
+value_lsb = 0
+width = 4
+
+[[forms]]
+mnemonic = "jmp32"
+size = 4
+endian = "target"
+mask = "0xffe0ffff"
+value = "0xe8c00000"
+feature = "ck810"
+syntax = "jmp32 <rz>"
+
+[[forms.operands]]
+name = "rz"
+kind = "register"
+bits = "20:16"
+register_prefix = "r"
+register_class = "gpr"
+
+[[forms.operands.fields]]
+instruction_lsb = 16
+value_lsb = 0
+width = 5
+
+[[forms]]
+mnemonic = "jsr32"
+size = 4
+endian = "target"
+mask = "0xffe0ffff"
+value = "0xe8e00000"
+feature = "ck810"
+syntax = "jsr32 <rz>"
+
+[[forms.operands]]
+name = "rz"
+kind = "register"
+bits = "20:16"
+register_prefix = "r"
+register_class = "gpr"
+
+[[forms.operands.fields]]
+instruction_lsb = 16
+value_lsb = 0
+width = 5
+
+[[forms]]
+mnemonic = "mvc32"
+size = 4
+endian = "target"
+mask = "0xffffffe0"
+value = "0xc4000500"
+feature = "ck810"
+syntax = "mvc32 <rz>"
+
+[[forms.operands]]
+name = "rz"
+kind = "register"
+bits = "4:0"
+register_prefix = "r"
+register_class = "gpr"
+
+[[forms.operands.fields]]
+instruction_lsb = 0
+value_lsb = 0
+width = 5
+
+[[forms]]
+mnemonic = "mvcv32"
+size = 4
+endian = "target"
+mask = "0xffffffe0"
+value = "0xc4000600"
+feature = "ck810"
+syntax = "mvcv32 <rz>"
+
+[[forms.operands]]
+name = "rz"
+kind = "register"
+bits = "4:0"
+register_prefix = "r"
+register_class = "gpr"
+
+[[forms.operands.fields]]
+instruction_lsb = 0
+value_lsb = 0
+width = 5
+
+[[forms]]
+mnemonic = "clrf"
+size = 4
+endian = "target"
+mask = "0xfc1fffff"
+value = "0xc4002c20"
+feature = "ck810"
+syntax = "clrf <rz>"
+
+[[forms.operands]]
+name = "rz"
+kind = "register"
+bits = "25:21"
+register_prefix = "r"
+register_class = "gpr"
+
+[[forms.operands.fields]]
+instruction_lsb = 21
+value_lsb = 0
+width = 5
+
+[[forms]]
+mnemonic = "clrt"
+size = 4
+endian = "target"
+mask = "0xfc1fffff"
+value = "0xc4002c40"
+feature = "ck810"
+syntax = "clrt <rz>"
+
+[[forms.operands]]
+name = "rz"
+kind = "register"
+bits = "25:21"
+register_prefix = "r"
+register_class = "gpr"
+
+[[forms.operands.fields]]
+instruction_lsb = 21
+value_lsb = 0
+width = 5
+
+[[forms]]
+mnemonic = "tstnbz32"
+size = 4
+endian = "target"
+mask = "0xffe0ffff"
+value = "0xc4002100"
+feature = "ck810"
+syntax = "tstnbz32 <rz>"
+
+[[forms.operands]]
+name = "rz"
+kind = "register"
+bits = "20:16"
+register_prefix = "r"
+register_class = "gpr"
+
+[[forms.operands.fields]]
+instruction_lsb = 16
+value_lsb = 0
+width = 5
+
+[[forms]]
+mnemonic = "trap"
+size = 4
+endian = "target"
+mask = "0xfffff3ff"
+value = "0xc0002020"
+feature = "ck801"
+syntax = "trap <imm>"
+
+[[forms.operands]]
+name = "imm"
+kind = "immediate"
+bits = "11:10"
+signed = false
+minimum = 0
+maximum = 3
+
+[[forms.operands.fields]]
+instruction_lsb = 10
+value_lsb = 0
+width = 2
+
+[[forms]]
+mnemonic = "br16"
+size = 2
+endian = "target"
+mask = "0xfc00"
+value = "0x0400"
+feature = "ck801"
+syntax = "br16 <label>"
+
+[[forms.operands]]
+name = "label"
+kind = "branch"
+bits = "9:0"
+signed = true
+scale = 2
+minimum = -1024
+maximum = 1022
+
+[[forms.operands.fields]]
+instruction_lsb = 0
+value_lsb = 0
+width = 10
+
+[[forms]]
+mnemonic = "bt16"
+size = 2
+endian = "target"
+mask = "0xfc00"
+value = "0x0800"
+feature = "ck801"
+syntax = "bt16 <label>"
+
+[[forms.operands]]
+name = "label"
+kind = "branch"
+bits = "9:0"
+signed = true
+scale = 2
+minimum = -1024
+maximum = 1022
+
+[[forms.operands.fields]]
+instruction_lsb = 0
+value_lsb = 0
+width = 10
+
+[[forms]]
+mnemonic = "bf16"
+size = 2
+endian = "target"
+mask = "0xfc00"
+value = "0x0c00"
+feature = "ck801"
+syntax = "bf16 <label>"
+
+[[forms.operands]]
+name = "label"
+kind = "branch"
+bits = "9:0"
+signed = true
+scale = 2
+minimum = -1024
+maximum = 1022
+
+[[forms.operands.fields]]
+instruction_lsb = 0
+value_lsb = 0
+width = 10
+
+[[forms]]
+mnemonic = "br32"
+size = 4
+endian = "target"
+mask = "0xffff0000"
+value = "0xe8000000"
+feature = "ck801"
+syntax = "br32 <label>"
+
+[[forms.operands]]
+name = "label"
+kind = "branch"
+bits = "15:0"
+signed = true
+scale = 2
+minimum = -65536
+maximum = 65534
+
+[[forms.operands.fields]]
+instruction_lsb = 0
+value_lsb = 0
+width = 16
+
+[[forms]]
+mnemonic = "bt32"
+size = 4
+endian = "target"
+mask = "0xffff0000"
+value = "0xe8600000"
+feature = "ck802"
+syntax = "bt32 <label>"
+
+[[forms.operands]]
+name = "label"
+kind = "branch"
+bits = "15:0"
+signed = true
+scale = 2
+minimum = -65536
+maximum = 65534
+
+[[forms.operands.fields]]
+instruction_lsb = 0
+value_lsb = 0
+width = 16
+
+[[forms]]
+mnemonic = "bf32"
+size = 4
+endian = "target"
+mask = "0xffff0000"
+value = "0xe8400000"
+feature = "ck802"
+syntax = "bf32 <label>"
+
+[[forms.operands]]
+name = "label"
+kind = "branch"
+bits = "15:0"
+signed = true
+scale = 2
+minimum = -65536
+maximum = 65534
+
+[[forms.operands.fields]]
+instruction_lsb = 0
+value_lsb = 0
+width = 16
+
+[[forms]]
+mnemonic = "bsr32"
+size = 4
+endian = "target"
+mask = "0xfc000000"
+value = "0xe0000000"
+feature = "ck801"
+syntax = "bsr32 <label>"
+
+[[forms.operands]]
+name = "label"
+kind = "branch"
+bits = "25:0"
+signed = true
+scale = 2
+minimum = -67108864
+maximum = 67108862
+
+[[forms.operands.fields]]
+instruction_lsb = 0
+value_lsb = 0
+width = 26
+
+[[forms]]
+mnemonic = "bez32"
+size = 4
+endian = "target"
+mask = "0xffe00000"
+value = "0xe9000000"
+feature = "ck810"
+syntax = "bez32 <rx>,<label>"
+
+[[forms.operands]]
+name = "rx"
+kind = "register"
+bits = "20:16"
+register_prefix = "r"
+register_class = "gpr"
+
+[[forms.operands.fields]]
+instruction_lsb = 16
+value_lsb = 0
+width = 5
+
+[[forms.operands]]
+name = "label"
+kind = "branch"
+bits = "15:0"
+signed = true
+scale = 2
+minimum = -65536
+maximum = 65534
+
+[[forms.operands.fields]]
+instruction_lsb = 0
+value_lsb = 0
+width = 16
+
+[[forms]]
+mnemonic = "bnez32"
+size = 4
+endian = "target"
+mask = "0xffe00000"
+value = "0xe9200000"
+feature = "ck810"
+syntax = "bnez32 <rx>,<label>"
+
+[[forms.operands]]
+name = "rx"
+kind = "register"
+bits = "20:16"
+register_prefix = "r"
+register_class = "gpr"
+
+[[forms.operands.fields]]
+instruction_lsb = 16
+value_lsb = 0
+width = 5
+
+[[forms.operands]]
+name = "label"
+kind = "branch"
+bits = "15:0"
+signed = true
+scale = 2
+minimum = -65536
+maximum = 65534
+
+[[forms.operands.fields]]
+instruction_lsb = 0
+value_lsb = 0
+width = 16
+
+[[forms]]
+mnemonic = "bhz32"
+size = 4
+endian = "target"
+mask = "0xffe00000"
+value = "0xe9400000"
+feature = "ck810"
+syntax = "bhz32 <rx>,<label>"
+
+[[forms.operands]]
+name = "rx"
+kind = "register"
+bits = "20:16"
+register_prefix = "r"
+register_class = "gpr"
+
+[[forms.operands.fields]]
+instruction_lsb = 16
+value_lsb = 0
+width = 5
+
+[[forms.operands]]
+name = "label"
+kind = "branch"
+bits = "15:0"
+signed = true
+scale = 2
+minimum = -65536
+maximum = 65534
+
+[[forms.operands.fields]]
+instruction_lsb = 0
+value_lsb = 0
+width = 16
+
+[[forms]]
+mnemonic = "blsz32"
+size = 4
+endian = "target"
+mask = "0xffe00000"
+value = "0xe9600000"
+feature = "ck810"
+syntax = "blsz32 <rx>,<label>"
+
+[[forms.operands]]
+name = "rx"
+kind = "register"
+bits = "20:16"
+register_prefix = "r"
+register_class = "gpr"
+
+[[forms.operands.fields]]
+instruction_lsb = 16
+value_lsb = 0
+width = 5
+
+[[forms.operands]]
+name = "label"
+kind = "branch"
+bits = "15:0"
+signed = true
+scale = 2
+minimum = -65536
+maximum = 65534
+
+[[forms.operands.fields]]
+instruction_lsb = 0
+value_lsb = 0
+width = 16
+
+[[forms]]
+mnemonic = "blz32"
+size = 4
+endian = "target"
+mask = "0xffe00000"
+value = "0xe9800000"
+feature = "ck810"
+syntax = "blz32 <rx>,<label>"
+
+[[forms.operands]]
+name = "rx"
+kind = "register"
+bits = "20:16"
+register_prefix = "r"
+register_class = "gpr"
+
+[[forms.operands.fields]]
+instruction_lsb = 16
+value_lsb = 0
+width = 5
+
+[[forms.operands]]
+name = "label"
+kind = "branch"
+bits = "15:0"
+signed = true
+scale = 2
+minimum = -65536
+maximum = 65534
+
+[[forms.operands.fields]]
+instruction_lsb = 0
+value_lsb = 0
+width = 16
+
+[[forms]]
+mnemonic = "mov16"
+size = 2
+endian = "target"
+mask = "0xfc03"
+value = "0x6c03"
+feature = "ck801"
+syntax = "mov16 <rz>,<rx>"
+
+[[forms.operands]]
+name = "rz"
+kind = "register"
+bits = "9:6"
+register_prefix = "r"
+register_class = "gpr_low16"
+
+[[forms.operands.fields]]
+instruction_lsb = 6
+value_lsb = 0
+width = 4
+
+[[forms.operands]]
+name = "rx"
+kind = "register"
+bits = "5:2"
+register_prefix = "r"
+register_class = "gpr_low16"
+
+[[forms.operands.fields]]
+instruction_lsb = 2
+value_lsb = 0
+width = 4
+
+[[forms]]
+mnemonic = "addu16"
+size = 2
+endian = "target"
+mask = "0xfc03"
+value = "0x6000"
+feature = "ck801"
+syntax = "addu16 <rz>,<rx>"
+
+[[forms.operands]]
+name = "rz"
+kind = "register"
+bits = "9:6"
+register_prefix = "r"
+register_class = "gpr_low16"
+
+[[forms.operands.fields]]
+instruction_lsb = 6
+value_lsb = 0
+width = 4
+
+[[forms.operands]]
+name = "rx"
+kind = "register"
+bits = "5:2"
+register_prefix = "r"
+register_class = "gpr_low16"
+
+[[forms.operands.fields]]
+instruction_lsb = 2
+value_lsb = 0
+width = 4
+
+[[forms]]
+mnemonic = "subu16"
+size = 2
+endian = "target"
+mask = "0xfc03"
+value = "0x6002"
+feature = "ck801"
+syntax = "subu16 <rz>,<rx>"
+
+[[forms.operands]]
+name = "rz"
+kind = "register"
+bits = "9:6"
+register_prefix = "r"
+register_class = "gpr_low16"
+
+[[forms.operands.fields]]
+instruction_lsb = 6
+value_lsb = 0
+width = 4
+
+[[forms.operands]]
+name = "rx"
+kind = "register"
+bits = "5:2"
+register_prefix = "r"
+register_class = "gpr_low16"
+
+[[forms.operands.fields]]
+instruction_lsb = 2
+value_lsb = 0
+width = 4
+
+[[forms]]
+mnemonic = "and16"
+size = 2
+endian = "target"
+mask = "0xfc03"
+value = "0x6800"
+feature = "ck801"
+syntax = "and16 <rz>,<rx>"
+
+[[forms.operands]]
+name = "rz"
+kind = "register"
+bits = "9:6"
+register_prefix = "r"
+register_class = "gpr_low16"
+
+[[forms.operands.fields]]
+instruction_lsb = 6
+value_lsb = 0
+width = 4
+
+[[forms.operands]]
+name = "rx"
+kind = "register"
+bits = "5:2"
+register_prefix = "r"
+register_class = "gpr_low16"
+
+[[forms.operands.fields]]
+instruction_lsb = 2
+value_lsb = 0
+width = 4
+
+[[forms]]
+mnemonic = "or16"
+size = 2
+endian = "target"
+mask = "0xfc03"
+value = "0x6c00"
+feature = "ck801"
+syntax = "or16 <rz>,<rx>"
+
+[[forms.operands]]
+name = "rz"
+kind = "register"
+bits = "9:6"
+register_prefix = "r"
+register_class = "gpr_low16"
+
+[[forms.operands.fields]]
+instruction_lsb = 6
+value_lsb = 0
+width = 4
+
+[[forms.operands]]
+name = "rx"
+kind = "register"
+bits = "5:2"
+register_prefix = "r"
+register_class = "gpr_low16"
+
+[[forms.operands.fields]]
+instruction_lsb = 2
+value_lsb = 0
+width = 4
+
+[[forms]]
+mnemonic = "xor16"
+size = 2
+endian = "target"
+mask = "0xfc03"
+value = "0x6c01"
+feature = "ck801"
+syntax = "xor16 <rz>,<rx>"
+
+[[forms.operands]]
+name = "rz"
+kind = "register"
+bits = "9:6"
+register_prefix = "r"
+register_class = "gpr_low16"
+
+[[forms.operands.fields]]
+instruction_lsb = 6
+value_lsb = 0
+width = 4
+
+[[forms.operands]]
+name = "rx"
+kind = "register"
+bits = "5:2"
+register_prefix = "r"
+register_class = "gpr_low16"
+
+[[forms.operands.fields]]
+instruction_lsb = 2
+value_lsb = 0
+width = 4
+
+[[forms]]
+mnemonic = "nor16"
+size = 2
+endian = "target"
+mask = "0xfc03"
+value = "0x6c02"
+feature = "ck801"
+syntax = "nor16 <rz>,<rx>"
+
+[[forms.operands]]
+name = "rz"
+kind = "register"
+bits = "9:6"
+register_prefix = "r"
+register_class = "gpr_low16"
+
+[[forms.operands.fields]]
+instruction_lsb = 6
+value_lsb = 0
+width = 4
+
+[[forms.operands]]
+name = "rx"
+kind = "register"
+bits = "5:2"
+register_prefix = "r"
+register_class = "gpr_low16"
+
+[[forms.operands.fields]]
+instruction_lsb = 2
+value_lsb = 0
+width = 4
+
+[[forms]]
+mnemonic = "andn16"
+size = 2
+endian = "target"
+mask = "0xfc03"
+value = "0x6801"
+feature = "ck801"
+syntax = "andn16 <rz>,<rx>"
+
+[[forms.operands]]
+name = "rz"
+kind = "register"
+bits = "9:6"
+register_prefix = "r"
+register_class = "gpr_low16"
+
+[[forms.operands.fields]]
+instruction_lsb = 6
+value_lsb = 0
+width = 4
+
+[[forms.operands]]
+name = "rx"
+kind = "register"
+bits = "5:2"
+register_prefix = "r"
+register_class = "gpr_low16"
+
+[[forms.operands.fields]]
+instruction_lsb = 2
+value_lsb = 0
+width = 4
+
+[[forms]]
+mnemonic = "mult16"
+size = 2
+endian = "target"
+mask = "0xfc03"
+value = "0x7c00"
+feature = "ck801"
+syntax = "mult16 <rz>,<rx>"
+
+[[forms.operands]]
+name = "rz"
+kind = "register"
+bits = "9:6"
+register_prefix = "r"
+register_class = "gpr_low16"
+
+[[forms.operands.fields]]
+instruction_lsb = 6
+value_lsb = 0
+width = 4
+
+[[forms.operands]]
+name = "rx"
+kind = "register"
+bits = "5:2"
+register_prefix = "r"
+register_class = "gpr_low16"
+
+[[forms.operands.fields]]
+instruction_lsb = 2
+value_lsb = 0
+width = 4
+
+[[forms]]
+mnemonic = "lsl16"
+size = 2
+endian = "target"
+mask = "0xfc03"
+value = "0x7000"
+feature = "ck801"
+syntax = "lsl16 <rz>,<rx>"
+
+[[forms.operands]]
+name = "rz"
+kind = "register"
+bits = "9:6"
+register_prefix = "r"
+register_class = "gpr_low16"
+
+[[forms.operands.fields]]
+instruction_lsb = 6
+value_lsb = 0
+width = 4
+
+[[forms.operands]]
+name = "rx"
+kind = "register"
+bits = "5:2"
+register_prefix = "r"
+register_class = "gpr_low16"
+
+[[forms.operands.fields]]
+instruction_lsb = 2
+value_lsb = 0
+width = 4
+
+[[forms]]
+mnemonic = "lsr16"
+size = 2
+endian = "target"
+mask = "0xfc03"
+value = "0x7001"
+feature = "ck801"
+syntax = "lsr16 <rz>,<rx>"
+
+[[forms.operands]]
+name = "rz"
+kind = "register"
+bits = "9:6"
+register_prefix = "r"
+register_class = "gpr_low16"
+
+[[forms.operands.fields]]
+instruction_lsb = 6
+value_lsb = 0
+width = 4
+
+[[forms.operands]]
+name = "rx"
+kind = "register"
+bits = "5:2"
+register_prefix = "r"
+register_class = "gpr_low16"
+
+[[forms.operands.fields]]
+instruction_lsb = 2
+value_lsb = 0
+width = 4
+
+[[forms]]
+mnemonic = "asr16"
+size = 2
+endian = "target"
+mask = "0xfc03"
+value = "0x7002"
+feature = "ck801"
+syntax = "asr16 <rz>,<rx>"
+
+[[forms.operands]]
+name = "rz"
+kind = "register"
+bits = "9:6"
+register_prefix = "r"
+register_class = "gpr_low16"
+
+[[forms.operands.fields]]
+instruction_lsb = 6
+value_lsb = 0
+width = 4
+
+[[forms.operands]]
+name = "rx"
+kind = "register"
+bits = "5:2"
+register_prefix = "r"
+register_class = "gpr_low16"
+
+[[forms.operands.fields]]
+instruction_lsb = 2
+value_lsb = 0
+width = 4
+
+[[forms]]
+mnemonic = "rotl16"
+size = 2
+endian = "target"
+mask = "0xfc03"
+value = "0x7003"
+feature = "ck801"
+syntax = "rotl16 <rz>,<rx>"
+
+[[forms.operands]]
+name = "rz"
+kind = "register"
+bits = "9:6"
+register_prefix = "r"
+register_class = "gpr_low16"
+
+[[forms.operands.fields]]
+instruction_lsb = 6
+value_lsb = 0
+width = 4
+
+[[forms.operands]]
+name = "rx"
+kind = "register"
+bits = "5:2"
+register_prefix = "r"
+register_class = "gpr_low16"
+
+[[forms.operands.fields]]
+instruction_lsb = 2
+value_lsb = 0
+width = 4
+
+[[forms]]
+mnemonic = "cmphs16"
+size = 2
+endian = "target"
+mask = "0xfc03"
+value = "0x6400"
+feature = "ck801"
+syntax = "cmphs16 <rz>,<rx>"
+
+[[forms.operands]]
+name = "rz"
+kind = "register"
+bits = "5:2"
+register_prefix = "r"
+register_class = "gpr_low16"
+
+[[forms.operands.fields]]
+instruction_lsb = 2
+value_lsb = 0
+width = 4
+
+[[forms.operands]]
+name = "rx"
+kind = "register"
+bits = "9:6"
+register_prefix = "r"
+register_class = "gpr_low16"
+
+[[forms.operands.fields]]
+instruction_lsb = 6
+value_lsb = 0
+width = 4
+
+[[forms]]
+mnemonic = "cmplt16"
+size = 2
+endian = "target"
+mask = "0xfc03"
+value = "0x6401"
+feature = "ck801"
+syntax = "cmplt16 <rz>,<rx>"
+
+[[forms.operands]]
+name = "rz"
+kind = "register"
+bits = "5:2"
+register_prefix = "r"
+register_class = "gpr_low16"
+
+[[forms.operands.fields]]
+instruction_lsb = 2
+value_lsb = 0
+width = 4
+
+[[forms.operands]]
+name = "rx"
+kind = "register"
+bits = "9:6"
+register_prefix = "r"
+register_class = "gpr_low16"
+
+[[forms.operands.fields]]
+instruction_lsb = 6
+value_lsb = 0
+width = 4
+
+[[forms]]
+mnemonic = "cmpne16"
+size = 2
+endian = "target"
+mask = "0xfc03"
+value = "0x6402"
+feature = "ck801"
+syntax = "cmpne16 <rz>,<rx>"
+
+[[forms.operands]]
+name = "rz"
+kind = "register"
+bits = "5:2"
+register_prefix = "r"
+register_class = "gpr_low16"
+
+[[forms.operands.fields]]
+instruction_lsb = 2
+value_lsb = 0
+width = 4
+
+[[forms.operands]]
+name = "rx"
+kind = "register"
+bits = "9:6"
+register_prefix = "r"
+register_class = "gpr_low16"
+
+[[forms.operands.fields]]
+instruction_lsb = 6
+value_lsb = 0
+width = 4
+
+[[forms]]
+mnemonic = "tst16"
+size = 2
+endian = "target"
+mask = "0xfc03"
+value = "0x6802"
+feature = "ck801"
+syntax = "tst16 <rz>,<rx>"
+
+[[forms.operands]]
+name = "rz"
+kind = "register"
+bits = "5:2"
+register_prefix = "r"
+register_class = "gpr_low16"
+
+[[forms.operands.fields]]
+instruction_lsb = 2
+value_lsb = 0
+width = 4
+
+[[forms.operands]]
+name = "rx"
+kind = "register"
+bits = "9:6"
+register_prefix = "r"
+register_class = "gpr_low16"
+
+[[forms.operands.fields]]
+instruction_lsb = 6
+value_lsb = 0
+width = 4
+
+[[forms]]
+mnemonic = "zextb16"
+size = 2
+endian = "target"
+mask = "0xfc03"
+value = "0x7400"
+feature = "ck801"
+syntax = "zextb16 <rz>,<rx>"
+
+[[forms.operands]]
+name = "rz"
+kind = "register"
+bits = "9:6"
+register_prefix = "r"
+register_class = "gpr_low16"
+
+[[forms.operands.fields]]
+instruction_lsb = 6
+value_lsb = 0
+width = 4
+
+[[forms.operands]]
+name = "rx"
+kind = "register"
+bits = "5:2"
+register_prefix = "r"
+register_class = "gpr_low16"
+
+[[forms.operands.fields]]
+instruction_lsb = 2
+value_lsb = 0
+width = 4
+
+[[forms]]
+mnemonic = "zexth16"
+size = 2
+endian = "target"
+mask = "0xfc03"
+value = "0x7401"
+feature = "ck801"
+syntax = "zexth16 <rz>,<rx>"
+
+[[forms.operands]]
+name = "rz"
+kind = "register"
+bits = "9:6"
+register_prefix = "r"
+register_class = "gpr_low16"
+
+[[forms.operands.fields]]
+instruction_lsb = 6
+value_lsb = 0
+width = 4
+
+[[forms.operands]]
+name = "rx"
+kind = "register"
+bits = "5:2"
+register_prefix = "r"
+register_class = "gpr_low16"
+
+[[forms.operands.fields]]
+instruction_lsb = 2
+value_lsb = 0
+width = 4
+
+[[forms]]
+mnemonic = "sextb16"
+size = 2
+endian = "target"
+mask = "0xfc03"
+value = "0x7402"
+feature = "ck801"
+syntax = "sextb16 <rz>,<rx>"
+
+[[forms.operands]]
+name = "rz"
+kind = "register"
+bits = "9:6"
+register_prefix = "r"
+register_class = "gpr_low16"
+
+[[forms.operands.fields]]
+instruction_lsb = 6
+value_lsb = 0
+width = 4
+
+[[forms.operands]]
+name = "rx"
+kind = "register"
+bits = "5:2"
+register_prefix = "r"
+register_class = "gpr_low16"
+
+[[forms.operands.fields]]
+instruction_lsb = 2
+value_lsb = 0
+width = 4
+
+[[forms]]
+mnemonic = "sexth16"
+size = 2
+endian = "target"
+mask = "0xfc03"
+value = "0x7403"
+feature = "ck801"
+syntax = "sexth16 <rz>,<rx>"
+
+[[forms.operands]]
+name = "rz"
+kind = "register"
+bits = "9:6"
+register_prefix = "r"
+register_class = "gpr_low16"
+
+[[forms.operands.fields]]
+instruction_lsb = 6
+value_lsb = 0
+width = 4
+
+[[forms.operands]]
+name = "rx"
+kind = "register"
+bits = "5:2"
+register_prefix = "r"
+register_class = "gpr_low16"
+
+[[forms.operands.fields]]
+instruction_lsb = 2
+value_lsb = 0
+width = 4
+
+[[forms]]
+mnemonic = "addc16"
+size = 2
+endian = "target"
+mask = "0xfc03"
+value = "0x6001"
+feature = "ck801"
+syntax = "addc16 <rz>,<rx>"
+
+[[forms.operands]]
+name = "rz"
+kind = "register"
+bits = "9:6"
+register_prefix = "r"
+register_class = "gpr_low16"
+
+[[forms.operands.fields]]
+instruction_lsb = 6
+value_lsb = 0
+width = 4
+
+[[forms.operands]]
+name = "rx"
+kind = "register"
+bits = "5:2"
+register_prefix = "r"
+register_class = "gpr_low16"
+
+[[forms.operands.fields]]
+instruction_lsb = 2
+value_lsb = 0
+width = 4
+
+[[forms]]
+mnemonic = "subc16"
+size = 2
+endian = "target"
+mask = "0xfc03"
+value = "0x6003"
+feature = "ck801"
+syntax = "subc16 <rz>,<rx>"
+
+[[forms.operands]]
+name = "rz"
+kind = "register"
+bits = "9:6"
+register_prefix = "r"
+register_class = "gpr_low16"
+
+[[forms.operands.fields]]
+instruction_lsb = 6
+value_lsb = 0
+width = 4
+
+[[forms.operands]]
+name = "rx"
+kind = "register"
+bits = "5:2"
+register_prefix = "r"
+register_class = "gpr_low16"
+
+[[forms.operands.fields]]
+instruction_lsb = 2
+value_lsb = 0
+width = 4
+
+[[forms]]
+mnemonic = "mov32"
+size = 4
+endian = "target"
+mask = "0xffe0ffe0"
+value = "0xc4004820"
+feature = "ck810"
+syntax = "mov32 <rz>,<rx>"
+
+[[forms.operands]]
+name = "rz"
+kind = "register"
+bits = "4:0"
+register_prefix = "r"
+register_class = "gpr"
+
+[[forms.operands.fields]]
+instruction_lsb = 0
+value_lsb = 0
+width = 5
+
+[[forms.operands]]
+name = "rx"
+kind = "register"
+bits = "20:16"
+register_prefix = "r"
+register_class = "gpr"
+
+[[forms.operands.fields]]
+instruction_lsb = 16
+value_lsb = 0
+width = 5
+
+[[forms]]
+mnemonic = "movt32"
+size = 4
+endian = "target"
+mask = "0xfc00ffff"
+value = "0xc4000c40"
+feature = "ck810"
+syntax = "movt32 <rz>,<rx>"
+
+[[forms.operands]]
+name = "rz"
+kind = "register"
+bits = "25:21"
+register_prefix = "r"
+register_class = "gpr"
+
+[[forms.operands.fields]]
+instruction_lsb = 21
+value_lsb = 0
+width = 5
+
+[[forms.operands]]
+name = "rx"
+kind = "register"
+bits = "20:16"
+register_prefix = "r"
+register_class = "gpr"
+
+[[forms.operands.fields]]
+instruction_lsb = 16
+value_lsb = 0
+width = 5
+
+[[forms]]
+mnemonic = "movf32"
+size = 4
+endian = "target"
+mask = "0xfc00ffff"
+value = "0xc4000c20"
+feature = "ck810"
+syntax = "movf32 <rz>,<rx>"
+
+[[forms.operands]]
+name = "rz"
+kind = "register"
+bits = "25:21"
+register_prefix = "r"
+register_class = "gpr"
+
+[[forms.operands.fields]]
+instruction_lsb = 21
+value_lsb = 0
+width = 5
+
+[[forms.operands]]
+name = "rx"
+kind = "register"
+bits = "20:16"
+register_prefix = "r"
+register_class = "gpr"
+
+[[forms.operands.fields]]
+instruction_lsb = 16
+value_lsb = 0
+width = 5
+
+[[forms]]
+mnemonic = "abs32"
+size = 4
+endian = "target"
+mask = "0xffe0ffe0"
+value = "0xc4000200"
+feature = "ck810"
+syntax = "abs32 <rz>,<rx>"
+
+[[forms.operands]]
+name = "rz"
+kind = "register"
+bits = "4:0"
+register_prefix = "r"
+register_class = "gpr"
+
+[[forms.operands.fields]]
+instruction_lsb = 0
+value_lsb = 0
+width = 5
+
+[[forms.operands]]
+name = "rx"
+kind = "register"
+bits = "20:16"
+register_prefix = "r"
+register_class = "gpr"
+
+[[forms.operands.fields]]
+instruction_lsb = 16
+value_lsb = 0
+width = 5
+
+[[forms]]
+mnemonic = "brev32"
+size = 4
+endian = "target"
+mask = "0xffe0ffe0"
+value = "0xc4006200"
+feature = "ck810"
+syntax = "brev32 <rz>,<rx>"
+
+[[forms.operands]]
+name = "rz"
+kind = "register"
+bits = "4:0"
+register_prefix = "r"
+register_class = "gpr"
+
+[[forms.operands.fields]]
+instruction_lsb = 0
+value_lsb = 0
+width = 5
+
+[[forms.operands]]
+name = "rx"
+kind = "register"
+bits = "20:16"
+register_prefix = "r"
+register_class = "gpr"
+
+[[forms.operands.fields]]
+instruction_lsb = 16
+value_lsb = 0
+width = 5
+
+[[forms]]
+mnemonic = "ff1"
+size = 4
+endian = "target"
+mask = "0xffe0ffe0"
+value = "0xc4007c40"
+feature = "ck810"
+syntax = "ff1 <rz>,<rx>"
+
+[[forms.operands]]
+name = "rz"
+kind = "register"
+bits = "4:0"
+register_prefix = "r"
+register_class = "gpr"
+
+[[forms.operands.fields]]
+instruction_lsb = 0
+value_lsb = 0
+width = 5
+
+[[forms.operands]]
+name = "rx"
+kind = "register"
+bits = "20:16"
+register_prefix = "r"
+register_class = "gpr"
+
+[[forms.operands.fields]]
+instruction_lsb = 16
+value_lsb = 0
+width = 5
+
+[[forms]]
+mnemonic = "revb32"
+size = 4
+endian = "target"
+mask = "0xffe0ffe0"
+value = "0xc4006080"
+feature = "ck810"
+syntax = "revb32 <rz>,<rx>"
+
+[[forms.operands]]
+name = "rz"
+kind = "register"
+bits = "4:0"
+register_prefix = "r"
+register_class = "gpr"
+
+[[forms.operands.fields]]
+instruction_lsb = 0
+value_lsb = 0
+width = 5
+
+[[forms.operands]]
+name = "rx"
+kind = "register"
+bits = "20:16"
+register_prefix = "r"
+register_class = "gpr"
+
+[[forms.operands.fields]]
+instruction_lsb = 16
+value_lsb = 0
+width = 5
+
+[[forms]]
+mnemonic = "revh32"
+size = 4
+endian = "target"
+mask = "0xffe0ffe0"
+value = "0xc4006100"
+feature = "ck810"
+syntax = "revh32 <rz>,<rx>"
+
+[[forms.operands]]
+name = "rz"
+kind = "register"
+bits = "4:0"
+register_prefix = "r"
+register_class = "gpr"
+
+[[forms.operands.fields]]
+instruction_lsb = 0
+value_lsb = 0
+width = 5
+
+[[forms.operands]]
+name = "rx"
+kind = "register"
+bits = "20:16"
+register_prefix = "r"
+register_class = "gpr"
+
+[[forms.operands.fields]]
+instruction_lsb = 16
+value_lsb = 0
+width = 5
+
+[[forms]]
+mnemonic = "zextb"
+size = 4
+endian = "target"
+mask = "0xffe0ffe0"
+value = "0xc40054e0"
+feature = "ck810"
+syntax = "zextb <rz>,<rx>"
+
+[[forms.operands]]
+name = "rz"
+kind = "register"
+bits = "4:0"
+register_prefix = "r"
+register_class = "gpr"
+
+[[forms.operands.fields]]
+instruction_lsb = 0
+value_lsb = 0
+width = 5
+
+[[forms.operands]]
+name = "rx"
+kind = "register"
+bits = "20:16"
+register_prefix = "r"
+register_class = "gpr"
+
+[[forms.operands.fields]]
+instruction_lsb = 16
+value_lsb = 0
+width = 5
+
+[[forms]]
+mnemonic = "zexth"
+size = 4
+endian = "target"
+mask = "0xffe0ffe0"
+value = "0xc40055e0"
+feature = "ck810"
+syntax = "zexth <rz>,<rx>"
+
+[[forms.operands]]
+name = "rz"
+kind = "register"
+bits = "4:0"
+register_prefix = "r"
+register_class = "gpr"
+
+[[forms.operands.fields]]
+instruction_lsb = 0
+value_lsb = 0
+width = 5
+
+[[forms.operands]]
+name = "rx"
+kind = "register"
+bits = "20:16"
+register_prefix = "r"
+register_class = "gpr"
+
+[[forms.operands.fields]]
+instruction_lsb = 16
+value_lsb = 0
+width = 5
+
+[[forms]]
+mnemonic = "sextb"
+size = 4
+endian = "target"
+mask = "0xffe0ffe0"
+value = "0xc40058e0"
+feature = "ck810"
+syntax = "sextb <rz>,<rx>"
+
+[[forms.operands]]
+name = "rz"
+kind = "register"
+bits = "4:0"
+register_prefix = "r"
+register_class = "gpr"
+
+[[forms.operands.fields]]
+instruction_lsb = 0
+value_lsb = 0
+width = 5
+
+[[forms.operands]]
+name = "rx"
+kind = "register"
+bits = "20:16"
+register_prefix = "r"
+register_class = "gpr"
+
+[[forms.operands.fields]]
+instruction_lsb = 16
+value_lsb = 0
+width = 5
+
+[[forms]]
+mnemonic = "sexth"
+size = 4
+endian = "target"
+mask = "0xffe0ffe0"
+value = "0xc40059e0"
+feature = "ck810"
+syntax = "sexth <rz>,<rx>"
+
+[[forms.operands]]
+name = "rz"
+kind = "register"
+bits = "4:0"
+register_prefix = "r"
+register_class = "gpr"
+
+[[forms.operands.fields]]
+instruction_lsb = 0
+value_lsb = 0
+width = 5
+
+[[forms.operands]]
+name = "rx"
+kind = "register"
+bits = "20:16"
+register_prefix = "r"
+register_class = "gpr"
+
+[[forms.operands.fields]]
+instruction_lsb = 16
+value_lsb = 0
+width = 5
+
+[[forms]]
+mnemonic = "cmphs32"
+size = 4
+endian = "target"
+mask = "0xfc00ffff"
+value = "0xc4000420"
+feature = "ck810"
+syntax = "cmphs32 <rx>,<ry>"
+
+[[forms.operands]]
+name = "rx"
+kind = "register"
+bits = "20:16"
+register_prefix = "r"
+register_class = "gpr"
+
+[[forms.operands.fields]]
+instruction_lsb = 16
+value_lsb = 0
+width = 5
+
+[[forms.operands]]
+name = "ry"
+kind = "register"
+bits = "25:21"
+register_prefix = "r"
+register_class = "gpr"
+
+[[forms.operands.fields]]
+instruction_lsb = 21
+value_lsb = 0
+width = 5
+
+[[forms]]
+mnemonic = "cmplt32"
+size = 4
+endian = "target"
+mask = "0xfc00ffff"
+value = "0xc4000440"
+feature = "ck810"
+syntax = "cmplt32 <rx>,<ry>"
+
+[[forms.operands]]
+name = "rx"
+kind = "register"
+bits = "20:16"
+register_prefix = "r"
+register_class = "gpr"
+
+[[forms.operands.fields]]
+instruction_lsb = 16
+value_lsb = 0
+width = 5
+
+[[forms.operands]]
+name = "ry"
+kind = "register"
+bits = "25:21"
+register_prefix = "r"
+register_class = "gpr"
+
+[[forms.operands.fields]]
+instruction_lsb = 21
+value_lsb = 0
+width = 5
+
+[[forms]]
+mnemonic = "cmpne32"
+size = 4
+endian = "target"
+mask = "0xfc00ffff"
+value = "0xc4000480"
+feature = "ck810"
+syntax = "cmpne32 <rx>,<ry>"
+
+[[forms.operands]]
+name = "rx"
+kind = "register"
+bits = "20:16"
+register_prefix = "r"
+register_class = "gpr"
+
+[[forms.operands.fields]]
+instruction_lsb = 16
+value_lsb = 0
+width = 5
+
+[[forms.operands]]
+name = "ry"
+kind = "register"
+bits = "25:21"
+register_prefix = "r"
+register_class = "gpr"
+
+[[forms.operands.fields]]
+instruction_lsb = 21
+value_lsb = 0
+width = 5
+
+[[forms]]
+mnemonic = "tst32"
+size = 4
+endian = "target"
+mask = "0xfc00ffff"
+value = "0xc4002080"
+feature = "ck810"
+syntax = "tst32 <rx>,<ry>"
+
+[[forms.operands]]
+name = "rx"
+kind = "register"
+bits = "20:16"
+register_prefix = "r"
+register_class = "gpr"
+
+[[forms.operands.fields]]
+instruction_lsb = 16
+value_lsb = 0
+width = 5
+
+[[forms.operands]]
+name = "ry"
+kind = "register"
+bits = "25:21"
+register_prefix = "r"
+register_class = "gpr"
+
+[[forms.operands.fields]]
+instruction_lsb = 21
+value_lsb = 0
+width = 5
+
+[[forms]]
+mnemonic = "addu16"
+size = 2
+endian = "target"
+mask = "0xf803"
+value = "0x5800"
+feature = "ck801"
+syntax = "addu16 <rz>,<rx>,<ry>"
+
+[[forms.operands]]
+name = "rz"
+kind = "register"
+bits = "7:5"
+register_prefix = "r"
+register_class = "gpr_low8"
+
+[[forms.operands.fields]]
+instruction_lsb = 5
+value_lsb = 0
+width = 3
+
+[[forms.operands]]
+name = "rx"
+kind = "register"
+bits = "10:8"
+register_prefix = "r"
+register_class = "gpr_low8"
+
+[[forms.operands.fields]]
+instruction_lsb = 8
+value_lsb = 0
+width = 3
+
+[[forms.operands]]
+name = "ry"
+kind = "register"
+bits = "4:2"
+register_prefix = "r"
+register_class = "gpr_low8"
+
+[[forms.operands.fields]]
+instruction_lsb = 2
+value_lsb = 0
+width = 3
+
+[[forms]]
+mnemonic = "subu16"
+size = 2
+endian = "target"
+mask = "0xf803"
+value = "0x5801"
+feature = "ck801"
+syntax = "subu16 <rz>,<rx>,<ry>"
+
+[[forms.operands]]
+name = "rz"
+kind = "register"
+bits = "7:5"
+register_prefix = "r"
+register_class = "gpr_low8"
+
+[[forms.operands.fields]]
+instruction_lsb = 5
+value_lsb = 0
+width = 3
+
+[[forms.operands]]
+name = "rx"
+kind = "register"
+bits = "10:8"
+register_prefix = "r"
+register_class = "gpr_low8"
+
+[[forms.operands.fields]]
+instruction_lsb = 8
+value_lsb = 0
+width = 3
+
+[[forms.operands]]
+name = "ry"
+kind = "register"
+bits = "4:2"
+register_prefix = "r"
+register_class = "gpr_low8"
+
+[[forms.operands.fields]]
+instruction_lsb = 2
+value_lsb = 0
+width = 3
+
+[[forms]]
+mnemonic = "addu32"
+size = 4
+endian = "target"
+mask = "0xfc00ffe0"
+value = "0xc4000020"
+feature = "ck810"
+syntax = "addu32 <rz>,<rx>,<ry>"
+
+[[forms.operands]]
+name = "rz"
+kind = "register"
+bits = "4:0"
+register_prefix = "r"
+register_class = "gpr"
+
+[[forms.operands.fields]]
+instruction_lsb = 0
+value_lsb = 0
+width = 5
+
+[[forms.operands]]
+name = "rx"
+kind = "register"
+bits = "20:16"
+register_prefix = "r"
+register_class = "gpr"
+
+[[forms.operands.fields]]
+instruction_lsb = 16
+value_lsb = 0
+width = 5
+
+[[forms.operands]]
+name = "ry"
+kind = "register"
+bits = "25:21"
+register_prefix = "r"
+register_class = "gpr"
+
+[[forms.operands.fields]]
+instruction_lsb = 21
+value_lsb = 0
+width = 5
+
+[[forms]]
+mnemonic = "subu32"
+size = 4
+endian = "target"
+mask = "0xfc00ffe0"
+value = "0xc4000080"
+feature = "ck810"
+syntax = "subu32 <rz>,<rx>,<ry>"
+
+[[forms.operands]]
+name = "rz"
+kind = "register"
+bits = "4:0"
+register_prefix = "r"
+register_class = "gpr"
+
+[[forms.operands.fields]]
+instruction_lsb = 0
+value_lsb = 0
+width = 5
+
+[[forms.operands]]
+name = "rx"
+kind = "register"
+bits = "20:16"
+register_prefix = "r"
+register_class = "gpr"
+
+[[forms.operands.fields]]
+instruction_lsb = 16
+value_lsb = 0
+width = 5
+
+[[forms.operands]]
+name = "ry"
+kind = "register"
+bits = "25:21"
+register_prefix = "r"
+register_class = "gpr"
+
+[[forms.operands.fields]]
+instruction_lsb = 21
+value_lsb = 0
+width = 5
+
+[[forms]]
+mnemonic = "addc32"
+size = 4
+endian = "target"
+mask = "0xfc00ffe0"
+value = "0xc4000040"
+feature = "ck810"
+syntax = "addc32 <rz>,<rx>,<ry>"
+
+[[forms.operands]]
+name = "rz"
+kind = "register"
+bits = "4:0"
+register_prefix = "r"
+register_class = "gpr"
+
+[[forms.operands.fields]]
+instruction_lsb = 0
+value_lsb = 0
+width = 5
+
+[[forms.operands]]
+name = "rx"
+kind = "register"
+bits = "20:16"
+register_prefix = "r"
+register_class = "gpr"
+
+[[forms.operands.fields]]
+instruction_lsb = 16
+value_lsb = 0
+width = 5
+
+[[forms.operands]]
+name = "ry"
+kind = "register"
+bits = "25:21"
+register_prefix = "r"
+register_class = "gpr"
+
+[[forms.operands.fields]]
+instruction_lsb = 21
+value_lsb = 0
+width = 5
+
+[[forms]]
+mnemonic = "subc32"
+size = 4
+endian = "target"
+mask = "0xfc00ffe0"
+value = "0xc4000100"
+feature = "ck810"
+syntax = "subc32 <rz>,<rx>,<ry>"
+
+[[forms.operands]]
+name = "rz"
+kind = "register"
+bits = "4:0"
+register_prefix = "r"
+register_class = "gpr"
+
+[[forms.operands.fields]]
+instruction_lsb = 0
+value_lsb = 0
+width = 5
+
+[[forms.operands]]
+name = "rx"
+kind = "register"
+bits = "20:16"
+register_prefix = "r"
+register_class = "gpr"
+
+[[forms.operands.fields]]
+instruction_lsb = 16
+value_lsb = 0
+width = 5
+
+[[forms.operands]]
+name = "ry"
+kind = "register"
+bits = "25:21"
+register_prefix = "r"
+register_class = "gpr"
+
+[[forms.operands.fields]]
+instruction_lsb = 21
+value_lsb = 0
+width = 5
+
+[[forms]]
+mnemonic = "and32"
+size = 4
+endian = "target"
+mask = "0xfc00ffe0"
+value = "0xc4002020"
+feature = "ck810"
+syntax = "and32 <rz>,<rx>,<ry>"
+
+[[forms.operands]]
+name = "rz"
+kind = "register"
+bits = "4:0"
+register_prefix = "r"
+register_class = "gpr"
+
+[[forms.operands.fields]]
+instruction_lsb = 0
+value_lsb = 0
+width = 5
+
+[[forms.operands]]
+name = "rx"
+kind = "register"
+bits = "20:16"
+register_prefix = "r"
+register_class = "gpr"
+
+[[forms.operands.fields]]
+instruction_lsb = 16
+value_lsb = 0
+width = 5
+
+[[forms.operands]]
+name = "ry"
+kind = "register"
+bits = "25:21"
+register_prefix = "r"
+register_class = "gpr"
+
+[[forms.operands.fields]]
+instruction_lsb = 21
+value_lsb = 0
+width = 5
+
+[[forms]]
+mnemonic = "or32"
+size = 4
+endian = "target"
+mask = "0xfc00ffe0"
+value = "0xc4002420"
+feature = "ck810"
+syntax = "or32 <rz>,<rx>,<ry>"
+
+[[forms.operands]]
+name = "rz"
+kind = "register"
+bits = "4:0"
+register_prefix = "r"
+register_class = "gpr"
+
+[[forms.operands.fields]]
+instruction_lsb = 0
+value_lsb = 0
+width = 5
+
+[[forms.operands]]
+name = "rx"
+kind = "register"
+bits = "20:16"
+register_prefix = "r"
+register_class = "gpr"
+
+[[forms.operands.fields]]
+instruction_lsb = 16
+value_lsb = 0
+width = 5
+
+[[forms.operands]]
+name = "ry"
+kind = "register"
+bits = "25:21"
+register_prefix = "r"
+register_class = "gpr"
+
+[[forms.operands.fields]]
+instruction_lsb = 21
+value_lsb = 0
+width = 5
+
+[[forms]]
+mnemonic = "xor32"
+size = 4
+endian = "target"
+mask = "0xfc00ffe0"
+value = "0xc4002440"
+feature = "ck810"
+syntax = "xor32 <rz>,<rx>,<ry>"
+
+[[forms.operands]]
+name = "rz"
+kind = "register"
+bits = "4:0"
+register_prefix = "r"
+register_class = "gpr"
+
+[[forms.operands.fields]]
+instruction_lsb = 0
+value_lsb = 0
+width = 5
+
+[[forms.operands]]
+name = "rx"
+kind = "register"
+bits = "20:16"
+register_prefix = "r"
+register_class = "gpr"
+
+[[forms.operands.fields]]
+instruction_lsb = 16
+value_lsb = 0
+width = 5
+
+[[forms.operands]]
+name = "ry"
+kind = "register"
+bits = "25:21"
+register_prefix = "r"
+register_class = "gpr"
+
+[[forms.operands.fields]]
+instruction_lsb = 21
+value_lsb = 0
+width = 5
+
+[[forms]]
+mnemonic = "nor32"
+size = 4
+endian = "target"
+mask = "0xfc00ffe0"
+value = "0xc4002480"
+feature = "ck810"
+syntax = "nor32 <rz>,<rx>,<ry>"
+
+[[forms.operands]]
+name = "rz"
+kind = "register"
+bits = "4:0"
+register_prefix = "r"
+register_class = "gpr"
+
+[[forms.operands.fields]]
+instruction_lsb = 0
+value_lsb = 0
+width = 5
+
+[[forms.operands]]
+name = "rx"
+kind = "register"
+bits = "20:16"
+register_prefix = "r"
+register_class = "gpr"
+
+[[forms.operands.fields]]
+instruction_lsb = 16
+value_lsb = 0
+width = 5
+
+[[forms.operands]]
+name = "ry"
+kind = "register"
+bits = "25:21"
+register_prefix = "r"
+register_class = "gpr"
+
+[[forms.operands.fields]]
+instruction_lsb = 21
+value_lsb = 0
+width = 5
+
+[[forms]]
+mnemonic = "andn32"
+size = 4
+endian = "target"
+mask = "0xfc00ffe0"
+value = "0xc4002040"
+feature = "ck810"
+syntax = "andn32 <rz>,<rx>,<ry>"
+
+[[forms.operands]]
+name = "rz"
+kind = "register"
+bits = "4:0"
+register_prefix = "r"
+register_class = "gpr"
+
+[[forms.operands.fields]]
+instruction_lsb = 0
+value_lsb = 0
+width = 5
+
+[[forms.operands]]
+name = "rx"
+kind = "register"
+bits = "20:16"
+register_prefix = "r"
+register_class = "gpr"
+
+[[forms.operands.fields]]
+instruction_lsb = 16
+value_lsb = 0
+width = 5
+
+[[forms.operands]]
+name = "ry"
+kind = "register"
+bits = "25:21"
+register_prefix = "r"
+register_class = "gpr"
+
+[[forms.operands.fields]]
+instruction_lsb = 21
+value_lsb = 0
+width = 5
+
+[[forms]]
+mnemonic = "lsl32"
+size = 4
+endian = "target"
+mask = "0xfc00ffe0"
+value = "0xc4004020"
+feature = "ck810"
+syntax = "lsl32 <rz>,<rx>,<ry>"
+
+[[forms.operands]]
+name = "rz"
+kind = "register"
+bits = "4:0"
+register_prefix = "r"
+register_class = "gpr"
+
+[[forms.operands.fields]]
+instruction_lsb = 0
+value_lsb = 0
+width = 5
+
+[[forms.operands]]
+name = "rx"
+kind = "register"
+bits = "20:16"
+register_prefix = "r"
+register_class = "gpr"
+
+[[forms.operands.fields]]
+instruction_lsb = 16
+value_lsb = 0
+width = 5
+
+[[forms.operands]]
+name = "ry"
+kind = "register"
+bits = "25:21"
+register_prefix = "r"
+register_class = "gpr"
+
+[[forms.operands.fields]]
+instruction_lsb = 21
+value_lsb = 0
+width = 5
+
+[[forms]]
+mnemonic = "lsr32"
+size = 4
+endian = "target"
+mask = "0xfc00ffe0"
+value = "0xc4004040"
+feature = "ck810"
+syntax = "lsr32 <rz>,<rx>,<ry>"
+
+[[forms.operands]]
+name = "rz"
+kind = "register"
+bits = "4:0"
+register_prefix = "r"
+register_class = "gpr"
+
+[[forms.operands.fields]]
+instruction_lsb = 0
+value_lsb = 0
+width = 5
+
+[[forms.operands]]
+name = "rx"
+kind = "register"
+bits = "20:16"
+register_prefix = "r"
+register_class = "gpr"
+
+[[forms.operands.fields]]
+instruction_lsb = 16
+value_lsb = 0
+width = 5
+
+[[forms.operands]]
+name = "ry"
+kind = "register"
+bits = "25:21"
+register_prefix = "r"
+register_class = "gpr"
+
+[[forms.operands.fields]]
+instruction_lsb = 21
+value_lsb = 0
+width = 5
+
+[[forms]]
+mnemonic = "asr32"
+size = 4
+endian = "target"
+mask = "0xfc00ffe0"
+value = "0xc4004080"
+feature = "ck810"
+syntax = "asr32 <rz>,<rx>,<ry>"
+
+[[forms.operands]]
+name = "rz"
+kind = "register"
+bits = "4:0"
+register_prefix = "r"
+register_class = "gpr"
+
+[[forms.operands.fields]]
+instruction_lsb = 0
+value_lsb = 0
+width = 5
+
+[[forms.operands]]
+name = "rx"
+kind = "register"
+bits = "20:16"
+register_prefix = "r"
+register_class = "gpr"
+
+[[forms.operands.fields]]
+instruction_lsb = 16
+value_lsb = 0
+width = 5
+
+[[forms.operands]]
+name = "ry"
+kind = "register"
+bits = "25:21"
+register_prefix = "r"
+register_class = "gpr"
+
+[[forms.operands.fields]]
+instruction_lsb = 21
+value_lsb = 0
+width = 5
+
+[[forms]]
+mnemonic = "rotl32"
+size = 4
+endian = "target"
+mask = "0xfc00ffe0"
+value = "0xc4004100"
+feature = "ck810"
+syntax = "rotl32 <rz>,<rx>,<ry>"
+
+[[forms.operands]]
+name = "rz"
+kind = "register"
+bits = "4:0"
+register_prefix = "r"
+register_class = "gpr"
+
+[[forms.operands.fields]]
+instruction_lsb = 0
+value_lsb = 0
+width = 5
+
+[[forms.operands]]
+name = "rx"
+kind = "register"
+bits = "20:16"
+register_prefix = "r"
+register_class = "gpr"
+
+[[forms.operands.fields]]
+instruction_lsb = 16
+value_lsb = 0
+width = 5
+
+[[forms.operands]]
+name = "ry"
+kind = "register"
+bits = "25:21"
+register_prefix = "r"
+register_class = "gpr"
+
+[[forms.operands.fields]]
+instruction_lsb = 21
+value_lsb = 0
+width = 5
+
+[[forms]]
+mnemonic = "mult32"
+size = 4
+endian = "target"
+mask = "0xfc00ffe0"
+value = "0xc4008420"
+feature = "ck810"
+syntax = "mult32 <rz>,<rx>,<ry>"
+
+[[forms.operands]]
+name = "rz"
+kind = "register"
+bits = "4:0"
+register_prefix = "r"
+register_class = "gpr"
+
+[[forms.operands.fields]]
+instruction_lsb = 0
+value_lsb = 0
+width = 5
+
+[[forms.operands]]
+name = "rx"
+kind = "register"
+bits = "20:16"
+register_prefix = "r"
+register_class = "gpr"
+
+[[forms.operands.fields]]
+instruction_lsb = 16
+value_lsb = 0
+width = 5
+
+[[forms.operands]]
+name = "ry"
+kind = "register"
+bits = "25:21"
+register_prefix = "r"
+register_class = "gpr"
+
+[[forms.operands.fields]]
+instruction_lsb = 21
+value_lsb = 0
+width = 5
+
+[[forms]]
+mnemonic = "mul.s32"
+size = 4
+endian = "target"
+mask = "0xfc00ffe0"
+value = "0xf8008200"
+feature = "ck860"
+syntax = "mul.s32 <rz>,<rx>,<ry>"
+
+[[forms.operands]]
+name = "rz"
+kind = "register"
+bits = "4:0"
+register_prefix = "r"
+register_class = "gpr"
+
+[[forms.operands.fields]]
+instruction_lsb = 0
+value_lsb = 0
+width = 5
+
+[[forms.operands]]
+name = "rx"
+kind = "register"
+bits = "20:16"
+register_prefix = "r"
+register_class = "gpr"
+
+[[forms.operands.fields]]
+instruction_lsb = 16
+value_lsb = 0
+width = 5
+
+[[forms.operands]]
+name = "ry"
+kind = "register"
+bits = "25:21"
+register_prefix = "r"
+register_class = "gpr"
+
+[[forms.operands.fields]]
+instruction_lsb = 21
+value_lsb = 0
+width = 5
+
+[[forms]]
+mnemonic = "mul.u32"
+size = 4
+endian = "target"
+mask = "0xfc00ffe0"
+value = "0xf8008000"
+feature = "ck860"
+syntax = "mul.u32 <rz>,<rx>,<ry>"
+
+[[forms.operands]]
+name = "rz"
+kind = "register"
+bits = "4:0"
+register_prefix = "r"
+register_class = "gpr"
+
+[[forms.operands.fields]]
+instruction_lsb = 0
+value_lsb = 0
+width = 5
+
+[[forms.operands]]
+name = "rx"
+kind = "register"
+bits = "20:16"
+register_prefix = "r"
+register_class = "gpr"
+
+[[forms.operands.fields]]
+instruction_lsb = 16
+value_lsb = 0
+width = 5
+
+[[forms.operands]]
+name = "ry"
+kind = "register"
+bits = "25:21"
+register_prefix = "r"
+register_class = "gpr"
+
+[[forms.operands.fields]]
+instruction_lsb = 21
+value_lsb = 0
+width = 5
+
+[[forms]]
+mnemonic = "mula.s32"
+size = 4
+endian = "target"
+mask = "0xfc00ffe0"
+value = "0xf8008280"
+feature = "ck860"
+syntax = "mula.s32 <rz>,<rx>,<ry>"
+
+[[forms.operands]]
+name = "rz"
+kind = "register"
+bits = "4:0"
+register_prefix = "r"
+register_class = "gpr"
+
+[[forms.operands.fields]]
+instruction_lsb = 0
+value_lsb = 0
+width = 5
+
+[[forms.operands]]
+name = "rx"
+kind = "register"
+bits = "20:16"
+register_prefix = "r"
+register_class = "gpr"
+
+[[forms.operands.fields]]
+instruction_lsb = 16
+value_lsb = 0
+width = 5
+
+[[forms.operands]]
+name = "ry"
+kind = "register"
+bits = "25:21"
+register_prefix = "r"
+register_class = "gpr"
+
+[[forms.operands.fields]]
+instruction_lsb = 21
+value_lsb = 0
+width = 5
+
+[[forms]]
+mnemonic = "mula.u32"
+size = 4
+endian = "target"
+mask = "0xfc00ffe0"
+value = "0xf8008080"
+feature = "ck860"
+syntax = "mula.u32 <rz>,<rx>,<ry>"
+
+[[forms.operands]]
+name = "rz"
+kind = "register"
+bits = "4:0"
+register_prefix = "r"
+register_class = "gpr"
+
+[[forms.operands.fields]]
+instruction_lsb = 0
+value_lsb = 0
+width = 5
+
+[[forms.operands]]
+name = "rx"
+kind = "register"
+bits = "20:16"
+register_prefix = "r"
+register_class = "gpr"
+
+[[forms.operands.fields]]
+instruction_lsb = 16
+value_lsb = 0
+width = 5
+
+[[forms.operands]]
+name = "ry"
+kind = "register"
+bits = "25:21"
+register_prefix = "r"
+register_class = "gpr"
+
+[[forms.operands.fields]]
+instruction_lsb = 21
+value_lsb = 0
+width = 5
+
+[[forms]]
+mnemonic = "divs32"
+size = 4
+endian = "target"
+mask = "0xfc00ffe0"
+value = "0xc4008040"
+feature = "ck810"
+syntax = "divs32 <rz>,<rx>,<ry>"
+
+[[forms.operands]]
+name = "rz"
+kind = "register"
+bits = "4:0"
+register_prefix = "r"
+register_class = "gpr"
+
+[[forms.operands.fields]]
+instruction_lsb = 0
+value_lsb = 0
+width = 5
+
+[[forms.operands]]
+name = "rx"
+kind = "register"
+bits = "20:16"
+register_prefix = "r"
+register_class = "gpr"
+
+[[forms.operands.fields]]
+instruction_lsb = 16
+value_lsb = 0
+width = 5
+
+[[forms.operands]]
+name = "ry"
+kind = "register"
+bits = "25:21"
+register_prefix = "r"
+register_class = "gpr"
+
+[[forms.operands.fields]]
+instruction_lsb = 21
+value_lsb = 0
+width = 5
+
+[[forms]]
+mnemonic = "divu32"
+size = 4
+endian = "target"
+mask = "0xfc00ffe0"
+value = "0xc4008020"
+feature = "ck810"
+syntax = "divu32 <rz>,<rx>,<ry>"
+
+[[forms.operands]]
+name = "rz"
+kind = "register"
+bits = "4:0"
+register_prefix = "r"
+register_class = "gpr"
+
+[[forms.operands.fields]]
+instruction_lsb = 0
+value_lsb = 0
+width = 5
+
+[[forms.operands]]
+name = "rx"
+kind = "register"
+bits = "20:16"
+register_prefix = "r"
+register_class = "gpr"
+
+[[forms.operands.fields]]
+instruction_lsb = 16
+value_lsb = 0
+width = 5
+
+[[forms.operands]]
+name = "ry"
+kind = "register"
+bits = "25:21"
+register_prefix = "r"
+register_class = "gpr"
+
+[[forms.operands.fields]]
+instruction_lsb = 21
+value_lsb = 0
+width = 5
+
+[[forms]]
+mnemonic = "ixh32"
+size = 4
+endian = "target"
+mask = "0xfc00ffe0"
+value = "0xc4000820"
+feature = "ck810"
+syntax = "ixh32 <rz>,<rx>,<ry>"
+
+[[forms.operands]]
+name = "rz"
+kind = "register"
+bits = "4:0"
+register_prefix = "r"
+register_class = "gpr"
+
+[[forms.operands.fields]]
+instruction_lsb = 0
+value_lsb = 0
+width = 5
+
+[[forms.operands]]
+name = "rx"
+kind = "register"
+bits = "20:16"
+register_prefix = "r"
+register_class = "gpr"
+
+[[forms.operands.fields]]
+instruction_lsb = 16
+value_lsb = 0
+width = 5
+
+[[forms.operands]]
+name = "ry"
+kind = "register"
+bits = "25:21"
+register_prefix = "r"
+register_class = "gpr"
+
+[[forms.operands.fields]]
+instruction_lsb = 21
+value_lsb = 0
+width = 5
+
+[[forms]]
+mnemonic = "ixw32"
+size = 4
+endian = "target"
+mask = "0xfc00ffe0"
+value = "0xc4000840"
+feature = "ck810"
+syntax = "ixw32 <rz>,<rx>,<ry>"
+
+[[forms.operands]]
+name = "rz"
+kind = "register"
+bits = "4:0"
+register_prefix = "r"
+register_class = "gpr"
+
+[[forms.operands.fields]]
+instruction_lsb = 0
+value_lsb = 0
+width = 5
+
+[[forms.operands]]
+name = "rx"
+kind = "register"
+bits = "20:16"
+register_prefix = "r"
+register_class = "gpr"
+
+[[forms.operands.fields]]
+instruction_lsb = 16
+value_lsb = 0
+width = 5
+
+[[forms.operands]]
+name = "ry"
+kind = "register"
+bits = "25:21"
+register_prefix = "r"
+register_class = "gpr"
+
+[[forms.operands.fields]]
+instruction_lsb = 21
+value_lsb = 0
+width = 5
+
+[[forms]]
+mnemonic = "ixd32"
+size = 4
+endian = "target"
+mask = "0xfc00ffe0"
+value = "0xc4000880"
+feature = "ck810"
+syntax = "ixd32 <rz>,<rx>,<ry>"
+
+[[forms.operands]]
+name = "rz"
+kind = "register"
+bits = "4:0"
+register_prefix = "r"
+register_class = "gpr"
+
+[[forms.operands.fields]]
+instruction_lsb = 0
+value_lsb = 0
+width = 5
+
+[[forms.operands]]
+name = "rx"
+kind = "register"
+bits = "20:16"
+register_prefix = "r"
+register_class = "gpr"
+
+[[forms.operands.fields]]
+instruction_lsb = 16
+value_lsb = 0
+width = 5
+
+[[forms.operands]]
+name = "ry"
+kind = "register"
+bits = "25:21"
+register_prefix = "r"
+register_class = "gpr"
+
+[[forms.operands.fields]]
+instruction_lsb = 21
+value_lsb = 0
+width = 5
+
+[[forms]]
+mnemonic = "addi16"
+size = 2
+endian = "target"
+mask = "0xf803"
+value = "0x5802"
+feature = "ck801"
+syntax = "addi16 <rz>,<rx>,<imm>"
+
+[[forms.operands]]
+name = "rz"
+kind = "register"
+bits = "7:5"
+register_prefix = "r"
+register_class = "gpr_low8"
+
+[[forms.operands.fields]]
+instruction_lsb = 5
+value_lsb = 0
+width = 3
+
+[[forms.operands]]
+name = "rx"
+kind = "register"
+bits = "10:8"
+register_prefix = "r"
+register_class = "gpr_low8"
+
+[[forms.operands.fields]]
+instruction_lsb = 8
+value_lsb = 0
+width = 3
+
+[[forms.operands]]
+name = "imm"
+kind = "immediate"
+bits = "4:2"
+signed = false
+bias = 1
+minimum = 1
+maximum = 8
+
+[[forms.operands.fields]]
+instruction_lsb = 2
+value_lsb = 0
+width = 3
+
+[[forms]]
+mnemonic = "subi16"
+size = 2
+endian = "target"
+mask = "0xf803"
+value = "0x5803"
+feature = "ck801"
+syntax = "subi16 <rz>,<rx>,<imm>"
+
+[[forms.operands]]
+name = "rz"
+kind = "register"
+bits = "7:5"
+register_prefix = "r"
+register_class = "gpr_low8"
+
+[[forms.operands.fields]]
+instruction_lsb = 5
+value_lsb = 0
+width = 3
+
+[[forms.operands]]
+name = "rx"
+kind = "register"
+bits = "10:8"
+register_prefix = "r"
+register_class = "gpr_low8"
+
+[[forms.operands.fields]]
+instruction_lsb = 8
+value_lsb = 0
+width = 3
+
+[[forms.operands]]
+name = "imm"
+kind = "immediate"
+bits = "4:2"
+signed = false
+bias = 1
+minimum = 1
+maximum = 8
+
+[[forms.operands.fields]]
+instruction_lsb = 2
+value_lsb = 0
+width = 3
+
+[[forms]]
+mnemonic = "lsli16"
+size = 2
+endian = "target"
+mask = "0xf800"
+value = "0x4000"
+feature = "ck801"
+syntax = "lsli16 <rz>,<rx>,<imm>"
+
+[[forms.operands]]
+name = "rz"
+kind = "register"
+bits = "7:5"
+register_prefix = "r"
+register_class = "gpr_low8"
+
+[[forms.operands.fields]]
+instruction_lsb = 5
+value_lsb = 0
+width = 3
+
+[[forms.operands]]
+name = "rx"
+kind = "register"
+bits = "10:8"
+register_prefix = "r"
+register_class = "gpr_low8"
+
+[[forms.operands.fields]]
+instruction_lsb = 8
+value_lsb = 0
+width = 3
+
+[[forms.operands]]
+name = "imm"
+kind = "immediate"
+bits = "4:0"
+signed = false
+minimum = 0
+maximum = 31
+
+[[forms.operands.fields]]
+instruction_lsb = 0
+value_lsb = 0
+width = 5
+
+[[forms]]
+mnemonic = "lsri16"
+size = 2
+endian = "target"
+mask = "0xf800"
+value = "0x4800"
+feature = "ck801"
+syntax = "lsri16 <rz>,<rx>,<imm>"
+
+[[forms.operands]]
+name = "rz"
+kind = "register"
+bits = "7:5"
+register_prefix = "r"
+register_class = "gpr_low8"
+
+[[forms.operands.fields]]
+instruction_lsb = 5
+value_lsb = 0
+width = 3
+
+[[forms.operands]]
+name = "rx"
+kind = "register"
+bits = "10:8"
+register_prefix = "r"
+register_class = "gpr_low8"
+
+[[forms.operands.fields]]
+instruction_lsb = 8
+value_lsb = 0
+width = 3
+
+[[forms.operands]]
+name = "imm"
+kind = "immediate"
+bits = "4:0"
+signed = false
+minimum = 0
+maximum = 31
+
+[[forms.operands.fields]]
+instruction_lsb = 0
+value_lsb = 0
+width = 5
+
+[[forms]]
+mnemonic = "asri16"
+size = 2
+endian = "target"
+mask = "0xf800"
+value = "0x5000"
+feature = "ck801"
+syntax = "asri16 <rz>,<rx>,<imm>"
+
+[[forms.operands]]
+name = "rz"
+kind = "register"
+bits = "7:5"
+register_prefix = "r"
+register_class = "gpr_low8"
+
+[[forms.operands.fields]]
+instruction_lsb = 5
+value_lsb = 0
+width = 3
+
+[[forms.operands]]
+name = "rx"
+kind = "register"
+bits = "10:8"
+register_prefix = "r"
+register_class = "gpr_low8"
+
+[[forms.operands.fields]]
+instruction_lsb = 8
+value_lsb = 0
+width = 3
+
+[[forms.operands]]
+name = "imm"
+kind = "immediate"
+bits = "4:0"
+signed = false
+minimum = 0
+maximum = 31
+
+[[forms.operands.fields]]
+instruction_lsb = 0
+value_lsb = 0
+width = 5
+
+[[forms]]
+mnemonic = "bseti16"
+size = 2
+endian = "target"
+mask = "0xf8e0"
+value = "0x38a0"
+feature = "ck801"
+syntax = "bseti16 <rx>,<imm>"
+
+[[forms.operands]]
+name = "rx"
+kind = "register"
+bits = "10:8"
+register_prefix = "r"
+register_class = "gpr_low8"
+
+[[forms.operands.fields]]
+instruction_lsb = 8
+value_lsb = 0
+width = 3
+
+[[forms.operands]]
+name = "imm"
+kind = "immediate"
+bits = "4:0"
+signed = false
+minimum = 0
+maximum = 31
+
+[[forms.operands.fields]]
+instruction_lsb = 0
+value_lsb = 0
+width = 5
+
+[[forms]]
+mnemonic = "bclri16"
+size = 2
+endian = "target"
+mask = "0xf8e0"
+value = "0x3880"
+feature = "ck801"
+syntax = "bclri16 <rx>,<imm>"
+
+[[forms.operands]]
+name = "rx"
+kind = "register"
+bits = "10:8"
+register_prefix = "r"
+register_class = "gpr_low8"
+
+[[forms.operands.fields]]
+instruction_lsb = 8
+value_lsb = 0
+width = 3
+
+[[forms.operands]]
+name = "imm"
+kind = "immediate"
+bits = "4:0"
+signed = false
+minimum = 0
+maximum = 31
+
+[[forms.operands.fields]]
+instruction_lsb = 0
+value_lsb = 0
+width = 5
+
+[[forms]]
+mnemonic = "btsti16"
+size = 2
+endian = "target"
+mask = "0xf8e0"
+value = "0x38c0"
+feature = "ck801"
+syntax = "btsti16 <rx>,<imm>"
+
+[[forms.operands]]
+name = "rx"
+kind = "register"
+bits = "10:8"
+register_prefix = "r"
+register_class = "gpr_low8"
+
+[[forms.operands.fields]]
+instruction_lsb = 8
+value_lsb = 0
+width = 3
+
+[[forms.operands]]
+name = "imm"
+kind = "immediate"
+bits = "4:0"
+signed = false
+minimum = 0
+maximum = 31
+
+[[forms.operands.fields]]
+instruction_lsb = 0
+value_lsb = 0
+width = 5
+
+[[forms]]
+mnemonic = "cmpnei16"
+size = 2
+endian = "target"
+mask = "0xf8e0"
+value = "0x3840"
+feature = "ck801"
+syntax = "cmpnei16 <rx>,<imm>"
+
+[[forms.operands]]
+name = "rx"
+kind = "register"
+bits = "10:8"
+register_prefix = "r"
+register_class = "gpr_low8"
+
+[[forms.operands.fields]]
+instruction_lsb = 8
+value_lsb = 0
+width = 3
+
+[[forms.operands]]
+name = "imm"
+kind = "immediate"
+bits = "4:0"
+signed = false
+minimum = 0
+maximum = 31
+
+[[forms.operands.fields]]
+instruction_lsb = 0
+value_lsb = 0
+width = 5
+
+[[forms]]
+mnemonic = "movi16"
+size = 2
+endian = "target"
+mask = "0xf800"
+value = "0x3000"
+feature = "ck801"
+syntax = "movi16 <rx>,<imm>"
+
+[[forms.operands]]
+name = "rx"
+kind = "register"
+bits = "10:8"
+register_prefix = "r"
+register_class = "gpr_low8"
+
+[[forms.operands.fields]]
+instruction_lsb = 8
+value_lsb = 0
+width = 3
+
+[[forms.operands]]
+name = "imm"
+kind = "immediate"
+bits = "7:0"
+signed = false
+minimum = 0
+maximum = 255
+
+[[forms.operands.fields]]
+instruction_lsb = 0
+value_lsb = 0
+width = 8
+
+[[forms]]
+mnemonic = "addi32"
+size = 4
+endian = "target"
+mask = "0xfc00f000"
+value = "0xe4000000"
+feature = "ck810"
+syntax = "addi32 <rz>,<rx>,<imm>"
+
+[[forms.operands]]
+name = "rz"
+kind = "register"
+bits = "25:21"
+register_prefix = "r"
+register_class = "gpr"
+
+[[forms.operands.fields]]
+instruction_lsb = 21
+value_lsb = 0
+width = 5
+
+[[forms.operands]]
+name = "rx"
+kind = "register"
+bits = "20:16"
+register_prefix = "r"
+register_class = "gpr"
+
+[[forms.operands.fields]]
+instruction_lsb = 16
+value_lsb = 0
+width = 5
+
+[[forms.operands]]
+name = "imm"
+kind = "immediate"
+bits = "11:0"
+signed = false
+bias = 1
+minimum = 1
+maximum = 4096
+
+[[forms.operands.fields]]
+instruction_lsb = 0
+value_lsb = 0
+width = 12
+
+[[forms]]
+mnemonic = "subi32"
+size = 4
+endian = "target"
+mask = "0xfc00f000"
+value = "0xe4001000"
+feature = "ck810"
+syntax = "subi32 <rz>,<rx>,<imm>"
+
+[[forms.operands]]
+name = "rz"
+kind = "register"
+bits = "25:21"
+register_prefix = "r"
+register_class = "gpr"
+
+[[forms.operands.fields]]
+instruction_lsb = 21
+value_lsb = 0
+width = 5
+
+[[forms.operands]]
+name = "rx"
+kind = "register"
+bits = "20:16"
+register_prefix = "r"
+register_class = "gpr"
+
+[[forms.operands.fields]]
+instruction_lsb = 16
+value_lsb = 0
+width = 5
+
+[[forms.operands]]
+name = "imm"
+kind = "immediate"
+bits = "11:0"
+signed = false
+bias = 1
+minimum = 1
+maximum = 4096
+
+[[forms.operands.fields]]
+instruction_lsb = 0
+value_lsb = 0
+width = 12
+
+[[forms]]
+mnemonic = "andi32"
+size = 4
+endian = "target"
+mask = "0xfc00f000"
+value = "0xe4002000"
+feature = "ck810"
+syntax = "andi32 <rz>,<rx>,<imm>"
+
+[[forms.operands]]
+name = "rz"
+kind = "register"
+bits = "25:21"
+register_prefix = "r"
+register_class = "gpr"
+
+[[forms.operands.fields]]
+instruction_lsb = 21
+value_lsb = 0
+width = 5
+
+[[forms.operands]]
+name = "rx"
+kind = "register"
+bits = "20:16"
+register_prefix = "r"
+register_class = "gpr"
+
+[[forms.operands.fields]]
+instruction_lsb = 16
+value_lsb = 0
+width = 5
+
+[[forms.operands]]
+name = "imm"
+kind = "immediate"
+bits = "11:0"
+signed = false
+minimum = 0
+maximum = 4095
+
+[[forms.operands.fields]]
+instruction_lsb = 0
+value_lsb = 0
+width = 12
+
+[[forms]]
+mnemonic = "andni32"
+size = 4
+endian = "target"
+mask = "0xfc00f000"
+value = "0xe4003000"
+feature = "ck810"
+syntax = "andni32 <rz>,<rx>,<imm>"
+
+[[forms.operands]]
+name = "rz"
+kind = "register"
+bits = "25:21"
+register_prefix = "r"
+register_class = "gpr"
+
+[[forms.operands.fields]]
+instruction_lsb = 21
+value_lsb = 0
+width = 5
+
+[[forms.operands]]
+name = "rx"
+kind = "register"
+bits = "20:16"
+register_prefix = "r"
+register_class = "gpr"
+
+[[forms.operands.fields]]
+instruction_lsb = 16
+value_lsb = 0
+width = 5
+
+[[forms.operands]]
+name = "imm"
+kind = "immediate"
+bits = "11:0"
+signed = false
+minimum = 0
+maximum = 4095
+
+[[forms.operands.fields]]
+instruction_lsb = 0
+value_lsb = 0
+width = 12
+
+[[forms]]
+mnemonic = "ori32"
+size = 4
+endian = "target"
+mask = "0xfc000000"
+value = "0xec000000"
+feature = "ck810"
+syntax = "ori32 <rz>,<rx>,<imm>"
+
+[[forms.operands]]
+name = "rz"
+kind = "register"
+bits = "25:21"
+register_prefix = "r"
+register_class = "gpr"
+
+[[forms.operands.fields]]
+instruction_lsb = 21
+value_lsb = 0
+width = 5
+
+[[forms.operands]]
+name = "rx"
+kind = "register"
+bits = "20:16"
+register_prefix = "r"
+register_class = "gpr"
+
+[[forms.operands.fields]]
+instruction_lsb = 16
+value_lsb = 0
+width = 5
+
+[[forms.operands]]
+name = "imm"
+kind = "immediate"
+bits = "15:0"
+signed = false
+minimum = 0
+maximum = 65535
+
+[[forms.operands.fields]]
+instruction_lsb = 0
+value_lsb = 0
+width = 16
+
+[[forms]]
+mnemonic = "xori32"
+size = 4
+endian = "target"
+mask = "0xfc00f000"
+value = "0xe4004000"
+feature = "ck810"
+syntax = "xori32 <rz>,<rx>,<imm>"
+
+[[forms.operands]]
+name = "rz"
+kind = "register"
+bits = "25:21"
+register_prefix = "r"
+register_class = "gpr"
+
+[[forms.operands.fields]]
+instruction_lsb = 21
+value_lsb = 0
+width = 5
+
+[[forms.operands]]
+name = "rx"
+kind = "register"
+bits = "20:16"
+register_prefix = "r"
+register_class = "gpr"
+
+[[forms.operands.fields]]
+instruction_lsb = 16
+value_lsb = 0
+width = 5
+
+[[forms.operands]]
+name = "imm"
+kind = "immediate"
+bits = "11:0"
+signed = false
+minimum = 0
+maximum = 4095
+
+[[forms.operands.fields]]
+instruction_lsb = 0
+value_lsb = 0
+width = 12
+
+[[forms]]
+mnemonic = "lsli32"
+size = 4
+endian = "target"
+mask = "0xfc00ffe0"
+value = "0xc4004820"
+feature = "ck810"
+syntax = "lsli32 <rz>,<rx>,<imm>"
+
+[[forms.operands]]
+name = "rz"
+kind = "register"
+bits = "4:0"
+register_prefix = "r"
+register_class = "gpr"
+
+[[forms.operands.fields]]
+instruction_lsb = 0
+value_lsb = 0
+width = 5
+
+[[forms.operands]]
+name = "rx"
+kind = "register"
+bits = "20:16"
+register_prefix = "r"
+register_class = "gpr"
+
+[[forms.operands.fields]]
+instruction_lsb = 16
+value_lsb = 0
+width = 5
+
+[[forms.operands]]
+name = "imm"
+kind = "immediate"
+bits = "25:21"
+signed = false
+minimum = 0
+maximum = 31
+
+[[forms.operands.fields]]
+instruction_lsb = 21
+value_lsb = 0
+width = 5
+
+[[forms]]
+mnemonic = "lsri32"
+size = 4
+endian = "target"
+mask = "0xfc00ffe0"
+value = "0xc4004840"
+feature = "ck810"
+syntax = "lsri32 <rz>,<rx>,<imm>"
+
+[[forms.operands]]
+name = "rz"
+kind = "register"
+bits = "4:0"
+register_prefix = "r"
+register_class = "gpr"
+
+[[forms.operands.fields]]
+instruction_lsb = 0
+value_lsb = 0
+width = 5
+
+[[forms.operands]]
+name = "rx"
+kind = "register"
+bits = "20:16"
+register_prefix = "r"
+register_class = "gpr"
+
+[[forms.operands.fields]]
+instruction_lsb = 16
+value_lsb = 0
+width = 5
+
+[[forms.operands]]
+name = "imm"
+kind = "immediate"
+bits = "25:21"
+signed = false
+minimum = 0
+maximum = 31
+
+[[forms.operands.fields]]
+instruction_lsb = 21
+value_lsb = 0
+width = 5
+
+[[forms]]
+mnemonic = "asri32"
+size = 4
+endian = "target"
+mask = "0xfc00ffe0"
+value = "0xc4004880"
+feature = "ck810"
+syntax = "asri32 <rz>,<rx>,<imm>"
+
+[[forms.operands]]
+name = "rz"
+kind = "register"
+bits = "4:0"
+register_prefix = "r"
+register_class = "gpr"
+
+[[forms.operands.fields]]
+instruction_lsb = 0
+value_lsb = 0
+width = 5
+
+[[forms.operands]]
+name = "rx"
+kind = "register"
+bits = "20:16"
+register_prefix = "r"
+register_class = "gpr"
+
+[[forms.operands.fields]]
+instruction_lsb = 16
+value_lsb = 0
+width = 5
+
+[[forms.operands]]
+name = "imm"
+kind = "immediate"
+bits = "25:21"
+signed = false
+minimum = 0
+maximum = 31
+
+[[forms.operands.fields]]
+instruction_lsb = 21
+value_lsb = 0
+width = 5
+
+[[forms]]
+mnemonic = "rotli32"
+size = 4
+endian = "target"
+mask = "0xfc00ffe0"
+value = "0xc4004900"
+feature = "ck810"
+syntax = "rotli32 <rz>,<rx>,<imm>"
+
+[[forms.operands]]
+name = "rz"
+kind = "register"
+bits = "4:0"
+register_prefix = "r"
+register_class = "gpr"
+
+[[forms.operands.fields]]
+instruction_lsb = 0
+value_lsb = 0
+width = 5
+
+[[forms.operands]]
+name = "rx"
+kind = "register"
+bits = "20:16"
+register_prefix = "r"
+register_class = "gpr"
+
+[[forms.operands.fields]]
+instruction_lsb = 16
+value_lsb = 0
+width = 5
+
+[[forms.operands]]
+name = "imm"
+kind = "immediate"
+bits = "25:21"
+signed = false
+minimum = 0
+maximum = 31
+
+[[forms.operands.fields]]
+instruction_lsb = 21
+value_lsb = 0
+width = 5
+
+[[forms]]
+mnemonic = "bseti32"
+size = 4
+endian = "target"
+mask = "0xfc00ffe0"
+value = "0xc4002840"
+feature = "ck810"
+syntax = "bseti32 <rz>,<rx>,<imm>"
+
+[[forms.operands]]
+name = "rz"
+kind = "register"
+bits = "4:0"
+register_prefix = "r"
+register_class = "gpr"
+
+[[forms.operands.fields]]
+instruction_lsb = 0
+value_lsb = 0
+width = 5
+
+[[forms.operands]]
+name = "rx"
+kind = "register"
+bits = "20:16"
+register_prefix = "r"
+register_class = "gpr"
+
+[[forms.operands.fields]]
+instruction_lsb = 16
+value_lsb = 0
+width = 5
+
+[[forms.operands]]
+name = "imm"
+kind = "immediate"
+bits = "25:21"
+signed = false
+minimum = 0
+maximum = 31
+
+[[forms.operands.fields]]
+instruction_lsb = 21
+value_lsb = 0
+width = 5
+
+[[forms]]
+mnemonic = "bclri32"
+size = 4
+endian = "target"
+mask = "0xfc00ffe0"
+value = "0xc4002820"
+feature = "ck810"
+syntax = "bclri32 <rz>,<rx>,<imm>"
+
+[[forms.operands]]
+name = "rz"
+kind = "register"
+bits = "4:0"
+register_prefix = "r"
+register_class = "gpr"
+
+[[forms.operands.fields]]
+instruction_lsb = 0
+value_lsb = 0
+width = 5
+
+[[forms.operands]]
+name = "rx"
+kind = "register"
+bits = "20:16"
+register_prefix = "r"
+register_class = "gpr"
+
+[[forms.operands.fields]]
+instruction_lsb = 16
+value_lsb = 0
+width = 5
+
+[[forms.operands]]
+name = "imm"
+kind = "immediate"
+bits = "25:21"
+signed = false
+minimum = 0
+maximum = 31
+
+[[forms.operands.fields]]
+instruction_lsb = 21
+value_lsb = 0
+width = 5
+
+[[forms]]
+mnemonic = "decgt"
+size = 4
+endian = "target"
+mask = "0xfc00ffe0"
+value = "0xc4001020"
+feature = "ck810"
+syntax = "decgt <rz>,<rx>,<imm>"
+
+[[forms.operands]]
+name = "rz"
+kind = "register"
+bits = "4:0"
+register_prefix = "r"
+register_class = "gpr"
+
+[[forms.operands.fields]]
+instruction_lsb = 0
+value_lsb = 0
+width = 5
+
+[[forms.operands]]
+name = "rx"
+kind = "register"
+bits = "20:16"
+register_prefix = "r"
+register_class = "gpr"
+
+[[forms.operands.fields]]
+instruction_lsb = 16
+value_lsb = 0
+width = 5
+
+[[forms.operands]]
+name = "imm"
+kind = "immediate"
+bits = "25:21"
+signed = false
+minimum = 0
+maximum = 31
+
+[[forms.operands.fields]]
+instruction_lsb = 21
+value_lsb = 0
+width = 5
+
+[[forms]]
+mnemonic = "declt"
+size = 4
+endian = "target"
+mask = "0xfc00ffe0"
+value = "0xc4001040"
+feature = "ck810"
+syntax = "declt <rz>,<rx>,<imm>"
+
+[[forms.operands]]
+name = "rz"
+kind = "register"
+bits = "4:0"
+register_prefix = "r"
+register_class = "gpr"
+
+[[forms.operands.fields]]
+instruction_lsb = 0
+value_lsb = 0
+width = 5
+
+[[forms.operands]]
+name = "rx"
+kind = "register"
+bits = "20:16"
+register_prefix = "r"
+register_class = "gpr"
+
+[[forms.operands.fields]]
+instruction_lsb = 16
+value_lsb = 0
+width = 5
+
+[[forms.operands]]
+name = "imm"
+kind = "immediate"
+bits = "25:21"
+signed = false
+minimum = 0
+maximum = 31
+
+[[forms.operands.fields]]
+instruction_lsb = 21
+value_lsb = 0
+width = 5
+
+[[forms]]
+mnemonic = "decne"
+size = 4
+endian = "target"
+mask = "0xfc00ffe0"
+value = "0xc4001080"
+feature = "ck810"
+syntax = "decne <rz>,<rx>,<imm>"
+
+[[forms.operands]]
+name = "rz"
+kind = "register"
+bits = "4:0"
+register_prefix = "r"
+register_class = "gpr"
+
+[[forms.operands.fields]]
+instruction_lsb = 0
+value_lsb = 0
+width = 5
+
+[[forms.operands]]
+name = "rx"
+kind = "register"
+bits = "20:16"
+register_prefix = "r"
+register_class = "gpr"
+
+[[forms.operands.fields]]
+instruction_lsb = 16
+value_lsb = 0
+width = 5
+
+[[forms.operands]]
+name = "imm"
+kind = "immediate"
+bits = "25:21"
+signed = false
+minimum = 0
+maximum = 31
+
+[[forms.operands.fields]]
+instruction_lsb = 21
+value_lsb = 0
+width = 5
+
+[[forms]]
+mnemonic = "movi32"
+size = 4
+endian = "target"
+mask = "0xffe00000"
+value = "0xea000000"
+feature = "ck810"
+syntax = "movi32 <rz>,<imm>"
+
+[[forms.operands]]
+name = "rz"
+kind = "register"
+bits = "20:16"
+register_prefix = "r"
+register_class = "gpr"
+
+[[forms.operands.fields]]
+instruction_lsb = 16
+value_lsb = 0
+width = 5
+
+[[forms.operands]]
+name = "imm"
+kind = "immediate"
+bits = "15:0"
+signed = false
+minimum = 0
+maximum = 65535
+
+[[forms.operands.fields]]
+instruction_lsb = 0
+value_lsb = 0
+width = 16
+
+[[forms]]
+mnemonic = "movih32"
+size = 4
+endian = "target"
+mask = "0xffe00000"
+value = "0xea200000"
+feature = "ck810"
+syntax = "movih32 <rz>,<imm>"
+
+[[forms.operands]]
+name = "rz"
+kind = "register"
+bits = "20:16"
+register_prefix = "r"
+register_class = "gpr"
+
+[[forms.operands.fields]]
+instruction_lsb = 16
+value_lsb = 0
+width = 5
+
+[[forms.operands]]
+name = "imm"
+kind = "immediate"
+bits = "15:0"
+signed = false
+minimum = 0
+maximum = 65535
+
+[[forms.operands.fields]]
+instruction_lsb = 0
+value_lsb = 0
+width = 16
+
+[[forms]]
+mnemonic = "btsti32"
+size = 4
+endian = "target"
+mask = "0xfc00ffff"
+value = "0xc4002880"
+feature = "ck810"
+syntax = "btsti32 <rx>,<imm>"
+
+[[forms.operands]]
+name = "rx"
+kind = "register"
+bits = "20:16"
+register_prefix = "r"
+register_class = "gpr"
+
+[[forms.operands.fields]]
+instruction_lsb = 16
+value_lsb = 0
+width = 5
+
+[[forms.operands]]
+name = "imm"
+kind = "immediate"
+bits = "25:21"
+signed = false
+minimum = 0
+maximum = 31
+
+[[forms.operands.fields]]
+instruction_lsb = 21
+value_lsb = 0
+width = 5
+
+[[forms]]
+mnemonic = "cmpnei32"
+size = 4
+endian = "target"
+mask = "0xffe00000"
+value = "0xeb400000"
+feature = "ck810"
+syntax = "cmpnei32 <rx>,<imm>"
+
+[[forms.operands]]
+name = "rx"
+kind = "register"
+bits = "20:16"
+register_prefix = "r"
+register_class = "gpr"
+
+[[forms.operands.fields]]
+instruction_lsb = 16
+value_lsb = 0
+width = 5
+
+[[forms.operands]]
+name = "imm"
+kind = "immediate"
+bits = "15:0"
+signed = false
+minimum = 0
+maximum = 65535
+
+[[forms.operands.fields]]
+instruction_lsb = 0
+value_lsb = 0
+width = 16
+
+[[forms]]
+mnemonic = "zext32"
+size = 4
+endian = "target"
+mask = "0xfc00fc00"
+value = "0xc4005400"
+feature = "ck810"
+syntax = "zext32 <rz>,<rx>,<msb>,<lsb>"
+
+[[forms.operands]]
+name = "rz"
+kind = "register"
+bits = "4:0"
+register_prefix = "r"
+register_class = "gpr"
+
+[[forms.operands.fields]]
+instruction_lsb = 0
+value_lsb = 0
+width = 5
+
+[[forms.operands]]
+name = "rx"
+kind = "register"
+bits = "20:16"
+register_prefix = "r"
+register_class = "gpr"
+
+[[forms.operands.fields]]
+instruction_lsb = 16
+value_lsb = 0
+width = 5
+
+[[forms.operands]]
+name = "msb"
+kind = "immediate"
+bits = "9:5"
+signed = false
+minimum = 0
+maximum = 31
+
+[[forms.operands.fields]]
+instruction_lsb = 5
+value_lsb = 0
+width = 5
+
+[[forms.operands]]
+name = "lsb"
+kind = "immediate"
+bits = "25:21"
+signed = false
+minimum = 0
+maximum = 31
+
+[[forms.operands.fields]]
+instruction_lsb = 21
+value_lsb = 0
+width = 5
+
+[[forms]]
+mnemonic = "sext32"
+size = 4
+endian = "target"
+mask = "0xfc00fc00"
+value = "0xc4005800"
+feature = "ck810"
+syntax = "sext32 <rz>,<rx>,<msb>,<lsb>"
+
+[[forms.operands]]
+name = "rz"
+kind = "register"
+bits = "4:0"
+register_prefix = "r"
+register_class = "gpr"
+
+[[forms.operands.fields]]
+instruction_lsb = 0
+value_lsb = 0
+width = 5
+
+[[forms.operands]]
+name = "rx"
+kind = "register"
+bits = "20:16"
+register_prefix = "r"
+register_class = "gpr"
+
+[[forms.operands.fields]]
+instruction_lsb = 16
+value_lsb = 0
+width = 5
+
+[[forms.operands]]
+name = "msb"
+kind = "immediate"
+bits = "9:5"
+signed = false
+minimum = 0
+maximum = 31
+
+[[forms.operands.fields]]
+instruction_lsb = 5
+value_lsb = 0
+width = 5
+
+[[forms.operands]]
+name = "lsb"
+kind = "immediate"
+bits = "25:21"
+signed = false
+minimum = 0
+maximum = 31
+
+[[forms.operands.fields]]
+instruction_lsb = 21
+value_lsb = 0
+width = 5
+
+[[forms]]
+mnemonic = "ins32"
+size = 4
+endian = "target"
+mask = "0xfc00fc00"
+value = "0xc4005c00"
+feature = "ck810"
+syntax = "ins32 <rz>,<rx>,<msb>,<lsb>"
+
+[[forms.operands]]
+name = "rz"
+kind = "register"
+bits = "25:21"
+register_prefix = "r"
+register_class = "gpr"
+
+[[forms.operands.fields]]
+instruction_lsb = 21
+value_lsb = 0
+width = 5
+
+[[forms.operands]]
+name = "rx"
+kind = "register"
+bits = "20:16"
+register_prefix = "r"
+register_class = "gpr"
+
+[[forms.operands.fields]]
+instruction_lsb = 16
+value_lsb = 0
+width = 5
+
+[[forms.operands]]
+name = "msb"
+kind = "immediate"
+bits = "9:5"
+constraints = "encodes (msb - lsb) in 5-bit field"
+signed = false
+minimum = 0
+maximum = 31
+
+[[forms.operands.fields]]
+instruction_lsb = 5
+value_lsb = 0
+width = 5
+
+[[forms.operands]]
+name = "lsb"
+kind = "immediate"
+bits = "4:0"
+signed = false
+minimum = 0
+maximum = 31
+
+[[forms.operands.fields]]
+instruction_lsb = 0
+value_lsb = 0
+width = 5
+
+[[forms]]
+mnemonic = "mfcr32"
+size = 4
+endian = "target"
+mask = "0xffe0ffe0"
+value = "0xc0006020"
+feature = "ck810"
+syntax = "mfcr32 <rz>,<cr>"
+
+[[forms.operands]]
+name = "rz"
+kind = "register"
+bits = "4:0"
+register_prefix = "r"
+register_class = "gpr"
+
+[[forms.operands.fields]]
+instruction_lsb = 0
+value_lsb = 0
+width = 5
+
+[[forms.operands]]
+name = "cr"
+kind = "register"
+bits = "20:16"
+register_prefix = "cr"
+register_class = "cr"
+
+[[forms.operands.fields]]
+instruction_lsb = 16
+value_lsb = 0
+width = 5
+
+[[forms]]
+mnemonic = "mtcr32"
+size = 4
+endian = "target"
+mask = "0xffe0ffe0"
+value = "0xc0006420"
+feature = "ck810"
+syntax = "mtcr32 <rx>,<cr>"
+
+[[forms.operands]]
+name = "rx"
+kind = "register"
+bits = "20:16"
+register_prefix = "r"
+register_class = "gpr"
+
+[[forms.operands.fields]]
+instruction_lsb = 16
+value_lsb = 0
+width = 5
+
+[[forms.operands]]
+name = "cr"
+kind = "register"
+bits = "4:0"
+register_prefix = "cr"
+register_class = "cr"
+
+[[forms.operands.fields]]
+instruction_lsb = 0
+value_lsb = 0
+width = 5
+
+[[forms]]
+mnemonic = "ld16.b"
+size = 2
+endian = "target"
+mask = "0xf800"
+value = "0x8000"
+feature = "ck801"
+syntax = "ld16.b <rz>,(<rx>,<disp>)"
+
+[[forms.operands]]
+name = "rz"
+kind = "register"
+bits = "7:5"
+register_prefix = "r"
+register_class = "gpr_low8"
+
+[[forms.operands.fields]]
+instruction_lsb = 5
+value_lsb = 0
+width = 3
+
+[[forms.operands]]
+name = "rx"
+kind = "register"
+bits = "10:8"
+register_prefix = "r"
+register_class = "gpr_low8"
+
+[[forms.operands.fields]]
+instruction_lsb = 8
+value_lsb = 0
+width = 3
+
+[[forms.operands]]
+name = "disp"
+kind = "immediate"
+bits = "4:0"
+signed = false
+minimum = 0
+maximum = 31
+
+[[forms.operands.fields]]
+instruction_lsb = 0
+value_lsb = 0
+width = 5
+
+[[forms]]
+mnemonic = "ld16.h"
+size = 2
+endian = "target"
+mask = "0xf800"
+value = "0x8800"
+feature = "ck801"
+syntax = "ld16.h <rz>,(<rx>,<disp>)"
+
+[[forms.operands]]
+name = "rz"
+kind = "register"
+bits = "7:5"
+register_prefix = "r"
+register_class = "gpr_low8"
+
+[[forms.operands.fields]]
+instruction_lsb = 5
+value_lsb = 0
+width = 3
+
+[[forms.operands]]
+name = "rx"
+kind = "register"
+bits = "10:8"
+register_prefix = "r"
+register_class = "gpr_low8"
+
+[[forms.operands.fields]]
+instruction_lsb = 8
+value_lsb = 0
+width = 3
+
+[[forms.operands]]
+name = "disp"
+kind = "immediate"
+bits = "4:0"
+signed = false
+scale = 2
+minimum = 0
+maximum = 62
+
+[[forms.operands.fields]]
+instruction_lsb = 0
+value_lsb = 0
+width = 5
+
+[[forms]]
+mnemonic = "ld16.w"
+size = 2
+endian = "target"
+mask = "0xf800"
+value = "0x9000"
+feature = "ck801"
+syntax = "ld16.w <rz>,(<rx>,<disp>)"
+
+[[forms.operands]]
+name = "rz"
+kind = "register"
+bits = "7:5"
+register_prefix = "r"
+register_class = "gpr_low8"
+
+[[forms.operands.fields]]
+instruction_lsb = 5
+value_lsb = 0
+width = 3
+
+[[forms.operands]]
+name = "rx"
+kind = "register"
+bits = "10:8"
+register_prefix = "r"
+register_class = "gpr_low8"
+
+[[forms.operands.fields]]
+instruction_lsb = 8
+value_lsb = 0
+width = 3
+
+[[forms.operands]]
+name = "disp"
+kind = "immediate"
+bits = "4:0"
+signed = false
+scale = 4
+minimum = 0
+maximum = 124
+
+[[forms.operands.fields]]
+instruction_lsb = 0
+value_lsb = 0
+width = 5
+
+[[forms]]
+mnemonic = "st16.b"
+size = 2
+endian = "target"
+mask = "0xf800"
+value = "0xa000"
+feature = "ck801"
+syntax = "st16.b <rz>,(<rx>,<disp>)"
+
+[[forms.operands]]
+name = "rz"
+kind = "register"
+bits = "7:5"
+register_prefix = "r"
+register_class = "gpr_low8"
+
+[[forms.operands.fields]]
+instruction_lsb = 5
+value_lsb = 0
+width = 3
+
+[[forms.operands]]
+name = "rx"
+kind = "register"
+bits = "10:8"
+register_prefix = "r"
+register_class = "gpr_low8"
+
+[[forms.operands.fields]]
+instruction_lsb = 8
+value_lsb = 0
+width = 3
+
+[[forms.operands]]
+name = "disp"
+kind = "immediate"
+bits = "4:0"
+signed = false
+minimum = 0
+maximum = 31
+
+[[forms.operands.fields]]
+instruction_lsb = 0
+value_lsb = 0
+width = 5
+
+[[forms]]
+mnemonic = "st16.h"
+size = 2
+endian = "target"
+mask = "0xf800"
+value = "0xa800"
+feature = "ck801"
+syntax = "st16.h <rz>,(<rx>,<disp>)"
+
+[[forms.operands]]
+name = "rz"
+kind = "register"
+bits = "7:5"
+register_prefix = "r"
+register_class = "gpr_low8"
+
+[[forms.operands.fields]]
+instruction_lsb = 5
+value_lsb = 0
+width = 3
+
+[[forms.operands]]
+name = "rx"
+kind = "register"
+bits = "10:8"
+register_prefix = "r"
+register_class = "gpr_low8"
+
+[[forms.operands.fields]]
+instruction_lsb = 8
+value_lsb = 0
+width = 3
+
+[[forms.operands]]
+name = "disp"
+kind = "immediate"
+bits = "4:0"
+signed = false
+scale = 2
+minimum = 0
+maximum = 62
+
+[[forms.operands.fields]]
+instruction_lsb = 0
+value_lsb = 0
+width = 5
+
+[[forms]]
+mnemonic = "st16.w"
+size = 2
+endian = "target"
+mask = "0xf800"
+value = "0xb000"
+feature = "ck801"
+syntax = "st16.w <rz>,(<rx>,<disp>)"
+
+[[forms.operands]]
+name = "rz"
+kind = "register"
+bits = "7:5"
+register_prefix = "r"
+register_class = "gpr_low8"
+
+[[forms.operands.fields]]
+instruction_lsb = 5
+value_lsb = 0
+width = 3
+
+[[forms.operands]]
+name = "rx"
+kind = "register"
+bits = "10:8"
+register_prefix = "r"
+register_class = "gpr_low8"
+
+[[forms.operands.fields]]
+instruction_lsb = 8
+value_lsb = 0
+width = 3
+
+[[forms.operands]]
+name = "disp"
+kind = "immediate"
+bits = "4:0"
+signed = false
+scale = 4
+minimum = 0
+maximum = 124
+
+[[forms.operands.fields]]
+instruction_lsb = 0
+value_lsb = 0
+width = 5
+
+[[forms]]
+mnemonic = "ld32.b"
+size = 4
+endian = "target"
+mask = "0xfc00f000"
+value = "0xd8000000"
+feature = "ck810"
+syntax = "ld32.b <rz>,(<rx>,<disp>)"
+
+[[forms.operands]]
+name = "rz"
+kind = "register"
+bits = "25:21"
+register_prefix = "r"
+register_class = "gpr"
+
+[[forms.operands.fields]]
+instruction_lsb = 21
+value_lsb = 0
+width = 5
+
+[[forms.operands]]
+name = "rx"
+kind = "register"
+bits = "20:16"
+register_prefix = "r"
+register_class = "gpr"
+
+[[forms.operands.fields]]
+instruction_lsb = 16
+value_lsb = 0
+width = 5
+
+[[forms.operands]]
+name = "disp"
+kind = "immediate"
+bits = "11:0"
+signed = false
+minimum = 0
+maximum = 4095
+
+[[forms.operands.fields]]
+instruction_lsb = 0
+value_lsb = 0
+width = 12
+
+[[forms]]
+mnemonic = "ld32.h"
+size = 4
+endian = "target"
+mask = "0xfc00f000"
+value = "0xd8001000"
+feature = "ck810"
+syntax = "ld32.h <rz>,(<rx>,<disp>)"
+
+[[forms.operands]]
+name = "rz"
+kind = "register"
+bits = "25:21"
+register_prefix = "r"
+register_class = "gpr"
+
+[[forms.operands.fields]]
+instruction_lsb = 21
+value_lsb = 0
+width = 5
+
+[[forms.operands]]
+name = "rx"
+kind = "register"
+bits = "20:16"
+register_prefix = "r"
+register_class = "gpr"
+
+[[forms.operands.fields]]
+instruction_lsb = 16
+value_lsb = 0
+width = 5
+
+[[forms.operands]]
+name = "disp"
+kind = "immediate"
+bits = "11:0"
+signed = false
+scale = 2
+minimum = 0
+maximum = 8190
+
+[[forms.operands.fields]]
+instruction_lsb = 0
+value_lsb = 0
+width = 12
+
+[[forms]]
+mnemonic = "ld32.w"
+size = 4
+endian = "target"
+mask = "0xfc00f000"
+value = "0xd8002000"
+feature = "ck810"
+syntax = "ld32.w <rz>,(<rx>,<disp>)"
+
+[[forms.operands]]
+name = "rz"
+kind = "register"
+bits = "25:21"
+register_prefix = "r"
+register_class = "gpr"
+
+[[forms.operands.fields]]
+instruction_lsb = 21
+value_lsb = 0
+width = 5
+
+[[forms.operands]]
+name = "rx"
+kind = "register"
+bits = "20:16"
+register_prefix = "r"
+register_class = "gpr"
+
+[[forms.operands.fields]]
+instruction_lsb = 16
+value_lsb = 0
+width = 5
+
+[[forms.operands]]
+name = "disp"
+kind = "immediate"
+bits = "11:0"
+signed = false
+scale = 4
+minimum = 0
+maximum = 16380
+
+[[forms.operands.fields]]
+instruction_lsb = 0
+value_lsb = 0
+width = 12
+
+[[forms]]
+mnemonic = "ld32.d"
+size = 4
+endian = "target"
+mask = "0xfc00f000"
+value = "0xd8003000"
+feature = "ck810"
+syntax = "ld32.d <rz>,(<rx>,<disp>)"
+
+[[forms.operands]]
+name = "rz"
+kind = "register"
+bits = "25:21"
+register_prefix = "r"
+register_class = "gpr"
+
+[[forms.operands.fields]]
+instruction_lsb = 21
+value_lsb = 0
+width = 5
+
+[[forms.operands]]
+name = "rx"
+kind = "register"
+bits = "20:16"
+register_prefix = "r"
+register_class = "gpr"
+
+[[forms.operands.fields]]
+instruction_lsb = 16
+value_lsb = 0
+width = 5
+
+[[forms.operands]]
+name = "disp"
+kind = "immediate"
+bits = "11:0"
+signed = false
+scale = 4
+minimum = 0
+maximum = 16380
+
+[[forms.operands.fields]]
+instruction_lsb = 0
+value_lsb = 0
+width = 12
+
+[[forms]]
+mnemonic = "ld32.bs"
+size = 4
+endian = "target"
+mask = "0xfc00f000"
+value = "0xd8004000"
+feature = "ck810"
+syntax = "ld32.bs <rz>,(<rx>,<disp>)"
+
+[[forms.operands]]
+name = "rz"
+kind = "register"
+bits = "25:21"
+register_prefix = "r"
+register_class = "gpr"
+
+[[forms.operands.fields]]
+instruction_lsb = 21
+value_lsb = 0
+width = 5
+
+[[forms.operands]]
+name = "rx"
+kind = "register"
+bits = "20:16"
+register_prefix = "r"
+register_class = "gpr"
+
+[[forms.operands.fields]]
+instruction_lsb = 16
+value_lsb = 0
+width = 5
+
+[[forms.operands]]
+name = "disp"
+kind = "immediate"
+bits = "11:0"
+signed = false
+minimum = 0
+maximum = 4095
+
+[[forms.operands.fields]]
+instruction_lsb = 0
+value_lsb = 0
+width = 12
+
+[[forms]]
+mnemonic = "ld32.hs"
+size = 4
+endian = "target"
+mask = "0xfc00f000"
+value = "0xd8005000"
+feature = "ck810"
+syntax = "ld32.hs <rz>,(<rx>,<disp>)"
+
+[[forms.operands]]
+name = "rz"
+kind = "register"
+bits = "25:21"
+register_prefix = "r"
+register_class = "gpr"
+
+[[forms.operands.fields]]
+instruction_lsb = 21
+value_lsb = 0
+width = 5
+
+[[forms.operands]]
+name = "rx"
+kind = "register"
+bits = "20:16"
+register_prefix = "r"
+register_class = "gpr"
+
+[[forms.operands.fields]]
+instruction_lsb = 16
+value_lsb = 0
+width = 5
+
+[[forms.operands]]
+name = "disp"
+kind = "immediate"
+bits = "11:0"
+signed = false
+scale = 2
+minimum = 0
+maximum = 8190
+
+[[forms.operands.fields]]
+instruction_lsb = 0
+value_lsb = 0
+width = 12
+
+[[forms]]
+mnemonic = "st32.b"
+size = 4
+endian = "target"
+mask = "0xfc00f000"
+value = "0xdc000000"
+feature = "ck810"
+syntax = "st32.b <rz>,(<rx>,<disp>)"
+
+[[forms.operands]]
+name = "rz"
+kind = "register"
+bits = "25:21"
+register_prefix = "r"
+register_class = "gpr"
+
+[[forms.operands.fields]]
+instruction_lsb = 21
+value_lsb = 0
+width = 5
+
+[[forms.operands]]
+name = "rx"
+kind = "register"
+bits = "20:16"
+register_prefix = "r"
+register_class = "gpr"
+
+[[forms.operands.fields]]
+instruction_lsb = 16
+value_lsb = 0
+width = 5
+
+[[forms.operands]]
+name = "disp"
+kind = "immediate"
+bits = "11:0"
+signed = false
+minimum = 0
+maximum = 4095
+
+[[forms.operands.fields]]
+instruction_lsb = 0
+value_lsb = 0
+width = 12
+
+[[forms]]
+mnemonic = "st32.h"
+size = 4
+endian = "target"
+mask = "0xfc00f000"
+value = "0xdc001000"
+feature = "ck810"
+syntax = "st32.h <rz>,(<rx>,<disp>)"
+
+[[forms.operands]]
+name = "rz"
+kind = "register"
+bits = "25:21"
+register_prefix = "r"
+register_class = "gpr"
+
+[[forms.operands.fields]]
+instruction_lsb = 21
+value_lsb = 0
+width = 5
+
+[[forms.operands]]
+name = "rx"
+kind = "register"
+bits = "20:16"
+register_prefix = "r"
+register_class = "gpr"
+
+[[forms.operands.fields]]
+instruction_lsb = 16
+value_lsb = 0
+width = 5
+
+[[forms.operands]]
+name = "disp"
+kind = "immediate"
+bits = "11:0"
+signed = false
+scale = 2
+minimum = 0
+maximum = 8190
+
+[[forms.operands.fields]]
+instruction_lsb = 0
+value_lsb = 0
+width = 12
+
+[[forms]]
+mnemonic = "st32.w"
+size = 4
+endian = "target"
+mask = "0xfc00f000"
+value = "0xdc002000"
+feature = "ck810"
+syntax = "st32.w <rz>,(<rx>,<disp>)"
+
+[[forms.operands]]
+name = "rz"
+kind = "register"
+bits = "25:21"
+register_prefix = "r"
+register_class = "gpr"
+
+[[forms.operands.fields]]
+instruction_lsb = 21
+value_lsb = 0
+width = 5
+
+[[forms.operands]]
+name = "rx"
+kind = "register"
+bits = "20:16"
+register_prefix = "r"
+register_class = "gpr"
+
+[[forms.operands.fields]]
+instruction_lsb = 16
+value_lsb = 0
+width = 5
+
+[[forms.operands]]
+name = "disp"
+kind = "immediate"
+bits = "11:0"
+signed = false
+scale = 4
+minimum = 0
+maximum = 16380
+
+[[forms.operands.fields]]
+instruction_lsb = 0
+value_lsb = 0
+width = 12
+
+[[forms]]
+mnemonic = "st32.d"
+size = 4
+endian = "target"
+mask = "0xfc00f000"
+value = "0xdc003000"
+feature = "ck810"
+syntax = "st32.d <rz>,(<rx>,<disp>)"
+
+[[forms.operands]]
+name = "rz"
+kind = "register"
+bits = "25:21"
+register_prefix = "r"
+register_class = "gpr"
+
+[[forms.operands.fields]]
+instruction_lsb = 21
+value_lsb = 0
+width = 5
+
+[[forms.operands]]
+name = "rx"
+kind = "register"
+bits = "20:16"
+register_prefix = "r"
+register_class = "gpr"
+
+[[forms.operands.fields]]
+instruction_lsb = 16
+value_lsb = 0
+width = 5
+
+[[forms.operands]]
+name = "disp"
+kind = "immediate"
+bits = "11:0"
+signed = false
+scale = 4
+minimum = 0
+maximum = 16380
+
+[[forms.operands.fields]]
+instruction_lsb = 0
+value_lsb = 0
+width = 12
+
+[[forms]]
+mnemonic = "ldex32.w"
+size = 4
+endian = "target"
+mask = "0xfc00f000"
+value = "0xd8007000"
+feature = "ck810"
+syntax = "ldex32.w <rz>,(<rx>,<disp>)"
+
+[[forms.operands]]
+name = "rz"
+kind = "register"
+bits = "25:21"
+register_prefix = "r"
+register_class = "gpr"
+
+[[forms.operands.fields]]
+instruction_lsb = 21
+value_lsb = 0
+width = 5
+
+[[forms.operands]]
+name = "rx"
+kind = "register"
+bits = "20:16"
+register_prefix = "r"
+register_class = "gpr"
+
+[[forms.operands.fields]]
+instruction_lsb = 16
+value_lsb = 0
+width = 5
+
+[[forms.operands]]
+name = "disp"
+kind = "immediate"
+bits = "11:0"
+signed = false
+scale = 4
+minimum = 0
+maximum = 16380
+
+[[forms.operands.fields]]
+instruction_lsb = 0
+value_lsb = 0
+width = 12
+
+[[forms]]
+mnemonic = "stex32.w"
+size = 4
+endian = "target"
+mask = "0xfc00f000"
+value = "0xdc007000"
+feature = "ck810"
+syntax = "stex32.w <rz>,(<rx>,<disp>)"
+
+[[forms.operands]]
+name = "rz"
+kind = "register"
+bits = "25:21"
+register_prefix = "r"
+register_class = "gpr"
+
+[[forms.operands.fields]]
+instruction_lsb = 21
+value_lsb = 0
+width = 5
+
+[[forms.operands]]
+name = "rx"
+kind = "register"
+bits = "20:16"
+register_prefix = "r"
+register_class = "gpr"
+
+[[forms.operands.fields]]
+instruction_lsb = 16
+value_lsb = 0
+width = 5
+
+[[forms.operands]]
+name = "disp"
+kind = "immediate"
+bits = "11:0"
+signed = false
+scale = 4
+minimum = 0
+maximum = 16380
+
+[[forms.operands.fields]]
+instruction_lsb = 0
+value_lsb = 0
+width = 12
+
+[[forms]]
+mnemonic = "ldr32.b"
+size = 4
+endian = "target"
+mask = "0xfc00fe00"
+value = "0xd0000000"
+feature = "ck810"
+syntax = "ldr32.b <rz>,(<rx>,<ry><<shift>)"
+
+[[forms.operands]]
+name = "rz"
+kind = "register"
+bits = "4:0"
+register_prefix = "r"
+register_class = "gpr"
+
+[[forms.operands.fields]]
+instruction_lsb = 0
+value_lsb = 0
+width = 5
+
+[[forms.operands]]
+name = "rx"
+kind = "register"
+bits = "20:16"
+register_prefix = "r"
+register_class = "gpr"
+
+[[forms.operands.fields]]
+instruction_lsb = 16
+value_lsb = 0
+width = 5
+
+[[forms.operands]]
+name = "ry"
+kind = "register"
+bits = "25:21"
+register_prefix = "r"
+register_class = "gpr"
+
+[[forms.operands.fields]]
+instruction_lsb = 21
+value_lsb = 0
+width = 5
+
+[[forms.operands]]
+name = "shift"
+kind = "immediate"
+bits = "8:5"
+signed = false
+minimum = 0
+maximum = 3
+encoding = "one-hot-shift"
+
+[[forms.operands.fields]]
+instruction_lsb = 5
+value_lsb = 0
+width = 4
+
+[[forms]]
+mnemonic = "ldr32.h"
+size = 4
+endian = "target"
+mask = "0xfc00fe00"
+value = "0xd0000400"
+feature = "ck810"
+syntax = "ldr32.h <rz>,(<rx>,<ry><<shift>)"
+
+[[forms.operands]]
+name = "rz"
+kind = "register"
+bits = "4:0"
+register_prefix = "r"
+register_class = "gpr"
+
+[[forms.operands.fields]]
+instruction_lsb = 0
+value_lsb = 0
+width = 5
+
+[[forms.operands]]
+name = "rx"
+kind = "register"
+bits = "20:16"
+register_prefix = "r"
+register_class = "gpr"
+
+[[forms.operands.fields]]
+instruction_lsb = 16
+value_lsb = 0
+width = 5
+
+[[forms.operands]]
+name = "ry"
+kind = "register"
+bits = "25:21"
+register_prefix = "r"
+register_class = "gpr"
+
+[[forms.operands.fields]]
+instruction_lsb = 21
+value_lsb = 0
+width = 5
+
+[[forms.operands]]
+name = "shift"
+kind = "immediate"
+bits = "8:5"
+signed = false
+minimum = 0
+maximum = 3
+encoding = "one-hot-shift"
+
+[[forms.operands.fields]]
+instruction_lsb = 5
+value_lsb = 0
+width = 4
+
+[[forms]]
+mnemonic = "ldr32.w"
+size = 4
+endian = "target"
+mask = "0xfc00fe00"
+value = "0xd0000800"
+feature = "ck810"
+syntax = "ldr32.w <rz>,(<rx>,<ry><<shift>)"
+
+[[forms.operands]]
+name = "rz"
+kind = "register"
+bits = "4:0"
+register_prefix = "r"
+register_class = "gpr"
+
+[[forms.operands.fields]]
+instruction_lsb = 0
+value_lsb = 0
+width = 5
+
+[[forms.operands]]
+name = "rx"
+kind = "register"
+bits = "20:16"
+register_prefix = "r"
+register_class = "gpr"
+
+[[forms.operands.fields]]
+instruction_lsb = 16
+value_lsb = 0
+width = 5
+
+[[forms.operands]]
+name = "ry"
+kind = "register"
+bits = "25:21"
+register_prefix = "r"
+register_class = "gpr"
+
+[[forms.operands.fields]]
+instruction_lsb = 21
+value_lsb = 0
+width = 5
+
+[[forms.operands]]
+name = "shift"
+kind = "immediate"
+bits = "8:5"
+signed = false
+minimum = 0
+maximum = 3
+encoding = "one-hot-shift"
+
+[[forms.operands.fields]]
+instruction_lsb = 5
+value_lsb = 0
+width = 4
+
+[[forms]]
+mnemonic = "ldr32.bs"
+size = 4
+endian = "target"
+mask = "0xfc00fe00"
+value = "0xd0001000"
+feature = "ck810"
+syntax = "ldr32.bs <rz>,(<rx>,<ry><<shift>)"
+
+[[forms.operands]]
+name = "rz"
+kind = "register"
+bits = "4:0"
+register_prefix = "r"
+register_class = "gpr"
+
+[[forms.operands.fields]]
+instruction_lsb = 0
+value_lsb = 0
+width = 5
+
+[[forms.operands]]
+name = "rx"
+kind = "register"
+bits = "20:16"
+register_prefix = "r"
+register_class = "gpr"
+
+[[forms.operands.fields]]
+instruction_lsb = 16
+value_lsb = 0
+width = 5
+
+[[forms.operands]]
+name = "ry"
+kind = "register"
+bits = "25:21"
+register_prefix = "r"
+register_class = "gpr"
+
+[[forms.operands.fields]]
+instruction_lsb = 21
+value_lsb = 0
+width = 5
+
+[[forms.operands]]
+name = "shift"
+kind = "immediate"
+bits = "8:5"
+signed = false
+minimum = 0
+maximum = 3
+encoding = "one-hot-shift"
+
+[[forms.operands.fields]]
+instruction_lsb = 5
+value_lsb = 0
+width = 4
+
+[[forms]]
+mnemonic = "ldr32.hs"
+size = 4
+endian = "target"
+mask = "0xfc00fe00"
+value = "0xd0001400"
+feature = "ck810"
+syntax = "ldr32.hs <rz>,(<rx>,<ry><<shift>)"
+
+[[forms.operands]]
+name = "rz"
+kind = "register"
+bits = "4:0"
+register_prefix = "r"
+register_class = "gpr"
+
+[[forms.operands.fields]]
+instruction_lsb = 0
+value_lsb = 0
+width = 5
+
+[[forms.operands]]
+name = "rx"
+kind = "register"
+bits = "20:16"
+register_prefix = "r"
+register_class = "gpr"
+
+[[forms.operands.fields]]
+instruction_lsb = 16
+value_lsb = 0
+width = 5
+
+[[forms.operands]]
+name = "ry"
+kind = "register"
+bits = "25:21"
+register_prefix = "r"
+register_class = "gpr"
+
+[[forms.operands.fields]]
+instruction_lsb = 21
+value_lsb = 0
+width = 5
+
+[[forms.operands]]
+name = "shift"
+kind = "immediate"
+bits = "8:5"
+signed = false
+minimum = 0
+maximum = 3
+encoding = "one-hot-shift"
+
+[[forms.operands.fields]]
+instruction_lsb = 5
+value_lsb = 0
+width = 4
+
+[[forms]]
+mnemonic = "str32.b"
+size = 4
+endian = "target"
+mask = "0xfc00fe00"
+value = "0xd4000000"
+feature = "ck810"
+syntax = "str32.b <rz>,(<rx>,<ry><<shift>)"
+
+[[forms.operands]]
+name = "rz"
+kind = "register"
+bits = "4:0"
+register_prefix = "r"
+register_class = "gpr"
+
+[[forms.operands.fields]]
+instruction_lsb = 0
+value_lsb = 0
+width = 5
+
+[[forms.operands]]
+name = "rx"
+kind = "register"
+bits = "20:16"
+register_prefix = "r"
+register_class = "gpr"
+
+[[forms.operands.fields]]
+instruction_lsb = 16
+value_lsb = 0
+width = 5
+
+[[forms.operands]]
+name = "ry"
+kind = "register"
+bits = "25:21"
+register_prefix = "r"
+register_class = "gpr"
+
+[[forms.operands.fields]]
+instruction_lsb = 21
+value_lsb = 0
+width = 5
+
+[[forms.operands]]
+name = "shift"
+kind = "immediate"
+bits = "8:5"
+signed = false
+minimum = 0
+maximum = 3
+encoding = "one-hot-shift"
+
+[[forms.operands.fields]]
+instruction_lsb = 5
+value_lsb = 0
+width = 4
+
+[[forms]]
+mnemonic = "str32.h"
+size = 4
+endian = "target"
+mask = "0xfc00fe00"
+value = "0xd4000400"
+feature = "ck810"
+syntax = "str32.h <rz>,(<rx>,<ry><<shift>)"
+
+[[forms.operands]]
+name = "rz"
+kind = "register"
+bits = "4:0"
+register_prefix = "r"
+register_class = "gpr"
+
+[[forms.operands.fields]]
+instruction_lsb = 0
+value_lsb = 0
+width = 5
+
+[[forms.operands]]
+name = "rx"
+kind = "register"
+bits = "20:16"
+register_prefix = "r"
+register_class = "gpr"
+
+[[forms.operands.fields]]
+instruction_lsb = 16
+value_lsb = 0
+width = 5
+
+[[forms.operands]]
+name = "ry"
+kind = "register"
+bits = "25:21"
+register_prefix = "r"
+register_class = "gpr"
+
+[[forms.operands.fields]]
+instruction_lsb = 21
+value_lsb = 0
+width = 5
+
+[[forms.operands]]
+name = "shift"
+kind = "immediate"
+bits = "8:5"
+signed = false
+minimum = 0
+maximum = 3
+encoding = "one-hot-shift"
+
+[[forms.operands.fields]]
+instruction_lsb = 5
+value_lsb = 0
+width = 4
+
+[[forms]]
+mnemonic = "str32.w"
+size = 4
+endian = "target"
+mask = "0xfc00fe00"
+value = "0xd4000800"
+feature = "ck810"
+syntax = "str32.w <rz>,(<rx>,<ry><<shift>)"
+
+[[forms.operands]]
+name = "rz"
+kind = "register"
+bits = "4:0"
+register_prefix = "r"
+register_class = "gpr"
+
+[[forms.operands.fields]]
+instruction_lsb = 0
+value_lsb = 0
+width = 5
+
+[[forms.operands]]
+name = "rx"
+kind = "register"
+bits = "20:16"
+register_prefix = "r"
+register_class = "gpr"
+
+[[forms.operands.fields]]
+instruction_lsb = 16
+value_lsb = 0
+width = 5
+
+[[forms.operands]]
+name = "ry"
+kind = "register"
+bits = "25:21"
+register_prefix = "r"
+register_class = "gpr"
+
+[[forms.operands.fields]]
+instruction_lsb = 21
+value_lsb = 0
+width = 5
+
+[[forms.operands]]
+name = "shift"
+kind = "immediate"
+bits = "8:5"
+signed = false
+minimum = 0
+maximum = 3
+encoding = "one-hot-shift"
+
+[[forms.operands.fields]]
+instruction_lsb = 5
+value_lsb = 0
+width = 4
+
+[[forms]]
+mnemonic = "fadds"
+size = 4
+endian = "target"
+mask = "0xfc00ffe0"
+value = "0xf4000000"
+feature = "ck860f"
+syntax = "fadds <vrz>,<vrx>,<vry>"
+
+[[forms.operands]]
+name = "vrz"
+kind = "register"
+bits = "4:0"
+register_prefix = "vr"
+register_class = "fpr"
+
+[[forms.operands.fields]]
+instruction_lsb = 0
+value_lsb = 0
+width = 5
+
+[[forms.operands]]
+name = "vrx"
+kind = "register"
+bits = "20:16"
+register_prefix = "vr"
+register_class = "fpr"
+
+[[forms.operands.fields]]
+instruction_lsb = 16
+value_lsb = 0
+width = 5
+
+[[forms.operands]]
+name = "vry"
+kind = "register"
+bits = "25:21"
+register_prefix = "vr"
+register_class = "fpr"
+
+[[forms.operands.fields]]
+instruction_lsb = 21
+value_lsb = 0
+width = 5
+
+[[forms]]
+mnemonic = "faddd"
+size = 4
+endian = "target"
+mask = "0xfc00ffe0"
+value = "0xf4000800"
+feature = "ck860f"
+syntax = "faddd <vrz>,<vrx>,<vry>"
+
+[[forms.operands]]
+name = "vrz"
+kind = "register"
+bits = "4:0"
+register_prefix = "vr"
+register_class = "fpr"
+
+[[forms.operands.fields]]
+instruction_lsb = 0
+value_lsb = 0
+width = 5
+
+[[forms.operands]]
+name = "vrx"
+kind = "register"
+bits = "20:16"
+register_prefix = "vr"
+register_class = "fpr"
+
+[[forms.operands.fields]]
+instruction_lsb = 16
+value_lsb = 0
+width = 5
+
+[[forms.operands]]
+name = "vry"
+kind = "register"
+bits = "25:21"
+register_prefix = "vr"
+register_class = "fpr"
+
+[[forms.operands.fields]]
+instruction_lsb = 21
+value_lsb = 0
+width = 5
+
+[[forms]]
+mnemonic = "fsubs"
+size = 4
+endian = "target"
+mask = "0xfc00ffe0"
+value = "0xf4000020"
+feature = "ck860f"
+syntax = "fsubs <vrz>,<vrx>,<vry>"
+
+[[forms.operands]]
+name = "vrz"
+kind = "register"
+bits = "4:0"
+register_prefix = "vr"
+register_class = "fpr"
+
+[[forms.operands.fields]]
+instruction_lsb = 0
+value_lsb = 0
+width = 5
+
+[[forms.operands]]
+name = "vrx"
+kind = "register"
+bits = "20:16"
+register_prefix = "vr"
+register_class = "fpr"
+
+[[forms.operands.fields]]
+instruction_lsb = 16
+value_lsb = 0
+width = 5
+
+[[forms.operands]]
+name = "vry"
+kind = "register"
+bits = "25:21"
+register_prefix = "vr"
+register_class = "fpr"
+
+[[forms.operands.fields]]
+instruction_lsb = 21
+value_lsb = 0
+width = 5
+
+[[forms]]
+mnemonic = "fsubd"
+size = 4
+endian = "target"
+mask = "0xfc00ffe0"
+value = "0xf4000820"
+feature = "ck860f"
+syntax = "fsubd <vrz>,<vrx>,<vry>"
+
+[[forms.operands]]
+name = "vrz"
+kind = "register"
+bits = "4:0"
+register_prefix = "vr"
+register_class = "fpr"
+
+[[forms.operands.fields]]
+instruction_lsb = 0
+value_lsb = 0
+width = 5
+
+[[forms.operands]]
+name = "vrx"
+kind = "register"
+bits = "20:16"
+register_prefix = "vr"
+register_class = "fpr"
+
+[[forms.operands.fields]]
+instruction_lsb = 16
+value_lsb = 0
+width = 5
+
+[[forms.operands]]
+name = "vry"
+kind = "register"
+bits = "25:21"
+register_prefix = "vr"
+register_class = "fpr"
+
+[[forms.operands.fields]]
+instruction_lsb = 21
+value_lsb = 0
+width = 5
+
+[[forms]]
+mnemonic = "fmuls"
+size = 4
+endian = "target"
+mask = "0xfc00ffe0"
+value = "0xf4000200"
+feature = "ck860f"
+syntax = "fmuls <vrz>,<vrx>,<vry>"
+
+[[forms.operands]]
+name = "vrz"
+kind = "register"
+bits = "4:0"
+register_prefix = "vr"
+register_class = "fpr"
+
+[[forms.operands.fields]]
+instruction_lsb = 0
+value_lsb = 0
+width = 5
+
+[[forms.operands]]
+name = "vrx"
+kind = "register"
+bits = "20:16"
+register_prefix = "vr"
+register_class = "fpr"
+
+[[forms.operands.fields]]
+instruction_lsb = 16
+value_lsb = 0
+width = 5
+
+[[forms.operands]]
+name = "vry"
+kind = "register"
+bits = "25:21"
+register_prefix = "vr"
+register_class = "fpr"
+
+[[forms.operands.fields]]
+instruction_lsb = 21
+value_lsb = 0
+width = 5
+
+[[forms]]
+mnemonic = "fmuld"
+size = 4
+endian = "target"
+mask = "0xfc00ffe0"
+value = "0xf4000a00"
+feature = "ck860f"
+syntax = "fmuld <vrz>,<vrx>,<vry>"
+
+[[forms.operands]]
+name = "vrz"
+kind = "register"
+bits = "4:0"
+register_prefix = "vr"
+register_class = "fpr"
+
+[[forms.operands.fields]]
+instruction_lsb = 0
+value_lsb = 0
+width = 5
+
+[[forms.operands]]
+name = "vrx"
+kind = "register"
+bits = "20:16"
+register_prefix = "vr"
+register_class = "fpr"
+
+[[forms.operands.fields]]
+instruction_lsb = 16
+value_lsb = 0
+width = 5
+
+[[forms.operands]]
+name = "vry"
+kind = "register"
+bits = "25:21"
+register_prefix = "vr"
+register_class = "fpr"
+
+[[forms.operands.fields]]
+instruction_lsb = 21
+value_lsb = 0
+width = 5
+
+[[forms]]
+mnemonic = "fdivs"
+size = 4
+endian = "target"
+mask = "0xfc00ffe0"
+value = "0xf4000300"
+feature = "ck860f"
+syntax = "fdivs <vrz>,<vrx>,<vry>"
+
+[[forms.operands]]
+name = "vrz"
+kind = "register"
+bits = "4:0"
+register_prefix = "vr"
+register_class = "fpr"
+
+[[forms.operands.fields]]
+instruction_lsb = 0
+value_lsb = 0
+width = 5
+
+[[forms.operands]]
+name = "vrx"
+kind = "register"
+bits = "20:16"
+register_prefix = "vr"
+register_class = "fpr"
+
+[[forms.operands.fields]]
+instruction_lsb = 16
+value_lsb = 0
+width = 5
+
+[[forms.operands]]
+name = "vry"
+kind = "register"
+bits = "25:21"
+register_prefix = "vr"
+register_class = "fpr"
+
+[[forms.operands.fields]]
+instruction_lsb = 21
+value_lsb = 0
+width = 5
+
+[[forms]]
+mnemonic = "fdivd"
+size = 4
+endian = "target"
+mask = "0xfc00ffe0"
+value = "0xf4000b00"
+feature = "ck860f"
+syntax = "fdivd <vrz>,<vrx>,<vry>"
+
+[[forms.operands]]
+name = "vrz"
+kind = "register"
+bits = "4:0"
+register_prefix = "vr"
+register_class = "fpr"
+
+[[forms.operands.fields]]
+instruction_lsb = 0
+value_lsb = 0
+width = 5
+
+[[forms.operands]]
+name = "vrx"
+kind = "register"
+bits = "20:16"
+register_prefix = "vr"
+register_class = "fpr"
+
+[[forms.operands.fields]]
+instruction_lsb = 16
+value_lsb = 0
+width = 5
+
+[[forms.operands]]
+name = "vry"
+kind = "register"
+bits = "25:21"
+register_prefix = "vr"
+register_class = "fpr"
+
+[[forms.operands.fields]]
+instruction_lsb = 21
+value_lsb = 0
+width = 5
+
+[[forms]]
+mnemonic = "fmacs"
+size = 4
+endian = "target"
+mask = "0xfc00ffe0"
+value = "0xf4000280"
+feature = "ck860f"
+syntax = "fmacs <vrz>,<vrx>,<vry>"
+
+[[forms.operands]]
+name = "vrz"
+kind = "register"
+bits = "4:0"
+register_prefix = "vr"
+register_class = "fpr"
+
+[[forms.operands.fields]]
+instruction_lsb = 0
+value_lsb = 0
+width = 5
+
+[[forms.operands]]
+name = "vrx"
+kind = "register"
+bits = "20:16"
+register_prefix = "vr"
+register_class = "fpr"
+
+[[forms.operands.fields]]
+instruction_lsb = 16
+value_lsb = 0
+width = 5
+
+[[forms.operands]]
+name = "vry"
+kind = "register"
+bits = "25:21"
+register_prefix = "vr"
+register_class = "fpr"
+
+[[forms.operands.fields]]
+instruction_lsb = 21
+value_lsb = 0
+width = 5
+
+[[forms]]
+mnemonic = "fmacd"
+size = 4
+endian = "target"
+mask = "0xfc00ffe0"
+value = "0xf4000a80"
+feature = "ck860f"
+syntax = "fmacd <vrz>,<vrx>,<vry>"
+
+[[forms.operands]]
+name = "vrz"
+kind = "register"
+bits = "4:0"
+register_prefix = "vr"
+register_class = "fpr"
+
+[[forms.operands.fields]]
+instruction_lsb = 0
+value_lsb = 0
+width = 5
+
+[[forms.operands]]
+name = "vrx"
+kind = "register"
+bits = "20:16"
+register_prefix = "vr"
+register_class = "fpr"
+
+[[forms.operands.fields]]
+instruction_lsb = 16
+value_lsb = 0
+width = 5
+
+[[forms.operands]]
+name = "vry"
+kind = "register"
+bits = "25:21"
+register_prefix = "vr"
+register_class = "fpr"
+
+[[forms.operands.fields]]
+instruction_lsb = 21
+value_lsb = 0
+width = 5
+
+[[forms]]
+mnemonic = "fnmacs"
+size = 4
+endian = "target"
+mask = "0xfc00ffe0"
+value = "0xf40002c0"
+feature = "ck860f"
+syntax = "fnmacs <vrz>,<vrx>,<vry>"
+
+[[forms.operands]]
+name = "vrz"
+kind = "register"
+bits = "4:0"
+register_prefix = "vr"
+register_class = "fpr"
+
+[[forms.operands.fields]]
+instruction_lsb = 0
+value_lsb = 0
+width = 5
+
+[[forms.operands]]
+name = "vrx"
+kind = "register"
+bits = "20:16"
+register_prefix = "vr"
+register_class = "fpr"
+
+[[forms.operands.fields]]
+instruction_lsb = 16
+value_lsb = 0
+width = 5
+
+[[forms.operands]]
+name = "vry"
+kind = "register"
+bits = "25:21"
+register_prefix = "vr"
+register_class = "fpr"
+
+[[forms.operands.fields]]
+instruction_lsb = 21
+value_lsb = 0
+width = 5
+
+[[forms]]
+mnemonic = "fnmacd"
+size = 4
+endian = "target"
+mask = "0xfc00ffe0"
+value = "0xf4000ac0"
+feature = "ck860f"
+syntax = "fnmacd <vrz>,<vrx>,<vry>"
+
+[[forms.operands]]
+name = "vrz"
+kind = "register"
+bits = "4:0"
+register_prefix = "vr"
+register_class = "fpr"
+
+[[forms.operands.fields]]
+instruction_lsb = 0
+value_lsb = 0
+width = 5
+
+[[forms.operands]]
+name = "vrx"
+kind = "register"
+bits = "20:16"
+register_prefix = "vr"
+register_class = "fpr"
+
+[[forms.operands.fields]]
+instruction_lsb = 16
+value_lsb = 0
+width = 5
+
+[[forms.operands]]
+name = "vry"
+kind = "register"
+bits = "25:21"
+register_prefix = "vr"
+register_class = "fpr"
+
+[[forms.operands.fields]]
+instruction_lsb = 21
+value_lsb = 0
+width = 5
+
+[[forms]]
+mnemonic = "fmscs"
+size = 4
+endian = "target"
+mask = "0xfc00ffe0"
+value = "0xf40002a0"
+feature = "ck860f"
+syntax = "fmscs <vrz>,<vrx>,<vry>"
+
+[[forms.operands]]
+name = "vrz"
+kind = "register"
+bits = "4:0"
+register_prefix = "vr"
+register_class = "fpr"
+
+[[forms.operands.fields]]
+instruction_lsb = 0
+value_lsb = 0
+width = 5
+
+[[forms.operands]]
+name = "vrx"
+kind = "register"
+bits = "20:16"
+register_prefix = "vr"
+register_class = "fpr"
+
+[[forms.operands.fields]]
+instruction_lsb = 16
+value_lsb = 0
+width = 5
+
+[[forms.operands]]
+name = "vry"
+kind = "register"
+bits = "25:21"
+register_prefix = "vr"
+register_class = "fpr"
+
+[[forms.operands.fields]]
+instruction_lsb = 21
+value_lsb = 0
+width = 5
+
+[[forms]]
+mnemonic = "fmscd"
+size = 4
+endian = "target"
+mask = "0xfc00ffe0"
+value = "0xf4000aa0"
+feature = "ck860f"
+syntax = "fmscd <vrz>,<vrx>,<vry>"
+
+[[forms.operands]]
+name = "vrz"
+kind = "register"
+bits = "4:0"
+register_prefix = "vr"
+register_class = "fpr"
+
+[[forms.operands.fields]]
+instruction_lsb = 0
+value_lsb = 0
+width = 5
+
+[[forms.operands]]
+name = "vrx"
+kind = "register"
+bits = "20:16"
+register_prefix = "vr"
+register_class = "fpr"
+
+[[forms.operands.fields]]
+instruction_lsb = 16
+value_lsb = 0
+width = 5
+
+[[forms.operands]]
+name = "vry"
+kind = "register"
+bits = "25:21"
+register_prefix = "vr"
+register_class = "fpr"
+
+[[forms.operands.fields]]
+instruction_lsb = 21
+value_lsb = 0
+width = 5
+
+[[forms]]
+mnemonic = "fnmscs"
+size = 4
+endian = "target"
+mask = "0xfc00ffe0"
+value = "0xf40002e0"
+feature = "ck860f"
+syntax = "fnmscs <vrz>,<vrx>,<vry>"
+
+[[forms.operands]]
+name = "vrz"
+kind = "register"
+bits = "4:0"
+register_prefix = "vr"
+register_class = "fpr"
+
+[[forms.operands.fields]]
+instruction_lsb = 0
+value_lsb = 0
+width = 5
+
+[[forms.operands]]
+name = "vrx"
+kind = "register"
+bits = "20:16"
+register_prefix = "vr"
+register_class = "fpr"
+
+[[forms.operands.fields]]
+instruction_lsb = 16
+value_lsb = 0
+width = 5
+
+[[forms.operands]]
+name = "vry"
+kind = "register"
+bits = "25:21"
+register_prefix = "vr"
+register_class = "fpr"
+
+[[forms.operands.fields]]
+instruction_lsb = 21
+value_lsb = 0
+width = 5
+
+[[forms]]
+mnemonic = "fnmscd"
+size = 4
+endian = "target"
+mask = "0xfc00ffe0"
+value = "0xf4000ae0"
+feature = "ck860f"
+syntax = "fnmscd <vrz>,<vrx>,<vry>"
+
+[[forms.operands]]
+name = "vrz"
+kind = "register"
+bits = "4:0"
+register_prefix = "vr"
+register_class = "fpr"
+
+[[forms.operands.fields]]
+instruction_lsb = 0
+value_lsb = 0
+width = 5
+
+[[forms.operands]]
+name = "vrx"
+kind = "register"
+bits = "20:16"
+register_prefix = "vr"
+register_class = "fpr"
+
+[[forms.operands.fields]]
+instruction_lsb = 16
+value_lsb = 0
+width = 5
+
+[[forms.operands]]
+name = "vry"
+kind = "register"
+bits = "25:21"
+register_prefix = "vr"
+register_class = "fpr"
+
+[[forms.operands.fields]]
+instruction_lsb = 21
+value_lsb = 0
+width = 5
+
+[[forms]]
+mnemonic = "fnegs"
+size = 4
+endian = "target"
+mask = "0xffe0ffe0"
+value = "0xf40000e0"
+feature = "ck860f"
+syntax = "fnegs <vrz>,<vrx>"
+
+[[forms.operands]]
+name = "vrz"
+kind = "register"
+bits = "4:0"
+register_prefix = "vr"
+register_class = "fpr"
+
+[[forms.operands.fields]]
+instruction_lsb = 0
+value_lsb = 0
+width = 5
+
+[[forms.operands]]
+name = "vrx"
+kind = "register"
+bits = "20:16"
+register_prefix = "vr"
+register_class = "fpr"
+
+[[forms.operands.fields]]
+instruction_lsb = 16
+value_lsb = 0
+width = 5
+
+[[forms]]
+mnemonic = "fnegd"
+size = 4
+endian = "target"
+mask = "0xffe0ffe0"
+value = "0xf40008e0"
+feature = "ck860f"
+syntax = "fnegd <vrz>,<vrx>"
+
+[[forms.operands]]
+name = "vrz"
+kind = "register"
+bits = "4:0"
+register_prefix = "vr"
+register_class = "fpr"
+
+[[forms.operands.fields]]
+instruction_lsb = 0
+value_lsb = 0
+width = 5
+
+[[forms.operands]]
+name = "vrx"
+kind = "register"
+bits = "20:16"
+register_prefix = "vr"
+register_class = "fpr"
+
+[[forms.operands.fields]]
+instruction_lsb = 16
+value_lsb = 0
+width = 5
+
+[[forms]]
+mnemonic = "fabss"
+size = 4
+endian = "target"
+mask = "0xffe0ffe0"
+value = "0xf40000c0"
+feature = "ck860f"
+syntax = "fabss <vrz>,<vrx>"
+
+[[forms.operands]]
+name = "vrz"
+kind = "register"
+bits = "4:0"
+register_prefix = "vr"
+register_class = "fpr"
+
+[[forms.operands.fields]]
+instruction_lsb = 0
+value_lsb = 0
+width = 5
+
+[[forms.operands]]
+name = "vrx"
+kind = "register"
+bits = "20:16"
+register_prefix = "vr"
+register_class = "fpr"
+
+[[forms.operands.fields]]
+instruction_lsb = 16
+value_lsb = 0
+width = 5
+
+[[forms]]
+mnemonic = "fabsd"
+size = 4
+endian = "target"
+mask = "0xffe0ffe0"
+value = "0xf40008c0"
+feature = "ck860f"
+syntax = "fabsd <vrz>,<vrx>"
+
+[[forms.operands]]
+name = "vrz"
+kind = "register"
+bits = "4:0"
+register_prefix = "vr"
+register_class = "fpr"
+
+[[forms.operands.fields]]
+instruction_lsb = 0
+value_lsb = 0
+width = 5
+
+[[forms.operands]]
+name = "vrx"
+kind = "register"
+bits = "20:16"
+register_prefix = "vr"
+register_class = "fpr"
+
+[[forms.operands.fields]]
+instruction_lsb = 16
+value_lsb = 0
+width = 5
+
+[[forms]]
+mnemonic = "fsqrts"
+size = 4
+endian = "target"
+mask = "0xffe0ffe0"
+value = "0xf4000340"
+feature = "ck860f"
+syntax = "fsqrts <vrz>,<vrx>"
+
+[[forms.operands]]
+name = "vrz"
+kind = "register"
+bits = "4:0"
+register_prefix = "vr"
+register_class = "fpr"
+
+[[forms.operands.fields]]
+instruction_lsb = 0
+value_lsb = 0
+width = 5
+
+[[forms.operands]]
+name = "vrx"
+kind = "register"
+bits = "20:16"
+register_prefix = "vr"
+register_class = "fpr"
+
+[[forms.operands.fields]]
+instruction_lsb = 16
+value_lsb = 0
+width = 5
+
+[[forms]]
+mnemonic = "fsqrtd"
+size = 4
+endian = "target"
+mask = "0xffe0ffe0"
+value = "0xf4000b40"
+feature = "ck860f"
+syntax = "fsqrtd <vrz>,<vrx>"
+
+[[forms.operands]]
+name = "vrz"
+kind = "register"
+bits = "4:0"
+register_prefix = "vr"
+register_class = "fpr"
+
+[[forms.operands.fields]]
+instruction_lsb = 0
+value_lsb = 0
+width = 5
+
+[[forms.operands]]
+name = "vrx"
+kind = "register"
+bits = "20:16"
+register_prefix = "vr"
+register_class = "fpr"
+
+[[forms.operands.fields]]
+instruction_lsb = 16
+value_lsb = 0
+width = 5
+
+[[forms]]
+mnemonic = "fmovs"
+size = 4
+endian = "target"
+mask = "0xffe0ffe0"
+value = "0xf4000080"
+feature = "ck860f"
+syntax = "fmovs <vrz>,<vrx>"
+
+[[forms.operands]]
+name = "vrz"
+kind = "register"
+bits = "4:0"
+register_prefix = "vr"
+register_class = "fpr"
+
+[[forms.operands.fields]]
+instruction_lsb = 0
+value_lsb = 0
+width = 5
+
+[[forms.operands]]
+name = "vrx"
+kind = "register"
+bits = "20:16"
+register_prefix = "vr"
+register_class = "fpr"
+
+[[forms.operands.fields]]
+instruction_lsb = 16
+value_lsb = 0
+width = 5
+
+[[forms]]
+mnemonic = "fmovd"
+size = 4
+endian = "target"
+mask = "0xffe0ffe0"
+value = "0xf4000880"
+feature = "ck860f"
+syntax = "fmovd <vrz>,<vrx>"
+
+[[forms.operands]]
+name = "vrz"
+kind = "register"
+bits = "4:0"
+register_prefix = "vr"
+register_class = "fpr"
+
+[[forms.operands.fields]]
+instruction_lsb = 0
+value_lsb = 0
+width = 5
+
+[[forms.operands]]
+name = "vrx"
+kind = "register"
+bits = "20:16"
+register_prefix = "vr"
+register_class = "fpr"
+
+[[forms.operands.fields]]
+instruction_lsb = 16
+value_lsb = 0
+width = 5
+
+[[forms]]
+mnemonic = "fsitod"
+size = 4
+endian = "target"
+mask = "0xffe0ffe0"
+value = "0xf4004ba0"
+feature = "ck860f"
+syntax = "fsitod <vrz>,<vrx>"
+
+[[forms.operands]]
+name = "vrz"
+kind = "register"
+bits = "4:0"
+register_prefix = "vr"
+register_class = "fpr"
+
+[[forms.operands.fields]]
+instruction_lsb = 0
+value_lsb = 0
+width = 5
+
+[[forms.operands]]
+name = "vrx"
+kind = "register"
+bits = "20:16"
+register_prefix = "vr"
+register_class = "fpr"
+
+[[forms.operands.fields]]
+instruction_lsb = 16
+value_lsb = 0
+width = 5
+
+[[forms]]
+mnemonic = "fsitos"
+size = 4
+endian = "target"
+mask = "0xffe0ffe0"
+value = "0xf4004b60"
+feature = "ck860f"
+syntax = "fsitos <vrz>,<vrx>"
+
+[[forms.operands]]
+name = "vrz"
+kind = "register"
+bits = "4:0"
+register_prefix = "vr"
+register_class = "fpr"
+
+[[forms.operands.fields]]
+instruction_lsb = 0
+value_lsb = 0
+width = 5
+
+[[forms.operands]]
+name = "vrx"
+kind = "register"
+bits = "20:16"
+register_prefix = "vr"
+register_class = "fpr"
+
+[[forms.operands.fields]]
+instruction_lsb = 16
+value_lsb = 0
+width = 5
+
+[[forms]]
+mnemonic = "fuitod"
+size = 4
+endian = "target"
+mask = "0xffe0ffe0"
+value = "0xf4004b80"
+feature = "ck860f"
+syntax = "fuitod <vrz>,<vrx>"
+
+[[forms.operands]]
+name = "vrz"
+kind = "register"
+bits = "4:0"
+register_prefix = "vr"
+register_class = "fpr"
+
+[[forms.operands.fields]]
+instruction_lsb = 0
+value_lsb = 0
+width = 5
+
+[[forms.operands]]
+name = "vrx"
+kind = "register"
+bits = "20:16"
+register_prefix = "vr"
+register_class = "fpr"
+
+[[forms.operands.fields]]
+instruction_lsb = 16
+value_lsb = 0
+width = 5
+
+[[forms]]
+mnemonic = "fuitos"
+size = 4
+endian = "target"
+mask = "0xffe0ffe0"
+value = "0xf4004b40"
+feature = "ck860f"
+syntax = "fuitos <vrz>,<vrx>"
+
+[[forms.operands]]
+name = "vrz"
+kind = "register"
+bits = "4:0"
+register_prefix = "vr"
+register_class = "fpr"
+
+[[forms.operands.fields]]
+instruction_lsb = 0
+value_lsb = 0
+width = 5
+
+[[forms.operands]]
+name = "vrx"
+kind = "register"
+bits = "20:16"
+register_prefix = "vr"
+register_class = "fpr"
+
+[[forms.operands.fields]]
+instruction_lsb = 16
+value_lsb = 0
+width = 5
+
+[[forms]]
+mnemonic = "fdtos"
+size = 4
+endian = "target"
+mask = "0xffe0ffe0"
+value = "0xf4001ac0"
+feature = "ck860f"
+syntax = "fdtos <vrz>,<vrx>"
+
+[[forms.operands]]
+name = "vrz"
+kind = "register"
+bits = "4:0"
+register_prefix = "vr"
+register_class = "fpr"
+
+[[forms.operands.fields]]
+instruction_lsb = 0
+value_lsb = 0
+width = 5
+
+[[forms.operands]]
+name = "vrx"
+kind = "register"
+bits = "20:16"
+register_prefix = "vr"
+register_class = "fpr"
+
+[[forms.operands.fields]]
+instruction_lsb = 16
+value_lsb = 0
+width = 5
+
+[[forms]]
+mnemonic = "fstod"
+size = 4
+endian = "target"
+mask = "0xffe0ffe0"
+value = "0xf4001ae0"
+feature = "ck860f"
+syntax = "fstod <vrz>,<vrx>"
+
+[[forms.operands]]
+name = "vrz"
+kind = "register"
+bits = "4:0"
+register_prefix = "vr"
+register_class = "fpr"
+
+[[forms.operands.fields]]
+instruction_lsb = 0
+value_lsb = 0
+width = 5
+
+[[forms.operands]]
+name = "vrx"
+kind = "register"
+bits = "20:16"
+register_prefix = "vr"
+register_class = "fpr"
+
+[[forms.operands.fields]]
+instruction_lsb = 16
+value_lsb = 0
+width = 5
+
+[[forms]]
+mnemonic = "fdtosi.rn"
+size = 4
+endian = "target"
+mask = "0xffe0ffe0"
+value = "0xf4001900"
+feature = "ck860f"
+syntax = "fdtosi.rn <vrz>,<vrx>"
+
+[[forms.operands]]
+name = "vrz"
+kind = "register"
+bits = "4:0"
+register_prefix = "vr"
+register_class = "fpr"
+
+[[forms.operands.fields]]
+instruction_lsb = 0
+value_lsb = 0
+width = 5
+
+[[forms.operands]]
+name = "vrx"
+kind = "register"
+bits = "20:16"
+register_prefix = "vr"
+register_class = "fpr"
+
+[[forms.operands.fields]]
+instruction_lsb = 16
+value_lsb = 0
+width = 5
+
+[[forms]]
+mnemonic = "fdtosi.rz"
+size = 4
+endian = "target"
+mask = "0xffe0ffe0"
+value = "0xf4001920"
+feature = "ck860f"
+syntax = "fdtosi.rz <vrz>,<vrx>"
+
+[[forms.operands]]
+name = "vrz"
+kind = "register"
+bits = "4:0"
+register_prefix = "vr"
+register_class = "fpr"
+
+[[forms.operands.fields]]
+instruction_lsb = 0
+value_lsb = 0
+width = 5
+
+[[forms.operands]]
+name = "vrx"
+kind = "register"
+bits = "20:16"
+register_prefix = "vr"
+register_class = "fpr"
+
+[[forms.operands.fields]]
+instruction_lsb = 16
+value_lsb = 0
+width = 5
+
+[[forms]]
+mnemonic = "fdtosi.rpi"
+size = 4
+endian = "target"
+mask = "0xffe0ffe0"
+value = "0xf4001940"
+feature = "ck860f"
+syntax = "fdtosi.rpi <vrz>,<vrx>"
+
+[[forms.operands]]
+name = "vrz"
+kind = "register"
+bits = "4:0"
+register_prefix = "vr"
+register_class = "fpr"
+
+[[forms.operands.fields]]
+instruction_lsb = 0
+value_lsb = 0
+width = 5
+
+[[forms.operands]]
+name = "vrx"
+kind = "register"
+bits = "20:16"
+register_prefix = "vr"
+register_class = "fpr"
+
+[[forms.operands.fields]]
+instruction_lsb = 16
+value_lsb = 0
+width = 5
+
+[[forms]]
+mnemonic = "fdtosi.rni"
+size = 4
+endian = "target"
+mask = "0xffe0ffe0"
+value = "0xf4001960"
+feature = "ck860f"
+syntax = "fdtosi.rni <vrz>,<vrx>"
+
+[[forms.operands]]
+name = "vrz"
+kind = "register"
+bits = "4:0"
+register_prefix = "vr"
+register_class = "fpr"
+
+[[forms.operands.fields]]
+instruction_lsb = 0
+value_lsb = 0
+width = 5
+
+[[forms.operands]]
+name = "vrx"
+kind = "register"
+bits = "20:16"
+register_prefix = "vr"
+register_class = "fpr"
+
+[[forms.operands.fields]]
+instruction_lsb = 16
+value_lsb = 0
+width = 5
+
+[[forms]]
+mnemonic = "fdtoui.rn"
+size = 4
+endian = "target"
+mask = "0xffe0ffe0"
+value = "0xf4001980"
+feature = "ck860f"
+syntax = "fdtoui.rn <vrz>,<vrx>"
+
+[[forms.operands]]
+name = "vrz"
+kind = "register"
+bits = "4:0"
+register_prefix = "vr"
+register_class = "fpr"
+
+[[forms.operands.fields]]
+instruction_lsb = 0
+value_lsb = 0
+width = 5
+
+[[forms.operands]]
+name = "vrx"
+kind = "register"
+bits = "20:16"
+register_prefix = "vr"
+register_class = "fpr"
+
+[[forms.operands.fields]]
+instruction_lsb = 16
+value_lsb = 0
+width = 5
+
+[[forms]]
+mnemonic = "fdtoui.rz"
+size = 4
+endian = "target"
+mask = "0xffe0ffe0"
+value = "0xf40019a0"
+feature = "ck860f"
+syntax = "fdtoui.rz <vrz>,<vrx>"
+
+[[forms.operands]]
+name = "vrz"
+kind = "register"
+bits = "4:0"
+register_prefix = "vr"
+register_class = "fpr"
+
+[[forms.operands.fields]]
+instruction_lsb = 0
+value_lsb = 0
+width = 5
+
+[[forms.operands]]
+name = "vrx"
+kind = "register"
+bits = "20:16"
+register_prefix = "vr"
+register_class = "fpr"
+
+[[forms.operands.fields]]
+instruction_lsb = 16
+value_lsb = 0
+width = 5
+
+[[forms]]
+mnemonic = "fdtoui.rpi"
+size = 4
+endian = "target"
+mask = "0xffe0ffe0"
+value = "0xf40019c0"
+feature = "ck860f"
+syntax = "fdtoui.rpi <vrz>,<vrx>"
+
+[[forms.operands]]
+name = "vrz"
+kind = "register"
+bits = "4:0"
+register_prefix = "vr"
+register_class = "fpr"
+
+[[forms.operands.fields]]
+instruction_lsb = 0
+value_lsb = 0
+width = 5
+
+[[forms.operands]]
+name = "vrx"
+kind = "register"
+bits = "20:16"
+register_prefix = "vr"
+register_class = "fpr"
+
+[[forms.operands.fields]]
+instruction_lsb = 16
+value_lsb = 0
+width = 5
+
+[[forms]]
+mnemonic = "fdtoui.rni"
+size = 4
+endian = "target"
+mask = "0xffe0ffe0"
+value = "0xf40019e0"
+feature = "ck860f"
+syntax = "fdtoui.rni <vrz>,<vrx>"
+
+[[forms.operands]]
+name = "vrz"
+kind = "register"
+bits = "4:0"
+register_prefix = "vr"
+register_class = "fpr"
+
+[[forms.operands.fields]]
+instruction_lsb = 0
+value_lsb = 0
+width = 5
+
+[[forms.operands]]
+name = "vrx"
+kind = "register"
+bits = "20:16"
+register_prefix = "vr"
+register_class = "fpr"
+
+[[forms.operands.fields]]
+instruction_lsb = 16
+value_lsb = 0
+width = 5
+
+[[forms]]
+mnemonic = "fstosi.rn"
+size = 4
+endian = "target"
+mask = "0xffe0ffe0"
+value = "0xf4001800"
+feature = "ck860f"
+syntax = "fstosi.rn <vrz>,<vrx>"
+
+[[forms.operands]]
+name = "vrz"
+kind = "register"
+bits = "4:0"
+register_prefix = "vr"
+register_class = "fpr"
+
+[[forms.operands.fields]]
+instruction_lsb = 0
+value_lsb = 0
+width = 5
+
+[[forms.operands]]
+name = "vrx"
+kind = "register"
+bits = "20:16"
+register_prefix = "vr"
+register_class = "fpr"
+
+[[forms.operands.fields]]
+instruction_lsb = 16
+value_lsb = 0
+width = 5
+
+[[forms]]
+mnemonic = "fstosi.rz"
+size = 4
+endian = "target"
+mask = "0xffe0ffe0"
+value = "0xf4001820"
+feature = "ck860f"
+syntax = "fstosi.rz <vrz>,<vrx>"
+
+[[forms.operands]]
+name = "vrz"
+kind = "register"
+bits = "4:0"
+register_prefix = "vr"
+register_class = "fpr"
+
+[[forms.operands.fields]]
+instruction_lsb = 0
+value_lsb = 0
+width = 5
+
+[[forms.operands]]
+name = "vrx"
+kind = "register"
+bits = "20:16"
+register_prefix = "vr"
+register_class = "fpr"
+
+[[forms.operands.fields]]
+instruction_lsb = 16
+value_lsb = 0
+width = 5
+
+[[forms]]
+mnemonic = "fstosi.rpi"
+size = 4
+endian = "target"
+mask = "0xffe0ffe0"
+value = "0xf4001840"
+feature = "ck860f"
+syntax = "fstosi.rpi <vrz>,<vrx>"
+
+[[forms.operands]]
+name = "vrz"
+kind = "register"
+bits = "4:0"
+register_prefix = "vr"
+register_class = "fpr"
+
+[[forms.operands.fields]]
+instruction_lsb = 0
+value_lsb = 0
+width = 5
+
+[[forms.operands]]
+name = "vrx"
+kind = "register"
+bits = "20:16"
+register_prefix = "vr"
+register_class = "fpr"
+
+[[forms.operands.fields]]
+instruction_lsb = 16
+value_lsb = 0
+width = 5
+
+[[forms]]
+mnemonic = "fstosi.rni"
+size = 4
+endian = "target"
+mask = "0xffe0ffe0"
+value = "0xf4001860"
+feature = "ck860f"
+syntax = "fstosi.rni <vrz>,<vrx>"
+
+[[forms.operands]]
+name = "vrz"
+kind = "register"
+bits = "4:0"
+register_prefix = "vr"
+register_class = "fpr"
+
+[[forms.operands.fields]]
+instruction_lsb = 0
+value_lsb = 0
+width = 5
+
+[[forms.operands]]
+name = "vrx"
+kind = "register"
+bits = "20:16"
+register_prefix = "vr"
+register_class = "fpr"
+
+[[forms.operands.fields]]
+instruction_lsb = 16
+value_lsb = 0
+width = 5
+
+[[forms]]
+mnemonic = "fstoui.rn"
+size = 4
+endian = "target"
+mask = "0xffe0ffe0"
+value = "0xf4001880"
+feature = "ck860f"
+syntax = "fstoui.rn <vrz>,<vrx>"
+
+[[forms.operands]]
+name = "vrz"
+kind = "register"
+bits = "4:0"
+register_prefix = "vr"
+register_class = "fpr"
+
+[[forms.operands.fields]]
+instruction_lsb = 0
+value_lsb = 0
+width = 5
+
+[[forms.operands]]
+name = "vrx"
+kind = "register"
+bits = "20:16"
+register_prefix = "vr"
+register_class = "fpr"
+
+[[forms.operands.fields]]
+instruction_lsb = 16
+value_lsb = 0
+width = 5
+
+[[forms]]
+mnemonic = "fstoui.rz"
+size = 4
+endian = "target"
+mask = "0xffe0ffe0"
+value = "0xf40018a0"
+feature = "ck860f"
+syntax = "fstoui.rz <vrz>,<vrx>"
+
+[[forms.operands]]
+name = "vrz"
+kind = "register"
+bits = "4:0"
+register_prefix = "vr"
+register_class = "fpr"
+
+[[forms.operands.fields]]
+instruction_lsb = 0
+value_lsb = 0
+width = 5
+
+[[forms.operands]]
+name = "vrx"
+kind = "register"
+bits = "20:16"
+register_prefix = "vr"
+register_class = "fpr"
+
+[[forms.operands.fields]]
+instruction_lsb = 16
+value_lsb = 0
+width = 5
+
+[[forms]]
+mnemonic = "fstoui.rpi"
+size = 4
+endian = "target"
+mask = "0xffe0ffe0"
+value = "0xf40018c0"
+feature = "ck860f"
+syntax = "fstoui.rpi <vrz>,<vrx>"
+
+[[forms.operands]]
+name = "vrz"
+kind = "register"
+bits = "4:0"
+register_prefix = "vr"
+register_class = "fpr"
+
+[[forms.operands.fields]]
+instruction_lsb = 0
+value_lsb = 0
+width = 5
+
+[[forms.operands]]
+name = "vrx"
+kind = "register"
+bits = "20:16"
+register_prefix = "vr"
+register_class = "fpr"
+
+[[forms.operands.fields]]
+instruction_lsb = 16
+value_lsb = 0
+width = 5
+
+[[forms]]
+mnemonic = "fstoui.rni"
+size = 4
+endian = "target"
+mask = "0xffe0ffe0"
+value = "0xf40018e0"
+feature = "ck860f"
+syntax = "fstoui.rni <vrz>,<vrx>"
+
+[[forms.operands]]
+name = "vrz"
+kind = "register"
+bits = "4:0"
+register_prefix = "vr"
+register_class = "fpr"
+
+[[forms.operands.fields]]
+instruction_lsb = 0
+value_lsb = 0
+width = 5
+
+[[forms.operands]]
+name = "vrx"
+kind = "register"
+bits = "20:16"
+register_prefix = "vr"
+register_class = "fpr"
+
+[[forms.operands.fields]]
+instruction_lsb = 16
+value_lsb = 0
+width = 5
+
+[[forms]]
+mnemonic = "fcmphss"
+size = 4
+endian = "target"
+mask = "0xfc00ffff"
+value = "0xf4000180"
+feature = "ck860f"
+syntax = "fcmphss <vrx>,<vry>"
+
+[[forms.operands]]
+name = "vrx"
+kind = "register"
+bits = "20:16"
+register_prefix = "vr"
+register_class = "fpr"
+
+[[forms.operands.fields]]
+instruction_lsb = 16
+value_lsb = 0
+width = 5
+
+[[forms.operands]]
+name = "vry"
+kind = "register"
+bits = "25:21"
+register_prefix = "vr"
+register_class = "fpr"
+
+[[forms.operands.fields]]
+instruction_lsb = 21
+value_lsb = 0
+width = 5
+
+[[forms]]
+mnemonic = "fcmphsd"
+size = 4
+endian = "target"
+mask = "0xfc00ffff"
+value = "0xf4000980"
+feature = "ck860f"
+syntax = "fcmphsd <vrx>,<vry>"
+
+[[forms.operands]]
+name = "vrx"
+kind = "register"
+bits = "20:16"
+register_prefix = "vr"
+register_class = "fpr"
+
+[[forms.operands.fields]]
+instruction_lsb = 16
+value_lsb = 0
+width = 5
+
+[[forms.operands]]
+name = "vry"
+kind = "register"
+bits = "25:21"
+register_prefix = "vr"
+register_class = "fpr"
+
+[[forms.operands.fields]]
+instruction_lsb = 21
+value_lsb = 0
+width = 5
+
+[[forms]]
+mnemonic = "fcmplts"
+size = 4
+endian = "target"
+mask = "0xfc00ffff"
+value = "0xf40001a0"
+feature = "ck860f"
+syntax = "fcmplts <vrx>,<vry>"
+
+[[forms.operands]]
+name = "vrx"
+kind = "register"
+bits = "20:16"
+register_prefix = "vr"
+register_class = "fpr"
+
+[[forms.operands.fields]]
+instruction_lsb = 16
+value_lsb = 0
+width = 5
+
+[[forms.operands]]
+name = "vry"
+kind = "register"
+bits = "25:21"
+register_prefix = "vr"
+register_class = "fpr"
+
+[[forms.operands.fields]]
+instruction_lsb = 21
+value_lsb = 0
+width = 5
+
+[[forms]]
+mnemonic = "fcmpltd"
+size = 4
+endian = "target"
+mask = "0xfc00ffff"
+value = "0xf40009a0"
+feature = "ck860f"
+syntax = "fcmpltd <vrx>,<vry>"
+
+[[forms.operands]]
+name = "vrx"
+kind = "register"
+bits = "20:16"
+register_prefix = "vr"
+register_class = "fpr"
+
+[[forms.operands.fields]]
+instruction_lsb = 16
+value_lsb = 0
+width = 5
+
+[[forms.operands]]
+name = "vry"
+kind = "register"
+bits = "25:21"
+register_prefix = "vr"
+register_class = "fpr"
+
+[[forms.operands.fields]]
+instruction_lsb = 21
+value_lsb = 0
+width = 5
+
+[[forms]]
+mnemonic = "fcmpnes"
+size = 4
+endian = "target"
+mask = "0xfc00ffff"
+value = "0xf40001c0"
+feature = "ck860f"
+syntax = "fcmpnes <vrx>,<vry>"
+
+[[forms.operands]]
+name = "vrx"
+kind = "register"
+bits = "20:16"
+register_prefix = "vr"
+register_class = "fpr"
+
+[[forms.operands.fields]]
+instruction_lsb = 16
+value_lsb = 0
+width = 5
+
+[[forms.operands]]
+name = "vry"
+kind = "register"
+bits = "25:21"
+register_prefix = "vr"
+register_class = "fpr"
+
+[[forms.operands.fields]]
+instruction_lsb = 21
+value_lsb = 0
+width = 5
+
+[[forms]]
+mnemonic = "fcmpned"
+size = 4
+endian = "target"
+mask = "0xfc00ffff"
+value = "0xf40009c0"
+feature = "ck860f"
+syntax = "fcmpned <vrx>,<vry>"
+
+[[forms.operands]]
+name = "vrx"
+kind = "register"
+bits = "20:16"
+register_prefix = "vr"
+register_class = "fpr"
+
+[[forms.operands.fields]]
+instruction_lsb = 16
+value_lsb = 0
+width = 5
+
+[[forms.operands]]
+name = "vry"
+kind = "register"
+bits = "25:21"
+register_prefix = "vr"
+register_class = "fpr"
+
+[[forms.operands.fields]]
+instruction_lsb = 21
+value_lsb = 0
+width = 5
+
+[[forms]]
+mnemonic = "fcmpuos"
+size = 4
+endian = "target"
+mask = "0xfc00ffff"
+value = "0xf40001e0"
+feature = "ck860f"
+syntax = "fcmpuos <vrx>,<vry>"
+
+[[forms.operands]]
+name = "vrx"
+kind = "register"
+bits = "20:16"
+register_prefix = "vr"
+register_class = "fpr"
+
+[[forms.operands.fields]]
+instruction_lsb = 16
+value_lsb = 0
+width = 5
+
+[[forms.operands]]
+name = "vry"
+kind = "register"
+bits = "25:21"
+register_prefix = "vr"
+register_class = "fpr"
+
+[[forms.operands.fields]]
+instruction_lsb = 21
+value_lsb = 0
+width = 5
+
+[[forms]]
+mnemonic = "fcmpuod"
+size = 4
+endian = "target"
+mask = "0xfc00ffff"
+value = "0xf40009e0"
+feature = "ck860f"
+syntax = "fcmpuod <vrx>,<vry>"
+
+[[forms.operands]]
+name = "vrx"
+kind = "register"
+bits = "20:16"
+register_prefix = "vr"
+register_class = "fpr"
+
+[[forms.operands.fields]]
+instruction_lsb = 16
+value_lsb = 0
+width = 5
+
+[[forms.operands]]
+name = "vry"
+kind = "register"
+bits = "25:21"
+register_prefix = "vr"
+register_class = "fpr"
+
+[[forms.operands.fields]]
+instruction_lsb = 21
+value_lsb = 0
+width = 5
+
+[[forms]]
+mnemonic = "fcmpzhss"
+size = 4
+endian = "target"
+mask = "0xffe0ffff"
+value = "0xf4000100"
+feature = "ck860f"
+syntax = "fcmpzhss <vrx>"
+
+[[forms.operands]]
+name = "vrx"
+kind = "register"
+bits = "20:16"
+register_prefix = "vr"
+register_class = "fpr"
+
+[[forms.operands.fields]]
+instruction_lsb = 16
+value_lsb = 0
+width = 5
+
+[[forms]]
+mnemonic = "fcmpzhsd"
+size = 4
+endian = "target"
+mask = "0xffe0ffff"
+value = "0xf4000900"
+feature = "ck860f"
+syntax = "fcmpzhsd <vrx>"
+
+[[forms.operands]]
+name = "vrx"
+kind = "register"
+bits = "20:16"
+register_prefix = "vr"
+register_class = "fpr"
+
+[[forms.operands.fields]]
+instruction_lsb = 16
+value_lsb = 0
+width = 5
+
+[[forms]]
+mnemonic = "fcmpznes"
+size = 4
+endian = "target"
+mask = "0xffe0ffff"
+value = "0xf4000140"
+feature = "ck860f"
+syntax = "fcmpznes <vrx>"
+
+[[forms.operands]]
+name = "vrx"
+kind = "register"
+bits = "20:16"
+register_prefix = "vr"
+register_class = "fpr"
+
+[[forms.operands.fields]]
+instruction_lsb = 16
+value_lsb = 0
+width = 5
+
+[[forms]]
+mnemonic = "fcmpzned"
+size = 4
+endian = "target"
+mask = "0xffe0ffff"
+value = "0xf4000940"
+feature = "ck860f"
+syntax = "fcmpzned <vrx>"
+
+[[forms.operands]]
+name = "vrx"
+kind = "register"
+bits = "20:16"
+register_prefix = "vr"
+register_class = "fpr"
+
+[[forms.operands.fields]]
+instruction_lsb = 16
+value_lsb = 0
+width = 5
+
+[[forms]]
+mnemonic = "fmfvrl"
+size = 4
+endian = "target"
+mask = "0xffe0ffe0"
+value = "0xf4001b20"
+feature = "ck860f"
+syntax = "fmfvrl <rz>,<vrx>"
+
+[[forms.operands]]
+name = "rz"
+kind = "register"
+bits = "4:0"
+register_prefix = "r"
+register_class = "gpr"
+
+[[forms.operands.fields]]
+instruction_lsb = 0
+value_lsb = 0
+width = 5
+
+[[forms.operands]]
+name = "vrx"
+kind = "register"
+bits = "20:16"
+register_prefix = "vr"
+register_class = "fpr"
+
+[[forms.operands.fields]]
+instruction_lsb = 16
+value_lsb = 0
+width = 5
+
+[[forms]]
+mnemonic = "fmfvrh"
+size = 4
+endian = "target"
+mask = "0xffe0ffe0"
+value = "0xf4001b00"
+feature = "ck860f"
+syntax = "fmfvrh <rz>,<vrx>"
+
+[[forms.operands]]
+name = "rz"
+kind = "register"
+bits = "4:0"
+register_prefix = "r"
+register_class = "gpr"
+
+[[forms.operands.fields]]
+instruction_lsb = 0
+value_lsb = 0
+width = 5
+
+[[forms.operands]]
+name = "vrx"
+kind = "register"
+bits = "20:16"
+register_prefix = "vr"
+register_class = "fpr"
+
+[[forms.operands.fields]]
+instruction_lsb = 16
+value_lsb = 0
+width = 5
+
+[[forms]]
+mnemonic = "fmtvrl"
+size = 4
+endian = "target"
+mask = "0xffe0ffe0"
+value = "0xf4001b60"
+feature = "ck860f"
+syntax = "fmtvrl <vrz>,<rx>"
+
+[[forms.operands]]
+name = "vrz"
+kind = "register"
+bits = "4:0"
+register_prefix = "vr"
+register_class = "fpr"
+
+[[forms.operands.fields]]
+instruction_lsb = 0
+value_lsb = 0
+width = 5
+
+[[forms.operands]]
+name = "rx"
+kind = "register"
+bits = "20:16"
+register_prefix = "r"
+register_class = "gpr"
+
+[[forms.operands.fields]]
+instruction_lsb = 16
+value_lsb = 0
+width = 5
+
+[[forms]]
+mnemonic = "fmtvrh"
+size = 4
+endian = "target"
+mask = "0xffe0ffe0"
+value = "0xf4001b40"
+feature = "ck860f"
+syntax = "fmtvrh <vrz>,<rx>"
+
+[[forms.operands]]
+name = "vrz"
+kind = "register"
+bits = "4:0"
+register_prefix = "vr"
+register_class = "fpr"
+
+[[forms.operands.fields]]
+instruction_lsb = 0
+value_lsb = 0
+width = 5
+
+[[forms.operands]]
+name = "rx"
+kind = "register"
+bits = "20:16"
+register_prefix = "r"
+register_class = "gpr"
+
+[[forms.operands.fields]]
+instruction_lsb = 16
+value_lsb = 0
+width = 5
+
+[[forms]]
+mnemonic = "flds"
+size = 4
+endian = "target"
+mask = "0xfc00ff00"
+value = "0xf4002000"
+feature = "ck860f"
+syntax = "flds <vrz>,(<rx>,<disp>)"
+
+[[forms.operands]]
+name = "vrz"
+kind = "register"
+bits = "25, 3:0"
+register_prefix = "vr"
+register_class = "fpr"
+
+[[forms.operands.fields]]
+instruction_lsb = 0
+value_lsb = 0
+width = 4
+
+[[forms.operands.fields]]
+instruction_lsb = 25
+value_lsb = 4
+width = 1
+
+[[forms.operands]]
+name = "rx"
+kind = "register"
+bits = "20:16"
+register_prefix = "r"
+register_class = "gpr"
+
+[[forms.operands.fields]]
+instruction_lsb = 16
+value_lsb = 0
+width = 5
+
+[[forms.operands]]
+name = "disp"
+kind = "immediate"
+bits = "24:21, 7:4"
+signed = false
+scale = 4
+minimum = 0
+maximum = 1020
+
+[[forms.operands.fields]]
+instruction_lsb = 4
+value_lsb = 0
+width = 4
+
+[[forms.operands.fields]]
+instruction_lsb = 21
+value_lsb = 4
+width = 4
+
+[[forms]]
+mnemonic = "fldd"
+size = 4
+endian = "target"
+mask = "0xfc00ff00"
+value = "0xf4002100"
+feature = "ck860f"
+syntax = "fldd <vrz>,(<rx>,<disp>)"
+
+[[forms.operands]]
+name = "vrz"
+kind = "register"
+bits = "25, 3:0"
+register_prefix = "vr"
+register_class = "fpr"
+
+[[forms.operands.fields]]
+instruction_lsb = 0
+value_lsb = 0
+width = 4
+
+[[forms.operands.fields]]
+instruction_lsb = 25
+value_lsb = 4
+width = 1
+
+[[forms.operands]]
+name = "rx"
+kind = "register"
+bits = "20:16"
+register_prefix = "r"
+register_class = "gpr"
+
+[[forms.operands.fields]]
+instruction_lsb = 16
+value_lsb = 0
+width = 5
+
+[[forms.operands]]
+name = "disp"
+kind = "immediate"
+bits = "24:21, 7:4"
+signed = false
+scale = 4
+minimum = 0
+maximum = 1020
+
+[[forms.operands.fields]]
+instruction_lsb = 4
+value_lsb = 0
+width = 4
+
+[[forms.operands.fields]]
+instruction_lsb = 21
+value_lsb = 4
+width = 4
+
+[[forms]]
+mnemonic = "fsts"
+size = 4
+endian = "target"
+mask = "0xfc00ff00"
+value = "0xf4002400"
+feature = "ck860f"
+syntax = "fsts <vrz>,(<rx>,<disp>)"
+
+[[forms.operands]]
+name = "vrz"
+kind = "register"
+bits = "25, 3:0"
+register_prefix = "vr"
+register_class = "fpr"
+
+[[forms.operands.fields]]
+instruction_lsb = 0
+value_lsb = 0
+width = 4
+
+[[forms.operands.fields]]
+instruction_lsb = 25
+value_lsb = 4
+width = 1
+
+[[forms.operands]]
+name = "rx"
+kind = "register"
+bits = "20:16"
+register_prefix = "r"
+register_class = "gpr"
+
+[[forms.operands.fields]]
+instruction_lsb = 16
+value_lsb = 0
+width = 5
+
+[[forms.operands]]
+name = "disp"
+kind = "immediate"
+bits = "24:21, 7:4"
+signed = false
+scale = 4
+minimum = 0
+maximum = 1020
+
+[[forms.operands.fields]]
+instruction_lsb = 4
+value_lsb = 0
+width = 4
+
+[[forms.operands.fields]]
+instruction_lsb = 21
+value_lsb = 4
+width = 4
+
+[[forms]]
+mnemonic = "fstd"
+size = 4
+endian = "target"
+mask = "0xfc00ff00"
+value = "0xf4002500"
+feature = "ck860f"
+syntax = "fstd <vrz>,(<rx>,<disp>)"
+
+[[forms.operands]]
+name = "vrz"
+kind = "register"
+bits = "25, 3:0"
+register_prefix = "vr"
+register_class = "fpr"
+
+[[forms.operands.fields]]
+instruction_lsb = 0
+value_lsb = 0
+width = 4
+
+[[forms.operands.fields]]
+instruction_lsb = 25
+value_lsb = 4
+width = 1
+
+[[forms.operands]]
+name = "rx"
+kind = "register"
+bits = "20:16"
+register_prefix = "r"
+register_class = "gpr"
+
+[[forms.operands.fields]]
+instruction_lsb = 16
+value_lsb = 0
+width = 5
+
+[[forms.operands]]
+name = "disp"
+kind = "immediate"
+bits = "24:21, 7:4"
+signed = false
+scale = 4
+minimum = 0
+maximum = 1020
+
+[[forms.operands.fields]]
+instruction_lsb = 4
+value_lsb = 0
+width = 4
+
+[[forms.operands.fields]]
+instruction_lsb = 21
+value_lsb = 4
+width = 4
+
+[[forms]]
+mnemonic = "fldrs"
+size = 4
+endian = "target"
+mask = "0xfc00ff80"
+value = "0xf4002800"
+feature = "ck860f"
+syntax = "fldrs <vrz>,(<rx>,<ry><<shift>)"
+
+[[forms.operands]]
+name = "vrz"
+kind = "register"
+bits = "4:0"
+register_prefix = "vr"
+register_class = "fpr"
+
+[[forms.operands.fields]]
+instruction_lsb = 0
+value_lsb = 0
+width = 5
+
+[[forms.operands]]
+name = "rx"
+kind = "register"
+bits = "20:16"
+register_prefix = "r"
+register_class = "gpr"
+
+[[forms.operands.fields]]
+instruction_lsb = 16
+value_lsb = 0
+width = 5
+
+[[forms.operands]]
+name = "ry"
+kind = "register"
+bits = "25:21"
+register_prefix = "r"
+register_class = "gpr"
+
+[[forms.operands.fields]]
+instruction_lsb = 21
+value_lsb = 0
+width = 5
+
+[[forms.operands]]
+name = "shift"
+kind = "immediate"
+bits = "6:5"
+signed = false
+minimum = 0
+maximum = 3
+
+[[forms.operands.fields]]
+instruction_lsb = 5
+value_lsb = 0
+width = 2
+
+[[forms]]
+mnemonic = "fldrd"
+size = 4
+endian = "target"
+mask = "0xfc00ff80"
+value = "0xf4002900"
+feature = "ck860f"
+syntax = "fldrd <vrz>,(<rx>,<ry><<shift>)"
+
+[[forms.operands]]
+name = "vrz"
+kind = "register"
+bits = "4:0"
+register_prefix = "vr"
+register_class = "fpr"
+
+[[forms.operands.fields]]
+instruction_lsb = 0
+value_lsb = 0
+width = 5
+
+[[forms.operands]]
+name = "rx"
+kind = "register"
+bits = "20:16"
+register_prefix = "r"
+register_class = "gpr"
+
+[[forms.operands.fields]]
+instruction_lsb = 16
+value_lsb = 0
+width = 5
+
+[[forms.operands]]
+name = "ry"
+kind = "register"
+bits = "25:21"
+register_prefix = "r"
+register_class = "gpr"
+
+[[forms.operands.fields]]
+instruction_lsb = 21
+value_lsb = 0
+width = 5
+
+[[forms.operands]]
+name = "shift"
+kind = "immediate"
+bits = "6:5"
+signed = false
+minimum = 0
+maximum = 3
+
+[[forms.operands.fields]]
+instruction_lsb = 5
+value_lsb = 0
+width = 2
+
+[[forms]]
+mnemonic = "fstrs"
+size = 4
+endian = "target"
+mask = "0xfc00ff80"
+value = "0xf4002c00"
+feature = "ck860f"
+syntax = "fstrs <vrz>,(<rx>,<ry><<shift>)"
+
+[[forms.operands]]
+name = "vrz"
+kind = "register"
+bits = "4:0"
+register_prefix = "vr"
+register_class = "fpr"
+
+[[forms.operands.fields]]
+instruction_lsb = 0
+value_lsb = 0
+width = 5
+
+[[forms.operands]]
+name = "rx"
+kind = "register"
+bits = "20:16"
+register_prefix = "r"
+register_class = "gpr"
+
+[[forms.operands.fields]]
+instruction_lsb = 16
+value_lsb = 0
+width = 5
+
+[[forms.operands]]
+name = "ry"
+kind = "register"
+bits = "25:21"
+register_prefix = "r"
+register_class = "gpr"
+
+[[forms.operands.fields]]
+instruction_lsb = 21
+value_lsb = 0
+width = 5
+
+[[forms.operands]]
+name = "shift"
+kind = "immediate"
+bits = "6:5"
+signed = false
+minimum = 0
+maximum = 3
+
+[[forms.operands.fields]]
+instruction_lsb = 5
+value_lsb = 0
+width = 2
+
+[[forms]]
+mnemonic = "fstrd"
+size = 4
+endian = "target"
+mask = "0xfc00ff80"
+value = "0xf4002d00"
+feature = "ck860f"
+syntax = "fstrd <vrz>,(<rx>,<ry><<shift>)"
+
+[[forms.operands]]
+name = "vrz"
+kind = "register"
+bits = "4:0"
+register_prefix = "vr"
+register_class = "fpr"
+
+[[forms.operands.fields]]
+instruction_lsb = 0
+value_lsb = 0
+width = 5
+
+[[forms.operands]]
+name = "rx"
+kind = "register"
+bits = "20:16"
+register_prefix = "r"
+register_class = "gpr"
+
+[[forms.operands.fields]]
+instruction_lsb = 16
+value_lsb = 0
+width = 5
+
+[[forms.operands]]
+name = "ry"
+kind = "register"
+bits = "25:21"
+register_prefix = "r"
+register_class = "gpr"
+
+[[forms.operands.fields]]
+instruction_lsb = 21
+value_lsb = 0
+width = 5
+
+[[forms.operands]]
+name = "shift"
+kind = "immediate"
+bits = "6:5"
+signed = false
+minimum = 0
+maximum = 3
+
+[[forms.operands.fields]]
+instruction_lsb = 5
+value_lsb = 0
+width = 2
+
+[[forms]]
+mnemonic = "bkpt"
+size = 2
+endian = "target"
+mask = "0xffff"
+value = "0x0000"
+feature = "ck801"
+syntax = "bkpt"
+
+[[forms]]
+mnemonic = "trap32"
+size = 4
+endian = "target"
+mask = "0xfffff3ff"
+value = "0xc0002020"
+feature = "ck801"
+syntax = "trap32 <imm>"
+
+[[forms.operands]]
+name = "imm"
+kind = "immediate"
+bits = "11:10"
+signed = false
+minimum = 0
+maximum = 3
+
+[[forms.operands.fields]]
+instruction_lsb = 10
+value_lsb = 0
+width = 2
+
+[[forms]]
+mnemonic = "addi16"
+size = 2
+endian = "target"
+mask = "0xfce0"
+value = "0x1400"
+feature = "ck801"
+syntax = "addi16 sp,sp,<imm>"
+
+[[forms.operands]]
+name = "imm"
+kind = "immediate"
+bits = "9:8, 4:0"
+constraints = "SP-relative 7-bit unsigned immediate scaled by 4 (0..508); also accepts short spelling addi16 sp,<imm>"
+signed = false
+scale = 4
+minimum = 0
+maximum = 508
+
+[[forms.operands.fields]]
+instruction_lsb = 0
+value_lsb = 0
+width = 5
+
+[[forms.operands.fields]]
+instruction_lsb = 8
+value_lsb = 5
+width = 2
+
+[[forms]]
+mnemonic = "subi16"
+size = 2
+endian = "target"
+mask = "0xfce0"
+value = "0x1420"
+feature = "ck801"
+syntax = "subi16 sp,sp,<imm>"
+
+[[forms.operands]]
+name = "imm"
+kind = "immediate"
+bits = "9:8, 4:0"
+constraints = "SP-relative 7-bit unsigned immediate scaled by 4 (0..508); also accepts short spelling subi16 sp,<imm>"
+signed = false
+scale = 4
+minimum = 0
+maximum = 508
+
+[[forms.operands.fields]]
+instruction_lsb = 0
+value_lsb = 0
+width = 5
+
+[[forms.operands.fields]]
+instruction_lsb = 8
+value_lsb = 5
+width = 2
+
+[[forms]]
+mnemonic = "addi16"
+size = 2
+endian = "target"
+mask = "0xf800"
+value = "0x1800"
+feature = "ck801"
+syntax = "addi16 <rz>,sp,<imm>"
+
+[[forms.operands]]
+name = "rz"
+kind = "register"
+bits = "10:8"
+register_prefix = "r"
+register_class = "gpr_low8"
+
+[[forms.operands.fields]]
+instruction_lsb = 8
+value_lsb = 0
+width = 3
+
+[[forms.operands]]
+name = "imm"
+kind = "immediate"
+bits = "7:0"
+signed = false
+scale = 4
+minimum = 0
+maximum = 1020
+
+[[forms.operands.fields]]
+instruction_lsb = 0
+value_lsb = 0
+width = 8
+
+[[forms]]
+mnemonic = "ld16.w"
+size = 2
+endian = "target"
+mask = "0xfc00"
+value = "0x9800"
+feature = "ck801"
+syntax = "ld16.w <rz>,(sp,<disp>)"
+
+[[forms.operands]]
+name = "rz"
+kind = "register"
+bits = "7:5"
+register_prefix = "r"
+register_class = "gpr_low8"
+
+[[forms.operands.fields]]
+instruction_lsb = 5
+value_lsb = 0
+width = 3
+
+[[forms.operands]]
+name = "disp"
+kind = "immediate"
+bits = "9:8, 4:0"
+signed = false
+scale = 4
+minimum = 0
+maximum = 508
+
+[[forms.operands.fields]]
+instruction_lsb = 0
+value_lsb = 0
+width = 5
+
+[[forms.operands.fields]]
+instruction_lsb = 8
+value_lsb = 5
+width = 2
+
+[[forms]]
+mnemonic = "st16.w"
+size = 2
+endian = "target"
+mask = "0xfc00"
+value = "0xb800"
+feature = "ck801"
+syntax = "st16.w <rz>,(sp,<disp>)"
+
+[[forms.operands]]
+name = "rz"
+kind = "register"
+bits = "7:5"
+register_prefix = "r"
+register_class = "gpr_low8"
+
+[[forms.operands.fields]]
+instruction_lsb = 5
+value_lsb = 0
+width = 3
+
+[[forms.operands]]
+name = "disp"
+kind = "immediate"
+bits = "9:8, 4:0"
+signed = false
+scale = 4
+minimum = 0
+maximum = 508
+
+[[forms.operands.fields]]
+instruction_lsb = 0
+value_lsb = 0
+width = 5
+
+[[forms.operands.fields]]
+instruction_lsb = 8
+value_lsb = 5
+width = 2
+
+[[forms]]
+mnemonic = "movih"
+size = 4
+endian = "target"
+mask = "0xffe00000"
+value = "0xea200000"
+feature = "ck810"
+syntax = "movih <rz>,<imm>"
+
+[[forms.operands]]
+name = "rz"
+kind = "register"
+bits = "20:16"
+register_prefix = "r"
+register_class = "gpr"
+
+[[forms.operands.fields]]
+instruction_lsb = 16
+value_lsb = 0
+width = 5
+
+[[forms.operands]]
+name = "imm"
+kind = "immediate"
+bits = "15:0"
+constraints = "unscaled 16-bit unsigned immediate 0..65535 loaded into bits [31:16] of rz (values > 65535 such as 0x12340000 are rejected with immediate overflow)"
+signed = false
+minimum = 0
+maximum = 65535
+
+[[forms.operands.fields]]
+instruction_lsb = 0
+value_lsb = 0
+width = 16
+
+[[forms]]
+mnemonic = "fadd.32"
+size = 4
+endian = "target"
+mask = "0xfc00ffe0"
+value = "0xf4000000"
+feature = "ck860f"
+syntax = "fadd.32 <vrz>,<vrx>,<vry>"
+
+[[forms.operands]]
+name = "vrz"
+kind = "register"
+bits = "4:0"
+register_prefix = "vr"
+register_class = "fpr"
+
+[[forms.operands.fields]]
+instruction_lsb = 0
+value_lsb = 0
+width = 5
+
+[[forms.operands]]
+name = "vrx"
+kind = "register"
+bits = "20:16"
+register_prefix = "vr"
+register_class = "fpr"
+
+[[forms.operands.fields]]
+instruction_lsb = 16
+value_lsb = 0
+width = 5
+
+[[forms.operands]]
+name = "vry"
+kind = "register"
+bits = "25:21"
+register_prefix = "vr"
+register_class = "fpr"
+
+[[forms.operands.fields]]
+instruction_lsb = 21
+value_lsb = 0
+width = 5
+
+[[forms]]
+mnemonic = "fsub.32"
+size = 4
+endian = "target"
+mask = "0xfc00ffe0"
+value = "0xf4000020"
+feature = "ck860f"
+syntax = "fsub.32 <vrz>,<vrx>,<vry>"
+
+[[forms.operands]]
+name = "vrz"
+kind = "register"
+bits = "4:0"
+register_prefix = "vr"
+register_class = "fpr"
+
+[[forms.operands.fields]]
+instruction_lsb = 0
+value_lsb = 0
+width = 5
+
+[[forms.operands]]
+name = "vrx"
+kind = "register"
+bits = "20:16"
+register_prefix = "vr"
+register_class = "fpr"
+
+[[forms.operands.fields]]
+instruction_lsb = 16
+value_lsb = 0
+width = 5
+
+[[forms.operands]]
+name = "vry"
+kind = "register"
+bits = "25:21"
+register_prefix = "vr"
+register_class = "fpr"
+
+[[forms.operands.fields]]
+instruction_lsb = 21
+value_lsb = 0
+width = 5
+
+[[forms]]
+mnemonic = "fmul.32"
+size = 4
+endian = "target"
+mask = "0xfc00ffe0"
+value = "0xf4000200"
+feature = "ck860f"
+syntax = "fmul.32 <vrz>,<vrx>,<vry>"
+
+[[forms.operands]]
+name = "vrz"
+kind = "register"
+bits = "4:0"
+register_prefix = "vr"
+register_class = "fpr"
+
+[[forms.operands.fields]]
+instruction_lsb = 0
+value_lsb = 0
+width = 5
+
+[[forms.operands]]
+name = "vrx"
+kind = "register"
+bits = "20:16"
+register_prefix = "vr"
+register_class = "fpr"
+
+[[forms.operands.fields]]
+instruction_lsb = 16
+value_lsb = 0
+width = 5
+
+[[forms.operands]]
+name = "vry"
+kind = "register"
+bits = "25:21"
+register_prefix = "vr"
+register_class = "fpr"
+
+[[forms.operands.fields]]
+instruction_lsb = 21
+value_lsb = 0
+width = 5
+
+[[forms]]
+mnemonic = "fdiv.32"
+size = 4
+endian = "target"
+mask = "0xfc00ffe0"
+value = "0xf4000300"
+feature = "ck860f"
+syntax = "fdiv.32 <vrz>,<vrx>,<vry>"
+
+[[forms.operands]]
+name = "vrz"
+kind = "register"
+bits = "4:0"
+register_prefix = "vr"
+register_class = "fpr"
+
+[[forms.operands.fields]]
+instruction_lsb = 0
+value_lsb = 0
+width = 5
+
+[[forms.operands]]
+name = "vrx"
+kind = "register"
+bits = "20:16"
+register_prefix = "vr"
+register_class = "fpr"
+
+[[forms.operands.fields]]
+instruction_lsb = 16
+value_lsb = 0
+width = 5
+
+[[forms.operands]]
+name = "vry"
+kind = "register"
+bits = "25:21"
+register_prefix = "vr"
+register_class = "fpr"
+
+[[forms.operands.fields]]
+instruction_lsb = 21
+value_lsb = 0
+width = 5
+
+[[forms]]
+mnemonic = "fadd.64"
+size = 4
+endian = "target"
+mask = "0xfc00ffe0"
+value = "0xf4000800"
+feature = "ck860f"
+syntax = "fadd.64 <vrz>,<vrx>,<vry>"
+
+[[forms.operands]]
+name = "vrz"
+kind = "register"
+bits = "4:0"
+register_prefix = "vr"
+register_class = "fpr"
+
+[[forms.operands.fields]]
+instruction_lsb = 0
+value_lsb = 0
+width = 5
+
+[[forms.operands]]
+name = "vrx"
+kind = "register"
+bits = "20:16"
+register_prefix = "vr"
+register_class = "fpr"
+
+[[forms.operands.fields]]
+instruction_lsb = 16
+value_lsb = 0
+width = 5
+
+[[forms.operands]]
+name = "vry"
+kind = "register"
+bits = "25:21"
+register_prefix = "vr"
+register_class = "fpr"
+
+[[forms.operands.fields]]
+instruction_lsb = 21
+value_lsb = 0
+width = 5
+
+[[forms]]
+mnemonic = "fsub.64"
+size = 4
+endian = "target"
+mask = "0xfc00ffe0"
+value = "0xf4000820"
+feature = "ck860f"
+syntax = "fsub.64 <vrz>,<vrx>,<vry>"
+
+[[forms.operands]]
+name = "vrz"
+kind = "register"
+bits = "4:0"
+register_prefix = "vr"
+register_class = "fpr"
+
+[[forms.operands.fields]]
+instruction_lsb = 0
+value_lsb = 0
+width = 5
+
+[[forms.operands]]
+name = "vrx"
+kind = "register"
+bits = "20:16"
+register_prefix = "vr"
+register_class = "fpr"
+
+[[forms.operands.fields]]
+instruction_lsb = 16
+value_lsb = 0
+width = 5
+
+[[forms.operands]]
+name = "vry"
+kind = "register"
+bits = "25:21"
+register_prefix = "vr"
+register_class = "fpr"
+
+[[forms.operands.fields]]
+instruction_lsb = 21
+value_lsb = 0
+width = 5
+
+[[forms]]
+mnemonic = "fmul.64"
+size = 4
+endian = "target"
+mask = "0xfc00ffe0"
+value = "0xf4000a00"
+feature = "ck860f"
+syntax = "fmul.64 <vrz>,<vrx>,<vry>"
+
+[[forms.operands]]
+name = "vrz"
+kind = "register"
+bits = "4:0"
+register_prefix = "vr"
+register_class = "fpr"
+
+[[forms.operands.fields]]
+instruction_lsb = 0
+value_lsb = 0
+width = 5
+
+[[forms.operands]]
+name = "vrx"
+kind = "register"
+bits = "20:16"
+register_prefix = "vr"
+register_class = "fpr"
+
+[[forms.operands.fields]]
+instruction_lsb = 16
+value_lsb = 0
+width = 5
+
+[[forms.operands]]
+name = "vry"
+kind = "register"
+bits = "25:21"
+register_prefix = "vr"
+register_class = "fpr"
+
+[[forms.operands.fields]]
+instruction_lsb = 21
+value_lsb = 0
+width = 5
+
+[[forms]]
+mnemonic = "fdiv.64"
+size = 4
+endian = "target"
+mask = "0xfc00ffe0"
+value = "0xf4000b00"
+feature = "ck860f"
+syntax = "fdiv.64 <vrz>,<vrx>,<vry>"
+
+[[forms.operands]]
+name = "vrz"
+kind = "register"
+bits = "4:0"
+register_prefix = "vr"
+register_class = "fpr"
+
+[[forms.operands.fields]]
+instruction_lsb = 0
+value_lsb = 0
+width = 5
+
+[[forms.operands]]
+name = "vrx"
+kind = "register"
+bits = "20:16"
+register_prefix = "vr"
+register_class = "fpr"
+
+[[forms.operands.fields]]
+instruction_lsb = 16
+value_lsb = 0
+width = 5
+
+[[forms.operands]]
+name = "vry"
+kind = "register"
+bits = "25:21"
+register_prefix = "vr"
+register_class = "fpr"
+
+[[forms.operands.fields]]
+instruction_lsb = 21
+value_lsb = 0
+width = 5
+
+[[forms]]
+mnemonic = "fmov.32"
+size = 4
+endian = "target"
+mask = "0xffe0ffe0"
+value = "0xf4000080"
+feature = "ck860f"
+syntax = "fmov.32 <vrz>,<vrx>"
+
+[[forms.operands]]
+name = "vrz"
+kind = "register"
+bits = "4:0"
+register_prefix = "vr"
+register_class = "fpr"
+
+[[forms.operands.fields]]
+instruction_lsb = 0
+value_lsb = 0
+width = 5
+
+[[forms.operands]]
+name = "vrx"
+kind = "register"
+bits = "20:16"
+register_prefix = "vr"
+register_class = "fpr"
+
+[[forms.operands.fields]]
+instruction_lsb = 16
+value_lsb = 0
+width = 5
+
+[[forms]]
+mnemonic = "fabs.32"
+size = 4
+endian = "target"
+mask = "0xffe0ffe0"
+value = "0xf40000c0"
+feature = "ck860f"
+syntax = "fabs.32 <vrz>,<vrx>"
+
+[[forms.operands]]
+name = "vrz"
+kind = "register"
+bits = "4:0"
+register_prefix = "vr"
+register_class = "fpr"
+
+[[forms.operands.fields]]
+instruction_lsb = 0
+value_lsb = 0
+width = 5
+
+[[forms.operands]]
+name = "vrx"
+kind = "register"
+bits = "20:16"
+register_prefix = "vr"
+register_class = "fpr"
+
+[[forms.operands.fields]]
+instruction_lsb = 16
+value_lsb = 0
+width = 5
+
+[[forms]]
+mnemonic = "fneg.32"
+size = 4
+endian = "target"
+mask = "0xffe0ffe0"
+value = "0xf40000e0"
+feature = "ck860f"
+syntax = "fneg.32 <vrz>,<vrx>"
+
+[[forms.operands]]
+name = "vrz"
+kind = "register"
+bits = "4:0"
+register_prefix = "vr"
+register_class = "fpr"
+
+[[forms.operands.fields]]
+instruction_lsb = 0
+value_lsb = 0
+width = 5
+
+[[forms.operands]]
+name = "vrx"
+kind = "register"
+bits = "20:16"
+register_prefix = "vr"
+register_class = "fpr"
+
+[[forms.operands.fields]]
+instruction_lsb = 16
+value_lsb = 0
+width = 5
+
+[[forms]]
+mnemonic = "fsqrt.32"
+size = 4
+endian = "target"
+mask = "0xffe0ffe0"
+value = "0xf4000340"
+feature = "ck860f"
+syntax = "fsqrt.32 <vrz>,<vrx>"
+
+[[forms.operands]]
+name = "vrz"
+kind = "register"
+bits = "4:0"
+register_prefix = "vr"
+register_class = "fpr"
+
+[[forms.operands.fields]]
+instruction_lsb = 0
+value_lsb = 0
+width = 5
+
+[[forms.operands]]
+name = "vrx"
+kind = "register"
+bits = "20:16"
+register_prefix = "vr"
+register_class = "fpr"
+
+[[forms.operands.fields]]
+instruction_lsb = 16
+value_lsb = 0
+width = 5
+
+[[forms]]
+mnemonic = "fmov.64"
+size = 4
+endian = "target"
+mask = "0xffe0ffe0"
+value = "0xf4000880"
+feature = "ck860f"
+syntax = "fmov.64 <vrz>,<vrx>"
+
+[[forms.operands]]
+name = "vrz"
+kind = "register"
+bits = "4:0"
+register_prefix = "vr"
+register_class = "fpr"
+
+[[forms.operands.fields]]
+instruction_lsb = 0
+value_lsb = 0
+width = 5
+
+[[forms.operands]]
+name = "vrx"
+kind = "register"
+bits = "20:16"
+register_prefix = "vr"
+register_class = "fpr"
+
+[[forms.operands.fields]]
+instruction_lsb = 16
+value_lsb = 0
+width = 5
+
+[[forms]]
+mnemonic = "fabs.64"
+size = 4
+endian = "target"
+mask = "0xffe0ffe0"
+value = "0xf40008c0"
+feature = "ck860f"
+syntax = "fabs.64 <vrz>,<vrx>"
+
+[[forms.operands]]
+name = "vrz"
+kind = "register"
+bits = "4:0"
+register_prefix = "vr"
+register_class = "fpr"
+
+[[forms.operands.fields]]
+instruction_lsb = 0
+value_lsb = 0
+width = 5
+
+[[forms.operands]]
+name = "vrx"
+kind = "register"
+bits = "20:16"
+register_prefix = "vr"
+register_class = "fpr"
+
+[[forms.operands.fields]]
+instruction_lsb = 16
+value_lsb = 0
+width = 5
+
+[[forms]]
+mnemonic = "fneg.64"
+size = 4
+endian = "target"
+mask = "0xffe0ffe0"
+value = "0xf40008e0"
+feature = "ck860f"
+syntax = "fneg.64 <vrz>,<vrx>"
+
+[[forms.operands]]
+name = "vrz"
+kind = "register"
+bits = "4:0"
+register_prefix = "vr"
+register_class = "fpr"
+
+[[forms.operands.fields]]
+instruction_lsb = 0
+value_lsb = 0
+width = 5
+
+[[forms.operands]]
+name = "vrx"
+kind = "register"
+bits = "20:16"
+register_prefix = "vr"
+register_class = "fpr"
+
+[[forms.operands.fields]]
+instruction_lsb = 16
+value_lsb = 0
+width = 5
+
+[[forms]]
+mnemonic = "fsqrt.64"
+size = 4
+endian = "target"
+mask = "0xffe0ffe0"
+value = "0xf4000b40"
+feature = "ck860f"
+syntax = "fsqrt.64 <vrz>,<vrx>"
+
+[[forms.operands]]
+name = "vrz"
+kind = "register"
+bits = "4:0"
+register_prefix = "vr"
+register_class = "fpr"
+
+[[forms.operands.fields]]
+instruction_lsb = 0
+value_lsb = 0
+width = 5
+
+[[forms.operands]]
+name = "vrx"
+kind = "register"
+bits = "20:16"
+register_prefix = "vr"
+register_class = "fpr"
+
+[[forms.operands.fields]]
+instruction_lsb = 16
+value_lsb = 0
+width = 5

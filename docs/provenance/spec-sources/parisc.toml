@@ -1,0 +1,17 @@
+family = "parisc"
+status = "official"
+implementation_usable = true
+retrieved = "2026-07-11"
+notes = "Hewlett-Packard / HPE no longer hosts the 1994 PA-RISC 1.1 Architecture and Instruction Set Reference Manual (HP part 09740-90039) on hp.com/hpe.com. Stratum records the Linux kernel PA-RISC project documentation archive (parisc.docs.kernel.org) as a narrow, explicitly audited legacy-architecture archival exception alongside cs.stanford.edu/~knuth/ for mmix. Only uncopyrightable bare hardware encoding facts (14 checked PA-RISC 1.1 rows verified in be/asm/parisc/spec/pa11-declared.tsv) are recorded; the PDF and manual prose are not redistributed."
+
+[[sources]]
+title = "PA-RISC 1.1 Architecture and Instruction Set Reference Manual, Third Edition"
+publisher = "Hewlett-Packard Company (archived by Linux PA-RISC documentation portal)"
+version = "Third Edition, February 1994, HP part 09740-90039; PDF SHA-256 9ebb5eb9a178202027f26d415ade387710f0800fa10aa932662227f8b0510949"
+url = "https://parisc.docs.kernel.org/en/latest/_downloads/f15883d2c095ac4e7606ac263ab8d883/Pa11_acd.pdf"
+sha256 = "9ebb5eb9a178202027f26d415ade387710f0800fa10aa932662227f8b0510949"
+access = "official legacy archival exception (parisc.docs.kernel.org)"
+rights = "Copyright Hewlett-Packard Company. All rights reserved (manual front matter states proprietary copyright notice). Stratum records only uncopyrightable bare hardware encoding facts; manual PDF and prose are not redistributed."
+opcode_level = true
+use_for_implementation = true
+notes = "Physical PDF pages 124-126 (LDWX, LDHX, LDBX), 171 (ADD), 185 (SUB), 193-195 (OR/COPY/NOP, XOR, AND), 234 (LDSID), 236 (MTCTL), 239 (MFCTL), and 240 (SYNC). Verified by be/asm/parisc/spec/verify_manifest.py against manifest SHA-256 ed323b3ac320f6a45ce0430cc7432417f018dcb2d3c2b32f7ac39ef6606dd7c0."

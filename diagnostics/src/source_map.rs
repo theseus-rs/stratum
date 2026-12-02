@@ -119,7 +119,13 @@ impl SourceFile {
     }
 }
 
-/// A registry of all source files seen during a compilation.
+/// A provenance-aware registry of all source files seen during a compilation.
+///
+/// Files are registered as root inputs ([`SourceMap::add_root`]), `#include`d headers
+/// ([`SourceMap::add_include`]), or synthetic macro expansions ([`SourceMap::add_expansion`]),
+/// each recorded with an [`Origin`] and assigned a compact [`FileId`]. Line-start offsets are
+/// precomputed on insertion so [`SourceMap::line_col`], [`SourceMap::snippet`], and
+/// [`SourceMap::include_chain`] stay fast during diagnostic rendering.
 ///
 /// # Examples
 ///
@@ -157,10 +163,12 @@ impl SourceMap {
         Ok(FileId::from_raw(raw))
     }
 
-    /// Registers a root input file and returns its id.
+    /// Registers a root input file and returns its [`FileId`].
+    ///
     /// # Errors
     ///
-    /// Returns an error if the internal file ID allocation fails.
+    /// Returns [`Error::SourceMapFull`](crate::Error::SourceMapFull) if the map already holds
+    /// `u32::MAX` files.
     pub fn add_root(
         &mut self,
         name: impl Into<String>,
@@ -173,7 +181,8 @@ impl SourceMap {
     ///
     /// # Errors
     ///
-    /// Returns an error if the internal file ID allocation fails.
+    /// Returns [`Error::SourceMapFull`](crate::Error::SourceMapFull) if the map already holds
+    /// `u32::MAX` files.
     pub fn add_include(
         &mut self,
         name: impl Into<String>,
@@ -188,7 +197,8 @@ impl SourceMap {
     ///
     /// # Errors
     ///
-    /// Returns an error if the internal file ID allocation fails.
+    /// Returns [`Error::SourceMapFull`](crate::Error::SourceMapFull) if the map already holds
+    /// `u32::MAX` files.
     pub fn add_expansion(
         &mut self,
         name: impl Into<String>,
@@ -224,11 +234,12 @@ impl SourceMap {
         self.files.is_empty()
     }
 
-    /// Resolves the start of `span` to a 1-based line and column.
+    /// Resolves the start of `span` to a 1-based [`LineCol`].
     ///
     /// # Errors
     ///
-    /// Returns an error if the span refers to a file not present in this map.
+    /// Returns [`Error::UnknownFile`](crate::Error::UnknownFile) if `span` refers to a
+    /// [`FileId`] not present in this map.
     pub fn line_col(&self, span: Span) -> crate::Result<LineCol> {
         let file = self
             .file(span.file())

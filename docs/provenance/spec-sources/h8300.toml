@@ -1,0 +1,53 @@
+family = "h8300"
+status = "official"
+implementation_usable = true
+retrieved = "2026-12-04"
+notes = "Official Renesas-hosted manuals provide complete verified bare hardware encoding facts for base H8/300 (ADE-602-025) in be/asm/h8300 and extended H8/300H (REJ09B0213-0300), H8S/2600 (REJ09B0139-0400), and H8SX (REJ09B0102-0400) in fe/gas/h8300."
+
+[[sources]]
+title = "H8/300 Programming Manual"
+publisher = "Hitachi, Ltd. / Renesas Electronics Corporation"
+version = "ADE-602-025; 1st Edition, December 1989; PDF SHA-256 0ff800a836e07d4f329a08ff3592bb1cbf932870988cd47aed698631053d02d8"
+url = "https://www.renesas.com/ja/document/gde/h8300-programming-manual"
+sha256 = "0ff800a836e07d4f329a08ff3592bb1cbf932870988cd47aed698631053d02d8"
+access = "official"
+rights = "Copyrighted official vendor specification; copyright retained by Hitachi, Ltd. / Renesas Electronics Corporation. Stratum records only uncopyrightable bare hardware encoding facts."
+opcode_level = true
+use_for_implementation = true
+notes = "Verified HTTP 200 application/pdf (463,544 bytes, 141 pages). Machine-language coding and addressing rules on pages 21-35; Section 2 instruction formats on pages 37-116; Appendix A opcode map on page 117; Appendix B instruction list on pages 118-123."
+
+[[sources]]
+title = "H8/300H Series Software Manual"
+publisher = "Renesas Electronics Corporation"
+version = "REJ09B0213-0300; Rev. 3.00, December 13, 2004; PDF SHA-256 b9d0809895dcafb17ba1b45796ab52bee62f88cd59df99a3777cce3728983dd0"
+url = "https://www.renesas.com/en/document/mas/h8300h-series-software-manual"
+sha256 = "b9d0809895dcafb17ba1b45796ab52bee62f88cd59df99a3777cce3728983dd0"
+access = "official"
+rights = "Copyrighted official vendor specification; copyright retained by Renesas Electronics Corporation. Stratum records only uncopyrightable bare hardware encoding facts."
+opcode_level = true
+use_for_implementation = true
+notes = "Verified HTTP 200 application/pdf (1,530,857 bytes, 277 pages). Covers H8/300H 16-bit and 32-bit registers, addressing modes, and instruction encodings."
+
+[[sources]]
+title = "H8S/2600 Series, H8S/2000 Series Software Manual"
+publisher = "Renesas Electronics Corporation"
+version = "REJ09B0139-0400; Rev. 4.00, February 24, 2006; PDF SHA-256 5a1fcf1a83c7bf2534846d9a0533cdb1b64c7b942b59411a60cf2a05fd587ebe"
+url = "https://www.renesas.com/en/document/mas/h8s2600-series-h8s2000-series-software-manual"
+sha256 = "5a1fcf1a83c7bf2534846d9a0533cdb1b64c7b942b59411a60cf2a05fd587ebe"
+access = "official"
+rights = "Copyrighted official vendor specification; copyright retained by Renesas Electronics Corporation. Stratum records only uncopyrightable bare hardware encoding facts."
+opcode_level = true
+use_for_implementation = true
+notes = "Verified HTTP 200 application/pdf (1,867,381 bytes, 341 pages). Covers H8S/2000 and H8S/2600 instruction encodings, EXR/MAC extensions, and instruction-encoding maps."
+
+[[sources]]
+title = "H8SX Family Software Manual"
+publisher = "Renesas Electronics Corporation"
+version = "REJ09B0102-0400; Rev. 4.00, September 18, 2008; PDF SHA-256 95c7468b55e4a5be28a29566c6cc384cfe118f51deb5f2cef99e53e37cb22055"
+url = "https://www.renesas.com/en/document/mas/h8sx-family-software-manual"
+sha256 = "95c7468b55e4a5be28a29566c6cc384cfe118f51deb5f2cef99e53e37cb22055"
+access = "official"
+rights = "Copyrighted official vendor specification; copyright retained by Renesas Electronics Corporation. Stratum records only uncopyrightable bare hardware encoding facts."
+opcode_level = true
+use_for_implementation = true
+notes = "Verified HTTP 200 application/pdf (11,924,464 bytes, 936 pages). Covers H8SX 32-bit instruction formats, prefixes, addressing modes, and opcode tables."

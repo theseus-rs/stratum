@@ -1,0 +1,4665 @@
+family = "frv"
+status = "approved"
+source_basis = "approved-black-box"
+implementation = "handwritten"
+cleanroom_policy = "two-team-black-box"
+notes = "Approved under Stratum two-team clean-room black-box specification policy (adopted 2026-12-02; see docs/provenance/cleanroom/process-log.md). be/asm/frv and its companion frontend encoder crate are publishable with AUDIT.md and THIRD_PARTY_NOTICES.md."
+
+[[sources]]
+name = "Stratum Independent Two-Team Clean-Room Fujitsu FR-V Specification"
+version = "2026-12-01"
+rights = "Neutral architectural facts verified through Stratum two-team clean-room specification (publishable with AUDIT.md and THIRD_PARTY_NOTICES.md); implementation rights recorded separately."
+pages = "FR-V 32-bit VLIW ALU, memory, branch, media, and floating-point instruction encodings"
+
+[[forms]]
+mnemonic = "add"
+size = 4
+endian = "big"
+mask = "0x01fc0fc0"
+value = "0x00000000"
+feature = "frv"
+syntax = "add <operands>"
+
+[[forms]]
+mnemonic = "addcc"
+size = 4
+endian = "big"
+mask = "0x01fc03c0"
+value = "0x00000040"
+feature = "frv"
+syntax = "addcc <operands>"
+
+[[forms]]
+mnemonic = "addx"
+size = 4
+endian = "big"
+mask = "0x01fc03c0"
+value = "0x00000080"
+feature = "frv"
+syntax = "addx <operands>"
+
+[[forms]]
+mnemonic = "addxcc"
+size = 4
+endian = "big"
+mask = "0x01fc03c0"
+value = "0x000000c0"
+feature = "frv"
+syntax = "addxcc <operands>"
+
+[[forms]]
+mnemonic = "sub"
+size = 4
+endian = "big"
+mask = "0x01fc0fc0"
+value = "0x00000100"
+feature = "frv"
+syntax = "sub <operands>"
+
+[[forms]]
+mnemonic = "subcc"
+size = 4
+endian = "big"
+mask = "0x01fc03c0"
+value = "0x00000140"
+feature = "frv"
+syntax = "subcc <operands>"
+
+[[forms]]
+mnemonic = "subx"
+size = 4
+endian = "big"
+mask = "0x01fc03c0"
+value = "0x00000180"
+feature = "frv"
+syntax = "subx <operands>"
+
+[[forms]]
+mnemonic = "subxcc"
+size = 4
+endian = "big"
+mask = "0x01fc03c0"
+value = "0x000001c0"
+feature = "frv"
+syntax = "subxcc <operands>"
+
+[[forms]]
+mnemonic = "smul"
+size = 4
+endian = "big"
+mask = "0x01fc0fc0"
+value = "0x00000200"
+feature = "frv"
+syntax = "smul <operands>"
+
+[[forms]]
+mnemonic = "smulcc"
+size = 4
+endian = "big"
+mask = "0x01fc03c0"
+value = "0x00000240"
+feature = "frv"
+syntax = "smulcc <operands>"
+
+[[forms]]
+mnemonic = "umul"
+size = 4
+endian = "big"
+mask = "0x01fc0fc0"
+value = "0x00000280"
+feature = "frv"
+syntax = "umul <operands>"
+
+[[forms]]
+mnemonic = "umulcc"
+size = 4
+endian = "big"
+mask = "0x01fc03c0"
+value = "0x000002c0"
+feature = "frv"
+syntax = "umulcc <operands>"
+
+[[forms]]
+mnemonic = "cmpb"
+size = 4
+endian = "big"
+mask = "0x01fc03c0"
+value = "0x00000300"
+feature = "frv"
+syntax = "cmpb <operands>"
+
+[[forms]]
+mnemonic = "cmpba"
+size = 4
+endian = "big"
+mask = "0x01fc03c0"
+value = "0x00000340"
+feature = "frv"
+syntax = "cmpba <operands>"
+
+[[forms]]
+mnemonic = "sdiv"
+size = 4
+endian = "big"
+mask = "0x01fc0fc0"
+value = "0x00000380"
+feature = "frv"
+syntax = "sdiv <operands>"
+
+[[forms]]
+mnemonic = "udiv"
+size = 4
+endian = "big"
+mask = "0x01fc0fc0"
+value = "0x000003c0"
+feature = "frv"
+syntax = "udiv <operands>"
+
+[[forms]]
+mnemonic = "and"
+size = 4
+endian = "big"
+mask = "0x01fc0fc0"
+value = "0x00040000"
+feature = "frv"
+syntax = "and <operands>"
+
+[[forms]]
+mnemonic = "andcc"
+size = 4
+endian = "big"
+mask = "0x01fc03c0"
+value = "0x00040040"
+feature = "frv"
+syntax = "andcc <operands>"
+
+[[forms]]
+mnemonic = "or"
+size = 4
+endian = "big"
+mask = "0x01fc0fc0"
+value = "0x00040080"
+feature = "frv"
+syntax = "or <operands>"
+
+[[forms]]
+mnemonic = "orcc"
+size = 4
+endian = "big"
+mask = "0x01fc03c0"
+value = "0x000400c0"
+feature = "frv"
+syntax = "orcc <operands>"
+
+[[forms]]
+mnemonic = "xor"
+size = 4
+endian = "big"
+mask = "0x01fc0fc0"
+value = "0x00040100"
+feature = "frv"
+syntax = "xor <operands>"
+
+[[forms]]
+mnemonic = "xorcc"
+size = 4
+endian = "big"
+mask = "0x01fc03c0"
+value = "0x00040140"
+feature = "frv"
+syntax = "xorcc <operands>"
+
+[[forms]]
+mnemonic = "not"
+size = 4
+endian = "big"
+mask = "0x01fc0fc0"
+value = "0x00040180"
+feature = "frv"
+syntax = "not <operands>"
+
+[[forms]]
+mnemonic = "sll"
+size = 4
+endian = "big"
+mask = "0x01fc0fc0"
+value = "0x00040200"
+feature = "frv"
+syntax = "sll <operands>"
+
+[[forms]]
+mnemonic = "sllcc"
+size = 4
+endian = "big"
+mask = "0x01fc03c0"
+value = "0x00040240"
+feature = "frv"
+syntax = "sllcc <operands>"
+
+[[forms]]
+mnemonic = "srl"
+size = 4
+endian = "big"
+mask = "0x01fc0fc0"
+value = "0x00040280"
+feature = "frv"
+syntax = "srl <operands>"
+
+[[forms]]
+mnemonic = "srlcc"
+size = 4
+endian = "big"
+mask = "0x01fc03c0"
+value = "0x000402c0"
+feature = "frv"
+syntax = "srlcc <operands>"
+
+[[forms]]
+mnemonic = "sra"
+size = 4
+endian = "big"
+mask = "0x01fc0fc0"
+value = "0x00040300"
+feature = "frv"
+syntax = "sra <operands>"
+
+[[forms]]
+mnemonic = "sracc"
+size = 4
+endian = "big"
+mask = "0x01fc03c0"
+value = "0x00040340"
+feature = "frv"
+syntax = "sracc <operands>"
+
+[[forms]]
+mnemonic = "nsdiv"
+size = 4
+endian = "big"
+mask = "0x01fc0fc0"
+value = "0x00040380"
+feature = "frv"
+syntax = "nsdiv <operands>"
+
+[[forms]]
+mnemonic = "nudiv"
+size = 4
+endian = "big"
+mask = "0x01fc0fc0"
+value = "0x000403c0"
+feature = "frv"
+syntax = "nudiv <operands>"
+
+[[forms]]
+mnemonic = "scan"
+size = 4
+endian = "big"
+mask = "0x01fc0fc0"
+value = "0x002c0000"
+feature = "frv"
+syntax = "scan <operands>"
+
+[[forms]]
+mnemonic = "addss"
+size = 4
+endian = "big"
+mask = "0x01fc0fc0"
+value = "0x01180000"
+feature = "frv"
+syntax = "addss <operands>"
+
+[[forms]]
+mnemonic = "subss"
+size = 4
+endian = "big"
+mask = "0x01fc0fc0"
+value = "0x01180040"
+feature = "frv"
+syntax = "subss <operands>"
+
+[[forms]]
+mnemonic = "slass"
+size = 4
+endian = "big"
+mask = "0x01fc0fc0"
+value = "0x01180080"
+feature = "frv"
+syntax = "slass <operands>"
+
+[[forms]]
+mnemonic = "scutss"
+size = 4
+endian = "big"
+mask = "0x01fc0fc0"
+value = "0x01180100"
+feature = "frv"
+syntax = "scutss <operands>"
+
+[[forms]]
+mnemonic = "smu"
+size = 4
+endian = "big"
+mask = "0x01fc0fc0"
+value = "0x01180140"
+feature = "frv"
+syntax = "smu <operands>"
+
+[[forms]]
+mnemonic = "smass"
+size = 4
+endian = "big"
+mask = "0x01fc0fc0"
+value = "0x01180180"
+feature = "frv"
+syntax = "smass <operands>"
+
+[[forms]]
+mnemonic = "smsss"
+size = 4
+endian = "big"
+mask = "0x01fc0fc0"
+value = "0x011801c0"
+feature = "frv"
+syntax = "smsss <operands>"
+
+[[forms]]
+mnemonic = "addi"
+size = 4
+endian = "big"
+mask = "0x01fc0000"
+value = "0x00400000"
+feature = "frv"
+syntax = "addi <operands>"
+
+[[forms]]
+mnemonic = "addicc"
+size = 4
+endian = "big"
+mask = "0x01fc0000"
+value = "0x00440000"
+feature = "frv"
+syntax = "addicc <operands>"
+
+[[forms]]
+mnemonic = "addxi"
+size = 4
+endian = "big"
+mask = "0x01fc0000"
+value = "0x00480000"
+feature = "frv"
+syntax = "addxi <operands>"
+
+[[forms]]
+mnemonic = "addxicc"
+size = 4
+endian = "big"
+mask = "0x01fc0000"
+value = "0x004c0000"
+feature = "frv"
+syntax = "addxicc <operands>"
+
+[[forms]]
+mnemonic = "subi"
+size = 4
+endian = "big"
+mask = "0x01fc0000"
+value = "0x00500000"
+feature = "frv"
+syntax = "subi <operands>"
+
+[[forms]]
+mnemonic = "subicc"
+size = 4
+endian = "big"
+mask = "0x01fc0000"
+value = "0x00540000"
+feature = "frv"
+syntax = "subicc <operands>"
+
+[[forms]]
+mnemonic = "subxi"
+size = 4
+endian = "big"
+mask = "0x01fc0000"
+value = "0x00580000"
+feature = "frv"
+syntax = "subxi <operands>"
+
+[[forms]]
+mnemonic = "subxicc"
+size = 4
+endian = "big"
+mask = "0x01fc0000"
+value = "0x005c0000"
+feature = "frv"
+syntax = "subxicc <operands>"
+
+[[forms]]
+mnemonic = "smuli"
+size = 4
+endian = "big"
+mask = "0x01fc0000"
+value = "0x00600000"
+feature = "frv"
+syntax = "smuli <operands>"
+
+[[forms]]
+mnemonic = "smulicc"
+size = 4
+endian = "big"
+mask = "0x01fc0000"
+value = "0x00640000"
+feature = "frv"
+syntax = "smulicc <operands>"
+
+[[forms]]
+mnemonic = "umuli"
+size = 4
+endian = "big"
+mask = "0x01fc0000"
+value = "0x00680000"
+feature = "frv"
+syntax = "umuli <operands>"
+
+[[forms]]
+mnemonic = "umulicc"
+size = 4
+endian = "big"
+mask = "0x01fc0000"
+value = "0x006c0000"
+feature = "frv"
+syntax = "umulicc <operands>"
+
+[[forms]]
+mnemonic = "sdivi"
+size = 4
+endian = "big"
+mask = "0x01fc0000"
+value = "0x00780000"
+feature = "frv"
+syntax = "sdivi <operands>"
+
+[[forms]]
+mnemonic = "udivi"
+size = 4
+endian = "big"
+mask = "0x01fc0000"
+value = "0x007c0000"
+feature = "frv"
+syntax = "udivi <operands>"
+
+[[forms]]
+mnemonic = "andi"
+size = 4
+endian = "big"
+mask = "0x01fc0000"
+value = "0x00800000"
+feature = "frv"
+syntax = "andi <operands>"
+
+[[forms]]
+mnemonic = "andicc"
+size = 4
+endian = "big"
+mask = "0x01fc0000"
+value = "0x00840000"
+feature = "frv"
+syntax = "andicc <operands>"
+
+[[forms]]
+mnemonic = "ori"
+size = 4
+endian = "big"
+mask = "0x01fc0000"
+value = "0x00880000"
+feature = "frv"
+syntax = "ori <operands>"
+
+[[forms]]
+mnemonic = "oricc"
+size = 4
+endian = "big"
+mask = "0x01fc0000"
+value = "0x008c0000"
+feature = "frv"
+syntax = "oricc <operands>"
+
+[[forms]]
+mnemonic = "xori"
+size = 4
+endian = "big"
+mask = "0x01fc0000"
+value = "0x00900000"
+feature = "frv"
+syntax = "xori <operands>"
+
+[[forms]]
+mnemonic = "xoricc"
+size = 4
+endian = "big"
+mask = "0x01fc0000"
+value = "0x00940000"
+feature = "frv"
+syntax = "xoricc <operands>"
+
+[[forms]]
+mnemonic = "slli"
+size = 4
+endian = "big"
+mask = "0x01fc0000"
+value = "0x00a00000"
+feature = "frv"
+syntax = "slli <operands>"
+
+[[forms]]
+mnemonic = "sllicc"
+size = 4
+endian = "big"
+mask = "0x01fc0000"
+value = "0x00a40000"
+feature = "frv"
+syntax = "sllicc <operands>"
+
+[[forms]]
+mnemonic = "srli"
+size = 4
+endian = "big"
+mask = "0x01fc0000"
+value = "0x00a80000"
+feature = "frv"
+syntax = "srli <operands>"
+
+[[forms]]
+mnemonic = "srlicc"
+size = 4
+endian = "big"
+mask = "0x01fc0000"
+value = "0x00ac0000"
+feature = "frv"
+syntax = "srlicc <operands>"
+
+[[forms]]
+mnemonic = "srai"
+size = 4
+endian = "big"
+mask = "0x01fc0000"
+value = "0x00b00000"
+feature = "frv"
+syntax = "srai <operands>"
+
+[[forms]]
+mnemonic = "sraicc"
+size = 4
+endian = "big"
+mask = "0x01fc0000"
+value = "0x00b40000"
+feature = "frv"
+syntax = "sraicc <operands>"
+
+[[forms]]
+mnemonic = "nsdivi"
+size = 4
+endian = "big"
+mask = "0x01fc0000"
+value = "0x00b80000"
+feature = "frv"
+syntax = "nsdivi <operands>"
+
+[[forms]]
+mnemonic = "nudivi"
+size = 4
+endian = "big"
+mask = "0x01fc0000"
+value = "0x00bc0000"
+feature = "frv"
+syntax = "nudivi <operands>"
+
+[[forms]]
+mnemonic = "setlo"
+size = 4
+endian = "big"
+mask = "0x01fc0000"
+value = "0x00f40000"
+feature = "frv"
+syntax = "setlo <operands>"
+
+[[forms]]
+mnemonic = "sethi"
+size = 4
+endian = "big"
+mask = "0x01fc0000"
+value = "0x00f80000"
+feature = "frv"
+syntax = "sethi <operands>"
+
+[[forms]]
+mnemonic = "setlos"
+size = 4
+endian = "big"
+mask = "0x01fc0000"
+value = "0x00fc0000"
+feature = "frv"
+syntax = "setlos <operands>"
+
+[[forms]]
+mnemonic = "scani"
+size = 4
+endian = "big"
+mask = "0x01fc0000"
+value = "0x011c0000"
+feature = "frv"
+syntax = "scani <operands>"
+
+[[forms]]
+mnemonic = "ldsb"
+size = 4
+endian = "big"
+mask = "0x01fc0fc0"
+value = "0x00080000"
+feature = "frv"
+syntax = "ldsb <operands>"
+
+[[forms]]
+mnemonic = "ldsbu"
+size = 4
+endian = "big"
+mask = "0x01fc0fc0"
+value = "0x00080400"
+feature = "frv"
+syntax = "ldsbu <operands>"
+
+[[forms]]
+mnemonic = "nldsb"
+size = 4
+endian = "big"
+mask = "0x01fc0fc0"
+value = "0x00080800"
+feature = "frv"
+syntax = "nldsb <operands>"
+
+[[forms]]
+mnemonic = "nldsbu"
+size = 4
+endian = "big"
+mask = "0x01fc0fc0"
+value = "0x00080c00"
+feature = "frv"
+syntax = "nldsbu <operands>"
+
+[[forms]]
+mnemonic = "ldub"
+size = 4
+endian = "big"
+mask = "0x01fc0fc0"
+value = "0x00080040"
+feature = "frv"
+syntax = "ldub <operands>"
+
+[[forms]]
+mnemonic = "ldubu"
+size = 4
+endian = "big"
+mask = "0x01fc0fc0"
+value = "0x00080440"
+feature = "frv"
+syntax = "ldubu <operands>"
+
+[[forms]]
+mnemonic = "nldub"
+size = 4
+endian = "big"
+mask = "0x01fc0fc0"
+value = "0x00080840"
+feature = "frv"
+syntax = "nldub <operands>"
+
+[[forms]]
+mnemonic = "nldubu"
+size = 4
+endian = "big"
+mask = "0x01fc0fc0"
+value = "0x00080c40"
+feature = "frv"
+syntax = "nldubu <operands>"
+
+[[forms]]
+mnemonic = "ldsh"
+size = 4
+endian = "big"
+mask = "0x01fc0fc0"
+value = "0x00080080"
+feature = "frv"
+syntax = "ldsh <operands>"
+
+[[forms]]
+mnemonic = "ldshu"
+size = 4
+endian = "big"
+mask = "0x01fc0fc0"
+value = "0x00080480"
+feature = "frv"
+syntax = "ldshu <operands>"
+
+[[forms]]
+mnemonic = "nldsh"
+size = 4
+endian = "big"
+mask = "0x01fc0fc0"
+value = "0x00080880"
+feature = "frv"
+syntax = "nldsh <operands>"
+
+[[forms]]
+mnemonic = "nldshu"
+size = 4
+endian = "big"
+mask = "0x01fc0fc0"
+value = "0x00080c80"
+feature = "frv"
+syntax = "nldshu <operands>"
+
+[[forms]]
+mnemonic = "lduh"
+size = 4
+endian = "big"
+mask = "0x01fc0fc0"
+value = "0x000800c0"
+feature = "frv"
+syntax = "lduh <operands>"
+
+[[forms]]
+mnemonic = "lduhu"
+size = 4
+endian = "big"
+mask = "0x01fc0fc0"
+value = "0x000804c0"
+feature = "frv"
+syntax = "lduhu <operands>"
+
+[[forms]]
+mnemonic = "nlduh"
+size = 4
+endian = "big"
+mask = "0x01fc0fc0"
+value = "0x000808c0"
+feature = "frv"
+syntax = "nlduh <operands>"
+
+[[forms]]
+mnemonic = "nlduhu"
+size = 4
+endian = "big"
+mask = "0x01fc0fc0"
+value = "0x00080cc0"
+feature = "frv"
+syntax = "nlduhu <operands>"
+
+[[forms]]
+mnemonic = "ld"
+size = 4
+endian = "big"
+mask = "0x01fc0fc0"
+value = "0x00080100"
+feature = "frv"
+syntax = "ld <operands>"
+
+[[forms]]
+mnemonic = "ldu"
+size = 4
+endian = "big"
+mask = "0x01fc0fc0"
+value = "0x00080500"
+feature = "frv"
+syntax = "ldu <operands>"
+
+[[forms]]
+mnemonic = "nld"
+size = 4
+endian = "big"
+mask = "0x01fc0fc0"
+value = "0x00080900"
+feature = "frv"
+syntax = "nld <operands>"
+
+[[forms]]
+mnemonic = "nldu"
+size = 4
+endian = "big"
+mask = "0x01fc0fc0"
+value = "0x00080d00"
+feature = "frv"
+syntax = "nldu <operands>"
+
+[[forms]]
+mnemonic = "ldd"
+size = 4
+endian = "big"
+mask = "0x01fc0fc0"
+value = "0x00080140"
+feature = "frv"
+syntax = "ldd <operands>"
+
+[[forms]]
+mnemonic = "lddu"
+size = 4
+endian = "big"
+mask = "0x01fc0fc0"
+value = "0x00080540"
+feature = "frv"
+syntax = "lddu <operands>"
+
+[[forms]]
+mnemonic = "nldd"
+size = 4
+endian = "big"
+mask = "0x01fc0fc0"
+value = "0x00080940"
+feature = "frv"
+syntax = "nldd <operands>"
+
+[[forms]]
+mnemonic = "nlddu"
+size = 4
+endian = "big"
+mask = "0x01fc0fc0"
+value = "0x00080d40"
+feature = "frv"
+syntax = "nlddu <operands>"
+
+[[forms]]
+mnemonic = "ldq"
+size = 4
+endian = "big"
+mask = "0x01fc0fc0"
+value = "0x00080180"
+feature = "frv"
+syntax = "ldq <operands>"
+
+[[forms]]
+mnemonic = "ldqu"
+size = 4
+endian = "big"
+mask = "0x01fc0fc0"
+value = "0x00080580"
+feature = "frv"
+syntax = "ldqu <operands>"
+
+[[forms]]
+mnemonic = "nldq"
+size = 4
+endian = "big"
+mask = "0x01fc0fc0"
+value = "0x00080980"
+feature = "frv"
+syntax = "nldq <operands>"
+
+[[forms]]
+mnemonic = "nldqu"
+size = 4
+endian = "big"
+mask = "0x01fc0fc0"
+value = "0x00080d80"
+feature = "frv"
+syntax = "nldqu <operands>"
+
+[[forms]]
+mnemonic = "ldbf"
+size = 4
+endian = "big"
+mask = "0x01fc0fc0"
+value = "0x00080200"
+feature = "frv"
+syntax = "ldbf <operands>"
+
+[[forms]]
+mnemonic = "ldbfu"
+size = 4
+endian = "big"
+mask = "0x01fc0fc0"
+value = "0x00080600"
+feature = "frv"
+syntax = "ldbfu <operands>"
+
+[[forms]]
+mnemonic = "nldbf"
+size = 4
+endian = "big"
+mask = "0x01fc0fc0"
+value = "0x00080a00"
+feature = "frv"
+syntax = "nldbf <operands>"
+
+[[forms]]
+mnemonic = "nldbfu"
+size = 4
+endian = "big"
+mask = "0x01fc0fc0"
+value = "0x00080e00"
+feature = "frv"
+syntax = "nldbfu <operands>"
+
+[[forms]]
+mnemonic = "ldhf"
+size = 4
+endian = "big"
+mask = "0x01fc0fc0"
+value = "0x00080240"
+feature = "frv"
+syntax = "ldhf <operands>"
+
+[[forms]]
+mnemonic = "ldhfu"
+size = 4
+endian = "big"
+mask = "0x01fc0fc0"
+value = "0x00080640"
+feature = "frv"
+syntax = "ldhfu <operands>"
+
+[[forms]]
+mnemonic = "nldhf"
+size = 4
+endian = "big"
+mask = "0x01fc0fc0"
+value = "0x00080a40"
+feature = "frv"
+syntax = "nldhf <operands>"
+
+[[forms]]
+mnemonic = "nldhfu"
+size = 4
+endian = "big"
+mask = "0x01fc0fc0"
+value = "0x00080e40"
+feature = "frv"
+syntax = "nldhfu <operands>"
+
+[[forms]]
+mnemonic = "ldf"
+size = 4
+endian = "big"
+mask = "0x01fc0fc0"
+value = "0x00080280"
+feature = "frv"
+syntax = "ldf <operands>"
+
+[[forms]]
+mnemonic = "ldfu"
+size = 4
+endian = "big"
+mask = "0x01fc0fc0"
+value = "0x00080680"
+feature = "frv"
+syntax = "ldfu <operands>"
+
+[[forms]]
+mnemonic = "nldf"
+size = 4
+endian = "big"
+mask = "0x01fc0fc0"
+value = "0x00080a80"
+feature = "frv"
+syntax = "nldf <operands>"
+
+[[forms]]
+mnemonic = "nldfu"
+size = 4
+endian = "big"
+mask = "0x01fc0fc0"
+value = "0x00080e80"
+feature = "frv"
+syntax = "nldfu <operands>"
+
+[[forms]]
+mnemonic = "lddf"
+size = 4
+endian = "big"
+mask = "0x01fc0fc0"
+value = "0x000802c0"
+feature = "frv"
+syntax = "lddf <operands>"
+
+[[forms]]
+mnemonic = "lddfu"
+size = 4
+endian = "big"
+mask = "0x01fc0fc0"
+value = "0x000806c0"
+feature = "frv"
+syntax = "lddfu <operands>"
+
+[[forms]]
+mnemonic = "nlddf"
+size = 4
+endian = "big"
+mask = "0x01fc0fc0"
+value = "0x00080ac0"
+feature = "frv"
+syntax = "nlddf <operands>"
+
+[[forms]]
+mnemonic = "nlddfu"
+size = 4
+endian = "big"
+mask = "0x01fc0fc0"
+value = "0x00080ec0"
+feature = "frv"
+syntax = "nlddfu <operands>"
+
+[[forms]]
+mnemonic = "ldqf"
+size = 4
+endian = "big"
+mask = "0x01fc0fc0"
+value = "0x00080300"
+feature = "frv"
+syntax = "ldqf <operands>"
+
+[[forms]]
+mnemonic = "ldqfu"
+size = 4
+endian = "big"
+mask = "0x01fc0fc0"
+value = "0x00080700"
+feature = "frv"
+syntax = "ldqfu <operands>"
+
+[[forms]]
+mnemonic = "nldqf"
+size = 4
+endian = "big"
+mask = "0x01fc0fc0"
+value = "0x00080b00"
+feature = "frv"
+syntax = "nldqf <operands>"
+
+[[forms]]
+mnemonic = "nldqfu"
+size = 4
+endian = "big"
+mask = "0x01fc0fc0"
+value = "0x00080f00"
+feature = "frv"
+syntax = "nldqfu <operands>"
+
+[[forms]]
+mnemonic = "ldc"
+size = 4
+endian = "big"
+mask = "0x01fc0fc0"
+value = "0x00080340"
+feature = "frv"
+syntax = "ldc <operands>"
+
+[[forms]]
+mnemonic = "ldcu"
+size = 4
+endian = "big"
+mask = "0x01fc0fc0"
+value = "0x00080740"
+feature = "frv"
+syntax = "ldcu <operands>"
+
+[[forms]]
+mnemonic = "lddc"
+size = 4
+endian = "big"
+mask = "0x01fc0fc0"
+value = "0x00080380"
+feature = "frv"
+syntax = "lddc <operands>"
+
+[[forms]]
+mnemonic = "lddcu"
+size = 4
+endian = "big"
+mask = "0x01fc0fc0"
+value = "0x00080780"
+feature = "frv"
+syntax = "lddcu <operands>"
+
+[[forms]]
+mnemonic = "ldqc"
+size = 4
+endian = "big"
+mask = "0x01fc0fc0"
+value = "0x000803c0"
+feature = "frv"
+syntax = "ldqc <operands>"
+
+[[forms]]
+mnemonic = "ldqcu"
+size = 4
+endian = "big"
+mask = "0x01fc0fc0"
+value = "0x000807c0"
+feature = "frv"
+syntax = "ldqcu <operands>"
+
+[[forms]]
+mnemonic = "stb"
+size = 4
+endian = "big"
+mask = "0x01fc0fc0"
+value = "0x000c0000"
+feature = "frv"
+syntax = "stb <operands>"
+
+[[forms]]
+mnemonic = "stbu"
+size = 4
+endian = "big"
+mask = "0x01fc0fc0"
+value = "0x000c0400"
+feature = "frv"
+syntax = "stbu <operands>"
+
+[[forms]]
+mnemonic = "sth"
+size = 4
+endian = "big"
+mask = "0x01fc0fc0"
+value = "0x000c0040"
+feature = "frv"
+syntax = "sth <operands>"
+
+[[forms]]
+mnemonic = "sthu"
+size = 4
+endian = "big"
+mask = "0x01fc0fc0"
+value = "0x000c0440"
+feature = "frv"
+syntax = "sthu <operands>"
+
+[[forms]]
+mnemonic = "st"
+size = 4
+endian = "big"
+mask = "0x01fc0fc0"
+value = "0x000c0080"
+feature = "frv"
+syntax = "st <operands>"
+
+[[forms]]
+mnemonic = "stu"
+size = 4
+endian = "big"
+mask = "0x01fc0fc0"
+value = "0x000c0480"
+feature = "frv"
+syntax = "stu <operands>"
+
+[[forms]]
+mnemonic = "std"
+size = 4
+endian = "big"
+mask = "0x01fc0fc0"
+value = "0x000c00c0"
+feature = "frv"
+syntax = "std <operands>"
+
+[[forms]]
+mnemonic = "stdu"
+size = 4
+endian = "big"
+mask = "0x01fc0fc0"
+value = "0x000c04c0"
+feature = "frv"
+syntax = "stdu <operands>"
+
+[[forms]]
+mnemonic = "stq"
+size = 4
+endian = "big"
+mask = "0x01fc0fc0"
+value = "0x000c0100"
+feature = "frv"
+syntax = "stq <operands>"
+
+[[forms]]
+mnemonic = "stqu"
+size = 4
+endian = "big"
+mask = "0x01fc0fc0"
+value = "0x000c0500"
+feature = "frv"
+syntax = "stqu <operands>"
+
+[[forms]]
+mnemonic = "swap"
+size = 4
+endian = "big"
+mask = "0x01fc0fc0"
+value = "0x000c0140"
+feature = "frv"
+syntax = "swap <operands>"
+
+[[forms]]
+mnemonic = "movgs"
+size = 4
+endian = "big"
+mask = "0x01fc0fc0"
+value = "0x000c0180"
+feature = "frv"
+syntax = "movgs <operands>"
+
+[[forms]]
+mnemonic = "movsg"
+size = 4
+endian = "big"
+mask = "0x01fc0fc0"
+value = "0x000c01c0"
+feature = "frv"
+syntax = "movsg <operands>"
+
+[[forms]]
+mnemonic = "stbf"
+size = 4
+endian = "big"
+mask = "0x01fc0fc0"
+value = "0x000c0200"
+feature = "frv"
+syntax = "stbf <operands>"
+
+[[forms]]
+mnemonic = "stbfu"
+size = 4
+endian = "big"
+mask = "0x01fc0fc0"
+value = "0x000c0600"
+feature = "frv"
+syntax = "stbfu <operands>"
+
+[[forms]]
+mnemonic = "sthf"
+size = 4
+endian = "big"
+mask = "0x01fc0fc0"
+value = "0x000c0240"
+feature = "frv"
+syntax = "sthf <operands>"
+
+[[forms]]
+mnemonic = "sthfu"
+size = 4
+endian = "big"
+mask = "0x01fc0fc0"
+value = "0x000c0640"
+feature = "frv"
+syntax = "sthfu <operands>"
+
+[[forms]]
+mnemonic = "stf"
+size = 4
+endian = "big"
+mask = "0x01fc0fc0"
+value = "0x000c0280"
+feature = "frv"
+syntax = "stf <operands>"
+
+[[forms]]
+mnemonic = "stfu"
+size = 4
+endian = "big"
+mask = "0x01fc0fc0"
+value = "0x000c0680"
+feature = "frv"
+syntax = "stfu <operands>"
+
+[[forms]]
+mnemonic = "stdf"
+size = 4
+endian = "big"
+mask = "0x01fc0fc0"
+value = "0x000c02c0"
+feature = "frv"
+syntax = "stdf <operands>"
+
+[[forms]]
+mnemonic = "stdfu"
+size = 4
+endian = "big"
+mask = "0x01fc0fc0"
+value = "0x000c06c0"
+feature = "frv"
+syntax = "stdfu <operands>"
+
+[[forms]]
+mnemonic = "stqf"
+size = 4
+endian = "big"
+mask = "0x01fc0fc0"
+value = "0x000c0300"
+feature = "frv"
+syntax = "stqf <operands>"
+
+[[forms]]
+mnemonic = "stqfu"
+size = 4
+endian = "big"
+mask = "0x01fc0fc0"
+value = "0x000c0700"
+feature = "frv"
+syntax = "stqfu <operands>"
+
+[[forms]]
+mnemonic = "movfg"
+size = 4
+endian = "big"
+mask = "0x01fc0fc0"
+value = "0x000c0340"
+feature = "frv"
+syntax = "movfg <operands>"
+
+[[forms]]
+mnemonic = "movfgd"
+size = 4
+endian = "big"
+mask = "0x01fc0fc0"
+value = "0x000c0380"
+feature = "frv"
+syntax = "movfgd <operands>"
+
+[[forms]]
+mnemonic = "movfgq"
+size = 4
+endian = "big"
+mask = "0x01fc0fc0"
+value = "0x000c03c0"
+feature = "frv"
+syntax = "movfgq <operands>"
+
+[[forms]]
+mnemonic = "movgf"
+size = 4
+endian = "big"
+mask = "0x01fc0fc0"
+value = "0x000c0540"
+feature = "frv"
+syntax = "movgf <operands>"
+
+[[forms]]
+mnemonic = "movgfd"
+size = 4
+endian = "big"
+mask = "0x01fc0fc0"
+value = "0x000c0580"
+feature = "frv"
+syntax = "movgfd <operands>"
+
+[[forms]]
+mnemonic = "movgfq"
+size = 4
+endian = "big"
+mask = "0x01fc0fc0"
+value = "0x000c05c0"
+feature = "frv"
+syntax = "movgfq <operands>"
+
+[[forms]]
+mnemonic = "lrai"
+size = 4
+endian = "big"
+mask = "0x01fc0fc0"
+value = "0x000c0800"
+feature = "frv"
+syntax = "lrai <operands>"
+
+[[forms]]
+mnemonic = "lrad"
+size = 4
+endian = "big"
+mask = "0x01fc0fc0"
+value = "0x000c0840"
+feature = "frv"
+syntax = "lrad <operands>"
+
+[[forms]]
+mnemonic = "tlbpr"
+size = 4
+endian = "big"
+mask = "0x01fc0fc0"
+value = "0x000c0900"
+feature = "frv"
+syntax = "tlbpr <operands>"
+
+[[forms]]
+mnemonic = "stc"
+size = 4
+endian = "big"
+mask = "0x01fc0fc0"
+value = "0x000c0940"
+feature = "frv"
+syntax = "stc <operands>"
+
+[[forms]]
+mnemonic = "stcu"
+size = 4
+endian = "big"
+mask = "0x01fc0fc0"
+value = "0x000c0b40"
+feature = "frv"
+syntax = "stcu <operands>"
+
+[[forms]]
+mnemonic = "stdc"
+size = 4
+endian = "big"
+mask = "0x01fc0fc0"
+value = "0x000c0980"
+feature = "frv"
+syntax = "stdc <operands>"
+
+[[forms]]
+mnemonic = "stdcu"
+size = 4
+endian = "big"
+mask = "0x01fc0fc0"
+value = "0x000c0b80"
+feature = "frv"
+syntax = "stdcu <operands>"
+
+[[forms]]
+mnemonic = "stqc"
+size = 4
+endian = "big"
+mask = "0x01fc0fc0"
+value = "0x000c09c0"
+feature = "frv"
+syntax = "stqc <operands>"
+
+[[forms]]
+mnemonic = "stqcu"
+size = 4
+endian = "big"
+mask = "0x01fc0fc0"
+value = "0x000c0bc0"
+feature = "frv"
+syntax = "stqcu <operands>"
+
+[[forms]]
+mnemonic = "icpl"
+size = 4
+endian = "big"
+mask = "0x01fc0000"
+value = "0x000c0000"
+feature = "frv"
+syntax = "icpl <operands>"
+
+[[forms]]
+mnemonic = "dcpl"
+size = 4
+endian = "big"
+mask = "0x01fc0000"
+value = "0x000c0000"
+feature = "frv"
+syntax = "dcpl <operands>"
+
+[[forms]]
+mnemonic = "icul"
+size = 4
+endian = "big"
+mask = "0x01fc0fc0"
+value = "0x000c0c40"
+feature = "frv"
+syntax = "icul <operands>"
+
+[[forms]]
+mnemonic = "dcul"
+size = 4
+endian = "big"
+mask = "0x01fc0fc0"
+value = "0x000c0d40"
+feature = "frv"
+syntax = "dcul <operands>"
+
+[[forms]]
+mnemonic = "witlb"
+size = 4
+endian = "big"
+mask = "0x01fc0fc0"
+value = "0x000c0c80"
+feature = "frv"
+syntax = "witlb <operands>"
+
+[[forms]]
+mnemonic = "wdtlb"
+size = 4
+endian = "big"
+mask = "0x01fc0fc0"
+value = "0x000c0d80"
+feature = "frv"
+syntax = "wdtlb <operands>"
+
+[[forms]]
+mnemonic = "itlbi"
+size = 4
+endian = "big"
+mask = "0x01fc0fc0"
+value = "0x000c0cc0"
+feature = "frv"
+syntax = "itlbi <operands>"
+
+[[forms]]
+mnemonic = "dtlbi"
+size = 4
+endian = "big"
+mask = "0x01fc0fc0"
+value = "0x000c0dc0"
+feature = "frv"
+syntax = "dtlbi <operands>"
+
+[[forms]]
+mnemonic = "ici"
+size = 4
+endian = "big"
+mask = "0x01fc0fc0"
+value = "0x000c0e00"
+feature = "frv"
+syntax = "ici <operands>"
+
+[[forms]]
+mnemonic = "dci"
+size = 4
+endian = "big"
+mask = "0x01fc0fc0"
+value = "0x000c0f00"
+feature = "frv"
+syntax = "dci <operands>"
+
+[[forms]]
+mnemonic = "dcf"
+size = 4
+endian = "big"
+mask = "0x01fc0fc0"
+value = "0x000c0f40"
+feature = "frv"
+syntax = "dcf <operands>"
+
+[[forms]]
+mnemonic = "icei"
+size = 4
+endian = "big"
+mask = "0x01fc0000"
+value = "0x000c0000"
+feature = "frv"
+syntax = "icei <operands>"
+
+[[forms]]
+mnemonic = "dcei"
+size = 4
+endian = "big"
+mask = "0x01fc0000"
+value = "0x000c0000"
+feature = "frv"
+syntax = "dcei <operands>"
+
+[[forms]]
+mnemonic = "dcef"
+size = 4
+endian = "big"
+mask = "0x01fc0000"
+value = "0x000c0000"
+feature = "frv"
+syntax = "dcef <operands>"
+
+[[forms]]
+mnemonic = "bar"
+size = 4
+endian = "big"
+mask = "0x7fffffff"
+value = "0x000c0f80"
+feature = "frv"
+syntax = "bar"
+
+[[forms]]
+mnemonic = "membar"
+size = 4
+endian = "big"
+mask = "0x7fffffff"
+value = "0x000c0fc0"
+feature = "frv"
+syntax = "membar"
+
+[[forms]]
+mnemonic = "ldsbi"
+size = 4
+endian = "big"
+mask = "0x01fc0000"
+value = "0x00c00000"
+feature = "frv"
+syntax = "ldsbi <operands>"
+
+[[forms]]
+mnemonic = "ldshi"
+size = 4
+endian = "big"
+mask = "0x01fc0000"
+value = "0x00c40000"
+feature = "frv"
+syntax = "ldshi <operands>"
+
+[[forms]]
+mnemonic = "ldi"
+size = 4
+endian = "big"
+mask = "0x01fc0000"
+value = "0x00c80000"
+feature = "frv"
+syntax = "ldi <operands>"
+
+[[forms]]
+mnemonic = "lddi"
+size = 4
+endian = "big"
+mask = "0x01fc0000"
+value = "0x00cc0000"
+feature = "frv"
+syntax = "lddi <operands>"
+
+[[forms]]
+mnemonic = "ldqi"
+size = 4
+endian = "big"
+mask = "0x01fc0000"
+value = "0x00d00000"
+feature = "frv"
+syntax = "ldqi <operands>"
+
+[[forms]]
+mnemonic = "ldubi"
+size = 4
+endian = "big"
+mask = "0x01fc0000"
+value = "0x00d40000"
+feature = "frv"
+syntax = "ldubi <operands>"
+
+[[forms]]
+mnemonic = "lduhi"
+size = 4
+endian = "big"
+mask = "0x01fc0000"
+value = "0x00d80000"
+feature = "frv"
+syntax = "lduhi <operands>"
+
+[[forms]]
+mnemonic = "rei"
+size = 4
+endian = "big"
+mask = "0x01fc0000"
+value = "0x00dc0000"
+feature = "frv"
+syntax = "rei <operands>"
+
+[[forms]]
+mnemonic = "ldbfi"
+size = 4
+endian = "big"
+mask = "0x01fc0000"
+value = "0x00e00000"
+feature = "frv"
+syntax = "ldbfi <operands>"
+
+[[forms]]
+mnemonic = "ldhfi"
+size = 4
+endian = "big"
+mask = "0x01fc0000"
+value = "0x00e40000"
+feature = "frv"
+syntax = "ldhfi <operands>"
+
+[[forms]]
+mnemonic = "ldfi"
+size = 4
+endian = "big"
+mask = "0x01fc0000"
+value = "0x00e80000"
+feature = "frv"
+syntax = "ldfi <operands>"
+
+[[forms]]
+mnemonic = "lddfi"
+size = 4
+endian = "big"
+mask = "0x01fc0000"
+value = "0x00ec0000"
+feature = "frv"
+syntax = "lddfi <operands>"
+
+[[forms]]
+mnemonic = "ldqfi"
+size = 4
+endian = "big"
+mask = "0x01fc0000"
+value = "0x00f00000"
+feature = "frv"
+syntax = "ldqfi <operands>"
+
+[[forms]]
+mnemonic = "nldsbi"
+size = 4
+endian = "big"
+mask = "0x01fc0000"
+value = "0x01000000"
+feature = "frv"
+syntax = "nldsbi <operands>"
+
+[[forms]]
+mnemonic = "nldubi"
+size = 4
+endian = "big"
+mask = "0x01fc0000"
+value = "0x01040000"
+feature = "frv"
+syntax = "nldubi <operands>"
+
+[[forms]]
+mnemonic = "nldshi"
+size = 4
+endian = "big"
+mask = "0x01fc0000"
+value = "0x01080000"
+feature = "frv"
+syntax = "nldshi <operands>"
+
+[[forms]]
+mnemonic = "nlduhi"
+size = 4
+endian = "big"
+mask = "0x01fc0000"
+value = "0x010c0000"
+feature = "frv"
+syntax = "nlduhi <operands>"
+
+[[forms]]
+mnemonic = "nldi"
+size = 4
+endian = "big"
+mask = "0x01fc0000"
+value = "0x01100000"
+feature = "frv"
+syntax = "nldi <operands>"
+
+[[forms]]
+mnemonic = "nlddi"
+size = 4
+endian = "big"
+mask = "0x01fc0000"
+value = "0x01140000"
+feature = "frv"
+syntax = "nlddi <operands>"
+
+[[forms]]
+mnemonic = "nldbfi"
+size = 4
+endian = "big"
+mask = "0x01fc0000"
+value = "0x01200000"
+feature = "frv"
+syntax = "nldbfi <operands>"
+
+[[forms]]
+mnemonic = "nldhfi"
+size = 4
+endian = "big"
+mask = "0x01fc0000"
+value = "0x01240000"
+feature = "frv"
+syntax = "nldhfi <operands>"
+
+[[forms]]
+mnemonic = "nldfi"
+size = 4
+endian = "big"
+mask = "0x01fc0000"
+value = "0x01280000"
+feature = "frv"
+syntax = "nldfi <operands>"
+
+[[forms]]
+mnemonic = "nlddfi"
+size = 4
+endian = "big"
+mask = "0x01fc0000"
+value = "0x012c0000"
+feature = "frv"
+syntax = "nlddfi <operands>"
+
+[[forms]]
+mnemonic = "nldqfi"
+size = 4
+endian = "big"
+mask = "0x01fc0000"
+value = "0x01300000"
+feature = "frv"
+syntax = "nldqfi <operands>"
+
+[[forms]]
+mnemonic = "swapi"
+size = 4
+endian = "big"
+mask = "0x01fc0000"
+value = "0x01340000"
+feature = "frv"
+syntax = "swapi <operands>"
+
+[[forms]]
+mnemonic = "stbfi"
+size = 4
+endian = "big"
+mask = "0x01fc0000"
+value = "0x01380000"
+feature = "frv"
+syntax = "stbfi <operands>"
+
+[[forms]]
+mnemonic = "sthfi"
+size = 4
+endian = "big"
+mask = "0x01fc0000"
+value = "0x013c0000"
+feature = "frv"
+syntax = "sthfi <operands>"
+
+[[forms]]
+mnemonic = "stbi"
+size = 4
+endian = "big"
+mask = "0x01fc0000"
+value = "0x01400000"
+feature = "frv"
+syntax = "stbi <operands>"
+
+[[forms]]
+mnemonic = "sthi"
+size = 4
+endian = "big"
+mask = "0x01fc0000"
+value = "0x01440000"
+feature = "frv"
+syntax = "sthi <operands>"
+
+[[forms]]
+mnemonic = "sti"
+size = 4
+endian = "big"
+mask = "0x01fc0000"
+value = "0x01480000"
+feature = "frv"
+syntax = "sti <operands>"
+
+[[forms]]
+mnemonic = "stdi"
+size = 4
+endian = "big"
+mask = "0x01fc0000"
+value = "0x014c0000"
+feature = "frv"
+syntax = "stdi <operands>"
+
+[[forms]]
+mnemonic = "stqi"
+size = 4
+endian = "big"
+mask = "0x01fc0000"
+value = "0x01500000"
+feature = "frv"
+syntax = "stqi <operands>"
+
+[[forms]]
+mnemonic = "stfi"
+size = 4
+endian = "big"
+mask = "0x01fc0000"
+value = "0x01540000"
+feature = "frv"
+syntax = "stfi <operands>"
+
+[[forms]]
+mnemonic = "stdfi"
+size = 4
+endian = "big"
+mask = "0x01fc0000"
+value = "0x01580000"
+feature = "frv"
+syntax = "stdfi <operands>"
+
+[[forms]]
+mnemonic = "stqfi"
+size = 4
+endian = "big"
+mask = "0x01fc0000"
+value = "0x015c0000"
+feature = "frv"
+syntax = "stqfi <operands>"
+
+[[forms]]
+mnemonic = "mtrap"
+size = 4
+endian = "big"
+mask = "0x7fffffff"
+value = "0x00100080"
+feature = "frv"
+syntax = "mtrap"
+
+[[forms]]
+mnemonic = "break"
+size = 4
+endian = "big"
+mask = "0x7fffffff"
+value = "0x001000c0"
+feature = "frv"
+syntax = "break"
+
+[[forms]]
+mnemonic = "rett"
+size = 4
+endian = "big"
+mask = "0x01fc0000"
+value = "0x00140000"
+feature = "frv"
+syntax = "rett <operands>"
+
+[[forms]]
+mnemonic = "clrgr"
+size = 4
+endian = "big"
+mask = "0x01fc0000"
+value = "0x00280000"
+feature = "frv"
+syntax = "clrgr <operands>"
+
+[[forms]]
+mnemonic = "clrga"
+size = 4
+endian = "big"
+mask = "0x7fffffff"
+value = "0x00280040"
+feature = "frv"
+syntax = "clrga"
+
+[[forms]]
+mnemonic = "clrfr"
+size = 4
+endian = "big"
+mask = "0x01fc0000"
+value = "0x00280000"
+feature = "frv"
+syntax = "clrfr <operands>"
+
+[[forms]]
+mnemonic = "clrfa"
+size = 4
+endian = "big"
+mask = "0x7fffffff"
+value = "0x002800c0"
+feature = "frv"
+syntax = "clrfa"
+
+[[forms]]
+mnemonic = "commitgr"
+size = 4
+endian = "big"
+mask = "0x01fc0000"
+value = "0x00280000"
+feature = "frv"
+syntax = "commitgr <operands>"
+
+[[forms]]
+mnemonic = "commitga"
+size = 4
+endian = "big"
+mask = "0x7fffffff"
+value = "0x00280140"
+feature = "frv"
+syntax = "commitga"
+
+[[forms]]
+mnemonic = "commitfr"
+size = 4
+endian = "big"
+mask = "0x01fc0000"
+value = "0x00280000"
+feature = "frv"
+syntax = "commitfr <operands>"
+
+[[forms]]
+mnemonic = "commitfa"
+size = 4
+endian = "big"
+mask = "0x7fffffff"
+value = "0x002801c0"
+feature = "frv"
+syntax = "commitfa"
+
+[[forms]]
+mnemonic = "andcr"
+size = 4
+endian = "big"
+mask = "0x01fc0000"
+value = "0x00280000"
+feature = "frv"
+syntax = "andcr <operands>"
+
+[[forms]]
+mnemonic = "orcr"
+size = 4
+endian = "big"
+mask = "0x01fc0000"
+value = "0x00280000"
+feature = "frv"
+syntax = "orcr <operands>"
+
+[[forms]]
+mnemonic = "xorcr"
+size = 4
+endian = "big"
+mask = "0x01fc0000"
+value = "0x00280000"
+feature = "frv"
+syntax = "xorcr <operands>"
+
+[[forms]]
+mnemonic = "notcr"
+size = 4
+endian = "big"
+mask = "0x01fc0000"
+value = "0x00280000"
+feature = "frv"
+syntax = "notcr <operands>"
+
+[[forms]]
+mnemonic = "nandcr"
+size = 4
+endian = "big"
+mask = "0x01fc0000"
+value = "0x00280000"
+feature = "frv"
+syntax = "nandcr <operands>"
+
+[[forms]]
+mnemonic = "norcr"
+size = 4
+endian = "big"
+mask = "0x01fc0000"
+value = "0x00280000"
+feature = "frv"
+syntax = "norcr <operands>"
+
+[[forms]]
+mnemonic = "andncr"
+size = 4
+endian = "big"
+mask = "0x01fc0000"
+value = "0x00280000"
+feature = "frv"
+syntax = "andncr <operands>"
+
+[[forms]]
+mnemonic = "orncr"
+size = 4
+endian = "big"
+mask = "0x01fc0000"
+value = "0x00280000"
+feature = "frv"
+syntax = "orncr <operands>"
+
+[[forms]]
+mnemonic = "nandncr"
+size = 4
+endian = "big"
+mask = "0x01fc0000"
+value = "0x00280000"
+feature = "frv"
+syntax = "nandncr <operands>"
+
+[[forms]]
+mnemonic = "norncr"
+size = 4
+endian = "big"
+mask = "0x01fc0000"
+value = "0x00280000"
+feature = "frv"
+syntax = "norncr <operands>"
+
+[[forms]]
+mnemonic = "jmpl"
+size = 4
+endian = "big"
+mask = "0x01fc0000"
+value = "0x00300000"
+feature = "frv"
+syntax = "jmpl <operands>"
+
+[[forms]]
+mnemonic = "calll"
+size = 4
+endian = "big"
+mask = "0x01fc0000"
+value = "0x00300000"
+feature = "frv"
+syntax = "calll <operands>"
+
+[[forms]]
+mnemonic = "jmpil"
+size = 4
+endian = "big"
+mask = "0x01fc0000"
+value = "0x00340000"
+feature = "frv"
+syntax = "jmpil <operands>"
+
+[[forms]]
+mnemonic = "callil"
+size = 4
+endian = "big"
+mask = "0x01fc0000"
+value = "0x00340000"
+feature = "frv"
+syntax = "callil <operands>"
+
+[[forms]]
+mnemonic = "bctrlr"
+size = 4
+endian = "big"
+mask = "0x01fc0000"
+value = "0x00380000"
+feature = "frv"
+syntax = "bctrlr <operands>"
+
+[[forms]]
+mnemonic = "call"
+size = 4
+endian = "big"
+mask = "0x01fc0000"
+value = "0x003c0000"
+feature = "frv"
+syntax = "call <operands>"
+
+[[forms]]
+mnemonic = "cadd"
+size = 4
+endian = "big"
+mask = "0x01fc00c0"
+value = "0x01600000"
+feature = "frv"
+syntax = "cadd <operands>"
+
+[[forms]]
+mnemonic = "csub"
+size = 4
+endian = "big"
+mask = "0x01fc00c0"
+value = "0x01600040"
+feature = "frv"
+syntax = "csub <operands>"
+
+[[forms]]
+mnemonic = "csmul"
+size = 4
+endian = "big"
+mask = "0x01fc00c0"
+value = "0x01600080"
+feature = "frv"
+syntax = "csmul <operands>"
+
+[[forms]]
+mnemonic = "csdiv"
+size = 4
+endian = "big"
+mask = "0x01fc00c0"
+value = "0x016000c0"
+feature = "frv"
+syntax = "csdiv <operands>"
+
+[[forms]]
+mnemonic = "caddcc"
+size = 4
+endian = "big"
+mask = "0x01fc00c0"
+value = "0x01640000"
+feature = "frv"
+syntax = "caddcc <operands>"
+
+[[forms]]
+mnemonic = "csubcc"
+size = 4
+endian = "big"
+mask = "0x01fc00c0"
+value = "0x01640040"
+feature = "frv"
+syntax = "csubcc <operands>"
+
+[[forms]]
+mnemonic = "csmulcc"
+size = 4
+endian = "big"
+mask = "0x01fc00c0"
+value = "0x01640080"
+feature = "frv"
+syntax = "csmulcc <operands>"
+
+[[forms]]
+mnemonic = "cudiv"
+size = 4
+endian = "big"
+mask = "0x01fc00c0"
+value = "0x016400c0"
+feature = "frv"
+syntax = "cudiv <operands>"
+
+[[forms]]
+mnemonic = "cand"
+size = 4
+endian = "big"
+mask = "0x01fc00c0"
+value = "0x01680000"
+feature = "frv"
+syntax = "cand <operands>"
+
+[[forms]]
+mnemonic = "cor"
+size = 4
+endian = "big"
+mask = "0x01fc00c0"
+value = "0x01680040"
+feature = "frv"
+syntax = "cor <operands>"
+
+[[forms]]
+mnemonic = "cxor"
+size = 4
+endian = "big"
+mask = "0x01fc00c0"
+value = "0x01680080"
+feature = "frv"
+syntax = "cxor <operands>"
+
+[[forms]]
+mnemonic = "cnot"
+size = 4
+endian = "big"
+mask = "0x01fc00c0"
+value = "0x016800c0"
+feature = "frv"
+syntax = "cnot <operands>"
+
+[[forms]]
+mnemonic = "candcc"
+size = 4
+endian = "big"
+mask = "0x01fc00c0"
+value = "0x016c0000"
+feature = "frv"
+syntax = "candcc <operands>"
+
+[[forms]]
+mnemonic = "corcc"
+size = 4
+endian = "big"
+mask = "0x01fc00c0"
+value = "0x016c0040"
+feature = "frv"
+syntax = "corcc <operands>"
+
+[[forms]]
+mnemonic = "cxorcc"
+size = 4
+endian = "big"
+mask = "0x01fc00c0"
+value = "0x016c0080"
+feature = "frv"
+syntax = "cxorcc <operands>"
+
+[[forms]]
+mnemonic = "csll"
+size = 4
+endian = "big"
+mask = "0x01fc00c0"
+value = "0x01700000"
+feature = "frv"
+syntax = "csll <operands>"
+
+[[forms]]
+mnemonic = "csrl"
+size = 4
+endian = "big"
+mask = "0x01fc00c0"
+value = "0x01700040"
+feature = "frv"
+syntax = "csrl <operands>"
+
+[[forms]]
+mnemonic = "csra"
+size = 4
+endian = "big"
+mask = "0x01fc00c0"
+value = "0x01700080"
+feature = "frv"
+syntax = "csra <operands>"
+
+[[forms]]
+mnemonic = "csllcc"
+size = 4
+endian = "big"
+mask = "0x01fc00c0"
+value = "0x01740000"
+feature = "frv"
+syntax = "csllcc <operands>"
+
+[[forms]]
+mnemonic = "csrlcc"
+size = 4
+endian = "big"
+mask = "0x01fc00c0"
+value = "0x01740040"
+feature = "frv"
+syntax = "csrlcc <operands>"
+
+[[forms]]
+mnemonic = "csracc"
+size = 4
+endian = "big"
+mask = "0x01fc00c0"
+value = "0x01740080"
+feature = "frv"
+syntax = "csracc <operands>"
+
+[[forms]]
+mnemonic = "cldsb"
+size = 4
+endian = "big"
+mask = "0x01fc00c0"
+value = "0x01780000"
+feature = "frv"
+syntax = "cldsb <operands>"
+
+[[forms]]
+mnemonic = "cldub"
+size = 4
+endian = "big"
+mask = "0x01fc00c0"
+value = "0x01780040"
+feature = "frv"
+syntax = "cldub <operands>"
+
+[[forms]]
+mnemonic = "cldsh"
+size = 4
+endian = "big"
+mask = "0x01fc00c0"
+value = "0x01780080"
+feature = "frv"
+syntax = "cldsh <operands>"
+
+[[forms]]
+mnemonic = "clduh"
+size = 4
+endian = "big"
+mask = "0x01fc00c0"
+value = "0x017800c0"
+feature = "frv"
+syntax = "clduh <operands>"
+
+[[forms]]
+mnemonic = "cld"
+size = 4
+endian = "big"
+mask = "0x01fc00c0"
+value = "0x017c0000"
+feature = "frv"
+syntax = "cld <operands>"
+
+[[forms]]
+mnemonic = "cldd"
+size = 4
+endian = "big"
+mask = "0x01fc00c0"
+value = "0x017c0040"
+feature = "frv"
+syntax = "cldd <operands>"
+
+[[forms]]
+mnemonic = "cldq"
+size = 4
+endian = "big"
+mask = "0x01fc00c0"
+value = "0x017c0080"
+feature = "frv"
+syntax = "cldq <operands>"
+
+[[forms]]
+mnemonic = "cldbf"
+size = 4
+endian = "big"
+mask = "0x01fc00c0"
+value = "0x01800000"
+feature = "frv"
+syntax = "cldbf <operands>"
+
+[[forms]]
+mnemonic = "cldhf"
+size = 4
+endian = "big"
+mask = "0x01fc00c0"
+value = "0x01800040"
+feature = "frv"
+syntax = "cldhf <operands>"
+
+[[forms]]
+mnemonic = "cldf"
+size = 4
+endian = "big"
+mask = "0x01fc00c0"
+value = "0x01800080"
+feature = "frv"
+syntax = "cldf <operands>"
+
+[[forms]]
+mnemonic = "clddf"
+size = 4
+endian = "big"
+mask = "0x01fc00c0"
+value = "0x018000c0"
+feature = "frv"
+syntax = "clddf <operands>"
+
+[[forms]]
+mnemonic = "cldsbu"
+size = 4
+endian = "big"
+mask = "0x01fc00c0"
+value = "0x01840000"
+feature = "frv"
+syntax = "cldsbu <operands>"
+
+[[forms]]
+mnemonic = "cldubu"
+size = 4
+endian = "big"
+mask = "0x01fc00c0"
+value = "0x01840040"
+feature = "frv"
+syntax = "cldubu <operands>"
+
+[[forms]]
+mnemonic = "cldshu"
+size = 4
+endian = "big"
+mask = "0x01fc00c0"
+value = "0x01840080"
+feature = "frv"
+syntax = "cldshu <operands>"
+
+[[forms]]
+mnemonic = "clduhu"
+size = 4
+endian = "big"
+mask = "0x01fc00c0"
+value = "0x018400c0"
+feature = "frv"
+syntax = "clduhu <operands>"
+
+[[forms]]
+mnemonic = "cldu"
+size = 4
+endian = "big"
+mask = "0x01fc00c0"
+value = "0x01880000"
+feature = "frv"
+syntax = "cldu <operands>"
+
+[[forms]]
+mnemonic = "clddu"
+size = 4
+endian = "big"
+mask = "0x01fc00c0"
+value = "0x01880040"
+feature = "frv"
+syntax = "clddu <operands>"
+
+[[forms]]
+mnemonic = "cldqu"
+size = 4
+endian = "big"
+mask = "0x01fc00c0"
+value = "0x01880080"
+feature = "frv"
+syntax = "cldqu <operands>"
+
+[[forms]]
+mnemonic = "cldbfu"
+size = 4
+endian = "big"
+mask = "0x01fc00c0"
+value = "0x018c0000"
+feature = "frv"
+syntax = "cldbfu <operands>"
+
+[[forms]]
+mnemonic = "cldhfu"
+size = 4
+endian = "big"
+mask = "0x01fc00c0"
+value = "0x018c0040"
+feature = "frv"
+syntax = "cldhfu <operands>"
+
+[[forms]]
+mnemonic = "cldfu"
+size = 4
+endian = "big"
+mask = "0x01fc00c0"
+value = "0x018c0080"
+feature = "frv"
+syntax = "cldfu <operands>"
+
+[[forms]]
+mnemonic = "clddfu"
+size = 4
+endian = "big"
+mask = "0x01fc00c0"
+value = "0x018c00c0"
+feature = "frv"
+syntax = "clddfu <operands>"
+
+[[forms]]
+mnemonic = "cstb"
+size = 4
+endian = "big"
+mask = "0x01fc00c0"
+value = "0x01900000"
+feature = "frv"
+syntax = "cstb <operands>"
+
+[[forms]]
+mnemonic = "csth"
+size = 4
+endian = "big"
+mask = "0x01fc00c0"
+value = "0x01900040"
+feature = "frv"
+syntax = "csth <operands>"
+
+[[forms]]
+mnemonic = "cst"
+size = 4
+endian = "big"
+mask = "0x01fc00c0"
+value = "0x01900080"
+feature = "frv"
+syntax = "cst <operands>"
+
+[[forms]]
+mnemonic = "cstd"
+size = 4
+endian = "big"
+mask = "0x01fc00c0"
+value = "0x019000c0"
+feature = "frv"
+syntax = "cstd <operands>"
+
+[[forms]]
+mnemonic = "cstq"
+size = 4
+endian = "big"
+mask = "0x01fc00c0"
+value = "0x01940000"
+feature = "frv"
+syntax = "cstq <operands>"
+
+[[forms]]
+mnemonic = "cswap"
+size = 4
+endian = "big"
+mask = "0x01fc00c0"
+value = "0x01940080"
+feature = "frv"
+syntax = "cswap <operands>"
+
+[[forms]]
+mnemonic = "cscan"
+size = 4
+endian = "big"
+mask = "0x01fc00c0"
+value = "0x019400c0"
+feature = "frv"
+syntax = "cscan <operands>"
+
+[[forms]]
+mnemonic = "cstbf"
+size = 4
+endian = "big"
+mask = "0x01fc00c0"
+value = "0x01980000"
+feature = "frv"
+syntax = "cstbf <operands>"
+
+[[forms]]
+mnemonic = "csthf"
+size = 4
+endian = "big"
+mask = "0x01fc00c0"
+value = "0x01980040"
+feature = "frv"
+syntax = "csthf <operands>"
+
+[[forms]]
+mnemonic = "cstf"
+size = 4
+endian = "big"
+mask = "0x01fc00c0"
+value = "0x01980080"
+feature = "frv"
+syntax = "cstf <operands>"
+
+[[forms]]
+mnemonic = "cstdf"
+size = 4
+endian = "big"
+mask = "0x01fc00c0"
+value = "0x019800c0"
+feature = "frv"
+syntax = "cstdf <operands>"
+
+[[forms]]
+mnemonic = "cstbu"
+size = 4
+endian = "big"
+mask = "0x01fc00c0"
+value = "0x019c0000"
+feature = "frv"
+syntax = "cstbu <operands>"
+
+[[forms]]
+mnemonic = "csthu"
+size = 4
+endian = "big"
+mask = "0x01fc00c0"
+value = "0x019c0040"
+feature = "frv"
+syntax = "csthu <operands>"
+
+[[forms]]
+mnemonic = "cstu"
+size = 4
+endian = "big"
+mask = "0x01fc00c0"
+value = "0x019c0080"
+feature = "frv"
+syntax = "cstu <operands>"
+
+[[forms]]
+mnemonic = "cstdu"
+size = 4
+endian = "big"
+mask = "0x01fc00c0"
+value = "0x019c00c0"
+feature = "frv"
+syntax = "cstdu <operands>"
+
+[[forms]]
+mnemonic = "cstbfu"
+size = 4
+endian = "big"
+mask = "0x01fc00c0"
+value = "0x01a00000"
+feature = "frv"
+syntax = "cstbfu <operands>"
+
+[[forms]]
+mnemonic = "csthfu"
+size = 4
+endian = "big"
+mask = "0x01fc00c0"
+value = "0x01a00040"
+feature = "frv"
+syntax = "csthfu <operands>"
+
+[[forms]]
+mnemonic = "cstfu"
+size = 4
+endian = "big"
+mask = "0x01fc00c0"
+value = "0x01a00080"
+feature = "frv"
+syntax = "cstfu <operands>"
+
+[[forms]]
+mnemonic = "cstdfu"
+size = 4
+endian = "big"
+mask = "0x01fc00c0"
+value = "0x01a000c0"
+feature = "frv"
+syntax = "cstdfu <operands>"
+
+[[forms]]
+mnemonic = "cmovgf"
+size = 4
+endian = "big"
+mask = "0x01fc00c0"
+value = "0x01a40000"
+feature = "frv"
+syntax = "cmovgf <operands>"
+
+[[forms]]
+mnemonic = "cmovgfd"
+size = 4
+endian = "big"
+mask = "0x01fc00c0"
+value = "0x01a40040"
+feature = "frv"
+syntax = "cmovgfd <operands>"
+
+[[forms]]
+mnemonic = "cmovfg"
+size = 4
+endian = "big"
+mask = "0x01fc00c0"
+value = "0x01a40080"
+feature = "frv"
+syntax = "cmovfg <operands>"
+
+[[forms]]
+mnemonic = "cmovfgd"
+size = 4
+endian = "big"
+mask = "0x01fc00c0"
+value = "0x01a400c0"
+feature = "frv"
+syntax = "cmovfgd <operands>"
+
+[[forms]]
+mnemonic = "cjmpl"
+size = 4
+endian = "big"
+mask = "0x01fc00c0"
+value = "0x01a80080"
+feature = "frv"
+syntax = "cjmpl <operands>"
+
+[[forms]]
+mnemonic = "ccalll"
+size = 4
+endian = "big"
+mask = "0x01fc00c0"
+value = "0x01a80080"
+feature = "frv"
+syntax = "ccalll <operands>"
+
+[[forms]]
+mnemonic = "cfitos"
+size = 4
+endian = "big"
+mask = "0x01fc00c0"
+value = "0x01ac0000"
+feature = "frv"
+syntax = "cfitos <operands>"
+
+[[forms]]
+mnemonic = "cfstoi"
+size = 4
+endian = "big"
+mask = "0x01fc00c0"
+value = "0x01ac0040"
+feature = "frv"
+syntax = "cfstoi <operands>"
+
+[[forms]]
+mnemonic = "cfmovs"
+size = 4
+endian = "big"
+mask = "0x01fc00c0"
+value = "0x01b00000"
+feature = "frv"
+syntax = "cfmovs <operands>"
+
+[[forms]]
+mnemonic = "cfnegs"
+size = 4
+endian = "big"
+mask = "0x01fc00c0"
+value = "0x01b00040"
+feature = "frv"
+syntax = "cfnegs <operands>"
+
+[[forms]]
+mnemonic = "cfabss"
+size = 4
+endian = "big"
+mask = "0x01fc00c0"
+value = "0x01b00080"
+feature = "frv"
+syntax = "cfabss <operands>"
+
+[[forms]]
+mnemonic = "cfadds"
+size = 4
+endian = "big"
+mask = "0x01fc00c0"
+value = "0x01b40000"
+feature = "frv"
+syntax = "cfadds <operands>"
+
+[[forms]]
+mnemonic = "cfsubs"
+size = 4
+endian = "big"
+mask = "0x01fc00c0"
+value = "0x01b40040"
+feature = "frv"
+syntax = "cfsubs <operands>"
+
+[[forms]]
+mnemonic = "cfcmps"
+size = 4
+endian = "big"
+mask = "0x01fc00c0"
+value = "0x01b40080"
+feature = "frv"
+syntax = "cfcmps <operands>"
+
+[[forms]]
+mnemonic = "cfmuls"
+size = 4
+endian = "big"
+mask = "0x01fc00c0"
+value = "0x01b80000"
+feature = "frv"
+syntax = "cfmuls <operands>"
+
+[[forms]]
+mnemonic = "cfdivs"
+size = 4
+endian = "big"
+mask = "0x01fc00c0"
+value = "0x01b80040"
+feature = "frv"
+syntax = "cfdivs <operands>"
+
+[[forms]]
+mnemonic = "cfsqrts"
+size = 4
+endian = "big"
+mask = "0x01fc00c0"
+value = "0x01b80080"
+feature = "frv"
+syntax = "cfsqrts <operands>"
+
+[[forms]]
+mnemonic = "cfmadds"
+size = 4
+endian = "big"
+mask = "0x01fc00c0"
+value = "0x01bc0000"
+feature = "frv"
+syntax = "cfmadds <operands>"
+
+[[forms]]
+mnemonic = "cfmsubs"
+size = 4
+endian = "big"
+mask = "0x01fc00c0"
+value = "0x01bc0040"
+feature = "frv"
+syntax = "cfmsubs <operands>"
+
+[[forms]]
+mnemonic = "cfmas"
+size = 4
+endian = "big"
+mask = "0x01fc00c0"
+value = "0x01bc0080"
+feature = "frv"
+syntax = "cfmas <operands>"
+
+[[forms]]
+mnemonic = "cfmss"
+size = 4
+endian = "big"
+mask = "0x01fc00c0"
+value = "0x01bc00c0"
+feature = "frv"
+syntax = "cfmss <operands>"
+
+[[forms]]
+mnemonic = "cmand"
+size = 4
+endian = "big"
+mask = "0x01fc00c0"
+value = "0x01c00000"
+feature = "frv"
+syntax = "cmand <operands>"
+
+[[forms]]
+mnemonic = "cmor"
+size = 4
+endian = "big"
+mask = "0x01fc00c0"
+value = "0x01c00040"
+feature = "frv"
+syntax = "cmor <operands>"
+
+[[forms]]
+mnemonic = "cmxor"
+size = 4
+endian = "big"
+mask = "0x01fc00c0"
+value = "0x01c00080"
+feature = "frv"
+syntax = "cmxor <operands>"
+
+[[forms]]
+mnemonic = "cmnot"
+size = 4
+endian = "big"
+mask = "0x01fc00c0"
+value = "0x01c000c0"
+feature = "frv"
+syntax = "cmnot <operands>"
+
+[[forms]]
+mnemonic = "cmaddhss"
+size = 4
+endian = "big"
+mask = "0x01fc00c0"
+value = "0x01c40000"
+feature = "frv"
+syntax = "cmaddhss <operands>"
+
+[[forms]]
+mnemonic = "cmaddhus"
+size = 4
+endian = "big"
+mask = "0x01fc00c0"
+value = "0x01c40040"
+feature = "frv"
+syntax = "cmaddhus <operands>"
+
+[[forms]]
+mnemonic = "cmsubhss"
+size = 4
+endian = "big"
+mask = "0x01fc00c0"
+value = "0x01c40080"
+feature = "frv"
+syntax = "cmsubhss <operands>"
+
+[[forms]]
+mnemonic = "cmsubhus"
+size = 4
+endian = "big"
+mask = "0x01fc00c0"
+value = "0x01c400c0"
+feature = "frv"
+syntax = "cmsubhus <operands>"
+
+[[forms]]
+mnemonic = "cmmulhs"
+size = 4
+endian = "big"
+mask = "0x01fc00c0"
+value = "0x01c80000"
+feature = "frv"
+syntax = "cmmulhs <operands>"
+
+[[forms]]
+mnemonic = "cmmulhu"
+size = 4
+endian = "big"
+mask = "0x01fc00c0"
+value = "0x01c80040"
+feature = "frv"
+syntax = "cmmulhu <operands>"
+
+[[forms]]
+mnemonic = "cmmachs"
+size = 4
+endian = "big"
+mask = "0x01fc00c0"
+value = "0x01c80080"
+feature = "frv"
+syntax = "cmmachs <operands>"
+
+[[forms]]
+mnemonic = "cmmachu"
+size = 4
+endian = "big"
+mask = "0x01fc00c0"
+value = "0x01c800c0"
+feature = "frv"
+syntax = "cmmachu <operands>"
+
+[[forms]]
+mnemonic = "cmqaddhss"
+size = 4
+endian = "big"
+mask = "0x01fc00c0"
+value = "0x01cc0000"
+feature = "frv"
+syntax = "cmqaddhss <operands>"
+
+[[forms]]
+mnemonic = "cmqaddhus"
+size = 4
+endian = "big"
+mask = "0x01fc00c0"
+value = "0x01cc0040"
+feature = "frv"
+syntax = "cmqaddhus <operands>"
+
+[[forms]]
+mnemonic = "cmqsubhss"
+size = 4
+endian = "big"
+mask = "0x01fc00c0"
+value = "0x01cc0080"
+feature = "frv"
+syntax = "cmqsubhss <operands>"
+
+[[forms]]
+mnemonic = "cmqsubhus"
+size = 4
+endian = "big"
+mask = "0x01fc00c0"
+value = "0x01cc00c0"
+feature = "frv"
+syntax = "cmqsubhus <operands>"
+
+[[forms]]
+mnemonic = "cmqmulhs"
+size = 4
+endian = "big"
+mask = "0x01fc00c0"
+value = "0x01d00000"
+feature = "frv"
+syntax = "cmqmulhs <operands>"
+
+[[forms]]
+mnemonic = "cmqmulhu"
+size = 4
+endian = "big"
+mask = "0x01fc00c0"
+value = "0x01d00040"
+feature = "frv"
+syntax = "cmqmulhu <operands>"
+
+[[forms]]
+mnemonic = "cmqmachs"
+size = 4
+endian = "big"
+mask = "0x01fc00c0"
+value = "0x01d00080"
+feature = "frv"
+syntax = "cmqmachs <operands>"
+
+[[forms]]
+mnemonic = "cmqmachu"
+size = 4
+endian = "big"
+mask = "0x01fc00c0"
+value = "0x01d000c0"
+feature = "frv"
+syntax = "cmqmachu <operands>"
+
+[[forms]]
+mnemonic = "cmcpxrs"
+size = 4
+endian = "big"
+mask = "0x01fc00c0"
+value = "0x01d40000"
+feature = "frv"
+syntax = "cmcpxrs <operands>"
+
+[[forms]]
+mnemonic = "cmcpxru"
+size = 4
+endian = "big"
+mask = "0x01fc00c0"
+value = "0x01d40040"
+feature = "frv"
+syntax = "cmcpxru <operands>"
+
+[[forms]]
+mnemonic = "cmcpxis"
+size = 4
+endian = "big"
+mask = "0x01fc00c0"
+value = "0x01d40080"
+feature = "frv"
+syntax = "cmcpxis <operands>"
+
+[[forms]]
+mnemonic = "cmcpxiu"
+size = 4
+endian = "big"
+mask = "0x01fc00c0"
+value = "0x01d400c0"
+feature = "frv"
+syntax = "cmcpxiu <operands>"
+
+[[forms]]
+mnemonic = "cmexpdhw"
+size = 4
+endian = "big"
+mask = "0x01fc00c0"
+value = "0x01d80080"
+feature = "frv"
+syntax = "cmexpdhw <operands>"
+
+[[forms]]
+mnemonic = "cmexpdhd"
+size = 4
+endian = "big"
+mask = "0x01fc00c0"
+value = "0x01d800c0"
+feature = "frv"
+syntax = "cmexpdhd <operands>"
+
+[[forms]]
+mnemonic = "cmbtoh"
+size = 4
+endian = "big"
+mask = "0x01fc00c0"
+value = "0x01dc0000"
+feature = "frv"
+syntax = "cmbtoh <operands>"
+
+[[forms]]
+mnemonic = "cmhtob"
+size = 4
+endian = "big"
+mask = "0x01fc00c0"
+value = "0x01dc0040"
+feature = "frv"
+syntax = "cmhtob <operands>"
+
+[[forms]]
+mnemonic = "cmbtohe"
+size = 4
+endian = "big"
+mask = "0x01fc00c0"
+value = "0x01dc0080"
+feature = "frv"
+syntax = "cmbtohe <operands>"
+
+[[forms]]
+mnemonic = "fitos"
+size = 4
+endian = "big"
+mask = "0x01fc0fc0"
+value = "0x01e40000"
+feature = "frv"
+syntax = "fitos <operands>"
+
+[[forms]]
+mnemonic = "fstoi"
+size = 4
+endian = "big"
+mask = "0x01fc0fc0"
+value = "0x01e40040"
+feature = "frv"
+syntax = "fstoi <operands>"
+
+[[forms]]
+mnemonic = "fmovs"
+size = 4
+endian = "big"
+mask = "0x01fc0fc0"
+value = "0x01e40080"
+feature = "frv"
+syntax = "fmovs <operands>"
+
+[[forms]]
+mnemonic = "fnegs"
+size = 4
+endian = "big"
+mask = "0x01fc0fc0"
+value = "0x01e400c0"
+feature = "frv"
+syntax = "fnegs <operands>"
+
+[[forms]]
+mnemonic = "fabss"
+size = 4
+endian = "big"
+mask = "0x01fc0fc0"
+value = "0x01e40100"
+feature = "frv"
+syntax = "fabss <operands>"
+
+[[forms]]
+mnemonic = "fsqrts"
+size = 4
+endian = "big"
+mask = "0x01fc0fc0"
+value = "0x01e40140"
+feature = "frv"
+syntax = "fsqrts <operands>"
+
+[[forms]]
+mnemonic = "fadds"
+size = 4
+endian = "big"
+mask = "0x01fc0fc0"
+value = "0x01e40180"
+feature = "frv"
+syntax = "fadds <operands>"
+
+[[forms]]
+mnemonic = "fsubs"
+size = 4
+endian = "big"
+mask = "0x01fc0fc0"
+value = "0x01e401c0"
+feature = "frv"
+syntax = "fsubs <operands>"
+
+[[forms]]
+mnemonic = "fmuls"
+size = 4
+endian = "big"
+mask = "0x01fc0fc0"
+value = "0x01e40200"
+feature = "frv"
+syntax = "fmuls <operands>"
+
+[[forms]]
+mnemonic = "fdivs"
+size = 4
+endian = "big"
+mask = "0x01fc0fc0"
+value = "0x01e40240"
+feature = "frv"
+syntax = "fdivs <operands>"
+
+[[forms]]
+mnemonic = "fcmps"
+size = 4
+endian = "big"
+mask = "0x01fc0fc0"
+value = "0x01e40280"
+feature = "frv"
+syntax = "fcmps <operands>"
+
+[[forms]]
+mnemonic = "fmadds"
+size = 4
+endian = "big"
+mask = "0x01fc0fc0"
+value = "0x01e402c0"
+feature = "frv"
+syntax = "fmadds <operands>"
+
+[[forms]]
+mnemonic = "fmsubs"
+size = 4
+endian = "big"
+mask = "0x01fc0fc0"
+value = "0x01e40300"
+feature = "frv"
+syntax = "fmsubs <operands>"
+
+[[forms]]
+mnemonic = "fnop"
+size = 4
+endian = "big"
+mask = "0x7fffffff"
+value = "0x01e40340"
+feature = "frv"
+syntax = "fnop"
+
+[[forms]]
+mnemonic = "fmas"
+size = 4
+endian = "big"
+mask = "0x01fc0fc0"
+value = "0x01e40380"
+feature = "frv"
+syntax = "fmas <operands>"
+
+[[forms]]
+mnemonic = "fmss"
+size = 4
+endian = "big"
+mask = "0x01fc0fc0"
+value = "0x01e403c0"
+feature = "frv"
+syntax = "fmss <operands>"
+
+[[forms]]
+mnemonic = "fditos"
+size = 4
+endian = "big"
+mask = "0x01fc0fc0"
+value = "0x01e40400"
+feature = "frv"
+syntax = "fditos <operands>"
+
+[[forms]]
+mnemonic = "fdstoi"
+size = 4
+endian = "big"
+mask = "0x01fc0fc0"
+value = "0x01e40440"
+feature = "frv"
+syntax = "fdstoi <operands>"
+
+[[forms]]
+mnemonic = "fdmovs"
+size = 4
+endian = "big"
+mask = "0x01fc0fc0"
+value = "0x01e40480"
+feature = "frv"
+syntax = "fdmovs <operands>"
+
+[[forms]]
+mnemonic = "fdnegs"
+size = 4
+endian = "big"
+mask = "0x01fc0fc0"
+value = "0x01e404c0"
+feature = "frv"
+syntax = "fdnegs <operands>"
+
+[[forms]]
+mnemonic = "fdabss"
+size = 4
+endian = "big"
+mask = "0x01fc0fc0"
+value = "0x01e40500"
+feature = "frv"
+syntax = "fdabss <operands>"
+
+[[forms]]
+mnemonic = "fdsqrts"
+size = 4
+endian = "big"
+mask = "0x01fc0fc0"
+value = "0x01e40540"
+feature = "frv"
+syntax = "fdsqrts <operands>"
+
+[[forms]]
+mnemonic = "fdadds"
+size = 4
+endian = "big"
+mask = "0x01fc0fc0"
+value = "0x01e40580"
+feature = "frv"
+syntax = "fdadds <operands>"
+
+[[forms]]
+mnemonic = "fdsubs"
+size = 4
+endian = "big"
+mask = "0x01fc0fc0"
+value = "0x01e405c0"
+feature = "frv"
+syntax = "fdsubs <operands>"
+
+[[forms]]
+mnemonic = "fdmuls"
+size = 4
+endian = "big"
+mask = "0x01fc0fc0"
+value = "0x01e40600"
+feature = "frv"
+syntax = "fdmuls <operands>"
+
+[[forms]]
+mnemonic = "fddivs"
+size = 4
+endian = "big"
+mask = "0x01fc0fc0"
+value = "0x01e40640"
+feature = "frv"
+syntax = "fddivs <operands>"
+
+[[forms]]
+mnemonic = "fdcmps"
+size = 4
+endian = "big"
+mask = "0x01fc0fc0"
+value = "0x01e40680"
+feature = "frv"
+syntax = "fdcmps <operands>"
+
+[[forms]]
+mnemonic = "fdmadds"
+size = 4
+endian = "big"
+mask = "0x01fc0fc0"
+value = "0x01e406c0"
+feature = "frv"
+syntax = "fdmadds <operands>"
+
+[[forms]]
+mnemonic = "fdmas"
+size = 4
+endian = "big"
+mask = "0x01fc0fc0"
+value = "0x01e40700"
+feature = "frv"
+syntax = "fdmas <operands>"
+
+[[forms]]
+mnemonic = "fdmss"
+size = 4
+endian = "big"
+mask = "0x01fc0fc0"
+value = "0x01e40740"
+feature = "frv"
+syntax = "fdmss <operands>"
+
+[[forms]]
+mnemonic = "fdsads"
+size = 4
+endian = "big"
+mask = "0x01fc0fc0"
+value = "0x01e40780"
+feature = "frv"
+syntax = "fdsads <operands>"
+
+[[forms]]
+mnemonic = "fdmulcs"
+size = 4
+endian = "big"
+mask = "0x01fc0fc0"
+value = "0x01e407c0"
+feature = "frv"
+syntax = "fdmulcs <operands>"
+
+[[forms]]
+mnemonic = "nfitos"
+size = 4
+endian = "big"
+mask = "0x01fc0fc0"
+value = "0x01e40800"
+feature = "frv"
+syntax = "nfitos <operands>"
+
+[[forms]]
+mnemonic = "nfstoi"
+size = 4
+endian = "big"
+mask = "0x01fc0fc0"
+value = "0x01e40840"
+feature = "frv"
+syntax = "nfstoi <operands>"
+
+[[forms]]
+mnemonic = "nfsqrts"
+size = 4
+endian = "big"
+mask = "0x01fc0fc0"
+value = "0x01e40940"
+feature = "frv"
+syntax = "nfsqrts <operands>"
+
+[[forms]]
+mnemonic = "nfadds"
+size = 4
+endian = "big"
+mask = "0x01fc0fc0"
+value = "0x01e40980"
+feature = "frv"
+syntax = "nfadds <operands>"
+
+[[forms]]
+mnemonic = "nfsubs"
+size = 4
+endian = "big"
+mask = "0x01fc0fc0"
+value = "0x01e409c0"
+feature = "frv"
+syntax = "nfsubs <operands>"
+
+[[forms]]
+mnemonic = "nfmuls"
+size = 4
+endian = "big"
+mask = "0x01fc0fc0"
+value = "0x01e40a00"
+feature = "frv"
+syntax = "nfmuls <operands>"
+
+[[forms]]
+mnemonic = "nfdivs"
+size = 4
+endian = "big"
+mask = "0x01fc0fc0"
+value = "0x01e40a40"
+feature = "frv"
+syntax = "nfdivs <operands>"
+
+[[forms]]
+mnemonic = "nfmadds"
+size = 4
+endian = "big"
+mask = "0x01fc0fc0"
+value = "0x01e40ac0"
+feature = "frv"
+syntax = "nfmadds <operands>"
+
+[[forms]]
+mnemonic = "nfmsubs"
+size = 4
+endian = "big"
+mask = "0x01fc0fc0"
+value = "0x01e40b00"
+feature = "frv"
+syntax = "nfmsubs <operands>"
+
+[[forms]]
+mnemonic = "nfmas"
+size = 4
+endian = "big"
+mask = "0x01fc0fc0"
+value = "0x01e40b80"
+feature = "frv"
+syntax = "nfmas <operands>"
+
+[[forms]]
+mnemonic = "nfmss"
+size = 4
+endian = "big"
+mask = "0x01fc0fc0"
+value = "0x01e40bc0"
+feature = "frv"
+syntax = "nfmss <operands>"
+
+[[forms]]
+mnemonic = "nfditos"
+size = 4
+endian = "big"
+mask = "0x01fc0fc0"
+value = "0x01e40c00"
+feature = "frv"
+syntax = "nfditos <operands>"
+
+[[forms]]
+mnemonic = "nfdstoi"
+size = 4
+endian = "big"
+mask = "0x01fc0fc0"
+value = "0x01e40c40"
+feature = "frv"
+syntax = "nfdstoi <operands>"
+
+[[forms]]
+mnemonic = "nfdsqrts"
+size = 4
+endian = "big"
+mask = "0x01fc0fc0"
+value = "0x01e40d40"
+feature = "frv"
+syntax = "nfdsqrts <operands>"
+
+[[forms]]
+mnemonic = "nfdadds"
+size = 4
+endian = "big"
+mask = "0x01fc0fc0"
+value = "0x01e40d80"
+feature = "frv"
+syntax = "nfdadds <operands>"
+
+[[forms]]
+mnemonic = "nfdsubs"
+size = 4
+endian = "big"
+mask = "0x01fc0fc0"
+value = "0x01e40dc0"
+feature = "frv"
+syntax = "nfdsubs <operands>"
+
+[[forms]]
+mnemonic = "nfdmuls"
+size = 4
+endian = "big"
+mask = "0x01fc0fc0"
+value = "0x01e40e00"
+feature = "frv"
+syntax = "nfdmuls <operands>"
+
+[[forms]]
+mnemonic = "nfddivs"
+size = 4
+endian = "big"
+mask = "0x01fc0fc0"
+value = "0x01e40e40"
+feature = "frv"
+syntax = "nfddivs <operands>"
+
+[[forms]]
+mnemonic = "nfdcmps"
+size = 4
+endian = "big"
+mask = "0x01fc0fc0"
+value = "0x01e40e80"
+feature = "frv"
+syntax = "nfdcmps <operands>"
+
+[[forms]]
+mnemonic = "nfdmadds"
+size = 4
+endian = "big"
+mask = "0x01fc0fc0"
+value = "0x01e40ec0"
+feature = "frv"
+syntax = "nfdmadds <operands>"
+
+[[forms]]
+mnemonic = "nfdmas"
+size = 4
+endian = "big"
+mask = "0x01fc0fc0"
+value = "0x01e40f00"
+feature = "frv"
+syntax = "nfdmas <operands>"
+
+[[forms]]
+mnemonic = "nfdmss"
+size = 4
+endian = "big"
+mask = "0x01fc0fc0"
+value = "0x01e40f40"
+feature = "frv"
+syntax = "nfdmss <operands>"
+
+[[forms]]
+mnemonic = "nfdsads"
+size = 4
+endian = "big"
+mask = "0x01fc0fc0"
+value = "0x01e40f80"
+feature = "frv"
+syntax = "nfdsads <operands>"
+
+[[forms]]
+mnemonic = "nfdmulcs"
+size = 4
+endian = "big"
+mask = "0x01fc0fc0"
+value = "0x01e40fc0"
+feature = "frv"
+syntax = "nfdmulcs <operands>"
+
+[[forms]]
+mnemonic = "fitod"
+size = 4
+endian = "big"
+mask = "0x01fc0fc0"
+value = "0x01e80000"
+feature = "frv"
+syntax = "fitod <operands>"
+
+[[forms]]
+mnemonic = "fdtoi"
+size = 4
+endian = "big"
+mask = "0x01fc0fc0"
+value = "0x01e80040"
+feature = "frv"
+syntax = "fdtoi <operands>"
+
+[[forms]]
+mnemonic = "fmovd"
+size = 4
+endian = "big"
+mask = "0x01fc0fc0"
+value = "0x01e80080"
+feature = "frv"
+syntax = "fmovd <operands>"
+
+[[forms]]
+mnemonic = "fnegd"
+size = 4
+endian = "big"
+mask = "0x01fc0fc0"
+value = "0x01e800c0"
+feature = "frv"
+syntax = "fnegd <operands>"
+
+[[forms]]
+mnemonic = "fabsd"
+size = 4
+endian = "big"
+mask = "0x01fc0fc0"
+value = "0x01e80100"
+feature = "frv"
+syntax = "fabsd <operands>"
+
+[[forms]]
+mnemonic = "fsqrtd"
+size = 4
+endian = "big"
+mask = "0x01fc0fc0"
+value = "0x01e80140"
+feature = "frv"
+syntax = "fsqrtd <operands>"
+
+[[forms]]
+mnemonic = "faddd"
+size = 4
+endian = "big"
+mask = "0x01fc0fc0"
+value = "0x01e80180"
+feature = "frv"
+syntax = "faddd <operands>"
+
+[[forms]]
+mnemonic = "fsubd"
+size = 4
+endian = "big"
+mask = "0x01fc0fc0"
+value = "0x01e801c0"
+feature = "frv"
+syntax = "fsubd <operands>"
+
+[[forms]]
+mnemonic = "fmuld"
+size = 4
+endian = "big"
+mask = "0x01fc0fc0"
+value = "0x01e80200"
+feature = "frv"
+syntax = "fmuld <operands>"
+
+[[forms]]
+mnemonic = "fdivd"
+size = 4
+endian = "big"
+mask = "0x01fc0fc0"
+value = "0x01e80240"
+feature = "frv"
+syntax = "fdivd <operands>"
+
+[[forms]]
+mnemonic = "fcmpd"
+size = 4
+endian = "big"
+mask = "0x01fc0fc0"
+value = "0x01e80280"
+feature = "frv"
+syntax = "fcmpd <operands>"
+
+[[forms]]
+mnemonic = "fmaddd"
+size = 4
+endian = "big"
+mask = "0x01fc0fc0"
+value = "0x01e802c0"
+feature = "frv"
+syntax = "fmaddd <operands>"
+
+[[forms]]
+mnemonic = "fmsubd"
+size = 4
+endian = "big"
+mask = "0x01fc0fc0"
+value = "0x01e80300"
+feature = "frv"
+syntax = "fmsubd <operands>"
+
+[[forms]]
+mnemonic = "fmad"
+size = 4
+endian = "big"
+mask = "0x01fc0fc0"
+value = "0x01e80380"
+feature = "frv"
+syntax = "fmad <operands>"
+
+[[forms]]
+mnemonic = "fmsd"
+size = 4
+endian = "big"
+mask = "0x01fc0fc0"
+value = "0x01e803c0"
+feature = "frv"
+syntax = "fmsd <operands>"
+
+[[forms]]
+mnemonic = "mqxmachs"
+size = 4
+endian = "big"
+mask = "0x01fc0fc0"
+value = "0x01e00000"
+feature = "frv"
+syntax = "mqxmachs <operands>"
+
+[[forms]]
+mnemonic = "mqxmacxhs"
+size = 4
+endian = "big"
+mask = "0x01fc0fc0"
+value = "0x01e00040"
+feature = "frv"
+syntax = "mqxmacxhs <operands>"
+
+[[forms]]
+mnemonic = "mqmacxhs"
+size = 4
+endian = "big"
+mask = "0x01fc0fc0"
+value = "0x01e00080"
+feature = "frv"
+syntax = "mqmacxhs <operands>"
+
+[[forms]]
+mnemonic = "maddaccs"
+size = 4
+endian = "big"
+mask = "0x01fc0fc0"
+value = "0x01e00100"
+feature = "frv"
+syntax = "maddaccs <operands>"
+
+[[forms]]
+mnemonic = "msubaccs"
+size = 4
+endian = "big"
+mask = "0x01fc0fc0"
+value = "0x01e00140"
+feature = "frv"
+syntax = "msubaccs <operands>"
+
+[[forms]]
+mnemonic = "mdaddaccs"
+size = 4
+endian = "big"
+mask = "0x01fc0fc0"
+value = "0x01e00180"
+feature = "frv"
+syntax = "mdaddaccs <operands>"
+
+[[forms]]
+mnemonic = "mdsubaccs"
+size = 4
+endian = "big"
+mask = "0x01fc0fc0"
+value = "0x01e001c0"
+feature = "frv"
+syntax = "mdsubaccs <operands>"
+
+[[forms]]
+mnemonic = "masaccs"
+size = 4
+endian = "big"
+mask = "0x01fc0fc0"
+value = "0x01e00200"
+feature = "frv"
+syntax = "masaccs <operands>"
+
+[[forms]]
+mnemonic = "mdasaccs"
+size = 4
+endian = "big"
+mask = "0x01fc0fc0"
+value = "0x01e00240"
+feature = "frv"
+syntax = "mdasaccs <operands>"
+
+[[forms]]
+mnemonic = "mabshs"
+size = 4
+endian = "big"
+mask = "0x01fc0fc0"
+value = "0x01e00280"
+feature = "frv"
+syntax = "mabshs <operands>"
+
+[[forms]]
+mnemonic = "mdrotli"
+size = 4
+endian = "big"
+mask = "0x01fc0fc0"
+value = "0x01e002c0"
+feature = "frv"
+syntax = "mdrotli <operands>"
+
+[[forms]]
+mnemonic = "mcplhi"
+size = 4
+endian = "big"
+mask = "0x01fc0fc0"
+value = "0x01e00300"
+feature = "frv"
+syntax = "mcplhi <operands>"
+
+[[forms]]
+mnemonic = "mcpli"
+size = 4
+endian = "big"
+mask = "0x01fc0fc0"
+value = "0x01e00340"
+feature = "frv"
+syntax = "mcpli <operands>"
+
+[[forms]]
+mnemonic = "mdcutssi"
+size = 4
+endian = "big"
+mask = "0x01fc0fc0"
+value = "0x01e00380"
+feature = "frv"
+syntax = "mdcutssi <operands>"
+
+[[forms]]
+mnemonic = "mqsaths"
+size = 4
+endian = "big"
+mask = "0x01fc0fc0"
+value = "0x01e003c0"
+feature = "frv"
+syntax = "mqsaths <operands>"
+
+[[forms]]
+mnemonic = "mqlclrhs"
+size = 4
+endian = "big"
+mask = "0x01fc0fc0"
+value = "0x01e00400"
+feature = "frv"
+syntax = "mqlclrhs <operands>"
+
+[[forms]]
+mnemonic = "mqsllhi"
+size = 4
+endian = "big"
+mask = "0x01fc0fc0"
+value = "0x01e00440"
+feature = "frv"
+syntax = "mqsllhi <operands>"
+
+[[forms]]
+mnemonic = "mqsrahi"
+size = 4
+endian = "big"
+mask = "0x01fc0fc0"
+value = "0x01e004c0"
+feature = "frv"
+syntax = "mqsrahi <operands>"
+
+[[forms]]
+mnemonic = "mqlmths"
+size = 4
+endian = "big"
+mask = "0x01fc0fc0"
+value = "0x01e00500"
+feature = "frv"
+syntax = "mqlmths <operands>"
+
+[[forms]]
+mnemonic = "mhsetlos"
+size = 4
+endian = "big"
+mask = "0x01fc0000"
+value = "0x01e00000"
+feature = "frv"
+syntax = "mhsetlos <operands>"
+
+[[forms]]
+mnemonic = "mhsetloh"
+size = 4
+endian = "big"
+mask = "0x01fc0000"
+value = "0x01e00000"
+feature = "frv"
+syntax = "mhsetloh <operands>"
+
+[[forms]]
+mnemonic = "mhsethis"
+size = 4
+endian = "big"
+mask = "0x01fc0000"
+value = "0x01e00000"
+feature = "frv"
+syntax = "mhsethis <operands>"
+
+[[forms]]
+mnemonic = "mhsethih"
+size = 4
+endian = "big"
+mask = "0x01fc0000"
+value = "0x01e00000"
+feature = "frv"
+syntax = "mhsethih <operands>"
+
+[[forms]]
+mnemonic = "mhdsets"
+size = 4
+endian = "big"
+mask = "0x01fc0000"
+value = "0x01e00000"
+feature = "frv"
+syntax = "mhdsets <operands>"
+
+[[forms]]
+mnemonic = "mhdseth"
+size = 4
+endian = "big"
+mask = "0x01fc0000"
+value = "0x01e00000"
+feature = "frv"
+syntax = "mhdseth <operands>"
+
+[[forms]]
+mnemonic = "mand"
+size = 4
+endian = "big"
+mask = "0x01fc0fc0"
+value = "0x01ec0000"
+feature = "frv"
+syntax = "mand <operands>"
+
+[[forms]]
+mnemonic = "mor"
+size = 4
+endian = "big"
+mask = "0x01fc0fc0"
+value = "0x01ec0040"
+feature = "frv"
+syntax = "mor <operands>"
+
+[[forms]]
+mnemonic = "mxor"
+size = 4
+endian = "big"
+mask = "0x01fc0fc0"
+value = "0x01ec0080"
+feature = "frv"
+syntax = "mxor <operands>"
+
+[[forms]]
+mnemonic = "mnot"
+size = 4
+endian = "big"
+mask = "0x01fc0fc0"
+value = "0x01ec00c0"
+feature = "frv"
+syntax = "mnot <operands>"
+
+[[forms]]
+mnemonic = "mrotli"
+size = 4
+endian = "big"
+mask = "0x01fc0fc0"
+value = "0x01ec0100"
+feature = "frv"
+syntax = "mrotli <operands>"
+
+[[forms]]
+mnemonic = "mrotri"
+size = 4
+endian = "big"
+mask = "0x01fc0fc0"
+value = "0x01ec0140"
+feature = "frv"
+syntax = "mrotri <operands>"
+
+[[forms]]
+mnemonic = "mwcut"
+size = 4
+endian = "big"
+mask = "0x01fc0fc0"
+value = "0x01ec0180"
+feature = "frv"
+syntax = "mwcut <operands>"
+
+[[forms]]
+mnemonic = "mwcuti"
+size = 4
+endian = "big"
+mask = "0x01fc0fc0"
+value = "0x01ec01c0"
+feature = "frv"
+syntax = "mwcuti <operands>"
+
+[[forms]]
+mnemonic = "maveh"
+size = 4
+endian = "big"
+mask = "0x01fc0fc0"
+value = "0x01ec0200"
+feature = "frv"
+syntax = "maveh <operands>"
+
+[[forms]]
+mnemonic = "msllhi"
+size = 4
+endian = "big"
+mask = "0x01fc0fc0"
+value = "0x01ec0240"
+feature = "frv"
+syntax = "msllhi <operands>"
+
+[[forms]]
+mnemonic = "msrlhi"
+size = 4
+endian = "big"
+mask = "0x01fc0fc0"
+value = "0x01ec0280"
+feature = "frv"
+syntax = "msrlhi <operands>"
+
+[[forms]]
+mnemonic = "msrahi"
+size = 4
+endian = "big"
+mask = "0x01fc0fc0"
+value = "0x01ec02c0"
+feature = "frv"
+syntax = "msrahi <operands>"
+
+[[forms]]
+mnemonic = "msaths"
+size = 4
+endian = "big"
+mask = "0x01fc0fc0"
+value = "0x01ec0300"
+feature = "frv"
+syntax = "msaths <operands>"
+
+[[forms]]
+mnemonic = "msathu"
+size = 4
+endian = "big"
+mask = "0x01fc0fc0"
+value = "0x01ec0340"
+feature = "frv"
+syntax = "msathu <operands>"
+
+[[forms]]
+mnemonic = "mcmpsh"
+size = 4
+endian = "big"
+mask = "0x01fc0fc0"
+value = "0x01ec0380"
+feature = "frv"
+syntax = "mcmpsh <operands>"
+
+[[forms]]
+mnemonic = "mcmpuh"
+size = 4
+endian = "big"
+mask = "0x01fc0fc0"
+value = "0x01ec03c0"
+feature = "frv"
+syntax = "mcmpuh <operands>"
+
+[[forms]]
+mnemonic = "maddhss"
+size = 4
+endian = "big"
+mask = "0x01fc0fc0"
+value = "0x01ec0400"
+feature = "frv"
+syntax = "maddhss <operands>"
+
+[[forms]]
+mnemonic = "maddhus"
+size = 4
+endian = "big"
+mask = "0x01fc0fc0"
+value = "0x01ec0440"
+feature = "frv"
+syntax = "maddhus <operands>"
+
+[[forms]]
+mnemonic = "msubhss"
+size = 4
+endian = "big"
+mask = "0x01fc0fc0"
+value = "0x01ec0480"
+feature = "frv"
+syntax = "msubhss <operands>"
+
+[[forms]]
+mnemonic = "msubhus"
+size = 4
+endian = "big"
+mask = "0x01fc0fc0"
+value = "0x01ec04c0"
+feature = "frv"
+syntax = "msubhus <operands>"
+
+[[forms]]
+mnemonic = "mmulhs"
+size = 4
+endian = "big"
+mask = "0x01fc0fc0"
+value = "0x01ec0500"
+feature = "frv"
+syntax = "mmulhs <operands>"
+
+[[forms]]
+mnemonic = "mmulhu"
+size = 4
+endian = "big"
+mask = "0x01fc0fc0"
+value = "0x01ec0540"
+feature = "frv"
+syntax = "mmulhu <operands>"
+
+[[forms]]
+mnemonic = "mmachs"
+size = 4
+endian = "big"
+mask = "0x01fc0fc0"
+value = "0x01ec0580"
+feature = "frv"
+syntax = "mmachs <operands>"
+
+[[forms]]
+mnemonic = "mmachu"
+size = 4
+endian = "big"
+mask = "0x01fc0fc0"
+value = "0x01ec05c0"
+feature = "frv"
+syntax = "mmachu <operands>"
+
+[[forms]]
+mnemonic = "mqaddhss"
+size = 4
+endian = "big"
+mask = "0x01fc0fc0"
+value = "0x01ec0600"
+feature = "frv"
+syntax = "mqaddhss <operands>"
+
+[[forms]]
+mnemonic = "mqaddhus"
+size = 4
+endian = "big"
+mask = "0x01fc0fc0"
+value = "0x01ec0640"
+feature = "frv"
+syntax = "mqaddhus <operands>"
+
+[[forms]]
+mnemonic = "mqsubhss"
+size = 4
+endian = "big"
+mask = "0x01fc0fc0"
+value = "0x01ec0680"
+feature = "frv"
+syntax = "mqsubhss <operands>"
+
+[[forms]]
+mnemonic = "mqsubhus"
+size = 4
+endian = "big"
+mask = "0x01fc0fc0"
+value = "0x01ec06c0"
+feature = "frv"
+syntax = "mqsubhus <operands>"
+
+[[forms]]
+mnemonic = "mqmulhs"
+size = 4
+endian = "big"
+mask = "0x01fc0fc0"
+value = "0x01ec0700"
+feature = "frv"
+syntax = "mqmulhs <operands>"
+
+[[forms]]
+mnemonic = "mqmulhu"
+size = 4
+endian = "big"
+mask = "0x01fc0fc0"
+value = "0x01ec0740"
+feature = "frv"
+syntax = "mqmulhu <operands>"
+
+[[forms]]
+mnemonic = "mqmachs"
+size = 4
+endian = "big"
+mask = "0x01fc0fc0"
+value = "0x01ec0780"
+feature = "frv"
+syntax = "mqmachs <operands>"
+
+[[forms]]
+mnemonic = "mqmachu"
+size = 4
+endian = "big"
+mask = "0x01fc0fc0"
+value = "0x01ec07c0"
+feature = "frv"
+syntax = "mqmachu <operands>"
+
+[[forms]]
+mnemonic = "mcpxrs"
+size = 4
+endian = "big"
+mask = "0x01fc0fc0"
+value = "0x01ec0800"
+feature = "frv"
+syntax = "mcpxrs <operands>"
+
+[[forms]]
+mnemonic = "mcpxru"
+size = 4
+endian = "big"
+mask = "0x01fc0fc0"
+value = "0x01ec0840"
+feature = "frv"
+syntax = "mcpxru <operands>"
+
+[[forms]]
+mnemonic = "mcpxis"
+size = 4
+endian = "big"
+mask = "0x01fc0fc0"
+value = "0x01ec0880"
+feature = "frv"
+syntax = "mcpxis <operands>"
+
+[[forms]]
+mnemonic = "mcpxiu"
+size = 4
+endian = "big"
+mask = "0x01fc0fc0"
+value = "0x01ec08c0"
+feature = "frv"
+syntax = "mcpxiu <operands>"
+
+[[forms]]
+mnemonic = "mqcpxrs"
+size = 4
+endian = "big"
+mask = "0x01fc0fc0"
+value = "0x01ec0900"
+feature = "frv"
+syntax = "mqcpxrs <operands>"
+
+[[forms]]
+mnemonic = "mqcpxru"
+size = 4
+endian = "big"
+mask = "0x01fc0fc0"
+value = "0x01ec0940"
+feature = "frv"
+syntax = "mqcpxru <operands>"
+
+[[forms]]
+mnemonic = "mqcpxis"
+size = 4
+endian = "big"
+mask = "0x01fc0fc0"
+value = "0x01ec0980"
+feature = "frv"
+syntax = "mqcpxis <operands>"
+
+[[forms]]
+mnemonic = "mqcpxiu"
+size = 4
+endian = "big"
+mask = "0x01fc0fc0"
+value = "0x01ec09c0"
+feature = "frv"
+syntax = "mqcpxiu <operands>"
+
+[[forms]]
+mnemonic = "mmulxhs"
+size = 4
+endian = "big"
+mask = "0x01fc0fc0"
+value = "0x01ec0a00"
+feature = "frv"
+syntax = "mmulxhs <operands>"
+
+[[forms]]
+mnemonic = "mmulxhu"
+size = 4
+endian = "big"
+mask = "0x01fc0fc0"
+value = "0x01ec0a40"
+feature = "frv"
+syntax = "mmulxhu <operands>"
+
+[[forms]]
+mnemonic = "mqmulxhs"
+size = 4
+endian = "big"
+mask = "0x01fc0fc0"
+value = "0x01ec0a80"
+feature = "frv"
+syntax = "mqmulxhs <operands>"
+
+[[forms]]
+mnemonic = "mqmulxhu"
+size = 4
+endian = "big"
+mask = "0x01fc0fc0"
+value = "0x01ec0ac0"
+feature = "frv"
+syntax = "mqmulxhu <operands>"
+
+[[forms]]
+mnemonic = "mcut"
+size = 4
+endian = "big"
+mask = "0x01fc0fc0"
+value = "0x01ec0b00"
+feature = "frv"
+syntax = "mcut <operands>"
+
+[[forms]]
+mnemonic = "mcutss"
+size = 4
+endian = "big"
+mask = "0x01fc0fc0"
+value = "0x01ec0b40"
+feature = "frv"
+syntax = "mcutss <operands>"
+
+[[forms]]
+mnemonic = "mcuti"
+size = 4
+endian = "big"
+mask = "0x01fc0fc0"
+value = "0x01ec0b80"
+feature = "frv"
+syntax = "mcuti <operands>"
+
+[[forms]]
+mnemonic = "mcutssi"
+size = 4
+endian = "big"
+mask = "0x01fc0fc0"
+value = "0x01ec0bc0"
+feature = "frv"
+syntax = "mcutssi <operands>"
+
+[[forms]]
+mnemonic = "mmrdhs"
+size = 4
+endian = "big"
+mask = "0x01fc0fc0"
+value = "0x01ec0c00"
+feature = "frv"
+syntax = "mmrdhs <operands>"
+
+[[forms]]
+mnemonic = "mmrdhu"
+size = 4
+endian = "big"
+mask = "0x01fc0fc0"
+value = "0x01ec0c40"
+feature = "frv"
+syntax = "mmrdhu <operands>"
+
+[[forms]]
+mnemonic = "mexpdhw"
+size = 4
+endian = "big"
+mask = "0x01fc0fc0"
+value = "0x01ec0c80"
+feature = "frv"
+syntax = "mexpdhw <operands>"
+
+[[forms]]
+mnemonic = "mexpdhd"
+size = 4
+endian = "big"
+mask = "0x01fc0fc0"
+value = "0x01ec0cc0"
+feature = "frv"
+syntax = "mexpdhd <operands>"
+
+[[forms]]
+mnemonic = "mpackh"
+size = 4
+endian = "big"
+mask = "0x01fc0fc0"
+value = "0x01ec0d00"
+feature = "frv"
+syntax = "mpackh <operands>"
+
+[[forms]]
+mnemonic = "munpackh"
+size = 4
+endian = "big"
+mask = "0x01fc0fc0"
+value = "0x01ec0d40"
+feature = "frv"
+syntax = "munpackh <operands>"
+
+[[forms]]
+mnemonic = "mdpackh"
+size = 4
+endian = "big"
+mask = "0x01fc0fc0"
+value = "0x01ec0d80"
+feature = "frv"
+syntax = "mdpackh <operands>"
+
+[[forms]]
+mnemonic = "mdunpackh"
+size = 4
+endian = "big"
+mask = "0x01fc0fc0"
+value = "0x01ec0dc0"
+feature = "frv"
+syntax = "mdunpackh <operands>"
+
+[[forms]]
+mnemonic = "mbtoh"
+size = 4
+endian = "big"
+mask = "0x01fc0fc0"
+value = "0x01ec0e00"
+feature = "frv"
+syntax = "mbtoh <operands>"
+
+[[forms]]
+mnemonic = "mhtob"
+size = 4
+endian = "big"
+mask = "0x01fc0fc0"
+value = "0x01ec0e40"
+feature = "frv"
+syntax = "mhtob <operands>"
+
+[[forms]]
+mnemonic = "mbtohe"
+size = 4
+endian = "big"
+mask = "0x01fc0fc0"
+value = "0x01ec0e80"
+feature = "frv"
+syntax = "mbtohe <operands>"
+
+[[forms]]
+mnemonic = "mclracc"
+size = 4
+endian = "big"
+mask = "0x01fc0000"
+value = "0x01ec0000"
+feature = "frv"
+syntax = "mclracc <operands>"
+
+[[forms]]
+mnemonic = "mrdacc"
+size = 4
+endian = "big"
+mask = "0x01fc0fc0"
+value = "0x01ec0f00"
+feature = "frv"
+syntax = "mrdacc <operands>"
+
+[[forms]]
+mnemonic = "mwtacc"
+size = 4
+endian = "big"
+mask = "0x01fc0fc0"
+value = "0x01ec0f40"
+feature = "frv"
+syntax = "mwtacc <operands>"
+
+[[forms]]
+mnemonic = "mrdaccg"
+size = 4
+endian = "big"
+mask = "0x01fc0fc0"
+value = "0x01ec0f80"
+feature = "frv"
+syntax = "mrdaccg <operands>"
+
+[[forms]]
+mnemonic = "mwtaccg"
+size = 4
+endian = "big"
+mask = "0x01fc0fc0"
+value = "0x01ec0fc0"
+feature = "frv"
+syntax = "mwtaccg <operands>"
+
+[[forms]]
+mnemonic = "mcop1"
+size = 4
+endian = "big"
+mask = "0x01fc0fc0"
+value = "0x01f00000"
+feature = "frv"
+syntax = "mcop1 <operands>"
+
+[[forms]]
+mnemonic = "mcop2"
+size = 4
+endian = "big"
+mask = "0x01fc0fc0"
+value = "0x01f40000"
+feature = "frv"
+syntax = "mcop2 <operands>"
+
+[[forms]]
+mnemonic = "cop1"
+size = 4
+endian = "big"
+mask = "0x01fc0000"
+value = "0x01f80000"
+feature = "frv"
+syntax = "cop1 <operands>"
+
+[[forms]]
+mnemonic = "cop2"
+size = 4
+endian = "big"
+mask = "0x01fc0000"
+value = "0x01fc0000"
+feature = "frv"
+syntax = "cop2 <operands>"

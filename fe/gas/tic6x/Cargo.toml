@@ -1,0 +1,18 @@
+[package]
+name = "stratum_gas_tic6x"
+description = "GNU Assembler (GAS) compatible TIC6X instruction adapter stub for Stratum"
+authors.workspace = true
+categories = ["compilers", "parsing", "no-std"]
+edition.workspace = true
+keywords = ["gas", "assembler", "assembly", "tic6x", "stratum"]
+license.workspace = true
+repository.workspace = true
+rust-version.workspace = true
+version.workspace = true
+readme = "README.md"
+documentation = "https://docs.rs/stratum_gas_tic6x"
+
+[dependencies]
+
+[lints]
+workspace = true

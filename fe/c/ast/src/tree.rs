@@ -61,19 +61,20 @@ impl CAst {
         }
     }
 
-    /// Interns `text`.
+    /// Interns `text` into this AST's [`Interner`].
+    ///
     /// # Errors
     ///
-    /// Returns an error if the operation fails.
+    /// Returns [`Error::Arena`](crate::Error::Arena) if the interner reaches capacity.
     pub fn intern(&mut self, text: &str) -> crate::Result<Symbol> {
         Ok(self.interner.intern(text)?)
     }
 
-    /// Resolves a [`Symbol`] to its string.
+    /// Resolves a [`Symbol`] to its string slice.
     ///
     /// # Errors
     ///
-    /// Returns an error if `symbol` was not produced by this AST.
+    /// Returns [`Error::Arena`](crate::Error::Arena) if `symbol` was not produced by this AST.
     pub fn resolve(&self, symbol: Symbol) -> crate::Result<&str> {
         Ok(self.interner.resolve(symbol)?)
     }
@@ -84,10 +85,11 @@ impl CAst {
         &self.interner
     }
 
-    /// Allocates a node with its span and returns the id.
+    /// Allocates a [`CNode`] with its [`Span`] and returns its [`CNodeId`].
+    ///
     /// # Errors
     ///
-    /// Returns an error if the operation fails.
+    /// Returns [`Error::Arena`](crate::Error::Arena) if the node arena reaches capacity.
     pub fn alloc(&mut self, node: CNode, span: Span) -> crate::Result<CNodeId> {
         let id = self.nodes.alloc(node)?;
         self.spans.push(span);
@@ -143,6 +145,7 @@ mod tests {
     use crate::alloc_prelude::*;
     use crate::node::CNode;
     use crate::tree::CAst;
+    use stratum_arena::Interner;
     use stratum_diagnostics::{SourceMap, Span};
 
     #[test]
@@ -177,5 +180,15 @@ mod tests {
         let sym = ast.intern("name").unwrap();
         assert_eq!(ast.resolve(sym).unwrap(), "name");
         assert_eq!(ast.interner().resolve(sym).unwrap(), "name");
+    }
+
+    #[test]
+    fn with_interner_reuses_existing_symbols() {
+        let mut interner = Interner::new();
+        let sym = interner.intern("existing").unwrap();
+        let ast = CAst::with_interner(interner);
+        assert_eq!(ast.resolve(sym).unwrap(), "existing");
+        assert_eq!(ast.node_count(), 0);
+        assert_eq!(ast.root(), None);
     }
 }

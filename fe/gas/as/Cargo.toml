@@ -1,0 +1,42 @@
+[package]
+name = "stratum_gas_as"
+description = "Drop-in GNU Assembler (as) compatible command-line frontend for Stratum"
+authors.workspace = true
+categories = ["compilers", "command-line-utilities"]
+edition.workspace = true
+keywords = ["gas", "assembler", "cli", "gnu-as", "stratum"]
+license.workspace = true
+repository.workspace = true
+rust-version.workspace = true
+version.workspace = true
+readme = "README.md"
+documentation = "https://docs.rs/stratum_gas_as"
+
+[features]
+default = ["std"]
+std = []
+
+[[bin]]
+name = "stratum-gas-as"
+path = "src/main.rs"
+required-features = ["std"]
+test = false
+
+[dependencies]
+stratum_asm.workspace = true
+stratum_diagnostics.workspace = true
+stratum_gas.workspace = true
+stratum_gas_emit.workspace = true
+stratum_gas_layout.workspace = true
+stratum_oir.workspace = true
+
+[dev-dependencies]
+stratum_elf.workspace = true
+stratum_gas_golden.workspace = true
+stratum_gas_harness.workspace = true
+
+[lints]
+workspace = true
+
+[package.metadata.dist]
+dist = false

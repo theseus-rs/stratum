@@ -1,0 +1,20 @@
+[package]
+name = "stratum_asm_ft32"
+description = "FT32 architecture-neutral raw-byte transport backend for Stratum"
+authors.workspace = true
+categories = ["compilers", "encoding", "no-std"]
+edition.workspace = true
+keywords = ["assembly", "isa", "encoder", "ft32", "stratum"]
+license.workspace = true
+repository.workspace = true
+rust-version.workspace = true
+version.workspace = true
+readme = "README.md"
+documentation = "https://docs.rs/stratum_asm_ft32"
+exclude = ["spec/", "cleanroom/", "tests/*.tsv", "*.py"]
+
+[dependencies]
+stratum_asm.workspace = true
+
+[lints]
+workspace = true

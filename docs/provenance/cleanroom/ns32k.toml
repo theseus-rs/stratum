@@ -1,0 +1,72 @@
+family = "ns32k"
+status = "approved"
+source_basis = "approved-black-box"
+implementation = "handwritten"
+cleanroom_policy = "two-team-black-box"
+notes = "Approved under Stratum two-team clean-room black-box specification policy (see docs/provenance/cleanroom/process-log.md). be/asm/ns32k and its companion frontend encoder crate are publishable with AUDIT.md and THIRD_PARTY_NOTICES.md."
+
+[[sources]]
+name = "Stratum Independent Two-Team Clean-Room National Semiconductor Series 32000 (NS32K) Specification"
+version = "2026-12-04"
+rights = "Neutral architectural facts verified through Stratum two-team clean-room specification (publishable with AUDIT.md and THIRD_PARTY_NOTICES.md); implementation rights recorded separately."
+pages = "Series 32000 variable-length little-endian instruction encodings covering Format 0 branches, Format 1 control operations, Format 2 quick-immediate forms, and general two-operand addressing specifiers"
+
+[[sources]]
+name = "Compiled External ns32k-pc532-mach-as Black-Box Oracle"
+version = "2.47.20260726"
+rights = "External compiled black-box assembler oracle used solely via deliberate machine-code output probing across the clean-room boundary; zero oracle source code read or incorporated."
+pages = "Black-box byte-emission probing of ns32k instruction encodings, widths, endianness, and operand field masks via ns32k-pc532-mach-as"
+
+[[forms]]
+mnemonic = "nop"
+size = 1
+endian = "little"
+mask = "0xff"
+value = "0xa2"
+feature = "base"
+syntax = "nop"
+
+[[forms]]
+mnemonic = "ret"
+size = 2
+endian = "little"
+mask = "0xffff"
+value = "0x0012"
+feature = "base"
+syntax = "ret <disp>"
+
+[[forms]]
+mnemonic = "addd"
+size = 2
+endian = "little"
+mask = "0xc63f"
+value = "0x0003"
+feature = "base"
+syntax = "addd <src>,<dst>"
+
+[[forms]]
+mnemonic = "subd"
+size = 2
+endian = "little"
+mask = "0xc63f"
+value = "0x0023"
+feature = "base"
+syntax = "subd <src>,<dst>"
+
+[[forms]]
+mnemonic = "movd"
+size = 2
+endian = "little"
+mask = "0xc63f"
+value = "0x0017"
+feature = "base"
+syntax = "movd <src>,<dst>"
+
+[[forms]]
+mnemonic = "movqd"
+size = 2
+endian = "little"
+mask = "0xc07f"
+value = "0x005f"
+feature = "base"
+syntax = "movqd <imm4>,<dst>"

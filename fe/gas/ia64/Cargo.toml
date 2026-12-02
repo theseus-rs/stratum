@@ -1,0 +1,21 @@
+[package]
+name = "stratum_gas_ia64"
+description = "GNU Assembler (GAS) compatible IA-64 instruction adapter for Stratum"
+authors.workspace = true
+categories = ["compilers", "parsing", "no-std"]
+edition.workspace = true
+keywords = ["gas", "assembler", "assembly", "ia64", "stratum"]
+license.workspace = true
+repository.workspace = true
+rust-version.workspace = true
+version.workspace = true
+readme = "README.md"
+documentation = "https://docs.rs/stratum_gas_ia64"
+
+[dependencies]
+stratum_asm.workspace = true
+stratum_asm_ia64.workspace = true
+stratum_oir.workspace = true
+
+[lints]
+workspace = true

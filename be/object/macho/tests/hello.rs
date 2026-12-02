@@ -1,5 +1,6 @@
 //! Host-aware "Hello, world!" integration tests for the Mach-O codec.
 
+use stratum_macho::consts::MH_FLAGS;
 use stratum_macho::{read, samples, write};
 
 fn build_arm64_bytes() -> stratum_oir::Result<Vec<u8>> {
@@ -21,9 +22,9 @@ fn read_u32(bytes: &[u8], offset: usize) -> Option<u32> {
 
 #[cfg(target_os = "macos")]
 fn executable_path(name: &str) -> std::io::Result<std::path::PathBuf> {
-    let mut dir = std::env::current_dir()?;
-    dir.push("target");
-    dir.push("stratum-macho-tests");
+    let mut dir = std::env::current_dir()?
+        .join("target")
+        .join("stratum-macho-tests");
     std::fs::create_dir_all(&dir)?;
     dir.push(format!("{name}_{}", std::process::id()));
     Ok(dir)
@@ -116,7 +117,7 @@ fn malformed_headers_are_rejected_through_public_api() {
     }
     bytes.extend_from_slice(&0x1234_u32.to_le_bytes());
     bytes.extend_from_slice(&8_u32.to_le_bytes());
-    assert!(read(&bytes).is_ok());
+    assert!(read(&bytes).is_err());
 
     let mut bytes = Vec::new();
     for value in [0xFEED_FACF_u32, 0x0100_0007, 3, 2, 0, 8, 0, 0] {
@@ -154,13 +155,12 @@ fn malformed_headers_are_rejected_through_public_api() {
 }
 
 #[test]
-fn minimal_image_without_symbol_table_reads() {
+fn incomplete_executable_without_canonical_commands_is_rejected() {
     let mut bytes = Vec::new();
-    for value in [0xFEED_FACF_u32, 0x0100_0007, 3, 2, 0, 0, 0, 0] {
+    for value in [0xFEED_FACF_u32, 0x0100_0007, 3, 2, 0, 0, MH_FLAGS, 0] {
         bytes.extend_from_slice(&value.to_le_bytes());
     }
-    let parsed = read(&bytes).unwrap();
-    assert_eq!(parsed.symbol_count(), 0);
+    assert!(read(&bytes).is_err());
 }
 
 #[test]
@@ -259,6 +259,10 @@ fn host_tools_accept_arm64_sample_when_available() {
             output.status
         );
     }
+    #[expect(
+        clippy::let_underscore_must_use,
+        reason = "best-effort temporary file cleanup"
+    )]
     let _ = std::fs::remove_file(&path);
 }
 
@@ -268,6 +272,10 @@ fn arm64_macho_runs_and_prints_hello() {
     let bytes = build_arm64_bytes().unwrap();
     let path = write_executable("stratum_arm64_run", &bytes).unwrap();
     let output = std::process::Command::new(&path).output().unwrap();
+    #[expect(
+        clippy::let_underscore_must_use,
+        reason = "best-effort temporary file cleanup"
+    )]
     let _ = std::fs::remove_file(&path);
 
     assert!(
@@ -287,6 +295,10 @@ fn x86_64_macho_runs_and_prints_hello() {
     let bytes = build_x86_64_bytes().unwrap();
     let path = write_executable("stratum_x86_64_run", &bytes).unwrap();
     let output = std::process::Command::new(&path).output().unwrap();
+    #[expect(
+        clippy::let_underscore_must_use,
+        reason = "best-effort temporary file cleanup"
+    )]
     let _ = std::fs::remove_file(&path);
 
     assert!(

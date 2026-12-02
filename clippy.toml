@@ -1,1 +1,27 @@
+allow-print-in-tests = true
 allow-unwrap-in-tests = true
+doc-valid-idents = [
+    "AArch64",
+    "AVRe",
+    "AVRrc",
+    "AVRxm",
+    "AVRxt",
+    "CodeView",
+    "CompactRISC",
+    "LatticeMico32",
+    "LoongArch",
+    "MachO",
+    "MetaG",
+    "MicroBlaze",
+    "OpenPOWER",
+    "OpenRISC",
+    "PALcode",
+    "PowerPC",
+    "SuperH",
+    "SystemZ",
+    "TILEPro",
+    "WebAssembly",
+    "XStormy16",
+    "picoJava",
+    "..",
+]

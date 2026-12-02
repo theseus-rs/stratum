@@ -1,0 +1,21 @@
+[package]
+name = "stratum_gas_dlx"
+description = "GNU Assembler (GAS) DLX operand and instruction adapter for Stratum"
+version.workspace = true
+authors.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+rust-version.workspace = true
+categories = ["compilers", "parsing", "no-std"]
+keywords = ["gas", "assembler", "assembly", "dlx", "stratum"]
+readme = "README.md"
+documentation = "https://docs.rs/stratum_gas_dlx"
+
+[dependencies]
+stratum_asm.workspace = true
+stratum_asm_dlx.workspace = true
+stratum_oir.workspace = true
+
+[lints]
+workspace = true

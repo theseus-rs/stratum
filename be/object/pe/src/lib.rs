@@ -17,7 +17,11 @@ use alloc::vec::Vec;
 pub use read::read;
 pub use write::write;
 
-/// Zero-sized marker implementing [`OirBridge`] for the PE/COFF format.
+/// Zero-sized marker implementing [`OirBridge`] for the PE/COFF container format.
+///
+/// Delegates [`OirBridge::read`] to [`read()`] and [`OirBridge::write`] to [`write()`] to convert
+/// between deterministic PE32/PE32+ images and [`ObjectModule`]. See [`samples`] for runnable
+/// Windows console and directory fixtures.
 #[derive(Debug, Clone, Copy, Default)]
 pub struct Pe;
 

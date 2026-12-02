@@ -1,0 +1,41 @@
+[package]
+name = "stratum_asm_driver"
+description = "Command-line driver for the Stratum assembly frontend"
+authors.workspace = true
+categories = ["compilers", "command-line-utilities"]
+edition.workspace = true
+keywords = ["assembly", "assembler", "cli", "compiler", "stratum"]
+license.workspace = true
+repository.workspace = true
+rust-version.workspace = true
+version.workspace = true
+readme = "README.md"
+documentation = "https://docs.rs/stratum_asm_driver"
+
+[features]
+default = ["std"]
+std = []
+
+[[bin]]
+name = "stratum-asm"
+path = "src/main.rs"
+required-features = ["std"]
+doc = false
+
+[dependencies]
+stratum_asm.workspace = true
+stratum_asm_parser.workspace = true
+stratum_asm_sema.workspace = true
+stratum_asm_targets.workspace = true
+stratum_diagnostics.workspace = true
+stratum_elf.workspace = true
+stratum_oir.workspace = true
+
+[dev-dependencies]
+stratum_gas_as.workspace = true
+
+[lints]
+workspace = true
+
+[package.metadata.dist]
+dist = false

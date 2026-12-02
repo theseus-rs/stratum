@@ -1,0 +1,81 @@
+family = "nds32"
+status = "approved"
+source_basis = "approved-black-box"
+implementation = "handwritten"
+cleanroom_policy = "two-team-black-box"
+notes = "Approved under Stratum two-team clean-room black-box specification policy (see docs/provenance/cleanroom/process-log.md). be/asm/nds32 and its companion frontend encoder crate are publishable with AUDIT.md and THIRD_PARTY_NOTICES.md."
+
+[[sources]]
+name = "Stratum Independent Two-Team Clean-Room Andes NDS32 / AndesStar V3 Specification"
+version = "2026-12-04"
+rights = "Neutral architectural facts verified through Stratum two-team clean-room specification (publishable with AUDIT.md and THIRD_PARTY_NOTICES.md); implementation rights recorded separately."
+pages = "NDS32 32-bit big-endian instruction word encodings (and 16-bit compact forms) covering ALU, immediate, scaled/indexed memory, branch, jump, and system instructions"
+
+[[sources]]
+name = "Compiled External nds32le-elf-as Black-Box Oracle"
+version = "2.47.20260726"
+rights = "External compiled black-box assembler oracle used solely via deliberate machine-code output probing across the clean-room boundary; zero oracle source code read or incorporated."
+pages = "Black-box byte-emission probing of nds32 instruction encodings, widths, endianness, and operand field masks via nds32le-elf-as"
+
+[[forms]]
+mnemonic = "nop"
+size = 4
+endian = "big"
+mask = "0xffffffff"
+value = "0x40000009"
+feature = "base"
+syntax = "nop"
+
+[[forms]]
+mnemonic = "ret"
+size = 4
+endian = "big"
+mask = "0xffffffff"
+value = "0x4a007820"
+feature = "base"
+syntax = "ret"
+
+[[forms]]
+mnemonic = "add"
+size = 4
+endian = "big"
+mask = "0xfe0003ff"
+value = "0x40000000"
+feature = "base"
+syntax = "add <rt>,<ra>,<rb>"
+
+[[forms]]
+mnemonic = "sub"
+size = 4
+endian = "big"
+mask = "0xfe0003ff"
+value = "0x40000001"
+feature = "base"
+syntax = "sub <rt>,<ra>,<rb>"
+
+[[forms]]
+mnemonic = "movi"
+size = 4
+endian = "big"
+mask = "0xfe000000"
+value = "0x44000000"
+feature = "base"
+syntax = "movi <rt>,<imm20>"
+
+[[forms]]
+mnemonic = "lwi"
+size = 4
+endian = "big"
+mask = "0xfe000000"
+value = "0x04000000"
+feature = "base"
+syntax = "lwi <rt>,[<ra>+<imm15s>]"
+
+[[forms]]
+mnemonic = "swi"
+size = 4
+endian = "big"
+mask = "0xfe000000"
+value = "0x14000000"
+feature = "base"
+syntax = "swi <rt>,[<ra>+<imm15s>]"

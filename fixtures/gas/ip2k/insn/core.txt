@@ -1,0 +1,64 @@
+# Stratum first-party IP2K GAS instruction fixture
+# Independently authored Stratum test vectors; bytes captured offline from ip2k-elf-as as a black-box oracle.
+# Format: hex bytes<TAB>GAS syntax
+0000	nop
+0001	break
+0005	breakx
+0004	cwdt
+0007	ret
+0008	reti #0
+0002	retnp
+7810	retw #0x10
+0006	int
+0019	iread
+0018	iwrite
+001b	fread
+001a	fwrite
+0003	ferase
+7b04	add w, #0x04
+1c10	add w, 0x10
+1e10	add 0x10, w
+5c10	addc w, 0x10
+5e10	addc 0x10, w
+7a02	sub w, #0x02
+0810	sub w, 0x10
+0a10	sub 0x10, w
+4810	subc w, 0x10
+7e0f	and w, #0x0f
+1410	and w, 0x10
+1610	and 0x10, w
+7d10	or w, #0x10
+1010	or w, 0x10
+1210	or 0x10, w
+7f55	xor w, #0x55
+1810	xor w, 0x10
+1a10	xor 0x10, w
+7c2a	mov w, #0x2a
+2010	mov w, 0x10
+0210	mov 0x10, w
+0610	clr 0x10
+2410	not w, 0x10
+2610	not 0x10
+2810	inc w, 0x10
+2a10	inc 0x10
+0c10	dec w, 0x10
+0e10	dec 0x10
+3410	rl w, 0x10
+3610	rl 0x10
+3010	rr w, 0x10
+3210	rr 0x10
+3810	swap w, 0x10
+3a10	swap 0x10
+7203	mulu w, #0x03
+5010	mulu w, 0x10
+7303	muls w, #0x03
+5410	muls w, 0x10
+7705	cse w, #0x05
+7605	csne w, #0x05
+2210	test 0x10
+7408	push #0x08
+4410	push 0x10
+4610	pop 0x10
+e002	jmp 4
+c004	call 8
+0010	page 0

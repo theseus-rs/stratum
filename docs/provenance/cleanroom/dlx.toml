@@ -1,0 +1,1977 @@
+family = "dlx"
+status = "approved"
+source_basis = "approved-black-box"
+implementation = "handwritten"
+cleanroom_policy = "two-team-black-box"
+notes = "Approved under Stratum two-team clean-room black-box specification policy (Tier 2). Neutral DLX 32-bit big-endian instruction encodings, I/R/J formats, and operand bit-positions were verified against the compiled external black-box target assembler (`dlx-elf-as`)."
+remaining_gaps = "None known for the 91 structured DLX instruction forms. Special-register selectors beyond PSR=0, IAR=1, and FSR=8 are outside the declared scope."
+
+[[sources]]
+name = "Stratum Independent Two-Team Clean-Room DLX Specification"
+version = "2026-12-04"
+rights = "Neutral architectural facts verified through Stratum two-team clean-room black-box oracle observation (publishable with AUDIT.md and THIRD_PARTY_NOTICES.md); implementation rights recorded separately."
+pages = "DLX 32-bit big-endian I/R/J instruction formats: 91 structured forms covering load/store, ALU, floating-point, branch/jump, move, and trap encodings"
+
+[[forms]]
+mnemonic = "j"
+size = 4
+endian = "big"
+mask = "0xfc000000"
+value = "0x08000000"
+feature = "base"
+syntax = "j <target>"
+
+[[forms.operands]]
+name = "target"
+kind = "branch"
+bits = "25:0"
+
+[[forms]]
+mnemonic = "jal"
+size = 4
+endian = "big"
+mask = "0xfc000000"
+value = "0x0c000000"
+feature = "base"
+syntax = "jal <target>"
+
+[[forms.operands]]
+name = "target"
+kind = "branch"
+bits = "25:0"
+
+[[forms]]
+mnemonic = "rfe"
+size = 4
+endian = "big"
+mask = "0xfc000000"
+value = "0x40000000"
+feature = "base"
+syntax = "rfe"
+
+[[forms]]
+mnemonic = "trap"
+size = 4
+endian = "big"
+mask = "0xfc000000"
+value = "0x44000000"
+feature = "base"
+syntax = "trap <vector>"
+
+[[forms.operands]]
+name = "vector"
+kind = "immediate"
+bits = "25:0"
+
+[[forms]]
+mnemonic = "beqz"
+size = 4
+endian = "big"
+mask = "0xfc000000"
+value = "0x10000000"
+feature = "base"
+syntax = "beqz <rs1>,<label>"
+
+[[forms.operands]]
+name = "rs1"
+kind = "register"
+bits = "25:21"
+
+[[forms.operands]]
+name = "label"
+kind = "branch"
+bits = "15:0"
+
+[[forms]]
+mnemonic = "bnez"
+size = 4
+endian = "big"
+mask = "0xfc000000"
+value = "0x14000000"
+feature = "base"
+syntax = "bnez <rs1>,<label>"
+
+[[forms.operands]]
+name = "rs1"
+kind = "register"
+bits = "25:21"
+
+[[forms.operands]]
+name = "label"
+kind = "branch"
+bits = "15:0"
+
+[[forms]]
+mnemonic = "bfpt"
+size = 4
+endian = "big"
+mask = "0xfc000000"
+value = "0x18000000"
+feature = "fpu"
+syntax = "bfpt <label>"
+
+[[forms.operands]]
+name = "label"
+kind = "branch"
+bits = "15:0"
+
+[[forms]]
+mnemonic = "bfpf"
+size = 4
+endian = "big"
+mask = "0xfc000000"
+value = "0x1c000000"
+feature = "fpu"
+syntax = "bfpf <label>"
+
+[[forms.operands]]
+name = "label"
+kind = "branch"
+bits = "15:0"
+
+[[forms]]
+mnemonic = "jr"
+size = 4
+endian = "big"
+mask = "0xfc000000"
+value = "0x48000000"
+feature = "base"
+syntax = "jr <rs1>"
+
+[[forms.operands]]
+name = "rs1"
+kind = "register"
+bits = "25:21"
+
+[[forms]]
+mnemonic = "jalr"
+size = 4
+endian = "big"
+mask = "0xfc000000"
+value = "0x4c000000"
+feature = "base"
+syntax = "jalr <rs1>"
+
+[[forms.operands]]
+name = "rs1"
+kind = "register"
+bits = "25:21"
+
+[[forms]]
+mnemonic = "addi"
+size = 4
+endian = "big"
+mask = "0xfc000000"
+value = "0x20000000"
+feature = "base"
+syntax = "addi <rd>,<rs1>,<imm16>"
+
+[[forms.operands]]
+name = "rd"
+kind = "register"
+bits = "20:16"
+
+[[forms.operands]]
+name = "rs1"
+kind = "register"
+bits = "25:21"
+
+[[forms.operands]]
+name = "imm16"
+kind = "immediate"
+bits = "15:0"
+
+[[forms]]
+mnemonic = "addui"
+size = 4
+endian = "big"
+mask = "0xfc000000"
+value = "0x24000000"
+feature = "base"
+syntax = "addui <rd>,<rs1>,<imm16>"
+
+[[forms.operands]]
+name = "rd"
+kind = "register"
+bits = "20:16"
+
+[[forms.operands]]
+name = "rs1"
+kind = "register"
+bits = "25:21"
+
+[[forms.operands]]
+name = "imm16"
+kind = "immediate"
+bits = "15:0"
+
+[[forms]]
+mnemonic = "subi"
+size = 4
+endian = "big"
+mask = "0xfc000000"
+value = "0x28000000"
+feature = "base"
+syntax = "subi <rd>,<rs1>,<imm16>"
+
+[[forms.operands]]
+name = "rd"
+kind = "register"
+bits = "20:16"
+
+[[forms.operands]]
+name = "rs1"
+kind = "register"
+bits = "25:21"
+
+[[forms.operands]]
+name = "imm16"
+kind = "immediate"
+bits = "15:0"
+
+[[forms]]
+mnemonic = "subui"
+size = 4
+endian = "big"
+mask = "0xfc000000"
+value = "0x2c000000"
+feature = "base"
+syntax = "subui <rd>,<rs1>,<imm16>"
+
+[[forms.operands]]
+name = "rd"
+kind = "register"
+bits = "20:16"
+
+[[forms.operands]]
+name = "rs1"
+kind = "register"
+bits = "25:21"
+
+[[forms.operands]]
+name = "imm16"
+kind = "immediate"
+bits = "15:0"
+
+[[forms]]
+mnemonic = "andi"
+size = 4
+endian = "big"
+mask = "0xfc000000"
+value = "0x30000000"
+feature = "base"
+syntax = "andi <rd>,<rs1>,<imm16>"
+
+[[forms.operands]]
+name = "rd"
+kind = "register"
+bits = "20:16"
+
+[[forms.operands]]
+name = "rs1"
+kind = "register"
+bits = "25:21"
+
+[[forms.operands]]
+name = "imm16"
+kind = "immediate"
+bits = "15:0"
+
+[[forms]]
+mnemonic = "ori"
+size = 4
+endian = "big"
+mask = "0xfc000000"
+value = "0x34000000"
+feature = "base"
+syntax = "ori <rd>,<rs1>,<imm16>"
+
+[[forms.operands]]
+name = "rd"
+kind = "register"
+bits = "20:16"
+
+[[forms.operands]]
+name = "rs1"
+kind = "register"
+bits = "25:21"
+
+[[forms.operands]]
+name = "imm16"
+kind = "immediate"
+bits = "15:0"
+
+[[forms]]
+mnemonic = "xori"
+size = 4
+endian = "big"
+mask = "0xfc000000"
+value = "0x38000000"
+feature = "base"
+syntax = "xori <rd>,<rs1>,<imm16>"
+
+[[forms.operands]]
+name = "rd"
+kind = "register"
+bits = "20:16"
+
+[[forms.operands]]
+name = "rs1"
+kind = "register"
+bits = "25:21"
+
+[[forms.operands]]
+name = "imm16"
+kind = "immediate"
+bits = "15:0"
+
+[[forms]]
+mnemonic = "seqi"
+size = 4
+endian = "big"
+mask = "0xfc000000"
+value = "0x60000000"
+feature = "base"
+syntax = "seqi <rd>,<rs1>,<imm16>"
+
+[[forms.operands]]
+name = "rd"
+kind = "register"
+bits = "20:16"
+
+[[forms.operands]]
+name = "rs1"
+kind = "register"
+bits = "25:21"
+
+[[forms.operands]]
+name = "imm16"
+kind = "immediate"
+bits = "15:0"
+
+[[forms]]
+mnemonic = "snei"
+size = 4
+endian = "big"
+mask = "0xfc000000"
+value = "0x64000000"
+feature = "base"
+syntax = "snei <rd>,<rs1>,<imm16>"
+
+[[forms.operands]]
+name = "rd"
+kind = "register"
+bits = "20:16"
+
+[[forms.operands]]
+name = "rs1"
+kind = "register"
+bits = "25:21"
+
+[[forms.operands]]
+name = "imm16"
+kind = "immediate"
+bits = "15:0"
+
+[[forms]]
+mnemonic = "slti"
+size = 4
+endian = "big"
+mask = "0xfc000000"
+value = "0x68000000"
+feature = "base"
+syntax = "slti <rd>,<rs1>,<imm16>"
+
+[[forms.operands]]
+name = "rd"
+kind = "register"
+bits = "20:16"
+
+[[forms.operands]]
+name = "rs1"
+kind = "register"
+bits = "25:21"
+
+[[forms.operands]]
+name = "imm16"
+kind = "immediate"
+bits = "15:0"
+
+[[forms]]
+mnemonic = "sgti"
+size = 4
+endian = "big"
+mask = "0xfc000000"
+value = "0x6c000000"
+feature = "base"
+syntax = "sgti <rd>,<rs1>,<imm16>"
+
+[[forms.operands]]
+name = "rd"
+kind = "register"
+bits = "20:16"
+
+[[forms.operands]]
+name = "rs1"
+kind = "register"
+bits = "25:21"
+
+[[forms.operands]]
+name = "imm16"
+kind = "immediate"
+bits = "15:0"
+
+[[forms]]
+mnemonic = "slei"
+size = 4
+endian = "big"
+mask = "0xfc000000"
+value = "0x70000000"
+feature = "base"
+syntax = "slei <rd>,<rs1>,<imm16>"
+
+[[forms.operands]]
+name = "rd"
+kind = "register"
+bits = "20:16"
+
+[[forms.operands]]
+name = "rs1"
+kind = "register"
+bits = "25:21"
+
+[[forms.operands]]
+name = "imm16"
+kind = "immediate"
+bits = "15:0"
+
+[[forms]]
+mnemonic = "sgei"
+size = 4
+endian = "big"
+mask = "0xfc000000"
+value = "0x74000000"
+feature = "base"
+syntax = "sgei <rd>,<rs1>,<imm16>"
+
+[[forms.operands]]
+name = "rd"
+kind = "register"
+bits = "20:16"
+
+[[forms.operands]]
+name = "rs1"
+kind = "register"
+bits = "25:21"
+
+[[forms.operands]]
+name = "imm16"
+kind = "immediate"
+bits = "15:0"
+
+[[forms]]
+mnemonic = "lhi"
+size = 4
+endian = "big"
+mask = "0xfc000000"
+value = "0x3c000000"
+feature = "base"
+syntax = "lhi <rd>,<imm16>"
+
+[[forms.operands]]
+name = "rd"
+kind = "register"
+bits = "20:16"
+
+[[forms.operands]]
+name = "imm16"
+kind = "immediate"
+bits = "15:0"
+
+[[forms]]
+mnemonic = "slli"
+size = 4
+endian = "big"
+mask = "0xfc000000"
+value = "0x50000000"
+feature = "base"
+syntax = "slli <rd>,<rs1>,<shamt>"
+
+[[forms.operands]]
+name = "rd"
+kind = "register"
+bits = "20:16"
+
+[[forms.operands]]
+name = "rs1"
+kind = "register"
+bits = "25:21"
+
+[[forms.operands]]
+name = "shamt"
+kind = "immediate"
+bits = "15:0"
+
+[[forms]]
+mnemonic = "srli"
+size = 4
+endian = "big"
+mask = "0xfc000000"
+value = "0x58000000"
+feature = "base"
+syntax = "srli <rd>,<rs1>,<shamt>"
+
+[[forms.operands]]
+name = "rd"
+kind = "register"
+bits = "20:16"
+
+[[forms.operands]]
+name = "rs1"
+kind = "register"
+bits = "25:21"
+
+[[forms.operands]]
+name = "shamt"
+kind = "immediate"
+bits = "15:0"
+
+[[forms]]
+mnemonic = "srai"
+size = 4
+endian = "big"
+mask = "0xfc000000"
+value = "0x5c000000"
+feature = "base"
+syntax = "srai <rd>,<rs1>,<shamt>"
+
+[[forms.operands]]
+name = "rd"
+kind = "register"
+bits = "20:16"
+
+[[forms.operands]]
+name = "rs1"
+kind = "register"
+bits = "25:21"
+
+[[forms.operands]]
+name = "shamt"
+kind = "immediate"
+bits = "15:0"
+
+[[forms]]
+mnemonic = "lb"
+size = 4
+endian = "big"
+mask = "0xfc000000"
+value = "0x80000000"
+feature = "base"
+syntax = "lb <rd>,<imm16>(<rs1>)"
+
+[[forms.operands]]
+name = "rd"
+kind = "register"
+bits = "20:16"
+
+[[forms.operands]]
+name = "rs1"
+kind = "register"
+bits = "25:21"
+
+[[forms.operands]]
+name = "imm16"
+kind = "memory"
+bits = "15:0"
+
+[[forms]]
+mnemonic = "lh"
+size = 4
+endian = "big"
+mask = "0xfc000000"
+value = "0x84000000"
+feature = "base"
+syntax = "lh <rd>,<imm16>(<rs1>)"
+
+[[forms.operands]]
+name = "rd"
+kind = "register"
+bits = "20:16"
+
+[[forms.operands]]
+name = "rs1"
+kind = "register"
+bits = "25:21"
+
+[[forms.operands]]
+name = "imm16"
+kind = "memory"
+bits = "15:0"
+
+[[forms]]
+mnemonic = "lw"
+size = 4
+endian = "big"
+mask = "0xfc000000"
+value = "0x8c000000"
+feature = "base"
+syntax = "lw <rd>,<imm16>(<rs1>)"
+
+[[forms.operands]]
+name = "rd"
+kind = "register"
+bits = "20:16"
+
+[[forms.operands]]
+name = "rs1"
+kind = "register"
+bits = "25:21"
+
+[[forms.operands]]
+name = "imm16"
+kind = "memory"
+bits = "15:0"
+
+[[forms]]
+mnemonic = "lbu"
+size = 4
+endian = "big"
+mask = "0xfc000000"
+value = "0x90000000"
+feature = "base"
+syntax = "lbu <rd>,<imm16>(<rs1>)"
+
+[[forms.operands]]
+name = "rd"
+kind = "register"
+bits = "20:16"
+
+[[forms.operands]]
+name = "rs1"
+kind = "register"
+bits = "25:21"
+
+[[forms.operands]]
+name = "imm16"
+kind = "memory"
+bits = "15:0"
+
+[[forms]]
+mnemonic = "lhu"
+size = 4
+endian = "big"
+mask = "0xfc000000"
+value = "0x94000000"
+feature = "base"
+syntax = "lhu <rd>,<imm16>(<rs1>)"
+
+[[forms.operands]]
+name = "rd"
+kind = "register"
+bits = "20:16"
+
+[[forms.operands]]
+name = "rs1"
+kind = "register"
+bits = "25:21"
+
+[[forms.operands]]
+name = "imm16"
+kind = "memory"
+bits = "15:0"
+
+[[forms]]
+mnemonic = "lf"
+size = 4
+endian = "big"
+mask = "0xfc000000"
+value = "0x98000000"
+feature = "fpu"
+syntax = "lf <fd>,<imm16>(<rs1>)"
+
+[[forms.operands]]
+name = "fd"
+kind = "register"
+bits = "20:16"
+
+[[forms.operands]]
+name = "rs1"
+kind = "register"
+bits = "25:21"
+
+[[forms.operands]]
+name = "imm16"
+kind = "memory"
+bits = "15:0"
+
+[[forms]]
+mnemonic = "ld"
+size = 4
+endian = "big"
+mask = "0xfc000000"
+value = "0x9c000000"
+feature = "fpu"
+syntax = "ld <fd>,<imm16>(<rs1>)"
+
+[[forms.operands]]
+name = "fd"
+kind = "register"
+bits = "20:16"
+
+[[forms.operands]]
+name = "rs1"
+kind = "register"
+bits = "25:21"
+
+[[forms.operands]]
+name = "imm16"
+kind = "memory"
+bits = "15:0"
+
+[[forms]]
+mnemonic = "sb"
+size = 4
+endian = "big"
+mask = "0xfc000000"
+value = "0xa0000000"
+feature = "base"
+syntax = "sb <imm16>(<rs1>),<rd>"
+
+[[forms.operands]]
+name = "rd"
+kind = "register"
+bits = "20:16"
+
+[[forms.operands]]
+name = "rs1"
+kind = "register"
+bits = "25:21"
+
+[[forms.operands]]
+name = "imm16"
+kind = "memory"
+bits = "15:0"
+
+[[forms]]
+mnemonic = "sh"
+size = 4
+endian = "big"
+mask = "0xfc000000"
+value = "0xa4000000"
+feature = "base"
+syntax = "sh <imm16>(<rs1>),<rd>"
+
+[[forms.operands]]
+name = "rd"
+kind = "register"
+bits = "20:16"
+
+[[forms.operands]]
+name = "rs1"
+kind = "register"
+bits = "25:21"
+
+[[forms.operands]]
+name = "imm16"
+kind = "memory"
+bits = "15:0"
+
+[[forms]]
+mnemonic = "sw"
+size = 4
+endian = "big"
+mask = "0xfc000000"
+value = "0xac000000"
+feature = "base"
+syntax = "sw <imm16>(<rs1>),<rd>"
+
+[[forms.operands]]
+name = "rd"
+kind = "register"
+bits = "20:16"
+
+[[forms.operands]]
+name = "rs1"
+kind = "register"
+bits = "25:21"
+
+[[forms.operands]]
+name = "imm16"
+kind = "memory"
+bits = "15:0"
+
+[[forms]]
+mnemonic = "sf"
+size = 4
+endian = "big"
+mask = "0xfc000000"
+value = "0xb8000000"
+feature = "fpu"
+syntax = "sf <imm16>(<rs1>),<fd>"
+
+[[forms.operands]]
+name = "fd"
+kind = "register"
+bits = "20:16"
+
+[[forms.operands]]
+name = "rs1"
+kind = "register"
+bits = "25:21"
+
+[[forms.operands]]
+name = "imm16"
+kind = "memory"
+bits = "15:0"
+
+[[forms]]
+mnemonic = "sd"
+size = 4
+endian = "big"
+mask = "0xfc000000"
+value = "0xbc000000"
+feature = "fpu"
+syntax = "sd <imm16>(<rs1>),<fd>"
+
+[[forms.operands]]
+name = "fd"
+kind = "register"
+bits = "20:16"
+
+[[forms.operands]]
+name = "rs1"
+kind = "register"
+bits = "25:21"
+
+[[forms.operands]]
+name = "imm16"
+kind = "memory"
+bits = "15:0"
+
+[[forms]]
+mnemonic = "sll"
+size = 4
+endian = "big"
+mask = "0xfc00003f"
+value = "0x00000004"
+feature = "base"
+syntax = "sll <rd>,<rs1>,<rs2>"
+
+[[forms.operands]]
+name = "rd"
+kind = "register"
+bits = "15:11"
+
+[[forms.operands]]
+name = "rs1"
+kind = "register"
+bits = "25:21"
+
+[[forms.operands]]
+name = "rs2"
+kind = "register"
+bits = "20:16"
+
+[[forms]]
+mnemonic = "srl"
+size = 4
+endian = "big"
+mask = "0xfc00003f"
+value = "0x00000006"
+feature = "base"
+syntax = "srl <rd>,<rs1>,<rs2>"
+
+[[forms.operands]]
+name = "rd"
+kind = "register"
+bits = "15:11"
+
+[[forms.operands]]
+name = "rs1"
+kind = "register"
+bits = "25:21"
+
+[[forms.operands]]
+name = "rs2"
+kind = "register"
+bits = "20:16"
+
+[[forms]]
+mnemonic = "sra"
+size = 4
+endian = "big"
+mask = "0xfc00003f"
+value = "0x00000007"
+feature = "base"
+syntax = "sra <rd>,<rs1>,<rs2>"
+
+[[forms.operands]]
+name = "rd"
+kind = "register"
+bits = "15:11"
+
+[[forms.operands]]
+name = "rs1"
+kind = "register"
+bits = "25:21"
+
+[[forms.operands]]
+name = "rs2"
+kind = "register"
+bits = "20:16"
+
+[[forms]]
+mnemonic = "add"
+size = 4
+endian = "big"
+mask = "0xfc00003f"
+value = "0x00000020"
+feature = "base"
+syntax = "add <rd>,<rs1>,<rs2>"
+
+[[forms.operands]]
+name = "rd"
+kind = "register"
+bits = "15:11"
+
+[[forms.operands]]
+name = "rs1"
+kind = "register"
+bits = "25:21"
+
+[[forms.operands]]
+name = "rs2"
+kind = "register"
+bits = "20:16"
+
+[[forms]]
+mnemonic = "addu"
+size = 4
+endian = "big"
+mask = "0xfc00003f"
+value = "0x00000021"
+feature = "base"
+syntax = "addu <rd>,<rs1>,<rs2>"
+
+[[forms.operands]]
+name = "rd"
+kind = "register"
+bits = "15:11"
+
+[[forms.operands]]
+name = "rs1"
+kind = "register"
+bits = "25:21"
+
+[[forms.operands]]
+name = "rs2"
+kind = "register"
+bits = "20:16"
+
+[[forms]]
+mnemonic = "sub"
+size = 4
+endian = "big"
+mask = "0xfc00003f"
+value = "0x00000022"
+feature = "base"
+syntax = "sub <rd>,<rs1>,<rs2>"
+
+[[forms.operands]]
+name = "rd"
+kind = "register"
+bits = "15:11"
+
+[[forms.operands]]
+name = "rs1"
+kind = "register"
+bits = "25:21"
+
+[[forms.operands]]
+name = "rs2"
+kind = "register"
+bits = "20:16"
+
+[[forms]]
+mnemonic = "subu"
+size = 4
+endian = "big"
+mask = "0xfc00003f"
+value = "0x00000023"
+feature = "base"
+syntax = "subu <rd>,<rs1>,<rs2>"
+
+[[forms.operands]]
+name = "rd"
+kind = "register"
+bits = "15:11"
+
+[[forms.operands]]
+name = "rs1"
+kind = "register"
+bits = "25:21"
+
+[[forms.operands]]
+name = "rs2"
+kind = "register"
+bits = "20:16"
+
+[[forms]]
+mnemonic = "and"
+size = 4
+endian = "big"
+mask = "0xfc00003f"
+value = "0x00000024"
+feature = "base"
+syntax = "and <rd>,<rs1>,<rs2>"
+
+[[forms.operands]]
+name = "rd"
+kind = "register"
+bits = "15:11"
+
+[[forms.operands]]
+name = "rs1"
+kind = "register"
+bits = "25:21"
+
+[[forms.operands]]
+name = "rs2"
+kind = "register"
+bits = "20:16"
+
+[[forms]]
+mnemonic = "or"
+size = 4
+endian = "big"
+mask = "0xfc00003f"
+value = "0x00000025"
+feature = "base"
+syntax = "or <rd>,<rs1>,<rs2>"
+
+[[forms.operands]]
+name = "rd"
+kind = "register"
+bits = "15:11"
+
+[[forms.operands]]
+name = "rs1"
+kind = "register"
+bits = "25:21"
+
+[[forms.operands]]
+name = "rs2"
+kind = "register"
+bits = "20:16"
+
+[[forms]]
+mnemonic = "xor"
+size = 4
+endian = "big"
+mask = "0xfc00003f"
+value = "0x00000026"
+feature = "base"
+syntax = "xor <rd>,<rs1>,<rs2>"
+
+[[forms.operands]]
+name = "rd"
+kind = "register"
+bits = "15:11"
+
+[[forms.operands]]
+name = "rs1"
+kind = "register"
+bits = "25:21"
+
+[[forms.operands]]
+name = "rs2"
+kind = "register"
+bits = "20:16"
+
+[[forms]]
+mnemonic = "seq"
+size = 4
+endian = "big"
+mask = "0xfc00003f"
+value = "0x00000028"
+feature = "base"
+syntax = "seq <rd>,<rs1>,<rs2>"
+
+[[forms.operands]]
+name = "rd"
+kind = "register"
+bits = "15:11"
+
+[[forms.operands]]
+name = "rs1"
+kind = "register"
+bits = "25:21"
+
+[[forms.operands]]
+name = "rs2"
+kind = "register"
+bits = "20:16"
+
+[[forms]]
+mnemonic = "sne"
+size = 4
+endian = "big"
+mask = "0xfc00003f"
+value = "0x00000029"
+feature = "base"
+syntax = "sne <rd>,<rs1>,<rs2>"
+
+[[forms.operands]]
+name = "rd"
+kind = "register"
+bits = "15:11"
+
+[[forms.operands]]
+name = "rs1"
+kind = "register"
+bits = "25:21"
+
+[[forms.operands]]
+name = "rs2"
+kind = "register"
+bits = "20:16"
+
+[[forms]]
+mnemonic = "slt"
+size = 4
+endian = "big"
+mask = "0xfc00003f"
+value = "0x0000002a"
+feature = "base"
+syntax = "slt <rd>,<rs1>,<rs2>"
+
+[[forms.operands]]
+name = "rd"
+kind = "register"
+bits = "15:11"
+
+[[forms.operands]]
+name = "rs1"
+kind = "register"
+bits = "25:21"
+
+[[forms.operands]]
+name = "rs2"
+kind = "register"
+bits = "20:16"
+
+[[forms]]
+mnemonic = "sgt"
+size = 4
+endian = "big"
+mask = "0xfc00003f"
+value = "0x0000002b"
+feature = "base"
+syntax = "sgt <rd>,<rs1>,<rs2>"
+
+[[forms.operands]]
+name = "rd"
+kind = "register"
+bits = "15:11"
+
+[[forms.operands]]
+name = "rs1"
+kind = "register"
+bits = "25:21"
+
+[[forms.operands]]
+name = "rs2"
+kind = "register"
+bits = "20:16"
+
+[[forms]]
+mnemonic = "sle"
+size = 4
+endian = "big"
+mask = "0xfc00003f"
+value = "0x0000002c"
+feature = "base"
+syntax = "sle <rd>,<rs1>,<rs2>"
+
+[[forms.operands]]
+name = "rd"
+kind = "register"
+bits = "15:11"
+
+[[forms.operands]]
+name = "rs1"
+kind = "register"
+bits = "25:21"
+
+[[forms.operands]]
+name = "rs2"
+kind = "register"
+bits = "20:16"
+
+[[forms]]
+mnemonic = "sge"
+size = 4
+endian = "big"
+mask = "0xfc00003f"
+value = "0x0000002d"
+feature = "base"
+syntax = "sge <rd>,<rs1>,<rs2>"
+
+[[forms.operands]]
+name = "rd"
+kind = "register"
+bits = "15:11"
+
+[[forms.operands]]
+name = "rs1"
+kind = "register"
+bits = "25:21"
+
+[[forms.operands]]
+name = "rs2"
+kind = "register"
+bits = "20:16"
+
+[[forms]]
+mnemonic = "movi2s"
+size = 4
+endian = "big"
+mask = "0xfc00003f"
+value = "0x00000030"
+feature = "base"
+syntax = "movi2s <sr>,<rs1>"
+
+[[forms.operands]]
+name = "sr"
+kind = "register"
+bits = "15:11"
+
+[[forms.operands]]
+name = "rs1"
+kind = "register"
+bits = "25:21"
+
+[[forms]]
+mnemonic = "movs2i"
+size = 4
+endian = "big"
+mask = "0xfc00003f"
+value = "0x00000031"
+feature = "base"
+syntax = "movs2i <rd>,<sr>"
+
+[[forms.operands]]
+name = "rd"
+kind = "register"
+bits = "15:11"
+
+[[forms.operands]]
+name = "sr"
+kind = "register"
+bits = "25:21"
+
+[[forms]]
+mnemonic = "movf"
+size = 4
+endian = "big"
+mask = "0xfc00003f"
+value = "0x00000032"
+feature = "fpu"
+syntax = "movf <fd>,<fs1>"
+
+[[forms.operands]]
+name = "fd"
+kind = "register"
+bits = "15:11"
+
+[[forms.operands]]
+name = "fs1"
+kind = "register"
+bits = "25:21"
+
+[[forms]]
+mnemonic = "movd"
+size = 4
+endian = "big"
+mask = "0xfc00003f"
+value = "0x00000033"
+feature = "fpu"
+syntax = "movd <fd>,<fs1>"
+
+[[forms.operands]]
+name = "fd"
+kind = "register"
+bits = "15:11"
+
+[[forms.operands]]
+name = "fs1"
+kind = "register"
+bits = "25:21"
+
+[[forms]]
+mnemonic = "movfp2i"
+size = 4
+endian = "big"
+mask = "0xfc00003f"
+value = "0x00000034"
+feature = "fpu"
+syntax = "movfp2i <rd>,<fs1>"
+
+[[forms.operands]]
+name = "rd"
+kind = "register"
+bits = "15:11"
+
+[[forms.operands]]
+name = "fs1"
+kind = "register"
+bits = "25:21"
+
+[[forms]]
+mnemonic = "movi2fp"
+size = 4
+endian = "big"
+mask = "0xfc00003f"
+value = "0x00000035"
+feature = "fpu"
+syntax = "movi2fp <fd>,<rs1>"
+
+[[forms.operands]]
+name = "fd"
+kind = "register"
+bits = "15:11"
+
+[[forms.operands]]
+name = "rs1"
+kind = "register"
+bits = "25:21"
+
+[[forms]]
+mnemonic = "addf"
+size = 4
+endian = "big"
+mask = "0xfc00003f"
+value = "0x04000000"
+feature = "fpu"
+syntax = "addf <fd>,<fs1>,<fs2>"
+
+[[forms.operands]]
+name = "fd"
+kind = "register"
+bits = "15:11"
+
+[[forms.operands]]
+name = "fs1"
+kind = "register"
+bits = "25:21"
+
+[[forms.operands]]
+name = "fs2"
+kind = "register"
+bits = "20:16"
+
+[[forms]]
+mnemonic = "subf"
+size = 4
+endian = "big"
+mask = "0xfc00003f"
+value = "0x04000001"
+feature = "fpu"
+syntax = "subf <fd>,<fs1>,<fs2>"
+
+[[forms.operands]]
+name = "fd"
+kind = "register"
+bits = "15:11"
+
+[[forms.operands]]
+name = "fs1"
+kind = "register"
+bits = "25:21"
+
+[[forms.operands]]
+name = "fs2"
+kind = "register"
+bits = "20:16"
+
+[[forms]]
+mnemonic = "multf"
+size = 4
+endian = "big"
+mask = "0xfc00003f"
+value = "0x04000002"
+feature = "fpu"
+syntax = "multf <fd>,<fs1>,<fs2>"
+
+[[forms.operands]]
+name = "fd"
+kind = "register"
+bits = "15:11"
+
+[[forms.operands]]
+name = "fs1"
+kind = "register"
+bits = "25:21"
+
+[[forms.operands]]
+name = "fs2"
+kind = "register"
+bits = "20:16"
+
+[[forms]]
+mnemonic = "divf"
+size = 4
+endian = "big"
+mask = "0xfc00003f"
+value = "0x04000003"
+feature = "fpu"
+syntax = "divf <fd>,<fs1>,<fs2>"
+
+[[forms.operands]]
+name = "fd"
+kind = "register"
+bits = "15:11"
+
+[[forms.operands]]
+name = "fs1"
+kind = "register"
+bits = "25:21"
+
+[[forms.operands]]
+name = "fs2"
+kind = "register"
+bits = "20:16"
+
+[[forms]]
+mnemonic = "addd"
+size = 4
+endian = "big"
+mask = "0xfc00003f"
+value = "0x04000004"
+feature = "fpu"
+syntax = "addd <fd>,<fs1>,<fs2>"
+
+[[forms.operands]]
+name = "fd"
+kind = "register"
+bits = "15:11"
+
+[[forms.operands]]
+name = "fs1"
+kind = "register"
+bits = "25:21"
+
+[[forms.operands]]
+name = "fs2"
+kind = "register"
+bits = "20:16"
+
+[[forms]]
+mnemonic = "subd"
+size = 4
+endian = "big"
+mask = "0xfc00003f"
+value = "0x04000005"
+feature = "fpu"
+syntax = "subd <fd>,<fs1>,<fs2>"
+
+[[forms.operands]]
+name = "fd"
+kind = "register"
+bits = "15:11"
+
+[[forms.operands]]
+name = "fs1"
+kind = "register"
+bits = "25:21"
+
+[[forms.operands]]
+name = "fs2"
+kind = "register"
+bits = "20:16"
+
+[[forms]]
+mnemonic = "multd"
+size = 4
+endian = "big"
+mask = "0xfc00003f"
+value = "0x04000006"
+feature = "fpu"
+syntax = "multd <fd>,<fs1>,<fs2>"
+
+[[forms.operands]]
+name = "fd"
+kind = "register"
+bits = "15:11"
+
+[[forms.operands]]
+name = "fs1"
+kind = "register"
+bits = "25:21"
+
+[[forms.operands]]
+name = "fs2"
+kind = "register"
+bits = "20:16"
+
+[[forms]]
+mnemonic = "divd"
+size = 4
+endian = "big"
+mask = "0xfc00003f"
+value = "0x04000007"
+feature = "fpu"
+syntax = "divd <fd>,<fs1>,<fs2>"
+
+[[forms.operands]]
+name = "fd"
+kind = "register"
+bits = "15:11"
+
+[[forms.operands]]
+name = "fs1"
+kind = "register"
+bits = "25:21"
+
+[[forms.operands]]
+name = "fs2"
+kind = "register"
+bits = "20:16"
+
+[[forms]]
+mnemonic = "cvtf2d"
+size = 4
+endian = "big"
+mask = "0xfc00003f"
+value = "0x04000008"
+feature = "fpu"
+syntax = "cvtf2d <fd>,<fs1>"
+
+[[forms.operands]]
+name = "fd"
+kind = "register"
+bits = "15:11"
+
+[[forms.operands]]
+name = "fs1"
+kind = "register"
+bits = "25:21"
+
+[[forms]]
+mnemonic = "cvtf2i"
+size = 4
+endian = "big"
+mask = "0xfc00003f"
+value = "0x04000009"
+feature = "fpu"
+syntax = "cvtf2i <rd>,<fs1>"
+
+[[forms.operands]]
+name = "rd"
+kind = "register"
+bits = "15:11"
+
+[[forms.operands]]
+name = "fs1"
+kind = "register"
+bits = "25:21"
+
+[[forms]]
+mnemonic = "cvtd2f"
+size = 4
+endian = "big"
+mask = "0xfc00003f"
+value = "0x0400000a"
+feature = "fpu"
+syntax = "cvtd2f <fd>,<fs1>"
+
+[[forms.operands]]
+name = "fd"
+kind = "register"
+bits = "15:11"
+
+[[forms.operands]]
+name = "fs1"
+kind = "register"
+bits = "25:21"
+
+[[forms]]
+mnemonic = "cvtd2i"
+size = 4
+endian = "big"
+mask = "0xfc00003f"
+value = "0x0400000b"
+feature = "fpu"
+syntax = "cvtd2i <rd>,<fs1>"
+
+[[forms.operands]]
+name = "rd"
+kind = "register"
+bits = "15:11"
+
+[[forms.operands]]
+name = "fs1"
+kind = "register"
+bits = "25:21"
+
+[[forms]]
+mnemonic = "cvti2f"
+size = 4
+endian = "big"
+mask = "0xfc00003f"
+value = "0x0400000c"
+feature = "fpu"
+syntax = "cvti2f <fd>,<rs1>"
+
+[[forms.operands]]
+name = "fd"
+kind = "register"
+bits = "15:11"
+
+[[forms.operands]]
+name = "rs1"
+kind = "register"
+bits = "25:21"
+
+[[forms]]
+mnemonic = "cvti2d"
+size = 4
+endian = "big"
+mask = "0xfc00003f"
+value = "0x0400000d"
+feature = "fpu"
+syntax = "cvti2d <fd>,<rs1>"
+
+[[forms.operands]]
+name = "fd"
+kind = "register"
+bits = "15:11"
+
+[[forms.operands]]
+name = "rs1"
+kind = "register"
+bits = "25:21"
+
+[[forms]]
+mnemonic = "mult"
+size = 4
+endian = "big"
+mask = "0xfc00003f"
+value = "0x0400000e"
+feature = "fpu"
+syntax = "mult <fd>,<fs1>,<fs2>"
+
+[[forms.operands]]
+name = "fd"
+kind = "register"
+bits = "15:11"
+
+[[forms.operands]]
+name = "fs1"
+kind = "register"
+bits = "25:21"
+
+[[forms.operands]]
+name = "fs2"
+kind = "register"
+bits = "20:16"
+
+[[forms]]
+mnemonic = "div"
+size = 4
+endian = "big"
+mask = "0xfc00003f"
+value = "0x0400000f"
+feature = "fpu"
+syntax = "div <fd>,<fs1>,<fs2>"
+
+[[forms.operands]]
+name = "fd"
+kind = "register"
+bits = "15:11"
+
+[[forms.operands]]
+name = "fs1"
+kind = "register"
+bits = "25:21"
+
+[[forms.operands]]
+name = "fs2"
+kind = "register"
+bits = "20:16"
+
+[[forms]]
+mnemonic = "multu"
+size = 4
+endian = "big"
+mask = "0xfc00003f"
+value = "0x04000016"
+feature = "fpu"
+syntax = "multu <fd>,<fs1>,<fs2>"
+
+[[forms.operands]]
+name = "fd"
+kind = "register"
+bits = "15:11"
+
+[[forms.operands]]
+name = "fs1"
+kind = "register"
+bits = "25:21"
+
+[[forms.operands]]
+name = "fs2"
+kind = "register"
+bits = "20:16"
+
+[[forms]]
+mnemonic = "divu"
+size = 4
+endian = "big"
+mask = "0xfc00003f"
+value = "0x04000017"
+feature = "fpu"
+syntax = "divu <fd>,<fs1>,<fs2>"
+
+[[forms.operands]]
+name = "fd"
+kind = "register"
+bits = "15:11"
+
+[[forms.operands]]
+name = "fs1"
+kind = "register"
+bits = "25:21"
+
+[[forms.operands]]
+name = "fs2"
+kind = "register"
+bits = "20:16"
+
+[[forms]]
+mnemonic = "eqf"
+size = 4
+endian = "big"
+mask = "0xfc00003f"
+value = "0x04000010"
+feature = "fpu"
+syntax = "eqf <fs1>,<fs2>"
+
+[[forms.operands]]
+name = "fs1"
+kind = "register"
+bits = "25:21"
+
+[[forms.operands]]
+name = "fs2"
+kind = "register"
+bits = "20:16"
+
+[[forms]]
+mnemonic = "nef"
+size = 4
+endian = "big"
+mask = "0xfc00003f"
+value = "0x04000011"
+feature = "fpu"
+syntax = "nef <fs1>,<fs2>"
+
+[[forms.operands]]
+name = "fs1"
+kind = "register"
+bits = "25:21"
+
+[[forms.operands]]
+name = "fs2"
+kind = "register"
+bits = "20:16"
+
+[[forms]]
+mnemonic = "ltf"
+size = 4
+endian = "big"
+mask = "0xfc00003f"
+value = "0x04000012"
+feature = "fpu"
+syntax = "ltf <fs1>,<fs2>"
+
+[[forms.operands]]
+name = "fs1"
+kind = "register"
+bits = "25:21"
+
+[[forms.operands]]
+name = "fs2"
+kind = "register"
+bits = "20:16"
+
+[[forms]]
+mnemonic = "gtf"
+size = 4
+endian = "big"
+mask = "0xfc00003f"
+value = "0x04000013"
+feature = "fpu"
+syntax = "gtf <fs1>,<fs2>"
+
+[[forms.operands]]
+name = "fs1"
+kind = "register"
+bits = "25:21"
+
+[[forms.operands]]
+name = "fs2"
+kind = "register"
+bits = "20:16"
+
+[[forms]]
+mnemonic = "lef"
+size = 4
+endian = "big"
+mask = "0xfc00003f"
+value = "0x04000014"
+feature = "fpu"
+syntax = "lef <fs1>,<fs2>"
+
+[[forms.operands]]
+name = "fs1"
+kind = "register"
+bits = "25:21"
+
+[[forms.operands]]
+name = "fs2"
+kind = "register"
+bits = "20:16"
+
+[[forms]]
+mnemonic = "gef"
+size = 4
+endian = "big"
+mask = "0xfc00003f"
+value = "0x04000015"
+feature = "fpu"
+syntax = "gef <fs1>,<fs2>"
+
+[[forms.operands]]
+name = "fs1"
+kind = "register"
+bits = "25:21"
+
+[[forms.operands]]
+name = "fs2"
+kind = "register"
+bits = "20:16"
+
+[[forms]]
+mnemonic = "eqd"
+size = 4
+endian = "big"
+mask = "0xfc00003f"
+value = "0x04000018"
+feature = "fpu"
+syntax = "eqd <fs1>,<fs2>"
+
+[[forms.operands]]
+name = "fs1"
+kind = "register"
+bits = "25:21"
+
+[[forms.operands]]
+name = "fs2"
+kind = "register"
+bits = "20:16"
+
+[[forms]]
+mnemonic = "ned"
+size = 4
+endian = "big"
+mask = "0xfc00003f"
+value = "0x04000019"
+feature = "fpu"
+syntax = "ned <fs1>,<fs2>"
+
+[[forms.operands]]
+name = "fs1"
+kind = "register"
+bits = "25:21"
+
+[[forms.operands]]
+name = "fs2"
+kind = "register"
+bits = "20:16"
+
+[[forms]]
+mnemonic = "ltd"
+size = 4
+endian = "big"
+mask = "0xfc00003f"
+value = "0x0400001a"
+feature = "fpu"
+syntax = "ltd <fs1>,<fs2>"
+
+[[forms.operands]]
+name = "fs1"
+kind = "register"
+bits = "25:21"
+
+[[forms.operands]]
+name = "fs2"
+kind = "register"
+bits = "20:16"
+
+[[forms]]
+mnemonic = "gtd"
+size = 4
+endian = "big"
+mask = "0xfc00003f"
+value = "0x0400001b"
+feature = "fpu"
+syntax = "gtd <fs1>,<fs2>"
+
+[[forms.operands]]
+name = "fs1"
+kind = "register"
+bits = "25:21"
+
+[[forms.operands]]
+name = "fs2"
+kind = "register"
+bits = "20:16"
+
+[[forms]]
+mnemonic = "led"
+size = 4
+endian = "big"
+mask = "0xfc00003f"
+value = "0x0400001c"
+feature = "fpu"
+syntax = "led <fs1>,<fs2>"
+
+[[forms.operands]]
+name = "fs1"
+kind = "register"
+bits = "25:21"
+
+[[forms.operands]]
+name = "fs2"
+kind = "register"
+bits = "20:16"
+
+[[forms]]
+mnemonic = "ged"
+size = 4
+endian = "big"
+mask = "0xfc00003f"
+value = "0x0400001d"
+feature = "fpu"
+syntax = "ged <fs1>,<fs2>"
+
+[[forms.operands]]
+name = "fs1"
+kind = "register"
+bits = "25:21"
+
+[[forms.operands]]
+name = "fs2"
+kind = "register"
+bits = "20:16"

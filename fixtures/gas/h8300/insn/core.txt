@@ -1,0 +1,96 @@
+# Stratum first-party H8/300 GAS instruction fixture
+# Independently authored Stratum test vectors; bytes captured offline from h8300-elf-as as a black-box oracle.
+# Format: hex bytes<TAB>GAS syntax
+0000	nop
+0180	sleep
+5470	rts
+5670	rte
+8810	add.b #0x10,r0l
+0898	add.b r1l,r0l
+0910	add.w r1,r0
+0a90	add.l er1,er0
+0b00	adds #1,er0
+0b81	adds #2,er1
+0b92	adds #4,er2
+9801	addx #0x01,r0l
+0e98	addx r1l,r0l
+1898	sub.b r1l,r0l
+1910	sub.w r1,r0
+1a90	sub.l er1,er0
+1b00	subs #1,er0
+1b81	subs #2,er1
+1b92	subs #4,er2
+b801	subx #0x01,r0l
+1e98	subx r1l,r0l
+0a08	inc.b r0l
+0b50	inc.w #1,r0
+0b70	inc.l #1,er0
+1a08	dec.b r0l
+1b50	dec.w #1,r0
+1b70	dec.l #1,er0
+e80f	and.b #0x0f,r0l
+1698	and.b r1l,r0l
+6610	and.w r1,r0
+01f06610	and.l er1,er0
+c810	or.b #0x10,r0l
+1498	or.b r1l,r0l
+6410	or.w r1,r0
+01f06410	or.l er1,er0
+d855	xor.b #0x55,r0l
+1598	xor.b r1l,r0l
+6510	xor.w r1,r0
+01f06510	xor.l er1,er0
+1708	not.b r0l
+1710	not.w r0
+1730	not.l er0
+1788	neg.b r0l
+1790	neg.w r0
+17b0	neg.l er0
+a805	cmp.b #0x05,r0l
+1c98	cmp.b r1l,r0l
+1d10	cmp.w r1,r0
+1f90	cmp.l er1,er0
+f82a	mov.b #0x2a,r0l
+0c98	mov.b r1l,r0l
+6818	mov.b @er1,r0l
+6e180004	mov.b @(4,er1),r0l
+6898	mov.b r0l,@er1
+79001234	mov.w #0x1234,r0
+0d10	mov.w r1,r0
+6910	mov.w @er1,r0
+6990	mov.w r0,@er1
+7a0001020304	mov.l #0x01020304,er0
+0f90	mov.l er1,er0
+01006910	mov.l @er1,er0
+01006990	mov.l er0,@er1
+1008	shll.b r0l
+1010	shll.w r0
+1030	shll.l er0
+1108	shlr.b r0l
+1110	shlr.w r0
+1130	shlr.l er0
+1088	shal.b r0l
+1188	shar.b r0l
+1288	rotl.b r0l
+1388	rotr.b r0l
+7008	bset #0,r0l
+7218	bclr #1,r0l
+7128	bnot #2,r0l
+7338	btst #3,r0l
+1750	extu.w r0
+1770	extu.l er0
+17d0	exts.w r0
+17f0	exts.l er0
+5090	mulxu.b r1l,r0
+5210	mulxu.w r1,er0
+5190	divxu.b r1l,r0
+5310	divxu.w r1,er0
+6df0	push.w r0
+6d70	pop.w r0
+01006df0	push.l er0
+01006d70	pop.l er0
+5900	jmp @er0
+5d10	jsr @er1
+5700	trapa #0
+7b5c598f	eepmov.b
+7bd4598f	eepmov.w

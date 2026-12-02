@@ -1,0 +1,90 @@
+family = "spu"
+status = "approved"
+source_basis = "approved-black-box"
+implementation = "handwritten"
+cleanroom_policy = "two-team-black-box"
+notes = "Approved under Stratum two-team clean-room black-box specification policy (see docs/provenance/cleanroom/process-log.md). be/asm/spu and its companion frontend encoder crate are publishable with AUDIT.md and THIRD_PARTY_NOTICES.md."
+
+[[sources]]
+name = "Stratum Independent Two-Team Clean-Room Cell Broadband Engine SPU Specification"
+version = "2026-12-04"
+rights = "Neutral architectural facts verified through Stratum two-team clean-room specification (publishable with AUDIT.md and THIRD_PARTY_NOTICES.md); implementation rights recorded separately."
+pages = "Cell SPU 32-bit big-endian SIMD instruction encodings covering RR, RRR, RI7, RI8, RI10, RI16, and RI18 integer, logical, shift, SIMD, memory, branch, and channel/control forms"
+
+[[sources]]
+name = "Compiled External spu-elf-as Black-Box Oracle"
+version = "2.47.20260726"
+rights = "External compiled black-box assembler oracle used solely via deliberate machine-code output probing across the clean-room boundary; zero oracle source code read or incorporated."
+pages = "Black-box byte-emission probing of spu instruction encodings, widths, endianness, and operand field masks via spu-elf-as"
+
+[[forms]]
+mnemonic = "nop"
+size = 4
+endian = "big"
+mask = "0xffffffff"
+value = "0x40200000"
+feature = "base"
+syntax = "nop"
+
+[[forms]]
+mnemonic = "lnop"
+size = 4
+endian = "big"
+mask = "0xffffffff"
+value = "0x00200000"
+feature = "base"
+syntax = "lnop"
+
+[[forms]]
+mnemonic = "stop"
+size = 4
+endian = "big"
+mask = "0xffffc000"
+value = "0x00000000"
+feature = "base"
+syntax = "stop <imm14>"
+
+[[forms]]
+mnemonic = "a"
+size = 4
+endian = "big"
+mask = "0xffe00000"
+value = "0x18000000"
+feature = "base"
+syntax = "a <rt>,<ra>,<rb>"
+
+[[forms]]
+mnemonic = "sf"
+size = 4
+endian = "big"
+mask = "0xffe00000"
+value = "0x08000000"
+feature = "base"
+syntax = "sf <rt>,<ra>,<rb>"
+
+[[forms]]
+mnemonic = "il"
+size = 4
+endian = "big"
+mask = "0xff800000"
+value = "0x40800000"
+feature = "base"
+syntax = "il <rt>,<simm16>"
+
+[[forms]]
+mnemonic = "bi"
+size = 4
+endian = "big"
+mask = "0xffffc07f"
+value = "0x35000000"
+feature = "base"
+syntax = "bi <ra>"
+
+[[forms]]
+mnemonic = "lqd"
+size = 4
+endian = "big"
+mask = "0xff000000"
+value = "0x34000000"
+feature = "base"
+syntax = "lqd <rt>,<s10>(<ra>)"

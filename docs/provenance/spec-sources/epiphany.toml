@@ -1,0 +1,82 @@
+family = "epiphany"
+status = "approval-required"
+implementation_usable = false
+retrieved = "2026-07-02"
+notes = "Official Adapteva architecture reference is public and contains instruction syntax, formats, and decode tables, but leaves Table 66 blank cells, TRAP T5/T4, TESTSET B1:B0, and BITR S4:S0 ambiguous. Accordingly, docs/provenance/backends/families.json classifies epiphany under Tier 2 cleanroom-black-box (docs/provenance/cleanroom/epiphany.toml; audited in be/asm/epiphany/AUDIT.md), publishable under Apache-2.0 OR MIT with AUDIT.md and THIRD_PARTY_NOTICES.md."
+
+[[sources]]
+title = "Epiphany Architecture Reference"
+publisher = "Adapteva"
+version = "REV 14.03.11, Copyright 2008-2013 Adapteva"
+url = "https://www.adapteva.com/docs/epiphany_arch_ref.pdf"
+access = "official"
+rights = "Public vendor PDF; copyright retained by Adapteva."
+opcode_level = true
+use_for_implementation = false
+notes = "Sections 4.3-4.5 and Appendix C provide instruction descriptions, formats, and decode tables, but leave Table 66 blank cells, TRAP T5/T4, TESTSET B1:B0, and BITR S4:S0 ambiguous; superseded by Tier 2 cleanroom-black-box specification in docs/provenance/cleanroom/epiphany.toml."
+
+[[sources]]
+title = "Epiphany SDK Reference"
+publisher = "Adapteva"
+version = "REV 5.13.09.10, Copyright 2011-2013 Adapteva"
+url = "https://www.adapteva.com/docs/epiphany_sdk_ref.pdf"
+access = "official"
+rights = "Public vendor PDF; copyright retained by Adapteva."
+opcode_level = false
+use_for_implementation = false
+notes = "Checked assembler, simulator, debugger, and EABI chapters. The document describes tools and ABI behavior but does not provide opcode-level clarification for Table 66 blank cells, TRAP T5/T4, TESTSET B1:B0, or BITR S4:S0."
+
+[[sources]]
+title = "E16G301 Epiphany 16-Core Microprocessor Datasheet"
+publisher = "Adapteva"
+version = "REV 14.03.11, Copyright 2008-2013 Adapteva"
+url = "https://www.adapteva.com/docs/e16g301_datasheet.pdf"
+access = "official"
+rights = "Public vendor PDF; copyright retained by Adapteva."
+opcode_level = false
+use_for_implementation = false
+notes = "Checked related-documents and errata sections. The datasheet points to the architecture reference for CPU details and does not clarify the remaining opcode-table blockers."
+
+[[sources]]
+title = "E64G401 Epiphany 64-Core Microprocessor Datasheet"
+publisher = "Adapteva"
+version = "REV 14.03.11, Copyright 2008-2013 Adapteva"
+url = "https://www.adapteva.com/docs/e64g401_datasheet.pdf"
+access = "official"
+rights = "Public vendor PDF; copyright retained by Adapteva."
+opcode_level = false
+use_for_implementation = false
+notes = "Checked related-documents and errata sections. The datasheet points to the architecture reference for CPU details and does not clarify the remaining opcode-table blockers."
+
+[[sources]]
+title = "Parallella Community: TESTSET encoding"
+publisher = "Parallella Community / Adapteva forum"
+version = "Thread dated 2013-12-30 through 2014-01-15"
+url = "https://parallella.org/forums/topic/859"
+access = "forum"
+rights = "Public forum thread; copyright or reuse terms not identified in page text."
+opcode_level = true
+use_for_implementation = false
+notes = "Partial public clarification attributed to Adapteva founder Andreas Olofsson: TESTSET should use B1:B0 = 10, and the subtract bit should be treated as unsupported. Not marked implementation-usable because licensing/approval is unclear and it does not resolve Table 66 blank cells, TRAP T5/T4, or BITR S4:S0."
+
+[[sources]]
+title = "Epiphany-V: A 1024 processor 64-bit RISC System-On-Chip"
+publisher = "Adapteva / arXiv"
+version = "2016-10-06"
+url = "https://arxiv.org/abs/1610.01832"
+access = "public"
+rights = "Public arXiv paper; copyright retained by author/publisher."
+opcode_level = false
+use_for_implementation = false
+notes = "Second-pass check. Confirms Epiphany-V binary compatibility with Epiphany III/IV and points to the online architecture reference manual for complete ISA details; discusses a partial public RTL release but contains no encoding-field clarification for Table 66 blank cells, TRAP T5/T4, TESTSET B1:B0, or BITR S4:S0."
+
+[[sources]]
+title = "Parallella Open Source Hardware and Licenses"
+publisher = "Parallella Community / Adapteva"
+version = "2014-era public hardware page, checked 2026-07-02"
+url = "https://parallella.org/hardware/"
+access = "public"
+rights = "Public page states Parallella HDL sources are MIT licensed; board design is CC BY-SA 3.0."
+opcode_level = false
+use_for_implementation = false
+notes = "Second-pass check. The listed HDL material covers AXI, eLink, eMesh, common components, peripherals, and boards rather than an eCore ISA decoder/spec; no clarification found for the remaining Epiphany instruction-field blockers."

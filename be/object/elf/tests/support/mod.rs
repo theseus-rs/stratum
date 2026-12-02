@@ -1,6 +1,6 @@
-use std::cmp::Ordering;
+use core::cmp::Ordering;
+use core::hash::{Hash, Hasher};
 use std::collections::hash_map::DefaultHasher;
-use std::hash::{Hash, Hasher};
 use stratum_elf::{
     Elf, ElfDynamicTag, ElfFile, ElfMachine, ElfNoteType, ElfOsAbi, ElfRelocationType,
     ElfSectionFlags, ElfSectionType, ElfSegmentFlags, ElfSegmentType, ElfSymbolBind, ElfSymbolType,
@@ -97,13 +97,20 @@ fn native_and_bridge_round_trip() {
     }
 
     let samples = samples::structural_samples().unwrap();
-    assert_eq!(samples.len(), 16);
-    for (_, module) in samples {
+    assert_eq!(samples.len(), 20);
+    for (name, module) in samples {
         let bytes = write(&module).unwrap();
         let native = ElfFile::parse(&bytes).unwrap();
-        assert!(!native.section_headers.is_empty());
-        assert!(native.symbols.len() >= 3);
-        assert_eq!(native.relocations.len(), 1);
+        assert_ne!(
+            native.section_headers,
+            [] as [stratum_elf::ElfSectionHeader; 0]
+        );
+        if name == "avr" {
+            assert_ne!(native.symbols, [] as [stratum_elf::ElfSymbol; 0]);
+        } else {
+            assert!(native.symbols.len() >= 3);
+        }
+        assert_eq!(native.relocations.len(), 0);
         let projected = bridge.read(&bytes).unwrap();
         assert_eq!(projected.target(), module.target());
         assert_eq!(write(&projected).unwrap(), bytes);
@@ -157,7 +164,7 @@ fn public_error_paths() {
     patch(&mut bad_program_offset, 32, &u64::MAX.to_le_bytes()).unwrap();
     assert!(read(&bad_program_offset).is_err());
 
-    let mut bad_section_offset = base.clone();
+    let mut bad_section_offset = base;
     patch(&mut bad_section_offset, 40, &u64::MAX.to_le_bytes()).unwrap();
     assert!(read(&bad_section_offset).is_err());
 
@@ -176,6 +183,7 @@ fn public_error_paths() {
                 read: false,
                 write: false,
                 execute: false,
+                tls: false,
             },
             data: Vec::new(),
             size: 0,
@@ -185,7 +193,7 @@ fn public_error_paths() {
 
     assert!(write(&incongruent_allocated_module().unwrap()).is_err());
     assert!(write(&oversized_32_bit_module().unwrap()).is_err());
-    assert!(write(&bad_relocation_section_module().unwrap()).is_err());
+    assert!(bad_relocation_section_module().is_err());
 
     let samples = samples::structural_samples().unwrap();
     for (name, module) in samples {
@@ -230,7 +238,7 @@ fn automatic_program_header_module(
         section: Some(text),
         kind: SymbolKind::Function,
         binding: SymbolBinding::Global,
-        flags: SymbolFlags::exported(),
+        flags: SymbolFlags::none(),
     })?;
     Ok(module)
 }

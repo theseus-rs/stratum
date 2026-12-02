@@ -1,4 +1,8 @@
-//! Freestanding "Hello, world!" Mach-O samples for macOS.
+//! Freestanding "Hello, world!" and structural Mach-O sample builders for macOS.
+//!
+//! Runnable samples ([`hello_world_aarch64_macos`] and [`hello_world_x86_64_macos`]) emit raw BSD
+//! syscalls printing [`HELLO_MESSAGE`]; [`empty_i386_macos`] and [`empty_arm_macos`] exercise
+//! 32-bit little-endian Mach-O layout.
 
 use crate::consts::{PAGE_SIZE, TEXT_VMADDR};
 use crate::convert::{u32_from_usize, u64_from_usize};

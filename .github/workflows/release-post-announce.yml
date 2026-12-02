@@ -55,16 +55,8 @@ jobs:
           - { target: s390x-unknown-linux-gnu, os: ubuntu-latest }
           - { target: sparc64-unknown-linux-gnu, os: ubuntu-latest }
           - { target: sparcv9-sun-solaris, os: ubuntu-latest }
-          - { target: thumbv6m-none-eabi, os: ubuntu-latest }
-          - { target: thumbv7em-none-eabi, os: ubuntu-latest }
-          - { target: thumbv7em-none-eabihf, os: ubuntu-latest }
-          - { target: thumbv7m-none-eabi, os: ubuntu-latest }
           - { target: thumbv7neon-linux-androideabi, os: ubuntu-latest }
           - { target: thumbv7neon-unknown-linux-gnueabihf, os: ubuntu-latest }
-          - { target: thumbv8m.base-none-eabi, os: ubuntu-latest }
-          - { target: thumbv8m.main-none-eabi, os: ubuntu-latest }
-          - { target: thumbv8m.main-none-eabihf, os: ubuntu-latest }
-          - { target: wasm32-unknown-emscripten, os: ubuntu-latest }
           - { target: x86_64-apple-darwin, os: macos-26-intel }
           - { target: x86_64-linux-android, os: ubuntu-latest }
           - { target: x86_64-pc-windows-gnu, os: windows-latest }
@@ -79,7 +71,7 @@ jobs:
     runs-on: ${{ matrix.os }}
     steps:
       - name: Checkout source code
-        uses: actions/checkout@v6
+        uses: actions/checkout@v7
 
       - name: Install cross-compilation tools
         if: ${{ startsWith(matrix.os, 'ubuntu') }}
@@ -90,6 +82,7 @@ jobs:
       - uses: taiki-e/upload-rust-binary-action@v1
         with:
           bin: stratum-c
+          include: LICENSE-APACHE,LICENSE-MIT,THIRD_PARTY_NOTICES.md
           # (optional) Comma-separated list of algorithms to be used for checksum.
           # [default value: ]
           # [possible values: sha256, sha512, sha1, or md5]

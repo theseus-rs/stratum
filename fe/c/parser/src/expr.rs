@@ -485,7 +485,6 @@ mod tests {
 
     #[test]
     fn parse_alignof_rejects_wrong_entry_token_when_called_directly() {
-        let interner = Interner::new();
         let tokens = [Token {
             kind: TokenKind::Punct(Punctuator::Semicolon),
             span: span(),
@@ -493,7 +492,21 @@ mod tests {
         let mut parser = Parser {
             tokens: &tokens,
             pos: 0,
-            ast: CAst::with_interner(interner),
+            ast: CAst::with_interner(Interner::new()),
+            diagnostics: Vec::new(),
+            names: vec![HashMap::default()],
+            dialect: Dialect::DEFAULT,
+        };
+        assert!(parser.parse_alignof().is_err());
+
+        let non_alignof_kw = [Token {
+            kind: TokenKind::Keyword(Keyword::Int),
+            span: span(),
+        }];
+        let mut parser = Parser {
+            tokens: &non_alignof_kw,
+            pos: 0,
+            ast: CAst::with_interner(Interner::new()),
             diagnostics: Vec::new(),
             names: vec![HashMap::default()],
             dialect: Dialect::DEFAULT,

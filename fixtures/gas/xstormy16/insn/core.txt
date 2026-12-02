@@ -1,0 +1,72 @@
+# xstormy16 instruction -> machine-code byte fixtures.
+# Generated offline from GNU as 2.47 (xstormy16-elf). Each line: HEXBYTES	INSTRUCTION.
+0000	nop
+2146	mov r1,r2
+0f46	mov r15,r0
+0021	mov r0,#0
+ff2f	mov r7,#255
+38310100	mov r8,#1
+3f31ffff	mov r15,#65535
+2149	add r1,r2
+0f49	add r15,r0
+3251	add r2,#3
+f851	add r8,#15
+41311000	add r1,#16
+434d	sub r3,r4
+1f4d	sub r15,r1
+5455	sub r4,#5
+61311000	sub r1,#16
+6540	and r5,r6
+07310100	and r7,#1
+0f31ff00	and r15,#255
+8742	or r7,r8
+10310000	or r0,#0
+1831ffff	or r8,#65535
+a944	xor r9,r10
+22310300	xor r2,#3
+2f31ffff	xor r15,#-1
+213e	shl r1,r2
+433f	shl r3,#4
+653c	shr r5,r6
+873d	shr r7,#8
+a936	asr r9,r10
+cb37	asr r11,#12
+b030	not r0
+bf30	not r15
+0030	inc r0
+0f30	inc r15
+3230	inc r2,#3
+3f30	inc r15,#3
+4030	dec r0
+4f30	dec r15
+7230	dec r2,#3
+7f30	dec r15,#3
+434b	adc r3,r4
+f853	adc r8,#15
+51311000	adc r1,#16
+654f	sbc r5,r6
+f857	sbc r8,#15
+71311000	sbc r1,#16
+8000	push r0
+8f00	push r15
+9000	pop r0
+9f00	pop r15
+d000	mul
+c000	div
+0300	ret
+0210	br 4
+fe13	br 1025
+02d4	bgt 4
+02d0	bge 4
+02d2	blt 4
+02d6	ble 4
+02dd	bnz 4
+02df	bz 4
+4370	mov.b r3,(r4)
+4372	mov.b (r4),r3
+8775	movf r7,(r8)
+8777	movf (r8),r7
+430b	set1 r3,r4
+4309	set1 r3,#4
+650a	clr1 r5,r6
+6508	clr1 r5,#6

@@ -1,0 +1,20 @@
+[package]
+name = "stratum_asm_m68hc11"
+description = "M68HC11 assembly backend tables for Stratum"
+authors.workspace = true
+categories = ["compilers", "encoding", "no-std"]
+edition.workspace = true
+keywords = ["assembly", "isa", "encoder", "m68hc11", "stratum"]
+license.workspace = true
+repository.workspace = true
+rust-version.workspace = true
+version.workspace = true
+readme = "README.md"
+documentation = "https://docs.rs/stratum_asm_m68hc11"
+exclude = ["spec/", "cleanroom/", "tests/*.tsv", "*.py"]
+
+[dependencies]
+stratum_asm.workspace = true
+
+[lints]
+workspace = true

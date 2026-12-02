@@ -1,0 +1,60 @@
+family = "ip2k"
+status = "approval-required"
+implementation_usable = false
+retrieved = "2026-07-02"
+notes = "The located IP2022 Programmer's Reference Manual is opcode-level and appears to be a Ubicom manual, but the available copy is a third-party mirror. Ubicom IP assets were later acquired by Qualcomm Atheros, but no current official Ubicom/Qualcomm-hosted programmer reference was found. Do not use for implementation until the mirrored source is approved or an official replacement is found."
+
+[[sources]]
+title = "IP2022 Internet Processor Programmer's Reference Manual"
+publisher = "Ubicom, Inc.; mirrored by EmbeddedSW"
+version = "Version 1.3, October 17, 2001"
+url = "https://embeddedsw.net/doc/Embeddedsw_documentation_Ubicom_ip2022_network_processor_programmer_reference_manual_v1p3_2001-10-17.pdf"
+access = "mirror"
+rights = "Third-party mirror of Ubicom copyrighted manual; rights not clear enough for implementation use without approval."
+opcode_level = true
+use_for_implementation = false
+notes = "Contains fixed 16-bit instruction encodings and instruction entries, including ADD, JMP, MOV, and NOP."
+
+[[sources]]
+title = "IP2012 / IP2022 Wireless Network Processors Data Sheet"
+publisher = "Ubicom, Inc.; mirrored by EmbeddedSW"
+version = "Preliminary, March 17, 2003"
+url = "https://embeddedsw.net/doc/Embeddedsw_documentation_Ubicom_ip2022_network_processor_datasheet_2003-03-17.pdf"
+access = "mirror"
+rights = "Third-party mirror of Ubicom copyrighted data sheet; context only."
+opcode_level = false
+use_for_implementation = false
+notes = "Confirms IP2000-series 16-bit-word instruction set at a high level; does not replace the programmer reference."
+
+[[sources]]
+title = "IP2022 Wireless Network Processor Data Sheet"
+publisher = "Ubicom, Inc.; mirrored by Texim Europe"
+version = "Revision reflected in distributor PDF, 2004-era public copy"
+url = "https://www.texim-europe.com/getfile.ashx?id=108625"
+access = "mirror"
+rights = "Distributor mirror of Ubicom copyrighted data sheet; context only."
+opcode_level = false
+use_for_implementation = false
+notes = "Provides CPU architecture context and explicitly refers readers to the Programmer's Reference Manual for a more detailed description. It is not a complete opcode-level source and is not publisher-hosted."
+
+[[sources]]
+title = "Notice of Ubicom Acquisition and U.S. Export Controls"
+publisher = "Qualcomm Incorporated; mirrored by Texim Europe"
+version = "Letter dated 2012-02-21"
+url = "https://www.texim-europe.com/getfile.ashx?id=108631"
+access = "mirror"
+rights = "Distributor-hosted copy of Qualcomm customer notice; context only."
+opcode_level = false
+use_for_implementation = false
+notes = "Publisher-context lead only. It states Qualcomm Atheros acquired substantially all Ubicom assets, explaining why an official replacement would likely need to come from Qualcomm/QCA rather than the historical ubicom.com site."
+
+[[sources]]
+title = "Search record: IP2022 official programmer reference"
+publisher = "Web search"
+version = "Searched 2026-07-02"
+url = "https://www.google.com/search?q=IP2022+Internet+Processor+Programmer%27s+Reference+Manual+official+Ubicom+PDF"
+access = "snippet"
+rights = "Search metadata only."
+opcode_level = false
+use_for_implementation = false
+notes = "Queries for official Ubicom/IP2022 programmer-reference sources located the EmbeddedSW mirror but no current official vendor-hosted copy."

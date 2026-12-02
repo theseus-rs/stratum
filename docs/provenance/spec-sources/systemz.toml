@@ -1,0 +1,17 @@
+family = "systemz"
+status = "official"
+implementation_usable = true
+retrieved = "2026-12-04"
+notes = "Official IBM z/Architecture Principles of Operation (SA22-7832-13) downloaded and SHA-256 verified for be/asm/systemz and fe/gas/s390."
+
+[[sources]]
+title = "IBM z/Architecture Principles of Operation"
+publisher = "IBM Corporation"
+version = "Fourteenth Edition (May 2022), SA22-7832-13; PDF SHA-256 87ca981964864012417fd6e259024f03bb3ba18b4d0309fdded7c74e6ded0d9a"
+url = "https://publibfp.dhe.ibm.com/epubs/pdf/a227832d.pdf"
+sha256 = "87ca981964864012417fd6e259024f03bb3ba18b4d0309fdded7c74e6ded0d9a"
+access = "official"
+rights = "Copyrighted official vendor specification; copyright retained by IBM Corporation. Stratum records only uncopyrightable bare hardware encoding facts."
+opcode_level = true
+use_for_implementation = true
+notes = "Verified HTTP 200 application/pdf (14,608,273 bytes, 2,124 pages via IBM publibfp.dhe.ibm.com; https://www.ibm.com/docs/en/module_1678991624569/pdf/SA22-7832-13.pdf is an alternate IBM URL). Chapter 5 defines instruction formats and length rule; Chapters 7-10 and Appendix B define mnemonic/opcode assignments."

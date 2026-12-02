@@ -1,0 +1,52 @@
+# Captured offline from arc-unknown-elf-as -mcpu=hs38_linux as a black-box byte oracle; bytes are .text section bytes.
+4a260070	nop
+e078	nop_s
+00218000	add r0,r1,r2
+40214001	add r0,r1,5
+02244301	sub r3,r4,r5
+04270602	and r6,r7,r8
+0522c912	or r9,r10,r11
+07258c13	xor r12,r13,r14
+0622c100	bic r1,r2,r3
+0a204000	mov r0,r1
+0c204080	cmp r0,r1
+0b22c080	tst r2,r3
+002d8401	asl r4,r5,r6
+01284712	lsr r7,r8,r9
+022b0a13	asr r10,r11,r12
+032ecd13	ror r13,r14,r15
+2f218900	abs r1,r2
+2f230a01	not r3,r4
+4e260500	neg r5,r6
+0822c100	max r1,r2,r3
+09258401	min r4,r5,r6
+00110000	ld r0,[r1]
+04110000	ld r0,[r1,4]
+001b8000	st r2,[r3]
+081b8000	st r2,[r3,8]
+00158400	ldb r4,[r5]
+02170601	ldw r6,[r7,2]
+00190212	stb r8,[r9]
+021b8412	stw r10,[r11,2]
+20200000	j [r0]
+22204000	jl [r1]
+69204000	flag 1
+6f213f00	sleep 0
+6f233f00	sync
+6f243f00	rtie
+6f253f00	brk
+01000000	b 0
+00f0	b_s 0
+02080000	bl 0
+00000100	beq 0
+00000200	bne 0
+01002000	b.d 0
+a8200000	lp 0
+5861	add_s r0,r1,r2
+5049	sub_s r0,r1,r2
+2040	mov_s r0,r1
+3070	cmp_s r0,r1
+2c40	ld_s r0,[r1,4]
+01a1	st_s r0,[r1,4]
+e1c0	push_s r0
+c1c0	pop_s r0

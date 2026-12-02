@@ -2,19 +2,15 @@
 name = "stratum_c_driver"
 description = "Command-line driver running the Stratum C frontend through to HIR"
 authors.workspace = true
-categories.workspace = true
+categories = ["compilers", "command-line-utilities"]
 edition.workspace = true
-keywords.workspace = true
+keywords = ["c", "compiler", "cli", "hir", "stratum"]
 license.workspace = true
 repository.workspace = true
 rust-version.workspace = true
 version.workspace = true
-
-[package.metadata.wix]
-upgrade-guid = "BA1FE24B-6FA9-4220-8C0D-38497764DFF5"
-path-guid = "164554F8-C8F4-4C33-AE39-E732CD1572F7"
-license = false
-eula = false
+readme = "README.md"
+documentation = "https://docs.rs/stratum_c_driver"
 
 [features]
 default = ["std"]

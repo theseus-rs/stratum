@@ -1,4 +1,3 @@
-#![allow(clippy::unwrap_used)]
 //! Helpers for inspecting and synthesising preprocessing tokens.
 
 use crate::alloc_prelude::*;
@@ -72,9 +71,9 @@ mod tests {
     #[test]
     fn stringize_escapes_quotes() {
         let mut interner = Interner::new();
-        let result = lex("a \"b\"", FileId::from_raw(0), &mut interner).unwrap();
+        let result = lex("a \"b\\\\c\"", FileId::from_raw(0), &mut interner).unwrap();
         let text = stringize(&result.tokens, &interner);
-        assert_eq!(text, "\"a \\\"b\\\"\"");
+        assert_eq!(text, "\"a \\\"b\\\\\\\\c\\\"\"");
     }
 
     #[test]

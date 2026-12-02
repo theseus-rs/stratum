@@ -1,0 +1,72 @@
+family = "pru"
+status = "approved"
+source_basis = "approved-black-box"
+implementation = "handwritten"
+cleanroom_policy = "two-team-black-box"
+notes = "Approved under Stratum two-team clean-room black-box specification policy (see docs/provenance/cleanroom/process-log.md). be/asm/pru and its companion frontend encoder crate are publishable with AUDIT.md and THIRD_PARTY_NOTICES.md."
+
+[[sources]]
+name = "Stratum Independent Two-Team Clean-Room Texas Instruments PRU Specification"
+version = "2026-12-04"
+rights = "Neutral architectural facts verified through Stratum two-team clean-room specification (publishable with AUDIT.md and THIRD_PARTY_NOTICES.md); implementation rights recorded separately."
+pages = "TI PRU 32-bit little-endian instruction encodings covering register/immediate ALU, moves, LDI/LDI32, quick branches, jumps/calls, burst memory transfers, and halt/control forms"
+
+[[sources]]
+name = "Compiled External pru-elf-as Black-Box Oracle"
+version = "2.47.20260726"
+rights = "External compiled black-box assembler oracle used solely via deliberate machine-code output probing across the clean-room boundary; zero oracle source code read or incorporated."
+pages = "Black-box byte-emission probing of pru instruction encodings, widths, endianness, and operand field masks via pru-elf-as"
+
+[[forms]]
+mnemonic = "halt"
+size = 4
+endian = "little"
+mask = "0xffffffff"
+value = "0x2a000000"
+feature = "base"
+syntax = "halt"
+
+[[forms]]
+mnemonic = "ret"
+size = 4
+endian = "little"
+mask = "0xffffffff"
+value = "0x20c30000"
+feature = "base"
+syntax = "ret"
+
+[[forms]]
+mnemonic = "add"
+size = 4
+endian = "little"
+mask = "0xffe0e0e0"
+value = "0x00e0e0e0"
+feature = "base"
+syntax = "add <rd>,<rs1>,<rs2>"
+
+[[forms]]
+mnemonic = "sub"
+size = 4
+endian = "little"
+mask = "0xffe0e0e0"
+value = "0x04e0e0e0"
+feature = "base"
+syntax = "sub <rd>,<rs1>,<rs2>"
+
+[[forms]]
+mnemonic = "ldi"
+size = 4
+endian = "little"
+mask = "0xff0000e0"
+value = "0x240000e0"
+feature = "base"
+syntax = "ldi <rd>,<imm16>"
+
+[[forms]]
+mnemonic = "jmp"
+size = 4
+endian = "little"
+mask = "0xffe0ffff"
+value = "0x20e00000"
+feature = "base"
+syntax = "jmp <rs2>"

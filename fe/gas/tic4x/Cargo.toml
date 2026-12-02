@@ -1,0 +1,18 @@
+[package]
+name = "stratum_gas_tic4x"
+description = "GNU Assembler (GAS) compatible TIC4X operand adapter and byte-identical instruction encoder for the Stratum assembly frontend"
+authors.workspace = true
+categories = ["compilers", "parsing", "no-std"]
+edition.workspace = true
+keywords = ["gas", "assembler", "assembly", "tic4x", "stratum"]
+license.workspace = true
+repository.workspace = true
+rust-version.workspace = true
+version.workspace = true
+readme = "README.md"
+documentation = "https://docs.rs/stratum_gas_tic4x"
+
+[dependencies]
+
+[lints]
+workspace = true

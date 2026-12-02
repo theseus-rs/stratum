@@ -1,0 +1,62 @@
+# Stratum first-party MN10200 GAS instruction fixture
+# Independently authored Stratum test vectors; bytes captured offline from mn10200-elf-as as a black-box oracle.
+# Format: hex bytes<TAB>GAS syntax
+f6	nop
+fe	rts
+eb	rti
+91	add d0, d1
+f241	add a0, a1
+f201	add d0, a1
+f2c1	add a0, d1
+d404	add 4, d0
+d004	add 4, a0
+f7190001	add 256, d1
+f7090001	add 256, a1
+f281	addc d0, d1
+f50c04	addnf 4, a0
+a1	sub d0, d1
+f251	sub a0, a1
+f211	sub d0, a1
+f2d1	sub a0, d1
+f291	subc d0, d1
+f301	and d0, d1
+f5000f	and 0x0f, d0
+f311	or d0, d1
+f50810	or 0x10, d0
+f321	xor d0, d1
+f74c5500	xor 0x55, d0
+f3e4	not d0
+f338	asr d0
+f33c	lsr d0
+f334	ror d0
+f391	cmp d0, d1
+f261	cmp a0, a1
+d804	cmp 4, d0
+ec0400	cmp 4, a0
+f3c1	ext d0
+b0	extx d0
+b8	extxb d0
+bc	extxbu d0
+f341	mul d0, d1
+f351	mulu d0, d1
+f361	divu d0, d1
+81	mov d0, d1
+f271	mov a0, a1
+f231	mov d0, a1
+f2f1	mov a0, d1
+802a	mov 42, d0
+f93412	mov 0x1234, d1
+dc3412	mov 0x1234, a0
+20	mov (a0), d0
+6004	mov (4, a0), d0
+00	mov d0, (a0)
+4004	mov d0, (4, a0)
+7100	mov (a0), a1
+5100	mov a1, (a0)
+30	movbu (a0), d0
+10	movb d0, (a0)
+f50401	btst 0x01, d0
+f020	bset d0, (a0)
+f030	bclr d0, (a0)
+f000	jmp (a0)
+f001	jsr (a0)

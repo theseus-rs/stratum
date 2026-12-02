@@ -15,7 +15,7 @@ fn multiple_declarators() {
 }
 
 #[test]
-fn scalar_initialiser() {
+fn scalar_initializer() {
     assert_dump("int x = 5;", "(tu (decl x=5))");
 }
 
@@ -45,12 +45,12 @@ fn multidimensional_array() {
 }
 
 #[test]
-fn char_initialiser_is_code_point() {
+fn char_initializer_is_code_point() {
     assert_dump("char c = 'a';", "(tu (decl c=97))");
 }
 
 #[test]
-fn floating_initialiser() {
+fn floating_initializer() {
     assert_dump("double d = 3.14;", "(tu (decl d=3.14))");
 }
 

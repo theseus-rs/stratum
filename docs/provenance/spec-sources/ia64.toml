@@ -1,0 +1,17 @@
+family = "ia64"
+status = "official"
+implementation_usable = true
+retrieved = "2026-12-04"
+notes = "Official Intel Itanium Architecture SDM Vol. 3 (323207, Rev. 2.3) downloaded and SHA-256 verified for be/asm/ia64 (128-bit raw bundle container) and fe/gas/ia64 (hardware slot encodings). Frontend-specific standalone single-instruction implicit bundle template selection and short aliases are additionally documented under Tier 2 cleanroom-black-box in docs/provenance/cleanroom/ia64.toml verified against ia64-linux-gnu-as (2.47)."
+
+[[sources]]
+title = "Intel Itanium Architecture Software Developer's Manual, Volume 3: Instruction Set Reference"
+publisher = "Intel Corporation"
+version = "Revision 2.3, May 2010, Document Number 323207; PDF SHA-256 67cdd91b3d3781fc432fc1c2c1b31053d1f611ddc5064209431fc32029ffe6f2"
+url = "https://www.intel.com/content/dam/www/public/us/en/documents/manuals/itanium-architecture-vol-3-manual.pdf"
+sha256 = "67cdd91b3d3781fc432fc1c2c1b31053d1f611ddc5064209431fc32029ffe6f2"
+access = "official"
+rights = "Copyrighted official vendor specification; copyright retained by Intel Corporation. Stratum records only uncopyrightable bare hardware encoding facts."
+opcode_level = true
+use_for_implementation = true
+notes = "Verified HTTP 200 application/pdf (6,727,662 bytes, 420 pages via Apple NSURLSession/nscurl; mirrors Intel FR locator). Chapter 4 defines 128-bit bundle templates (Table 4-2), 41-bit slot layouts, major-opcode assignments (Table 4-3), and A1/A4/M1/M4/B4/imm21 instruction encodings."

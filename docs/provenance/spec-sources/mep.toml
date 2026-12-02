@@ -1,0 +1,93 @@
+family = "mep"
+status = "approval-required"
+implementation_usable = false
+retrieved = "2026-07-02"
+notes = "No public official opcode-level Toshiba MeP architecture or instruction-set manual with acceptable implementation rights was located. Public Toshiba materials support only high-level architecture facts. DatasheetArchive indexes possible Toshiba MeP manuals, including MeP-c4 architecture and programming/tool manuals, but the accessible records are snippets and some include confidential/document-control signals; they are not implementation-usable without project source approval."
+
+[[sources]]
+title = "Science and Technology Highlights 2003: Electronic Components and Materials"
+publisher = "Toshiba"
+version = "2003"
+url = "https://www.global.toshiba/content/dam/toshiba/migration/corp/techReviewAssets/tech/review/2003/high2003/high2003pdf/0304.pdf"
+access = "official"
+rights = "Public Toshiba technical-review PDF; copyright retained by Toshiba."
+opcode_level = false
+use_for_implementation = false
+notes = "Confirms MeP as Toshiba's configurable and extensible 32-bit Media embedded Processor family, but does not provide instruction encodings or operand forms."
+
+[[sources]]
+title = "Toshiba Review Vol. 58 No. 5: Media embedded Processor - A System-on-Chip Platform"
+publisher = "Toshiba"
+version = "May 2003"
+url = "https://www.global.toshiba/content/dam/toshiba/ww/technology/corporate/review/bn_pdf/2003/05.pdf"
+access = "official"
+rights = "Public Toshiba technical-review issue page/PDF; copyright retained by Toshiba."
+opcode_level = false
+use_for_implementation = false
+notes = "High-level MeP platform and SoC development overview only."
+
+[[sources]]
+title = "Toshiba Develops 1GHz Configurable Processor Core"
+publisher = "Toshiba"
+version = "Press release, 2005-08-17"
+url = "https://www.global.toshiba/ww/news/corporate/2005/08/pr1701.html"
+access = "official"
+rights = "Public Toshiba press release; copyright retained by publisher."
+opcode_level = false
+use_for_implementation = false
+notes = "Officially confirms MeP-h1 as based on the Media embedded Processor architecture and notes configurability/custom-instruction support. It is not an opcode-level ISA reference."
+
+[[sources]]
+title = "Dissertation citation for MeP Core (MeP-c4) User's Manual (Instruction Set)"
+publisher = "Osaka University Knowledge Archive"
+version = "Repository PDF, accessed 2026-07-02"
+url = "https://ir.library.osaka-u.ac.jp/repo/ouka/all/1622/24656_Dissertation.pdf"
+access = "academic"
+rights = "Public institutional-repository dissertation; citation evidence only, not the Toshiba manual."
+opcode_level = false
+use_for_implementation = false
+notes = "Cites 'MeP Core (MeP-c4) User's Manual (Instruction Set), 2006', confirming a relevant Toshiba instruction-set manual title. The dissertation is not itself an opcode-level source for implementation."
+
+[[sources]]
+title = "Datasheet Archive: MEP TOSHIBA ARCHITECTURE datasheets"
+publisher = "Datasheet Archive / Supplyframe"
+version = "Search result accessed 2026-07-02"
+url = "https://www.datasheetarchive.com/?q=mep+toshiba+architecture"
+access = "snippet"
+rights = "Public index snippets only; not publisher-approved source text."
+opcode_level = false
+use_for_implementation = false
+notes = "Indexes Toshiba MeP manual document numbers including MEPUM03015-E11, MEPUM03026-E13, MEPUM03012-E30, MEPUM05005-E22, and MEPUM05006-E21. Snippets and mirrored PDF links are not sufficient or approved for implementation use."
+
+[[sources]]
+title = "MeP Core (MeP-c4) User's Manual: Architecture"
+publisher = "Toshiba; indexed by Datasheet Archive / Supplyframe"
+version = "MEPUM05005-E22 index result"
+url = "https://www.datasheetarchive.com/?q=MEPUM05005-E22"
+access = "snippet"
+rights = "Public index snippet of Toshiba copyrighted manual; approval required before use."
+opcode_level = true
+use_for_implementation = false
+notes = "Most specific opcode-level lead found for MeP-c4 architecture; snippets mention MeP-c4 architecture, programming, VLIW, and saturation-instruction terms. No official Toshiba-hosted or clearly licensed copy was located."
+
+[[sources]]
+title = "MeP Core (MeP-c4) User's Manual: Interface"
+publisher = "Toshiba; indexed by Datasheet Archive / Supplyframe"
+version = "MEPUM05006-E21 index result"
+url = "https://www.datasheetarchive.com/?q=MEPUM05006-E21"
+access = "snippet"
+rights = "Public index snippet of Toshiba copyrighted manual; approval required before use."
+opcode_level = false
+use_for_implementation = false
+notes = "Specific indexed MeP-c4 user-manual lead; appears interface-focused rather than full instruction-set coverage."
+
+[[sources]]
+title = "MeP core / programming manual index result"
+publisher = "Toshiba; indexed by Datasheet Archive / Supplyframe"
+version = "MEPUM03012-E30 index result"
+url = "https://www.datasheetarchive.com/?q=MEPUM03012-E30"
+access = "snippet"
+rights = "Public index snippet of Toshiba copyrighted manual; approval required before use."
+opcode_level = false
+use_for_implementation = false
+notes = "Specific indexed MeP programming-manual lead; snippets mention GCC, Toshiba MPI tools, and numeric opcode-looking values but are not approved source material."

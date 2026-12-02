@@ -1,0 +1,75 @@
+# Stratum first-party KVX GAS instruction fixture
+# Independently authored Stratum test vectors; bytes captured offline from kvx-elf-as as a black-box oracle.
+# Format: hex bytes<TAB>GAS syntax
+00f0037f	nop
+0000d00f	ret
+0000d40f	rfe
+0000ac0f	barrier
+0000cd3f	fence
+0000b40f	syncgroup $r0
+81100171	addw $r0 = $r1, $r2
+01020071	addw $r0 = $r1, 8
+81000171	addd $r0 = $r1, $r2
+01040061	addd $r0 = $r1, 16
+81100175	sbfw $r0 = $r1, $r2
+01010075	sbfw $r0 = $r1, 4
+81000175	sbfd $r0 = $r1, $r2
+01020065	sbfd $r0 = $r1, 8
+81100178	andw $r0 = $r1, $r2
+c1030078	andw $r0 = $r1, 0x0f
+81000178	andd $r0 = $r1, $r2
+8110017a	iorw $r0 = $r1, $r2
+8100017a	iord $r0 = $r1, $r2
+8110017c	eorw $r0 = $r1, $r2
+8100017c	eord $r0 = $r1, $r2
+01000075	negw $r0 = $r1
+01000065	negd $r0 = $r1
+01000074	absw $r0 = $r1
+01000064	absd $r0 = $r1
+81700279	sllw $r0 = $r1, $r2
+81300279	sllw $r0 = $r1, 2
+c1200279	slld $r0 = $r1, 3
+8130027b	srlw $r0 = $r1, 2
+c120027b	srld $r0 = $r1, 3
+4130027a	sraw $r0 = $r1, 1
+4120027a	srad $r0 = $r1, 1
+8130005b	mulw $r0 = $r1, $r2
+81100054	muld $r0 = $r1, $r2
+81300053	maddw $r0 = $r1, $r2
+81000050	maddd $r0 = $r1, $r2
+81b00171	compw.eq $r0 = $r1, $r2
+81b00172	compw.lt $r0 = $r1, $r2
+81a00171	compd.eq $r0 = $r1, $r2
+81a00175	compd.gt $r0 = $r1, $r2
+2a000060	make $r0 = 42
+0100006a	copyd $r0 = $r1
+0100007a	copyw $r0 = $r1
+01700368	sxbd $r0 = $r1
+01f00368	sxhd $r0 = $r1
+01f00369	sxwd $r0 = $r1
+c13f0078	zxbd $r0 = $r1
+01f00364	zxhd $r0 = $r1
+c1ff0078	zxwd $r0 = $r1
+01300270	clzw $r0 = $r1
+01200270	clzd $r0 = $r1
+01300273	ctzw $r0 = $r1
+01200273	ctzd $r0 = $r1
+01300272	cbsw $r0 = $r1
+01200272	cbsd $r0 = $r1
+01010030	lwz $r0 = 4[$r1]
+01020038	ld $r0 = 8[$r1]
+81000028	lhz $r0 = 2[$r1]
+41000020	lbz $r0 = 1[$r1]
+01010126	sw 4[$r1] = $r0
+01020127	sd 8[$r1] = $r0
+81000125	sh 2[$r1] = $r0
+41000124	sb 1[$r1] = $r0
+8170025c	faddw $r0 = $r1, $r2
+81700250	faddd $r0 = $r1, $r2
+8170025d	fsbfw $r0 = $r1, $r2
+8170025e	fmulw $r0 = $r1, $r2
+81700158	fmuld $r0 = $r1, $r2
+c000c40f	get $r0 = $ra
+c000c00f	set $ra = $r0
+0100d80f	igoto $r1
+0100dc0f	icall $r1

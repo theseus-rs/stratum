@@ -1,0 +1,28 @@
+[package]
+name = "stratum_gas_emit"
+description = "GNU Assembler (GAS) faithful ELF object writer for the Stratum assembly frontend"
+authors.workspace = true
+categories = ["compilers", "encoding", "no-std"]
+edition.workspace = true
+keywords = ["gas", "assembler", "elf", "object-file", "stratum"]
+license.workspace = true
+repository.workspace = true
+rust-version.workspace = true
+version.workspace = true
+readme = "README.md"
+documentation = "https://docs.rs/stratum_gas_emit"
+
+[dependencies]
+stratum_arena.workspace = true
+stratum_asm.workspace = true
+stratum_diagnostics.workspace = true
+stratum_gas_layout.workspace = true
+stratum_oir.workspace = true
+
+[dev-dependencies]
+stratum_gas_directives.workspace = true
+stratum_gas_x86.workspace = true
+stratum_elf.workspace = true
+
+[lints]
+workspace = true

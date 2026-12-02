@@ -64,7 +64,7 @@ impl Default for Dialect {
 
 /// A C punctuator (operator or separator).
 ///
-/// Digraphs (`<:`, `:>`, `<%`, `%>`, `%:`, `%:%:`) are normalised to their canonical
+/// Digraphs (`<:`, `:>`, `<%`, `%>`, `%:`, `%:%:`) are normalized to their canonical
 /// punctuator during lexing, so consumers never need to special-case them.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum Punctuator {
@@ -171,94 +171,128 @@ impl Punctuator {
     #[must_use]
     pub const fn spelling(self) -> &'static str {
         match self {
-            Punctuator::LBracket => "[",
-            Punctuator::RBracket => "]",
-            Punctuator::LParen => "(",
-            Punctuator::RParen => ")",
-            Punctuator::LBrace => "{",
-            Punctuator::RBrace => "}",
-            Punctuator::Dot => ".",
-            Punctuator::Arrow => "->",
-            Punctuator::PlusPlus => "++",
-            Punctuator::MinusMinus => "--",
-            Punctuator::Amp => "&",
-            Punctuator::Star => "*",
-            Punctuator::Plus => "+",
-            Punctuator::Minus => "-",
-            Punctuator::Tilde => "~",
-            Punctuator::Bang => "!",
-            Punctuator::Slash => "/",
-            Punctuator::Percent => "%",
-            Punctuator::Shl => "<<",
-            Punctuator::Shr => ">>",
-            Punctuator::Lt => "<",
-            Punctuator::Gt => ">",
-            Punctuator::Le => "<=",
-            Punctuator::Ge => ">=",
-            Punctuator::EqEq => "==",
-            Punctuator::Ne => "!=",
-            Punctuator::Caret => "^",
-            Punctuator::Pipe => "|",
-            Punctuator::AmpAmp => "&&",
-            Punctuator::PipePipe => "||",
-            Punctuator::Question => "?",
-            Punctuator::Colon => ":",
-            Punctuator::Semicolon => ";",
-            Punctuator::Ellipsis => "...",
-            Punctuator::Assign => "=",
-            Punctuator::StarAssign => "*=",
-            Punctuator::SlashAssign => "/=",
-            Punctuator::PercentAssign => "%=",
-            Punctuator::PlusAssign => "+=",
-            Punctuator::MinusAssign => "-=",
-            Punctuator::ShlAssign => "<<=",
-            Punctuator::ShrAssign => ">>=",
-            Punctuator::AmpAssign => "&=",
-            Punctuator::CaretAssign => "^=",
-            Punctuator::PipeAssign => "|=",
-            Punctuator::Comma => ",",
-            Punctuator::Hash => "#",
-            Punctuator::HashHash => "##",
+            Self::LBracket => "[",
+            Self::RBracket => "]",
+            Self::LParen => "(",
+            Self::RParen => ")",
+            Self::LBrace => "{",
+            Self::RBrace => "}",
+            Self::Dot => ".",
+            Self::Arrow => "->",
+            Self::PlusPlus => "++",
+            Self::MinusMinus => "--",
+            Self::Amp => "&",
+            Self::Star => "*",
+            Self::Plus => "+",
+            Self::Minus => "-",
+            Self::Tilde => "~",
+            Self::Bang => "!",
+            Self::Slash => "/",
+            Self::Percent => "%",
+            Self::Shl => "<<",
+            Self::Shr => ">>",
+            Self::Lt => "<",
+            Self::Gt => ">",
+            Self::Le => "<=",
+            Self::Ge => ">=",
+            Self::EqEq => "==",
+            Self::Ne => "!=",
+            Self::Caret => "^",
+            Self::Pipe => "|",
+            Self::AmpAmp => "&&",
+            Self::PipePipe => "||",
+            Self::Question => "?",
+            Self::Colon => ":",
+            Self::Semicolon => ";",
+            Self::Ellipsis => "...",
+            Self::Assign => "=",
+            Self::StarAssign => "*=",
+            Self::SlashAssign => "/=",
+            Self::PercentAssign => "%=",
+            Self::PlusAssign => "+=",
+            Self::MinusAssign => "-=",
+            Self::ShlAssign => "<<=",
+            Self::ShrAssign => ">>=",
+            Self::AmpAssign => "&=",
+            Self::CaretAssign => "^=",
+            Self::PipeAssign => "|=",
+            Self::Comma => ",",
+            Self::Hash => "#",
+            Self::HashHash => "##",
         }
     }
 }
 
-/// A C keyword, recognised when preprocessing tokens are converted to final tokens.
+/// A C keyword, recognized when preprocessing tokens are converted to final tokens.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum Keyword {
+    /// `auto` storage-class specifier.
     Auto,
+    /// `break` jump statement keyword.
     Break,
+    /// `case` switch-label keyword.
     Case,
+    /// `char` character type specifier.
     Char,
+    /// `const` type qualifier.
     Const,
+    /// `continue` jump statement keyword.
     Continue,
+    /// `default` switch-label keyword.
     Default,
+    /// `do` iteration statement keyword.
     Do,
+    /// `double` floating-point type specifier.
     Double,
+    /// `else` selection statement keyword.
     Else,
+    /// `enum` enumeration specifier.
     Enum,
+    /// `extern` storage-class specifier.
     Extern,
+    /// `float` floating-point type specifier.
     Float,
+    /// `for` iteration statement keyword.
     For,
+    /// `goto` jump statement keyword.
     Goto,
+    /// `if` selection statement keyword.
     If,
+    /// `inline` function specifier.
     Inline,
+    /// `int` integer type specifier.
     Int,
+    /// `long` integer/floating type specifier.
     Long,
+    /// `register` storage-class specifier.
     Register,
+    /// `restrict` pointer type qualifier (C99).
     Restrict,
+    /// `return` jump statement keyword.
     Return,
+    /// `short` integer type specifier.
     Short,
+    /// `signed` integer type specifier.
     Signed,
+    /// `sizeof` operator keyword.
     Sizeof,
+    /// `static` storage-class specifier.
     Static,
+    /// `struct` aggregate type specifier.
     Struct,
+    /// `switch` selection statement keyword.
     Switch,
+    /// `typedef` storage-class specifier.
     Typedef,
+    /// `union` aggregate type specifier.
     Union,
+    /// `unsigned` integer type specifier.
     Unsigned,
+    /// `void` type specifier.
     Void,
+    /// `volatile` type qualifier.
     Volatile,
+    /// `while` iteration statement keyword.
     While,
     /// C99 `_Bool`.
     Bool,
@@ -323,65 +357,65 @@ impl Keyword {
     #[must_use]
     pub fn from_identifier_in(text: &str, dialect: Dialect) -> Option<Self> {
         let keyword = match text {
-            "auto" => Keyword::Auto,
-            "break" => Keyword::Break,
-            "case" => Keyword::Case,
-            "char" => Keyword::Char,
-            "const" => Keyword::Const,
-            "continue" => Keyword::Continue,
-            "default" => Keyword::Default,
-            "do" => Keyword::Do,
-            "double" => Keyword::Double,
-            "else" => Keyword::Else,
-            "enum" => Keyword::Enum,
-            "extern" => Keyword::Extern,
-            "float" => Keyword::Float,
-            "for" => Keyword::For,
-            "goto" => Keyword::Goto,
-            "if" => Keyword::If,
-            "int" => Keyword::Int,
-            "long" => Keyword::Long,
-            "register" => Keyword::Register,
-            "return" => Keyword::Return,
-            "short" => Keyword::Short,
-            "signed" => Keyword::Signed,
-            "sizeof" => Keyword::Sizeof,
-            "static" => Keyword::Static,
-            "struct" => Keyword::Struct,
-            "switch" => Keyword::Switch,
-            "typedef" => Keyword::Typedef,
-            "union" => Keyword::Union,
-            "unsigned" => Keyword::Unsigned,
-            "void" => Keyword::Void,
-            "volatile" => Keyword::Volatile,
-            "while" => Keyword::While,
-            "inline" if dialect.supports(Dialect::C99) => Keyword::Inline,
-            "restrict" if dialect.supports(Dialect::C99) => Keyword::Restrict,
-            "_Bool" if dialect.supports(Dialect::C99) => Keyword::Bool,
-            "_Complex" if dialect.supports(Dialect::C99) => Keyword::Complex,
-            "_Imaginary" if dialect.supports(Dialect::C99) => Keyword::Imaginary,
-            "_Alignas" if dialect.supports(Dialect::C11) => Keyword::Alignas,
-            "_Alignof" if dialect.supports(Dialect::C11) => Keyword::Alignof,
-            "_Atomic" if dialect.supports(Dialect::C11) => Keyword::Atomic,
-            "_Generic" if dialect.supports(Dialect::C11) => Keyword::Generic,
-            "_Noreturn" if dialect.supports(Dialect::C11) => Keyword::Noreturn,
-            "_Static_assert" if dialect.supports(Dialect::C11) => Keyword::StaticAssert,
-            "_Thread_local" if dialect.supports(Dialect::C11) => Keyword::ThreadLocal,
-            "_BitInt" if dialect.supports(Dialect::C23) => Keyword::BitInt,
-            "_Decimal32" if dialect.supports(Dialect::C23) => Keyword::Decimal32,
-            "_Decimal64" if dialect.supports(Dialect::C23) => Keyword::Decimal64,
-            "_Decimal128" if dialect.supports(Dialect::C23) => Keyword::Decimal128,
-            "alignas" if dialect.supports(Dialect::C23) => Keyword::C23Alignas,
-            "alignof" if dialect.supports(Dialect::C23) => Keyword::C23Alignof,
-            "bool" if dialect.supports(Dialect::C23) => Keyword::C23Bool,
-            "constexpr" if dialect.supports(Dialect::C23) => Keyword::Constexpr,
-            "false" if dialect.supports(Dialect::C23) => Keyword::False,
-            "nullptr" if dialect.supports(Dialect::C23) => Keyword::Nullptr,
-            "static_assert" if dialect.supports(Dialect::C23) => Keyword::C23StaticAssert,
-            "thread_local" if dialect.supports(Dialect::C23) => Keyword::C23ThreadLocal,
-            "true" if dialect.supports(Dialect::C23) => Keyword::True,
-            "typeof" if dialect.supports(Dialect::C23) => Keyword::Typeof,
-            "typeof_unqual" if dialect.supports(Dialect::C23) => Keyword::TypeofUnqual,
+            "auto" => Self::Auto,
+            "break" => Self::Break,
+            "case" => Self::Case,
+            "char" => Self::Char,
+            "const" => Self::Const,
+            "continue" => Self::Continue,
+            "default" => Self::Default,
+            "do" => Self::Do,
+            "double" => Self::Double,
+            "else" => Self::Else,
+            "enum" => Self::Enum,
+            "extern" => Self::Extern,
+            "float" => Self::Float,
+            "for" => Self::For,
+            "goto" => Self::Goto,
+            "if" => Self::If,
+            "int" => Self::Int,
+            "long" => Self::Long,
+            "register" => Self::Register,
+            "return" => Self::Return,
+            "short" => Self::Short,
+            "signed" => Self::Signed,
+            "sizeof" => Self::Sizeof,
+            "static" => Self::Static,
+            "struct" => Self::Struct,
+            "switch" => Self::Switch,
+            "typedef" => Self::Typedef,
+            "union" => Self::Union,
+            "unsigned" => Self::Unsigned,
+            "void" => Self::Void,
+            "volatile" => Self::Volatile,
+            "while" => Self::While,
+            "inline" if dialect.supports(Dialect::C99) => Self::Inline,
+            "restrict" if dialect.supports(Dialect::C99) => Self::Restrict,
+            "_Bool" if dialect.supports(Dialect::C99) => Self::Bool,
+            "_Complex" if dialect.supports(Dialect::C99) => Self::Complex,
+            "_Imaginary" if dialect.supports(Dialect::C99) => Self::Imaginary,
+            "_Alignas" if dialect.supports(Dialect::C11) => Self::Alignas,
+            "_Alignof" if dialect.supports(Dialect::C11) => Self::Alignof,
+            "_Atomic" if dialect.supports(Dialect::C11) => Self::Atomic,
+            "_Generic" if dialect.supports(Dialect::C11) => Self::Generic,
+            "_Noreturn" if dialect.supports(Dialect::C11) => Self::Noreturn,
+            "_Static_assert" if dialect.supports(Dialect::C11) => Self::StaticAssert,
+            "_Thread_local" if dialect.supports(Dialect::C11) => Self::ThreadLocal,
+            "_BitInt" if dialect.supports(Dialect::C23) => Self::BitInt,
+            "_Decimal32" if dialect.supports(Dialect::C23) => Self::Decimal32,
+            "_Decimal64" if dialect.supports(Dialect::C23) => Self::Decimal64,
+            "_Decimal128" if dialect.supports(Dialect::C23) => Self::Decimal128,
+            "alignas" if dialect.supports(Dialect::C23) => Self::C23Alignas,
+            "alignof" if dialect.supports(Dialect::C23) => Self::C23Alignof,
+            "bool" if dialect.supports(Dialect::C23) => Self::C23Bool,
+            "constexpr" if dialect.supports(Dialect::C23) => Self::Constexpr,
+            "false" if dialect.supports(Dialect::C23) => Self::False,
+            "nullptr" if dialect.supports(Dialect::C23) => Self::Nullptr,
+            "static_assert" if dialect.supports(Dialect::C23) => Self::C23StaticAssert,
+            "thread_local" if dialect.supports(Dialect::C23) => Self::C23ThreadLocal,
+            "true" if dialect.supports(Dialect::C23) => Self::True,
+            "typeof" if dialect.supports(Dialect::C23) => Self::Typeof,
+            "typeof_unqual" if dialect.supports(Dialect::C23) => Self::TypeofUnqual,
             _ => return None,
         };
         Some(keyword)
@@ -391,65 +425,65 @@ impl Keyword {
     #[must_use]
     pub const fn spelling(self) -> &'static str {
         match self {
-            Keyword::Auto => "auto",
-            Keyword::Break => "break",
-            Keyword::Case => "case",
-            Keyword::Char => "char",
-            Keyword::Const => "const",
-            Keyword::Continue => "continue",
-            Keyword::Default => "default",
-            Keyword::Do => "do",
-            Keyword::Double => "double",
-            Keyword::Else => "else",
-            Keyword::Enum => "enum",
-            Keyword::Extern => "extern",
-            Keyword::Float => "float",
-            Keyword::For => "for",
-            Keyword::Goto => "goto",
-            Keyword::If => "if",
-            Keyword::Inline => "inline",
-            Keyword::Int => "int",
-            Keyword::Long => "long",
-            Keyword::Register => "register",
-            Keyword::Restrict => "restrict",
-            Keyword::Return => "return",
-            Keyword::Short => "short",
-            Keyword::Signed => "signed",
-            Keyword::Sizeof => "sizeof",
-            Keyword::Static => "static",
-            Keyword::Struct => "struct",
-            Keyword::Switch => "switch",
-            Keyword::Typedef => "typedef",
-            Keyword::Union => "union",
-            Keyword::Unsigned => "unsigned",
-            Keyword::Void => "void",
-            Keyword::Volatile => "volatile",
-            Keyword::While => "while",
-            Keyword::Bool => "_Bool",
-            Keyword::Complex => "_Complex",
-            Keyword::Imaginary => "_Imaginary",
-            Keyword::Alignas => "_Alignas",
-            Keyword::Alignof => "_Alignof",
-            Keyword::Atomic => "_Atomic",
-            Keyword::Generic => "_Generic",
-            Keyword::Noreturn => "_Noreturn",
-            Keyword::StaticAssert => "_Static_assert",
-            Keyword::ThreadLocal => "_Thread_local",
-            Keyword::BitInt => "_BitInt",
-            Keyword::Decimal32 => "_Decimal32",
-            Keyword::Decimal64 => "_Decimal64",
-            Keyword::Decimal128 => "_Decimal128",
-            Keyword::C23Alignas => "alignas",
-            Keyword::C23Alignof => "alignof",
-            Keyword::C23Bool => "bool",
-            Keyword::Constexpr => "constexpr",
-            Keyword::False => "false",
-            Keyword::Nullptr => "nullptr",
-            Keyword::C23StaticAssert => "static_assert",
-            Keyword::C23ThreadLocal => "thread_local",
-            Keyword::True => "true",
-            Keyword::Typeof => "typeof",
-            Keyword::TypeofUnqual => "typeof_unqual",
+            Self::Auto => "auto",
+            Self::Break => "break",
+            Self::Case => "case",
+            Self::Char => "char",
+            Self::Const => "const",
+            Self::Continue => "continue",
+            Self::Default => "default",
+            Self::Do => "do",
+            Self::Double => "double",
+            Self::Else => "else",
+            Self::Enum => "enum",
+            Self::Extern => "extern",
+            Self::Float => "float",
+            Self::For => "for",
+            Self::Goto => "goto",
+            Self::If => "if",
+            Self::Inline => "inline",
+            Self::Int => "int",
+            Self::Long => "long",
+            Self::Register => "register",
+            Self::Restrict => "restrict",
+            Self::Return => "return",
+            Self::Short => "short",
+            Self::Signed => "signed",
+            Self::Sizeof => "sizeof",
+            Self::Static => "static",
+            Self::Struct => "struct",
+            Self::Switch => "switch",
+            Self::Typedef => "typedef",
+            Self::Union => "union",
+            Self::Unsigned => "unsigned",
+            Self::Void => "void",
+            Self::Volatile => "volatile",
+            Self::While => "while",
+            Self::Bool => "_Bool",
+            Self::Complex => "_Complex",
+            Self::Imaginary => "_Imaginary",
+            Self::Alignas => "_Alignas",
+            Self::Alignof => "_Alignof",
+            Self::Atomic => "_Atomic",
+            Self::Generic => "_Generic",
+            Self::Noreturn => "_Noreturn",
+            Self::StaticAssert => "_Static_assert",
+            Self::ThreadLocal => "_Thread_local",
+            Self::BitInt => "_BitInt",
+            Self::Decimal32 => "_Decimal32",
+            Self::Decimal64 => "_Decimal64",
+            Self::Decimal128 => "_Decimal128",
+            Self::C23Alignas => "alignas",
+            Self::C23Alignof => "alignof",
+            Self::C23Bool => "bool",
+            Self::Constexpr => "constexpr",
+            Self::False => "false",
+            Self::Nullptr => "nullptr",
+            Self::C23StaticAssert => "static_assert",
+            Self::C23ThreadLocal => "thread_local",
+            Self::True => "true",
+            Self::Typeof => "typeof",
+            Self::TypeofUnqual => "typeof_unqual",
         }
     }
 }
@@ -493,7 +527,7 @@ pub struct PpToken {
 
 /// The kind of a *finalized* token.
 ///
-/// finalized tokens are produced after preprocessing, during token finalisation in the
+/// Finalized tokens are produced after preprocessing, during token finalization in the
 /// parser: keywords are distinguished from identifiers, numeric spellings are parsed into
 /// values, and adjacent string literals are concatenated. This vocabulary is defined here,
 /// alongside [`PpTokenKind`], so the lexer remains the single owner of the token model.
@@ -529,4 +563,21 @@ pub struct Token {
     pub kind: TokenKind,
     /// The source location of the token.
     pub span: Span,
+}
+
+#[cfg(test)]
+mod tests {
+    use super::Dialect;
+
+    #[test]
+    fn dialect_from_str_parses_all_standard_spellings() {
+        assert_eq!("c89".parse(), Ok(Dialect::C89));
+        assert_eq!("c99".parse(), Ok(Dialect::C99));
+        assert_eq!("iso9899:1999".parse(), Ok(Dialect::C99));
+        assert_eq!("c11".parse(), Ok(Dialect::C11));
+        assert_eq!("iso9899:2011".parse(), Ok(Dialect::C11));
+        assert_eq!("c17".parse(), Ok(Dialect::C17));
+        assert_eq!("c23".parse(), Ok(Dialect::C23));
+        assert!("c999".parse::<Dialect>().is_err());
+    }
 }

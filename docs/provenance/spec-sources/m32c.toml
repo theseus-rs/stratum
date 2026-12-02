@@ -1,0 +1,17 @@
+family = "m32c"
+status = "official"
+implementation_usable = true
+retrieved = "2026-07-02"
+notes = "Official Renesas-hosted M32C/80 Series Software Manual contains addressing modes, instruction functions, and instruction-code/cycle tables suitable for clean-room implementation."
+
+[[sources]]
+title = "M32C/80 Series Software Manual"
+publisher = "Renesas Electronics"
+version = "Rev. 1.00, May 31, 2006, REJ09B0319-0100"
+url = "https://www.renesas.com/en/document/mas/m32c80-series-software-manual?r=1053336"
+sha256 = "f8c939dfba6ca6d6653e3bf713d6975fd570232840186b9f088fbe1b6f796427"
+access = "official"
+rights = "Official vendor-hosted manual; copyright retained by Renesas. Record metadata and derived facts only."
+opcode_level = true
+use_for_implementation = true
+notes = "Chapter 2 covers addressing modes, Chapter 3 instruction functions, and Chapter 4 instruction code/number of cycles."

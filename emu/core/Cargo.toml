@@ -1,0 +1,19 @@
+[package]
+name = "stratum_emu"
+description = "Common CPU/VM emulator interface and shared memory primitives for Stratum"
+authors.workspace = true
+categories = ["emulators", "no-std"]
+edition.workspace = true
+keywords = ["emulator", "cpu", "vm", "no-std", "stratum"]
+license.workspace = true
+repository.workspace = true
+rust-version.workspace = true
+version.workspace = true
+readme = "README.md"
+documentation = "https://docs.rs/stratum_emu"
+
+[dependencies]
+stratum_oir.workspace = true
+
+[lints]
+workspace = true

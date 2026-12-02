@@ -38,7 +38,7 @@ pub use error::{Error, Result};
 pub enum Emit {
     /// Preprocessing tokens (post-expansion).
     PpTokens,
-    /// finalized tokens.
+    /// Finalized tokens.
     Tokens,
     /// The parsed C AST (S-expression form).
     Ast,
@@ -50,10 +50,10 @@ impl Emit {
     #[cfg(feature = "std")]
     fn from_str(value: &str) -> core::result::Result<Self, String> {
         match value {
-            "pptokens" => Ok(Emit::PpTokens),
-            "tokens" => Ok(Emit::Tokens),
-            "ast" => Ok(Emit::Ast),
-            "hir" => Ok(Emit::Hir),
+            "pptokens" => Ok(Self::PpTokens),
+            "tokens" => Ok(Self::Tokens),
+            "ast" => Ok(Self::Ast),
+            "hir" => Ok(Self::Hir),
             other => Err(format!(
                 "unknown --emit stage `{other}` (expected pptokens, tokens, ast, or hir)"
             )),
@@ -108,15 +108,14 @@ pub fn parse_args(args: &[String]) -> core::result::Result<Options, String> {
                     .ok_or_else(|| "--std requires an argument".to_string())?;
                 dialect = value.parse().map_err(|()| bad_std(value))?;
             }
-            other if other.starts_with("--emit=") => {
-                emit = Emit::from_str(&other["--emit=".len()..])?;
+            other if let Some(value) = other.strip_prefix("--emit=") => {
+                emit = Emit::from_str(value)?;
             }
-            other if other.starts_with("--std=") => {
-                let value = &other["--std=".len()..];
+            other if let Some(value) = other.strip_prefix("--std=") => {
                 dialect = value.parse().map_err(|()| bad_std(value))?;
             }
-            other if other.starts_with("-I") => {
-                include_dirs.push(PathBuf::from(&other[2..]));
+            other if let Some(value) = other.strip_prefix("-I") => {
+                include_dirs.push(PathBuf::from(value));
             }
             other if other.starts_with('-') => {
                 return Err(format!("unknown option `{other}`"));
@@ -146,7 +145,31 @@ fn bad_std(value: &str) -> String {
 #[must_use]
 #[cfg(feature = "std")]
 pub fn usage() -> String {
-    "usage: stratum-c [--std c89|c99|c11|c17|c23] [--emit pptokens|tokens|ast|hir] [-I <dir>]... <file.c>".to_string()
+    "usage: stratum-c [--version | --license | --third-party-notices] [--std c89|c99|c11|c17|c23] [--emit pptokens|tokens|ast|hir] [-I <dir>]... <file.c>".to_string()
+}
+
+/// Returns the `stratum-c` version and license summary line.
+#[must_use]
+#[cfg(feature = "std")]
+pub fn version_info() -> String {
+    format!(
+        "stratum-c {} (Apache-2.0 OR MIT; run `stratum-c --license` for full license and third-party notices)",
+        env!("CARGO_PKG_VERSION")
+    )
+}
+
+/// Returns the embedded Apache-2.0, MIT, and third-party notices bundled in `stratum-c`.
+#[must_use]
+pub const fn license_notice() -> &'static str {
+    concat!(
+        "Stratum is dual-licensed under the Apache License, Version 2.0 or the MIT License.\n\n",
+        "=== LICENSE-MIT ===\n\n",
+        include_str!("../LICENSE-MIT"),
+        "\n=== LICENSE-APACHE ===\n\n",
+        include_str!("../LICENSE-APACHE"),
+        "\n=== THIRD_PARTY_NOTICES.md ===\n\n",
+        include_str!("../THIRD_PARTY_NOTICES.md"),
+    )
 }
 
 /// The outcome of compiling a single source string.
@@ -160,13 +183,16 @@ pub struct CompileOutput {
     pub had_errors: bool,
 }
 
-/// Runs the full pipeline on an in-memory source string and renders `emit`.
+/// Runs the full C frontend pipeline on an in-memory source string using [`Dialect::DEFAULT`]
+/// and renders `emit` ([`Emit`]).
 ///
-/// `include_dirs` supplies the angle/quote `#include` search path.
+/// `include_dirs` supplies the angle and quote `#include` search path via
+/// [`FsIncludeResolver`]. Returns a [`CompileOutput`] carrying the rendered stage text and any
+/// formatted diagnostics.
 ///
 /// # Errors
 ///
-/// Returns an error if source registration, parsing, symbol rendering, or lowering fails.
+/// Returns an [`Error`] if source registration, parsing, symbol rendering, or lowering fails.
 #[cfg(feature = "std")]
 pub fn compile_source(
     name: &str,
@@ -177,13 +203,14 @@ pub fn compile_source(
     compile_source_with_dialect(name, source, emit, include_dirs, Dialect::DEFAULT)
 }
 
-/// Runs the full pipeline on an in-memory source string using `dialect`.
+/// Runs the full C frontend pipeline on an in-memory source string using an explicit [`Dialect`].
 ///
-/// `include_dirs` supplies the angle/quote `#include` search path.
+/// `include_dirs` supplies the angle and quote `#include` search path via
+/// [`FsIncludeResolver`].
 ///
 /// # Errors
 ///
-/// Returns an error if source registration, parsing, symbol rendering, or lowering fails.
+/// Returns an [`Error`] if source registration, parsing, symbol rendering, or lowering fails.
 #[cfg(feature = "std")]
 pub fn compile_source_with_dialect(
     name: &str,
@@ -196,11 +223,12 @@ pub fn compile_source_with_dialect(
     compile_source_with_resolver_and_dialect(name, source, emit, &mut resolver, dialect)
 }
 
-/// Runs the full pipeline on an in-memory source string using a caller-supplied include resolver.
+/// Runs the full C frontend pipeline on an in-memory source string using a caller-supplied
+/// [`IncludeResolver`] and [`Dialect::DEFAULT`].
 ///
 /// # Errors
 ///
-/// Returns an error if source registration, parsing, symbol rendering, or lowering fails.
+/// Returns an [`Error`] if source registration, parsing, symbol rendering, or lowering fails.
 pub fn compile_source_with_resolver<R: IncludeResolver>(
     name: &str,
     source: &str,
@@ -210,11 +238,11 @@ pub fn compile_source_with_resolver<R: IncludeResolver>(
     compile_source_with_resolver_and_dialect(name, source, emit, resolver, Dialect::DEFAULT)
 }
 
-/// Runs the full pipeline with a caller-supplied include resolver and dialect.
+/// Runs the full C frontend pipeline with a caller-supplied [`IncludeResolver`] and [`Dialect`].
 ///
 /// # Errors
 ///
-/// Returns an error if source registration, parsing, symbol rendering, or lowering fails.
+/// Returns an [`Error`] if source registration, parsing, symbol rendering, or lowering fails.
 pub fn compile_source_with_resolver_and_dialect<R: IncludeResolver>(
     name: &str,
     source: &str,
@@ -352,6 +380,10 @@ fn render_tokens(tokens: &[Token], interner: &Interner) -> Result<String> {
             TokenKind::Punct(p) => format!("punct {}", Punctuator::spelling(p)),
             TokenKind::Eof => "<eof>".to_string(),
         };
+        #[expect(
+            clippy::let_underscore_must_use,
+            reason = "fmt::Write for String is infallible"
+        )]
         let _ = writeln!(out, "{line}");
     }
     Ok(out)
@@ -363,6 +395,10 @@ fn render_tokens(tokens: &[Token], interner: &Interner) -> Result<String> {
 /// I/O failures.
 #[must_use]
 #[cfg(feature = "std")]
+#[expect(
+    clippy::print_stderr,
+    reason = "CLI driver reports file read errors to stderr"
+)]
 pub fn run(options: &Options) -> i32 {
     let source = match std::fs::read_to_string(&options.input) {
         Ok(text) => text,
@@ -382,6 +418,11 @@ pub fn run(options: &Options) -> i32 {
 }
 
 #[cfg(feature = "std")]
+#[expect(
+    clippy::print_stdout,
+    clippy::print_stderr,
+    reason = "CLI driver writes output to stdout and diagnostics to stderr"
+)]
 fn emit_run_result(result: Result<CompileOutput>) -> i32 {
     let result = match result {
         Ok(result) => result,
@@ -471,27 +512,27 @@ mod tests {
     fn compile_source_emits_all_stages_and_diagnostics() {
         for emit in [Emit::PpTokens, Emit::Tokens, Emit::Ast, Emit::Hir] {
             let output = compile_source("t.c", "int x = 1;\n", emit, &[]).unwrap();
-            assert!(!output.output.is_empty());
+            assert_ne!(output.output, "");
             assert!(!output.had_errors);
         }
 
         let bad = compile_source("bad.c", "int f(){ return 0 }", Emit::Hir, &[]).unwrap();
         assert!(bad.had_errors);
-        assert!(!bad.diagnostics.is_empty());
-        assert!(bad.output.is_empty());
+        assert_ne!(bad.diagnostics, "");
+        assert_eq!(bad.output, "");
 
         let bad_pp = compile_source("bad-pp.c", "#error stop\nint x;\n", Emit::Hir, &[]).unwrap();
         assert!(bad_pp.had_errors);
-        assert!(bad_pp.output.is_empty());
+        assert_eq!(bad_pp.output, "");
 
         let bad_final = compile_source("bad-final.c", "int x = 09;\n", Emit::Ast, &[]).unwrap();
         assert!(bad_final.had_errors);
-        assert!(bad_final.output.is_empty());
+        assert_eq!(bad_final.output, "");
 
         let bad_sema =
             compile_source("bad-sema.c", "typedef int x; int x;\n", Emit::Hir, &[]).unwrap();
         assert!(bad_sema.had_errors);
-        assert!(bad_sema.output.is_empty());
+        assert_eq!(bad_sema.output, "");
 
         let bad_lower = compile_source(
             "bad-lower.c",
@@ -501,7 +542,7 @@ mod tests {
         )
         .unwrap();
         assert!(bad_lower.had_errors);
-        assert!(bad_lower.output.is_empty());
+        assert_eq!(bad_lower.output, "");
 
         let mut resolver = MapIncludeResolver::new();
         let output =
@@ -522,7 +563,7 @@ mod tests {
 
     #[test]
     fn compile_source_exercises_c23_frontend_surface() {
-        let source = r"
+        let source = "
 typedef int Int;
 struct P { int x; int y; };
 union U { int i; float f; };
@@ -624,13 +665,17 @@ int live;
         assert!(output.output.contains("ident main"));
         assert!(output.output.contains("string \"hello\""));
 
-        let mut include_dir = std::env::temp_dir();
-        include_dir.push(format!("stratum-c-driver-{}", std::process::id()));
+        let include_dir =
+            std::env::temp_dir().join(format!("stratum-c-driver-{}", std::process::id()));
+        #[expect(
+            clippy::let_underscore_must_use,
+            reason = "best-effort temporary file cleanup"
+        )]
         let _ = fs::remove_dir_all(&include_dir);
-        fs::create_dir(&include_dir).unwrap();
+        fs::create_dir_all(&include_dir).unwrap();
         fs::write(include_dir.join("driver.h"), "int fs_header;\n").unwrap();
 
-        let fs_source = r"
+        let fs_source = "
 #
 #include <driver.h>
 #define ADD(a, b) a + b
@@ -662,8 +707,13 @@ int CAT(ma, in) = VA(1, 2);
 int live;
 #endif
 ";
-        let output =
-            compile_source("pp-fs.c", fs_source, Emit::PpTokens, &[include_dir.clone()]).unwrap();
+        let output = compile_source(
+            "pp-fs.c",
+            fs_source,
+            Emit::PpTokens,
+            core::slice::from_ref(&include_dir),
+        )
+        .unwrap();
         fs::remove_file(include_dir.join("driver.h")).unwrap();
         fs::remove_dir(include_dir).unwrap();
         assert!(!output.had_errors, "{}", output.diagnostics);

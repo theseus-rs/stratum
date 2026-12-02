@@ -1,0 +1,17 @@
+family = "bfin"
+status = "official"
+implementation_usable = true
+retrieved = "2026-12-04"
+notes = "Official Analog Devices Blackfin Processor Programming Reference (Rev. 2.2) downloaded and SHA-256 verified for be/asm/bfin and fe/gas/bfin."
+
+[[sources]]
+title = "Blackfin Processor Programming Reference"
+publisher = "Analog Devices, Inc."
+version = "Revision 2.2, February 2013, Part Number 82-000556-01; PDF SHA-256 f07b8930875d892be5885b750580cd799ec9a64ea84764824942aafab752777f"
+url = "https://www.analog.com/media/en/dsp-documentation/processor-manuals/Blackfin_pgr_rev2.2.pdf"
+sha256 = "f07b8930875d892be5885b750580cd799ec9a64ea84764824942aafab752777f"
+access = "official"
+rights = "Copyrighted official vendor specification; copyright retained by Analog Devices, Inc. Stratum records only uncopyrightable bare hardware encoding facts."
+opcode_level = true
+use_for_implementation = true
+notes = "Verified HTTP 200 application/pdf (20,809,357 bytes, 1,106 pages via Apple NSURLSession/nscurl). Covers 16-bit and 32-bit Blackfin instruction encodings, Appendix C Table C-22 (16-bit) and Table C-23 (32-bit)."

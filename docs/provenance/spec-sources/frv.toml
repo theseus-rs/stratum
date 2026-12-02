@@ -1,0 +1,49 @@
+family = "frv"
+status = "approval-required"
+implementation_usable = false
+retrieved = "2026-07-02"
+notes = "The best located FR-V opcode source is an archived Fujitsu FR400 instruction-set manual. Academic references also name Fujitsu FR500 and FR550 instruction-set manuals, but no live official publisher-hosted copy was located. Archive/mirror copies and bibliography-only leads are not implementation-usable without project approval."
+
+[[sources]]
+title = "FR400 Series Instruction Set Manual"
+publisher = "Fujitsu"
+version = "Version 2.2, January 2004"
+url = "https://archive.org/download/fr-400-instruction-man-ver-2-2-e/FR400_Instruction_man_ver2_2E.pdf"
+access = "archive"
+rights = "Public Internet Archive copy of a Fujitsu vendor manual; copyright retained by Fujitsu. Archive copy requires project approval before implementation use."
+opcode_level = true
+use_for_implementation = false
+notes = "Contains FR400/FR-V instruction descriptions and code tables, but only an archive copy was located."
+
+[[sources]]
+title = "FR-V Family product guide excerpt"
+publisher = "Fujitsu"
+version = "Archived product guide, early 2000s"
+url = "https://archive.org/download/manualsonline-id-41261b6b-cb0d-4413-8255-4cda11423d3d/41261b6b-cb0d-4413-8255-4cda11423d3d.pdf"
+access = "archive"
+rights = "Public Internet Archive copy of Fujitsu product guide material; copyright retained by Fujitsu."
+opcode_level = false
+use_for_implementation = false
+notes = "Confirms FR-V family positioning and FR400/FR550 product context only; no opcode-level ISA facts."
+
+[[sources]]
+title = "FR550 Series Instruction Set Manual Ver.1.1 bibliographic lead"
+publisher = "Fujitsu Limited, referenced by IEEE Transactions on Nuclear Science article"
+version = "Fujitsu Limited, Japan, 2002"
+url = "https://www-vlsi.es.kit.ac.jp/thesis/papers/pdfs/TNS_2014_12_yao.pdf"
+access = "academic"
+rights = "Public academic article PDF; citation only, manual copyright retained by Fujitsu."
+opcode_level = false
+use_for_implementation = false
+notes = "The paper's references identify 'FR550 Series Instruction Set Manual Ver.1.1' by Fujitsu Limited. The article itself is not an opcode-level manual and does not grant rights to use the missing Fujitsu manual."
+
+[[sources]]
+title = "FR-V Family FR500 Series Instruction Set Manual bibliographic lead"
+publisher = "Fujitsu, referenced by public academic thesis"
+version = "Fujitsu, 2001"
+url = "https://www.tomitaken.org/project/thesis/bachelor/2002/yshimizu.pdf"
+access = "academic"
+rights = "Public academic thesis PDF; citation only, manual copyright retained by Fujitsu."
+opcode_level = false
+use_for_implementation = false
+notes = "Bibliography names 'FR-V Family FR500 Series Instruction Set Manual' as a Fujitsu 2001 manual. No publisher-hosted copy was located."

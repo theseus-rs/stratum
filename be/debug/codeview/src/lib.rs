@@ -126,7 +126,7 @@ mod tests {
         checksums.write_u32(1);
         checksums.write_u8(0);
         checksums.write_u8(0);
-        checksums.align_to(4);
+        checksums.align_to(4).unwrap();
 
         let mut lines = ByteWriter::new(Endianness::Little);
         lines.write_u32(0x1000);
@@ -158,7 +158,8 @@ mod tests {
         while !reader.is_empty() {
             let kind = reader.read_u32()?;
             let len = usize::try_from(reader.read_u32()?)
-                .map_err(|_| stratum_oir::Error::Malformed("subsection len"))?;
+                .ok()
+                .ok_or(stratum_oir::Error::Malformed("subsection len"))?;
             reader.skip(len)?;
             let pad = (4 - (len % 4)) % 4;
             reader.skip(pad)?;
@@ -171,6 +172,6 @@ mod tests {
         writer.write_u32(kind);
         writer.write_u32(u32::try_from(payload.len()).unwrap());
         writer.write_bytes(payload);
-        writer.align_to(4);
+        writer.align_to(4).unwrap();
     }
 }

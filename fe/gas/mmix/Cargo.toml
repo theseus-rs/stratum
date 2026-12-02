@@ -1,0 +1,21 @@
+[package]
+name = "stratum_gas_mmix"
+description = "GNU as-compatible MMIX instruction adapter for Stratum"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+authors.workspace = true
+repository.workspace = true
+categories = ["compilers", "parsing", "no-std"]
+keywords = ["gas", "assembler", "assembly", "mmix", "stratum"]
+readme = "README.md"
+documentation = "https://docs.rs/stratum_gas_mmix"
+
+[dependencies]
+stratum_asm.workspace = true
+stratum_asm_mmix.workspace = true
+stratum_oir.workspace = true
+
+[lints]
+workspace = true

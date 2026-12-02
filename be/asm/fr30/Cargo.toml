@@ -1,0 +1,20 @@
+[package]
+name = "stratum_asm_fr30"
+description = "Fujitsu FR30 assembly instruction backend for Stratum"
+version.workspace = true
+authors.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+categories = ["compilers", "encoding", "no-std"]
+keywords = ["assembly", "isa", "encoder", "fr30", "stratum"]
+rust-version.workspace = true
+readme = "README.md"
+documentation = "https://docs.rs/stratum_asm_fr30"
+exclude = ["spec/", "cleanroom/", "tests/*.tsv", "*.py"]
+
+[dependencies]
+stratum_asm.workspace = true
+
+[lints]
+workspace = true

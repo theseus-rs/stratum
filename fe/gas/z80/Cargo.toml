@@ -1,0 +1,21 @@
+[package]
+name = "stratum_gas_z80"
+description = "GNU Assembler (GAS) compatible Z80 operand adapter and byte-identical instruction encoder for the Stratum assembly frontend"
+authors.workspace = true
+categories = ["compilers", "parsing", "no-std"]
+edition.workspace = true
+keywords = ["gas", "assembler", "assembly", "z80", "stratum"]
+license.workspace = true
+repository.workspace = true
+rust-version.workspace = true
+version.workspace = true
+readme = "README.md"
+documentation = "https://docs.rs/stratum_gas_z80"
+
+[dependencies]
+stratum_asm.workspace = true
+stratum_asm_z80.workspace = true
+stratum_oir.workspace = true
+
+[lints]
+workspace = true

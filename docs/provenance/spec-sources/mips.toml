@@ -1,0 +1,16 @@
+family = "mips"
+status = "approval-required"
+implementation_usable = false
+retrieved = "2026-12-04"
+notes = "Fail-fast check: no unauthenticated official publisher PDF for MIPS64 Architecture Vol. II (MD00087) could be downloaded directly without HTTP 403 or login/EULA gates; third-party university/personal mirrors are prohibited. MIPS is maintained under Tier 2 cleanroom-black-box in docs/provenance/cleanroom/mips.toml (verified against external compiled black-box oracles mips-linux-gnu-as 2.47 and llvm-mc 20.1.6); be/asm/mips and fe/gas/mips are publishable under Apache-2.0 OR MIT alongside AUDIT.md and THIRD_PARTY_NOTICES.md."
+
+[[sources]]
+title = "MIPS64 Architecture For Programmers Volume II-A: The MIPS64 Instruction Set Manual"
+publisher = "MIPS Technologies / Imagination Technologies"
+version = "MD00087 (Rev. 6.06 checked)"
+url = "https://downloads-mips.s3.amazonaws.com/documents/MD00087-2B-MIPS64BIS-AFP-6.06.pdf"
+access = "official"
+rights = "Copyrighted vendor specification; direct unauthenticated download blocked (HTTP 403 AccessDenied on S3; https://docs.broadcom.com/docs/1211168565096 requires login/EULA). Resolved via Tier 2 cleanroom-black-box specification in docs/provenance/cleanroom/mips.toml."
+opcode_level = true
+use_for_implementation = false
+notes = "Checked 2026-12-04: https://s3-eu-west-1.amazonaws.com/downloads-mips/documents/MD00087-2B-MIPS64BIS-AFP-6.06.pdf returned HTTP 301 PermanentRedirect; https://downloads-mips.s3.amazonaws.com/documents/MD00087-2B-MIPS64BIS-AFP-6.06.pdf returned HTTP 403 AccessDenied; https://training.mips.com/basic_mips/PDF/Instruction_Set.pdf returned 0 bytes; https://mips.com/wp-content/uploads/2024/11/P8700-F_Programmers_Reference_Manual_Rev1.80_11-13-2024.pdf covers MIPS RV64 (RISC-V) rather than MIPS64."

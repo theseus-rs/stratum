@@ -59,6 +59,10 @@ impl HirContext {
         }
     }
 
+    #[expect(
+        clippy::let_underscore_must_use,
+        reason = "fmt::Write for String is infallible"
+    )]
     fn dump_item(&self, id: HirNodeId, depth: usize, out: &mut String) {
         Self::indent(out, depth);
         match self.node(id) {
@@ -129,6 +133,10 @@ impl HirContext {
         }
     }
 
+    #[expect(
+        clippy::let_underscore_must_use,
+        reason = "fmt::Write for String is infallible"
+    )]
     fn dump_stmt(&self, id: HirNodeId, depth: usize, out: &mut String) {
         Self::indent(out, depth);
         match self.node(id) {
@@ -186,6 +194,10 @@ impl HirContext {
         }
     }
 
+    #[expect(
+        clippy::let_underscore_must_use,
+        reason = "fmt::Write for String is infallible"
+    )]
     fn dump_expr(&self, id: HirNodeId, depth: usize, out: &mut String) {
         Self::indent(out, depth);
         match self.node(id) {
@@ -284,6 +296,10 @@ impl HirContext {
         }
     }
 
+    #[expect(
+        clippy::let_underscore_must_use,
+        reason = "fmt::Write for String is infallible"
+    )]
     fn dump_generic_selection(
         &self,
         controlling: HirNodeId,
@@ -315,6 +331,10 @@ impl HirContext {
         }
     }
 
+    #[expect(
+        clippy::let_underscore_must_use,
+        reason = "fmt::Write for String is infallible"
+    )]
     fn dump_leaf_expr(&self, id: HirNodeId, out: &mut String) {
         match self.node(id) {
             HirNode::Name(symbol) => {
@@ -365,6 +385,10 @@ impl HirContext {
         }
     }
 
+    #[expect(
+        clippy::let_underscore_must_use,
+        reason = "fmt::Write for String is infallible"
+    )]
     fn dump_init_entry(&self, entry: &InitEntry, depth: usize, out: &mut String) {
         for designator in &entry.designators {
             Self::indent(out, depth);
@@ -391,6 +415,10 @@ impl HirContext {
         }
     }
 
+    #[expect(
+        clippy::let_underscore_must_use,
+        reason = "fmt::Write for String is infallible"
+    )]
     fn dump_function(&self, id: HirNodeId, depth: usize, out: &mut String) {
         let HirNode::Function {
             name,
@@ -478,6 +506,10 @@ impl HirContext {
         self.dump_node(*body, depth + 2, out);
     }
 
+    #[expect(
+        clippy::let_underscore_must_use,
+        reason = "fmt::Write for String is infallible"
+    )]
     fn dump_for_clause(
         &self,
         label: &str,
@@ -536,6 +568,10 @@ impl HirContext {
         }
     }
 
+    #[expect(
+        clippy::let_underscore_must_use,
+        reason = "fmt::Write for String is infallible"
+    )]
     fn function_type_to_string(
         &self,
         params: &[HirTypeId],
@@ -1159,5 +1195,97 @@ module
         assert!(out.contains("<invalid-item>"));
         assert!(out.contains("<invalid-stmt>"));
         assert!(out.contains("<invalid-expr>"));
+    }
+
+    #[test]
+    fn dumps_optional_clauses_selected_generic_and_empty_qualifiers() {
+        let s = span();
+        let mut hir = HirContext::new();
+        let name = hir.intern("x").unwrap();
+        let i32_ty = hir
+            .alloc_type(HirType::Int {
+                signed: true,
+                width: IntWidth::W32,
+            })
+            .unwrap();
+        let unqualified_ty = hir
+            .alloc_type(HirType::Qualified {
+                inner: i32_ty,
+                qualifiers: Qualifiers::default(),
+            })
+            .unwrap();
+        assert_eq!(hir.type_to_string(unqualified_ty), "i32");
+
+        let var = hir
+            .alloc(
+                HirNode::Var {
+                    name,
+                    ty: unqualified_ty,
+                    flags: DeclFlags::default(),
+                    init: None,
+                },
+                s,
+            )
+            .unwrap();
+        assert_eq!(hir.dump(var), "var x: i32\n");
+
+        let enumeration = hir
+            .alloc(
+                HirNode::Enumeration {
+                    tag: None,
+                    variants: vec![EnumVariant { name, value: None }],
+                },
+                s,
+            )
+            .unwrap();
+        assert_eq!(hir.dump(enumeration), "enum <anonymous>\n  variant x\n");
+
+        let one = hir.alloc(HirNode::IntLiteral(1), s).unwrap();
+        let empty_block = hir.alloc(HirNode::Block(Vec::new()), s).unwrap();
+        let cond = hir
+            .alloc(
+                HirNode::Conditional {
+                    cond: one,
+                    then_block: empty_block,
+                    else_block: None,
+                },
+                s,
+            )
+            .unwrap();
+        assert_eq!(hir.dump(cond), "if\n  int 1\nthen\n  block\n");
+
+        let for_node = hir
+            .alloc(
+                HirNode::For {
+                    init: None,
+                    cond: None,
+                    step: None,
+                    body: empty_block,
+                },
+                s,
+            )
+            .unwrap();
+        assert_eq!(
+            hir.dump(for_node),
+            "for\n  init\n  cond\n  step\n  body\n    block\n"
+        );
+
+        let generic = hir
+            .alloc(
+                HirNode::GenericSelection {
+                    controlling: one,
+                    associations: vec![GenericAssociation {
+                        ty: Some(i32_ty),
+                        expr: one,
+                    }],
+                    selected: Some(0),
+                },
+                s,
+            )
+            .unwrap();
+        assert_eq!(
+            hir.dump(generic),
+            "generic-selection selected 0\n  controlling\n    int 1\n  association 0 i32\n    int 1\n"
+        );
     }
 }

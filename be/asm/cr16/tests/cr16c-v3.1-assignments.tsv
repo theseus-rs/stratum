@@ -1,0 +1,274 @@
+# Neutral CompactRISC CR16C Clean-Room Assignment Table
+# Verified under Stratum two-team clean-room black-box specification policy (docs/provenance/cleanroom/cr16.toml)
+# Columns: first-word-pattern, instruction-form label, parameter triples, format, words
+# Note: three store-byte rows record three-word escape3_20 layout (format 2, length 3).
+01011000xxxxxxxx	movb imm4/16,reg	4 dest reg 4 src imm	15/16	1/2
+01011001xxxxxxxx	movb reg,reg	4 dest reg 4 src reg	15	1
+00000101xxxxxxxx	movd imm20	20 src imm 4 dest rp	12	2
+000000000111xxxx	movd imm32,rp	4 dest rp 32 src imm	23	3
+01010100xxxxxxxx	movd imm4/imm16, rp	4 dest rp 4 src imm	15/16	1/2
+01010101xxxxxxxx	movd rp, rp	4 dest rp 4 src rp	15	1
+01011010xxxxxxxx	movw imm4/16,reg	4 dest reg 4 src imm	15/16	1/2
+01011011xxxxxxxx	movw reg,reg	4 dest reg 4 src reg	15	1
+01011100xxxxxxxx	movxb	4 dest reg 4 src reg	15	1
+01011110xxxxxxxx	movxw	4 dest rp 4 src reg	15	1
+01011101xxxxxxxx	movzb	4 dest reg 4 src reg	15	1
+01011111xxxxxxxx	movzw	4 dest rp 4 src reg	15	1
+00110000xxxxxxxx	addb imm4/16,reg	4 dest reg 4 src imm	15/16	1/2
+00110001xxxxxxxx	addb reg,reg	4 dest reg 4 src reg	15	1
+00110100xxxxxxxx	addcb imm4/16,reg	4 dest reg 4 src imm	15/16	1/2
+00110101xxxxxxxx	addcb reg,reg	4 dest reg 4 src reg	15	1
+00110110xxxxxxxx	addcw imm4/16,reg	4 dest reg 4 src imm	15/16	1/2
+00110111xxxxxxxx	addcw reg,reg	4 dest reg 4 src reg	15	1
+00000100xxxxxxxx	addd imm20, rp	20 src imm 4 dest rp	12	2
+000000000010xxxx	addd imm32, rp	4 dest rp 32 src imm	23	3
+01100000xxxxxxxx	addd imm4/16,rp	4 dest rp 4 src imm	15/16	1/2
+01100001xxxxxxxx	addd rp,rp	4 dest rp 4 src rp	15	1
+00101100xxxxxxxx	addub imm4/16,reg	4 dest reg 4 src imm	15/16	1/2
+00101101xxxxxxxx	addub reg,reg	4 dest reg 4 src reg	15	1
+00101110xxxxxxxx	adduw imm4/16,reg	4 dest reg 4 src imm	15/16	1/2
+00101111xxxxxxxx	adduw reg,reg	4 dest reg 4 src reg	15	1
+00110010xxxxxxxx	addw imm4/16,reg	4 dest reg 4 src imm	15/16	1/2
+00110011xxxxxxxx	addw reg,reg	4 dest reg 4 src reg	15	1
+0000000000010100	macqw	4 src2 reg 4 src1 reg 4 dest rp 4 ope 13	1	2
+0000000000010100	macuw	4 src2 reg 4 src1 reg 4 dest rp 4 ope 14	1	2
+0000000000010100	macsw	4 src2 reg 4 src1 reg 4 dest rp 4 ope 15	1	2
+01100100xxxxxxxx	mulb imm4/16,reg	4 dest reg 4 src imm	15/16	1/2
+01100101xxxxxxxx	mulb reg,reg	4 dest reg 4 src reg	15	1
+00001011xxxxxxxx	mulsb reg,reg	4 dest reg 4 src reg	15	1
+01100010xxxxxxxx	mulsw reg,rp	4 dest rp 4 src reg	15	1
+01100011xxxxxxxx	muluw reg,rp	4 dest rp 4 src reg	15	1
+01100110xxxxxxxx	mulw imm4/16,reg	4 dest reg 4 src imm	15/16	1/2
+01100111xxxxxxxx	mulw reg,reg	4 dest reg 4 src reg	15	1
+00111000xxxxxxxx	subb imm4/16,reg	4 dest reg 4 src imm	15/16	1/2
+00111001xxxxxxxx	subb reg,reg	4 dest reg 4 src reg	15	1
+00111100xxxxxxxx	subcb imm4/16,reg	4 dest reg 4 src imm	15/16	1/2
+00111101xxxxxxxx	subcb reg,reg	4 dest reg 4 src reg	15	1
+00111110xxxxxxxx	subcw imm4/16,reg	4 dest reg 4 src imm	15/16	1/2
+00111111xxxxxxxx	subcw reg,reg	4 dest reg 4 src reg	15	1
+0000000000010100	subd rp,rp	4 dest rp 4 src rp 4 res 0 4 ope 12	1	2
+000000000011xxxx	subd imm32,rp	4 dest rp 32 src imm	23	3
+00111010xxxxxxxx	subw imm4/16,reg	4 dest reg 4 src imm	15/16	1/2
+00111011xxxxxxxx	subw reg,reg	4 dest reg 4 src reg	15	1
+01010000xxxxxxxx	cmpb imm4/16,reg	4 src reg 4 src imm	15/16	1/2
+01010001xxxxxxxx	cmpb reg,reg	4 src reg 4 src reg	15	1
+000000001001xxxx	cmpd imm32,rp	4 dest rp 32 src imm	23	3
+01010110xxxxxxxx	cmpd imm4/16, rp	4 src rp 4 src imm	15/16	1/2
+01010111xxxxxxxx	cmpd rp, rp	4 src rp 4 src rp	15	1
+01010010xxxxxxxx	cmpw imm4/16,reg	4 src reg 4 src imm	15/16	1/2
+01010011xxxxxxxx	cmpw reg,reg	4 src reg 4 src reg	15	1
+00100000xxxxxxxx	andb imm4/16,reg	4 dest reg 4 src imm	15/16	1/2
+00100001xxxxxxxx	andb reg,reg	4 dest reg 4 src reg	15	1
+00100010xxxxxxxx	andw imm4/16,reg	4 dest reg 4 src imm	15/16	1/2
+00100011xxxxxxxx	andw reg,reg	4 dest reg 4 src reg	15	1
+000000000100xxxx	andd imm32,rp	4 dest rp 32 src imm	23	3
+0000000000010100	andd rp,rp	4 dest rp 4 src rp 4 ope 11	1	2
+00100100xxxxxxxx	orb imm4/16,reg	4 dest reg 4 src imm	15/16	1/2
+00100101xxxxxxxx	orb reg,reg	4 dest reg 4 src reg	15	1
+00100110xxxxxxxx	orw imm4/16,reg	4 dest reg 4 src imm	15/16	1/2
+00100111xxxxxxxx	orw reg,reg	4 dest reg 4 src reg	15	1
+000000000101xxxx	ord imm32,rp	4 dest rp 32 src imm	23	3
+0000000000010100	ord rp,rp	4 dest rp 4 src rp 4 ope 9	1	2
+00001000xxxxxxxx	Scond (reg)	4 dest reg 4 cond imm	15	1
+00101000xxxxxxxx	xorb imm4/16,reg	4 dest reg 4 src imm	15/16	1/2
+00101001xxxxxxxx	xorb reg,reg	4 dest reg 4 src reg	15	1
+00101010xxxxxxxx	xorw imm4/16,reg	4 dest reg 4 src imm	15/16	1/2
+00101011xxxxxxxx	xorw reg,reg	4 dest reg 4 src reg	15	1
+000000000110xxxx	xord imm32,rp	4 dest rp 32 src imm	23	3
+0000000000010100	xord rp,rp	4 dest rp 4 src rp 4 ope 10	1	2
+010000000xxxxxxx	ashub cnt (left +), reg	4 dest reg 3 count imm	9	1
+010000001xxxxxxx	ashub cnt (right -), reg	4 dest reg 3 count imm	9	1
+01000001xxxxxxxx	ashub reg,reg	4 dest reg 4 count reg	15	1
+0100110xxxxxxxxx	ashud cnt (left +), rp	4 dest rp 5 count imm	20	1
+0100111xxxxxxxxx	ashud cnt (right -), rp	4 dest rp 5 count imm	20	1
+01001000xxxxxxxx	ashud reg,rp	4 dest rp 4 count reg	15	1
+01000010xxxxxxxx	ashuw cnt (left +), reg	4 dest reg 4 count imm	15	1
+01000011xxxxxxxx	ashuw cnt (right -), reg	4 dest reg 4 count imm	15	1
+01000101xxxxxxxx	ashuw reg,reg	4 dest reg 4 count reg	15	1
+000010011xxxxxxx	lshb cnt (right -), reg	4 dest reg 3 count imm	9	1
+01000100xxxxxxxx	lshb reg,reg	4 dest reg 4 count reg	15	1
+0100101xxxxxxxxx	lshd cnt (right -), rp	4 dest rp 5 count imm	20	1
+01000111xxxxxxxx	lshd reg,rp	4 dest rp 4 count reg	15	1
+01001001xxxxxxxx	lshw cnt (right -), reg	4 dest reg 4 count imm	15	1
+01000110xxxxxxxx	lshw reg,reg	4 dest reg 4 count reg	15	1
+0110101010xxxxxx	cbitb (prp) disp14	4 dest (prp) 3 pos imm 14 dest disp	17	2
+0000000000010000	cbitb (reg) disp20	4 dest (reg) 3 pos imm 20 dest disp 4 ope 4	2	3
+011010100xxxxxxx	cbitb (rp) disp0	4 dest (rp) 3 pos imm	9	1
+011010110xxxxxxx	cbitb (rp) disp16	4 dest (rp) 3 pos imm 16 dest disp	10	2
+0000000000010000	cbitb (rp) disp20	4 dest (rp) 3 pos imm 20 dest disp 4 ope 5	2	3
+0000000000010000	cbitb (rrp) disp20	4 dest (rrp) 3 pos imm 20 dest disp 4 ope 6	2	3
+011010111xxxxxxx	cbitb abs20	20 dest abs 3 pos imm	7	2
+01101000xxxxxxxx	cbitb abs20 rel	20 dest abs 3 pos imm 1 dest rs	8	2
+0000000000010000	cbitb abs24	24 dest abs 3 pos imm 4 ope 7	3	3
+0110101011xxxxxx	cbitw (prp) disp14	4 dest (prp) 4 pos imm 14 dest disp	17	2
+0000000000010001	cbitw (reg) disp20	4 dest (reg) 4 pos imm 20 dest disp 4 ope 4	2	3
+01101110xxxxxxxx	cbitw (rp) disp0	4 dest (rp) 4 pos imm	15	1
+01101001xxxxxxxx	cbitw (rp) disp16	4 dest (rp) 4 pos imm 16 dest disp	16	2
+0000000000010001	cbitw (rp) disp20	4 dest (rp) 4 pos imm 20 dest disp 4 ope 5	2	3
+0000000000010001	cbitw (rrp) disp20	4 dest (rrp) 4 pos imm 20 dest disp 4 ope 6	2	3
+01101111xxxxxxxx	cbitw abs20	20 dest abs 4 pos imm	12	2
+0110110xxxxxxxxx	cbitw abs20 rel	20 dest abs 4 pos imm 1 dest rs	13	2
+0000000000010001	cbitw abs24	24 dest abs 4 pos imm 4 ope 7	3	3
+0111001010xxxxxx	sbitb (prp) disp14	4 dest (prp) 3 pos imm 14 dest disp	17	2
+0000000000010000	sbitb (reg) disp20	4 dest (reg) 3 pos imm 20 dest disp 4 ope 8	2	3
+011100100xxxxxxx	sbitb (rp) disp0	4 dest (rp) 3 pos imm	9	1
+011100110xxxxxxx	sbitb (rp) disp16	4 dest (rp) 3 pos imm 16 dest disp	10	2
+0000000000010000	sbitb (rp) disp20	4 dest (rp) 3 pos imm 20 dest disp 4 ope 9	2	3
+0000000000010000	sbitb (rrp) disp20	4 dest (rrp) 3 pos imm 20 dest disp 4 ope 10	2	3
+011100111xxxxxxx	sbitb abs20	20 dest abs 3 pos imm	7	2
+01110000xxxxxxxx	sbitb abs20 rel	20 dest abs 3 pos imm 1 dest rs	8	2
+0000000000010000	sbitb abs24	24 dest abs 3 pos imm 4 ope 11	3	3
+0111001011xxxxxx	sbitw (prp) disp14	4 dest (prp) 4 pos imm 14 dest disp	17	2
+0000000000010001	sbitw (reg) disp20	4 dest (reg) 4 pos imm 20 dest disp 4 ope 8	2	3
+01110110xxxxxxxx	sbitw (rp) disp0	4 dest (rp) 4 pos imm	15	1
+01110001xxxxxxxx	sbitw (rp) disp16	4 dest (rp) 4 pos imm 16 dest disp	16	2
+0000000000010001	sbitw (rp) disp20	4 dest (rp) 4 pos imm 20 dest disp 4 ope 9	2	3
+0000000000010001	sbitw (rrp) disp20	4 dest (rrp) 4 pos imm 20 dest disp 4 ope 10	2	3
+01110111xxxxxxxx	sbitw abs20	20 dest abs 4 pos imm	12	2
+0111010xxxxxxxxx	sbitw abs20 rel	20 dest abs 4 pos imm 1 dest rs	13	2
+0000000000010001	sbitw abs24	24 dest abs 4 pos imm 4 ope 11	3	3
+00000110xxxxxxxx	tbit cnt	4 src reg 4 pos imm	15	1
+00000111xxxxxxxx	tbit reg, reg	4 src reg 4 pos reg	15	1
+0111101010xxxxxx	tbitb (prp) disp14	4 dest (prp) 3 pos imm 14 dest disp	17	2
+0000000000010000	tbitb (reg) disp20	4 dest (reg) 3 pos imm 20 dest disp 4 ope 12	2	3
+011110100xxxxxxx	tbitb (rp) disp0	4 dest (rp) 3 pos imm	9	1
+011110110xxxxxxx	tbitb (rp) disp16	4 dest (rp) 3 pos imm 16 dest disp	10	2
+0000000000010000	tbitb (rp) disp20	4 dest (rp) 3 pos imm 20 dest disp 4 ope 13	2	3
+0000000000010000	tbitb (rrp) disp20	4 dest (rrp) 3 pos imm 20 dest disp 4 ope 14	2	3
+011110111xxxxxxx	tbitb abs20	20 dest abs 3 pos imm	7	2
+01111000xxxxxxxx	tbitb abs20 rel	20 dest abs 3 pos imm 1 dest rs	8	2
+0000000000010000	tbitb abs24	24 dest abs 3 pos imm 4 ope 15	3	3
+0111101011xxxxxx	tbitw (prp) disp14	4 dest (prp) 4 pos imm 14 dest disp	17	2
+0000000000010001	tbitw (reg) disp20	4 dest (reg) 4 pos imm 20 dest disp 4 ope 12	2	3
+01111110xxxxxxxx	tbitw (rp) disp0	4 dest (rp) 4 pos imm	15	1
+01111001xxxxxxxx	tbitw (rp) disp16	4 dest (rp) 4 pos imm 16 dest disp	16	2
+0000000000010001	tbitw (rp) disp20	4 dest (rp) 4 pos imm 20 dest disp 4 ope 13	2	3
+0000000000010001	tbitw (rrp) disp20	4 dest (rrp) 4 pos imm 20 dest disp 4 ope 14	2	3
+01111111xxxxxxxx	tbitw abs20	20 dest abs 4 pos imm	12	2
+0111110xxxxxxxxx	tbitw abs20 rel	20 dest abs 4 pos imm 1 dest rs	13	2
+0000000000010001	tbitw abs24	24 dest abs 4 pos imm 4 ope 15	3	3
+0000000000010100	lpr	4 src reg 4 dest pr 4 res 0 4 ope 0	1	2
+0000000000010100	lprd	4 src rp 4 dest prd 4 res 0 4 ope 1	1	2
+0000000000010100	spr	4 dest reg 4 src pr 4 res 0 4 ope 2	1	2
+0000000000010100	sprd	4 dest rp 4 src prd 4 res 0 4 ope 3	1	2
+11000000xxxxxxxx	bal (ra) disp24	23 dest disp*2	5	2
+0000000000010000	bal (rp) disp24	24 dest disp*2 4 link rp 4 ope 2	3a	3
+00001100xxxxxxxx	beq0b disp4 (2-32)	4 src reg 4 dest disp*2+	15	1
+00001110xxxxxxxx	beq0w disp4 (2-32)	4 src reg 4 dest disp*2+	15	1
+00001101xxxxxxxx	bne0b disp4 (2-32)	4 src reg 4 dest disp*2+	15	1
+00001111xxxxxxxx	bne0w disp4 (2-32)	4 src reg 4 dest disp*2+	15	1
+0001xxxxxxxxxxxx	bra cond disp8	8 dest disp*2 4 cond imm	21	1
+00011000xxxx0000	br cond disp16	4 cond imm 16 dest disp*2	22	2
+0000000000010000	bra cond disp24	24 dest disp*2 4 cond imm 4 ope 0	3a	3
+000000001100xxxx	excp	4 vect imm	11	1
+000000001101xxxx	jal (ra,rp)	4 dest rp*2	11	1
+0000000000010100	jal (rp,rp)	4 link rp 4 dest rp*2 4 res 0 4 ope 8	1	2
+00001010xxxxxxxx	Jcondb (rp)	4 dest rp*2 4 cond imm	15	1
+00000010xxxxxxxx	pop	4 dest reg 3 count imm 1 RA imm	14	1
+00000011xxxxxxxx	popret	4 dest reg 3 count imm 1 RA imm	14	1
+00000001xxxxxxxx	push	4 src reg 3 count imm 1 RA imm	14	1
+0000000000000011	retx	-	4	1
+10111110xxxxxxxx	loadb (prp) disp0	4 src (prp) 4 dest reg 4 ope 0E	18	1
+1000011001xxxxxx	loadb (prp) disp14	4 src (prp) 4 dest reg 14 src disp	17	2
+0000000000010010	loadb (reg) disp20	4 src (reg) 4 dest reg 20 src disp 4 ope 4	2	3
+0000000000011000	loadb (reg) -disp20	4 src (reg) 4 dest reg 20 src disp 4 ope 4	2	3
+10111111xxxxxxxx	loadb (rp) disp16	4 src (rp) 4 dest reg 4 ope 0F 16 src disp	19	2
+0000000000010010	loadb (rp) disp20	4 src (rp) 4 dest reg 20 src disp 4 ope 5	2	3
+0000000000011000	loadb (rp) -disp20	4 src (rp) 4 dest reg 20 src disp 4 ope 5	2	3
+1011xxxxxxxxxxxx	loadb (rp) disp4	4 src (rp) 4 dest reg 4 src disp	18	1
+0000000000010010	loadb (rrp) disp20	4 src (rrp) 4 dest reg 20 src disp 4 ope 6	2	3
+10001000xxxxxxxx	loadb abs20	20 src abs 4 dest reg	12	2
+1000101xxxxxxxxx	loadb abs20 rel	20 src abs 4 dest reg 1 src rs	13	2
+0000000000010010	loadb abs24	24 src abs 4 dest reg 4 ope 7	3	3
+10101110xxxxxxxx	loadd (prp) disp0	4 src (prp) 4 dest rp 4 ope 0E	18	1
+1000011010xxxxxx	loadd (prp) disp14	4 src (prp) 4 dest rp 14 src disp	17	2
+0000000000010010	loadd (reg) disp20	4 src (reg) 4 dest rp 20 src disp 4 ope 8	2	3
+0000000000011000	loadd (reg) -disp20	4 src (reg) 4 dest rp 20 src disp 4 ope 8	2	3
+10101111xxxxxxxx	loadd (rp) disp16	4 src (rp) 4 dest rp 4 ope 0F 16 src disp	19	2
+0000000000010010	loadd (rp) disp20	4 src (rp) 4 dest rp 20 src disp 4 ope 9	2	3
+0000000000011000	loadd (rp) -disp20	4 src (rp) 4 dest rp 20 src disp 4 ope 9	2	3
+1010xxxxxxxxxxxx	loadd (rp) disp4	4 src (rp) 4 dest rp 4 src disp*2	18	1
+0000000000010010	loadd (rrp) disp20	4 src (rrp) 4 dest rp 20 src disp 4 ope 10	2	3
+10000111xxxxxxxx	loadd abs20	20 src abs 4 dest rp	12	2
+1000110xxxxxxxxx	loadd abs20 rel	20 src abs 4 dest rp 1 src rs	13	2
+0000000000010010	loadd abs24	24 src abs 4 dest rp 4 ope 11	3	3
+0000000010100xxx	loadm (reg)	3 count imm	6	1
+0000000010101xxx	loadmp (rp)	3 count imm	6	1
+10011110xxxxxxxx	loadw (prp) disp0	4 src (prp) 4 dest reg 4 ope 0E	18	1
+1000011011xxxxxx	loadw (prp) disp14	4 src (prp) 4 dest reg 14 src disp	17	2
+0000000000010010	loadw (reg) disp20	4 src (reg) 4 dest reg 20 src disp 4 ope 12	2	3
+0000000000011000	loadw (reg) -disp20	4 src (reg) 4 dest reg 20 src disp 4 ope 12	2	3
+10011111xxxxxxxx	loadw (rp) disp16	4 src (rp) 4 dest reg 4 ope 0F 16 src disp	19	2
+0000000000010010	loadw (rp) disp20	4 src (rp) 4 dest reg 20 src disp 4 ope 13	2	3
+0000000000011000	loadw (rp) -disp20	4 src (rp) 4 dest reg 20 src disp 4 ope 13	2	3
+1001xxxxxxxxxxxx	loadw (rp) disp4	4 src (rp) 4 dest reg 4 src disp*2	18	1
+0000000000010010	loadw (rrp) disp20	4 src (rrp) 4 dest reg 20 src disp 4 ope 14	2	3
+10001001xxxxxxxx	loadw abs20	20 src abs 4 dest reg	12	2
+1000111xxxxxxxxx	loadw abs20 rel	20 src abs 4 dest reg 1 src rs	13	2
+0000000000010010	loadw abs24	24 src abs 4 dest reg 4 ope 15	3	3
+11111110xxxxxxxx	storb (prp) disp0	4 dest (prp) 4 src reg 4 ope 0E	18	1
+1100011001xxxxxx	storb (prp) disp14	4 dest (prp) 4 src reg 14 dest disp	17	2
+0000000000010011	storb (reg) disp20	4 dest (reg) 4 src reg 20 dest disp 4 ope 4	2	3
+0000000000011001	storb (reg) -disp20	4 dest (reg) 4 src reg 20 dest disp 4 ope 4	2	3
+11111111xxxxxxxx	storb (rp) disp16	4 dest (rp) 4 src reg 4 ope 0F 16 dest disp	19	2
+0000000000010011	storb (rp) disp20	4 dest (rp) 4 src reg 20 dest disp 4 ope 5	2	3
+0000000000011001	storb (rp) -disp20	4 dest (rp) 4 src reg 20 dest disp 4 ope 5	2	3
+1111xxxxxxxxxxxx	storb (rp) disp4a	4 dest (rp) 4 src reg 4 dest disp	18	1
+0000000000010011	storb (rrp) disp20	4 dest (rrp) 4 src reg 20 dest disp 4 ope 6	2	3
+11001000xxxxxxxx	storb abs20	20 dest abs 4 src reg	12	2
+1100101xxxxxxxxx	storb abs20 rel	20 dest abs 4 src reg 1 dest rs	13	2
+0000000000010011	storb abs24	24 dest abs 4 src reg 4 ope 7	3	3
+1000011000xxxxxx	storb imm (prp) disp14	4 dest (prp) 4 src imm 14 dest disp	17	2
+0000000000010010	storb imm (reg) disp20	4 dest (reg) 4 src imm 20 dest disp 4 ope 0	2	3
+10000010xxxxxxxx	storb imm (rp) disp0	4 dest (rp) 4 src imm	15	1
+10000011xxxxxxxx	storb imm (rp) disp16	4 dest (rp) 4 src imm 16 dest disp	16	2
+0000000000010010	storb imm (rp) disp20	4 dest (rp) 4 src imm 20 dest disp 4 ope 1	2	3
+0000000000010010	storb imm (rrp) disp20	4 dest (rrp) 4 src imm 20 dest disp 4 ope 2	2	3
+10000001xxxxxxxx	storb imm abs20	20 dest abs 4 src imm	12	2
+1000010xxxxxxxxx	storb imm abs20 rel	20 dest abs 4 src imm 1 dest rs	13	2
+0000000000010010	storb imm abs24	24 dest abs 4 src imm 4 ope 3	3	3
+11101110xxxxxxxx	stord (prp) disp0	4 dest (prp) 4 src rp 4 ope 0E	18	1
+1100011010xxxxxx	stord (prp) disp14	4 dest (prp) 4 src rp 14 dest disp	17	2
+0000000000010011	stord (reg) disp20	4 dest (reg) 4 src rp 20 dest disp 4 ope 8	2	3
+0000000000011001	stord (reg) -disp20	4 dest (reg) 4 src rp 20 dest disp 4 ope 8	2	3
+11101111xxxxxxxx	stord (rp) disp16	4 dest (rp) 4 src rp 4 ope 0F 16 dest disp	19	2
+0000000000010011	stord (rp) disp20	4 dest (rp) 4 src rp 20 dest disp 4 ope 9	2	3
+0000000000011001	stord (rp) -disp20	4 dest (rp) 4 src rp 20 dest disp 4 ope 9	2	3
+1110xxxxxxxxxxxx	stord (rp) disp4	4 dest (rp) 4 src rp 4 dest disp*2	18	1
+0000000000010011	stord (rrp) disp20	4 dest (rrp) 4 src rp 20 dest disp 4 ope 10	2	3
+11000111xxxxxxxx	stord abs20	20 dest abs 4 src rp	12	2
+1100110xxxxxxxxx	stord abs20 rel	20 dest abs 4 src rp 1 dest rs	13	2
+0000000000010011	stord abs24	24 dest abs 4 src rp 4 ope 11	3	3
+0000000010110xxx	storm (reg)	3 count imm	6	1
+0000000010111xxx	stormp (rp)	3 count imm	6	1
+11011110xxxxxxxx	storw (prp) disp0	4 dest (prp) 4 src reg 4 ope 0E	18	1
+1100011011xxxxxx	storw (prp) disp14	4 dest (prp) 4 src reg 14 dest disp	17	2
+0000000000010011	storw (reg) disp20	4 dest (reg) 4 src reg 20 dest disp 4 ope 12	2	3
+0000000000011001	storw (reg) -disp20	4 dest (reg) 4 src reg 20 dest disp 4 ope 12	2	3
+11011111xxxxxxxx	storw (rp) disp16	4 dest (rp) 4 src reg 4 ope 0F 16 dest disp	19	2
+0000000000010011	storw (rp) disp20	4 dest (rp) 4 src reg 20 dest disp 4 ope 13	2	3
+0000000000011001	storw (rp) -disp20	4 dest (rp) 4 src reg 20 dest disp 4 ope 13	2	3
+1101xxxxxxxxxxxx	storw (rp) disp4	4 dest (rp) 4 src reg 4 dest disp*2	18	1
+0000000000010011	storw (rrp) disp20	4 dest (rrp) 4 src reg 20 dest disp 4 ope 14	2	3
+11001001xxxxxxxx	storw abs20	20 dest abs 4 src reg	12	2
+1100111xxxxxxxxx	storw abs20 rel	20 dest abs 4 src reg 1 dest rs	13	2
+0000000000010011	storw abs24	24 dest abs 4 src reg 4 ope 15	3	3
+1100011000xxxxxx	storw imm (prp) disp14	4 dest (prp) 4 src imm 14 dest disp	17	2
+0000000000010011	storw imm (reg) disp20	4 dest (reg) 4 src imm 20 dest disp 4 ope 0	2	3
+11000010xxxxxxxx	storw imm (rp) disp0	4 dest (rp) 4 src imm	15	1
+11000011xxxxxxxx	storw imm (rp) disp16	4 dest (rp) 4 src imm 16 dest disp	16	2
+0000000000010011	storw imm (rp) disp20	4 dest (rp) 4 src imm 20 dest disp 4 ope 1	2	3
+0000000000010011	storw imm (rrp) disp20	4 dest (rrp) 4 src imm 20 dest disp 4 ope 2	2	3
+11000001xxxxxxxx	storw imm abs20	20 dest abs 4 src imm	12	2
+1100010xxxxxxxxx	storw imm abs20 rel	20 dest abs 4 src imm 1 dest rs	13	2
+0000000000010011	storw imm abs24	24 dest abs 4 src imm 4 ope 3	3	3
+0000000000001010	cinv [i]	-	4	1
+0000000000001011	cinv [i,u]	-	4	1
+0000000000001100	cinv [d]	-	4	1
+0000000000001101	cinv [d,u]	-	4	1
+0000000000001110	cinv [d,i]	-	4	1
+0000000000001111	cinv [d,i,u]	-	4	1
+0000000000000100	di	-	4	1
+0000000000000101	ei	-	4	1
+0000000000000111	eiwait	-	4	1
+0000000000000110	wait	-	4	1

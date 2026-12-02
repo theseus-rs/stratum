@@ -1,0 +1,24 @@
+[package]
+name = "stratum_asm_systemz"
+description = "SystemZ assembly target backend for Stratum"
+authors.workspace = true
+categories = ["compilers", "encoding", "no-std"]
+edition.workspace = true
+keywords = ["assembly", "isa", "encoder", "systemz", "stratum"]
+license.workspace = true
+repository.workspace = true
+rust-version.workspace = true
+version.workspace = true
+readme = "README.md"
+documentation = "https://docs.rs/stratum_asm_systemz"
+exclude = ["spec/", "cleanroom/", "tests/*.tsv", "*.py"]
+
+[dependencies]
+stratum_asm.workspace = true
+
+[dev-dependencies]
+stratum_asm_parser.workspace = true
+stratum_oir.workspace = true
+
+[lints]
+workspace = true

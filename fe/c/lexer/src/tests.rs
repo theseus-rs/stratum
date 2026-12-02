@@ -54,8 +54,7 @@ fn keeps_newlines() {
 fn block_comment_is_whitespace() {
     let mut interner = Interner::new();
     let result = lex("a /* comment */ b", FileId::from_raw(0), &mut interner).unwrap();
-    let non_ws: Vec<_> = result.tokens.iter().map(|t| t.kind).collect();
-    assert_eq!(non_ws.len(), 2);
+    assert_eq!(result.tokens.len(), 2);
     assert!(
         result
             .tokens
@@ -329,21 +328,45 @@ fn dialect_keyword_gate_keeps_future_keywords_as_identifiers() {
     assert!(Dialect::C23.supports(Dialect::C11));
     assert!(!Dialect::C99.supports(Dialect::C11));
 
-    assert_eq!(Keyword::from_identifier_in("inline", Dialect::C89), None);
-    assert_eq!(
-        Keyword::from_identifier_in("inline", Dialect::C99),
-        Some(Keyword::Inline)
-    );
-    assert_eq!(Keyword::from_identifier_in("_Generic", Dialect::C99), None);
-    assert_eq!(
-        Keyword::from_identifier_in("_Generic", Dialect::C11),
-        Some(Keyword::Generic)
-    );
-    assert_eq!(Keyword::from_identifier_in("true", Dialect::C17), None);
-    assert_eq!(
-        Keyword::from_identifier_in("true", Dialect::C23),
-        Some(Keyword::True)
-    );
+    let c99_keywords = ["inline", "restrict", "_Bool", "_Complex", "_Imaginary"];
+    for kw in c99_keywords {
+        assert_eq!(Keyword::from_identifier_in(kw, Dialect::C89), None);
+        assert!(Keyword::from_identifier_in(kw, Dialect::C99).is_some());
+    }
+    let c11_keywords = [
+        "_Alignas",
+        "_Alignof",
+        "_Atomic",
+        "_Generic",
+        "_Noreturn",
+        "_Static_assert",
+        "_Thread_local",
+    ];
+    for kw in c11_keywords {
+        assert_eq!(Keyword::from_identifier_in(kw, Dialect::C99), None);
+        assert!(Keyword::from_identifier_in(kw, Dialect::C11).is_some());
+    }
+    let c23_keywords = [
+        "_BitInt",
+        "_Decimal32",
+        "_Decimal64",
+        "_Decimal128",
+        "alignas",
+        "alignof",
+        "bool",
+        "constexpr",
+        "false",
+        "nullptr",
+        "static_assert",
+        "thread_local",
+        "true",
+        "typeof",
+        "typeof_unqual",
+    ];
+    for kw in c23_keywords {
+        assert_eq!(Keyword::from_identifier_in(kw, Dialect::C17), None);
+        assert!(Keyword::from_identifier_in(kw, Dialect::C23).is_some());
+    }
 }
 
 #[test]
@@ -458,4 +481,41 @@ fn lexer_recognizes_every_punctuator_spelling() {
     let kinds = lex_kinds("1@");
     assert!(matches!(kind(&kinds, 0), Some(PpTokenKind::Number(_))));
     assert_eq!(kind(&kinds, 1), Some(PpTokenKind::Other('@')));
+}
+
+#[test]
+fn lexes_leading_dot_number_star_in_comment_lone_cr_splice_and_partial_digraph() {
+    // Leading-dot preprocessing number.
+    let dot_num = lex_kinds(".5");
+    assert!(matches!(kind(&dot_num, 0), Some(PpTokenKind::Number(_))));
+
+    // Backslash followed by lone CR (not CRLF) is not spliced.
+    let lone_cr = lex_kinds("\\\rx");
+    assert_eq!(kind(&lone_cr, 0), Some(PpTokenKind::Other('\\')));
+    assert!(matches!(
+        kind(&lone_cr, 1),
+        Some(PpTokenKind::Identifier(_))
+    ));
+
+    // Block comment with interior `*` not followed by `/`.
+    let comment = lex_kinds("/* a * b */ x");
+    assert!(matches!(
+        kind(&comment, 0),
+        Some(PpTokenKind::Identifier(_))
+    ));
+
+    // Partial `%:%:` digraph (`%:%x`) lexes as `#` (`%:`), `%`, `x`.
+    let partial = lex_kinds("%:%x");
+    assert_eq!(
+        kind(&partial, 0),
+        Some(PpTokenKind::Punct(Punctuator::Hash))
+    );
+    assert_eq!(
+        kind(&partial, 1),
+        Some(PpTokenKind::Punct(Punctuator::Percent))
+    );
+    assert!(matches!(
+        kind(&partial, 2),
+        Some(PpTokenKind::Identifier(_))
+    ));
 }

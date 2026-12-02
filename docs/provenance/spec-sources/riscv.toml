@@ -1,0 +1,17 @@
+family = "riscv"
+status = "official"
+implementation_usable = true
+retrieved = "2026-12-04"
+notes = "Official RISC-V International Instruction Set Manual unified release PDF (Unprivileged, Privileged, Profiles, and Debug/Trace) downloaded and SHA-256 verified for clean-room Tier 1 re-derivation of Stratum's RISC-V backend and assembler frontend."
+
+[[sources]]
+title = "The RISC-V Instruction Set Manual"
+publisher = "RISC-V International"
+version = "riscv-isa-release-4c5188d-2026-12-04 (2026-12-04); PDF SHA-256 ad2d0f0ad9c8864f4a1d7277883fad5782336b540aa6bd6047a50a13b32ce801"
+url = "https://github.com/riscv/riscv-isa-manual/releases/download/riscv-isa-release-4c5188d-2026-12-04/riscv-spec.pdf"
+sha256 = "ad2d0f0ad9c8864f4a1d7277883fad5782336b540aa6bd6047a50a13b32ce801"
+access = "official"
+rights = "Copyrighted official specification (RISC-V International; CC-BY-4.0). Stratum records only uncopyrightable bare hardware encoding facts (instruction bit patterns, bit masks, operand bit positions, and architectural XLEN legality) for software interoperability."
+opcode_level = true
+use_for_implementation = true
+notes = "Verified HTTP 200 application/octet-stream PDF (8,950,134 bytes, 1,208 pages) from official RISC-V International release tag riscv-isa-release-4c5188d-2026-12-04. Volume I Appendix A, Chapters 2-11, Volume II Chapter 10, and Volume IV Sdext define all 909 ratified RV32/RV64/C/V/Z* instruction encodings."

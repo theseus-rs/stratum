@@ -12,15 +12,355 @@ name = "stratum_arena"
 version_group = "stratum"
 
 [[package]]
-name = "stratum_diagnostics"
+name = "stratum_asm"
 version_group = "stratum"
 
 [[package]]
-name = "stratum_hir"
+name = "stratum_asm_aarch64"
 version_group = "stratum"
 
 [[package]]
-name = "stratum_utils"
+name = "stratum_asm_alpha"
+version_group = "stratum"
+
+[[package]]
+name = "stratum_asm_arc"
+version_group = "stratum"
+
+[[package]]
+name = "stratum_asm_arm"
+version_group = "stratum"
+
+[[package]]
+name = "stratum_asm_avr"
+version_group = "stratum"
+
+[[package]]
+name = "stratum_asm_bfin"
+version_group = "stratum"
+
+[[package]]
+name = "stratum_asm_bpf"
+version_group = "stratum"
+
+[[package]]
+name = "stratum_asm_cr16"
+version_group = "stratum"
+
+[[package]]
+name = "stratum_asm_cris"
+version_group = "stratum"
+
+[[package]]
+name = "stratum_asm_crx"
+version_group = "stratum"
+
+[[package]]
+name = "stratum_asm_csky"
+version_group = "stratum"
+
+[[package]]
+name = "stratum_asm_d10v"
+version_group = "stratum"
+
+[[package]]
+name = "stratum_asm_d30v"
+version_group = "stratum"
+
+[[package]]
+name = "stratum_asm_dlx"
+version_group = "stratum"
+
+[[package]]
+name = "stratum_asm_driver"
+version_group = "stratum"
+
+[[package]]
+name = "stratum_asm_epiphany"
+version_group = "stratum"
+
+[[package]]
+name = "stratum_asm_fr30"
+version_group = "stratum"
+
+[[package]]
+name = "stratum_asm_frv"
+version_group = "stratum"
+
+[[package]]
+name = "stratum_asm_ft32"
+version_group = "stratum"
+
+[[package]]
+name = "stratum_asm_h8300"
+version_group = "stratum"
+
+[[package]]
+name = "stratum_asm_hexagon"
+version_group = "stratum"
+
+[[package]]
+name = "stratum_asm_i8085"
+version_group = "stratum"
+
+[[package]]
+name = "stratum_asm_ia64"
+version_group = "stratum"
+
+[[package]]
+name = "stratum_asm_ip2k"
+version_group = "stratum"
+
+[[package]]
+name = "stratum_asm_iq2000"
+version_group = "stratum"
+
+[[package]]
+name = "stratum_asm_kvx"
+version_group = "stratum"
+
+[[package]]
+name = "stratum_asm_lm32"
+version_group = "stratum"
+
+[[package]]
+name = "stratum_asm_loongarch"
+version_group = "stratum"
+
+[[package]]
+name = "stratum_asm_m32c"
+version_group = "stratum"
+
+[[package]]
+name = "stratum_asm_m32r"
+version_group = "stratum"
+
+[[package]]
+name = "stratum_asm_m6800"
+version_group = "stratum"
+
+[[package]]
+name = "stratum_asm_m6805"
+version_group = "stratum"
+
+[[package]]
+name = "stratum_asm_m6809"
+version_group = "stratum"
+
+[[package]]
+name = "stratum_asm_m68hc11"
+version_group = "stratum"
+
+[[package]]
+name = "stratum_asm_m68k"
+version_group = "stratum"
+
+[[package]]
+name = "stratum_asm_mcore"
+version_group = "stratum"
+
+[[package]]
+name = "stratum_asm_mcs48"
+version_group = "stratum"
+
+[[package]]
+name = "stratum_asm_mcs51"
+version_group = "stratum"
+
+[[package]]
+name = "stratum_asm_mep"
+version_group = "stratum"
+
+[[package]]
+name = "stratum_asm_metag"
+version_group = "stratum"
+
+[[package]]
+name = "stratum_asm_microblaze"
+version_group = "stratum"
+
+[[package]]
+name = "stratum_asm_mips"
+version_group = "stratum"
+
+[[package]]
+name = "stratum_asm_mmix"
+version_group = "stratum"
+
+[[package]]
+name = "stratum_asm_mn10200"
+version_group = "stratum"
+
+[[package]]
+name = "stratum_asm_mn10300"
+version_group = "stratum"
+
+[[package]]
+name = "stratum_asm_mos6502"
+version_group = "stratum"
+
+[[package]]
+name = "stratum_asm_moxie"
+version_group = "stratum"
+
+[[package]]
+name = "stratum_asm_msp430"
+version_group = "stratum"
+
+[[package]]
+name = "stratum_asm_mt"
+version_group = "stratum"
+
+[[package]]
+name = "stratum_asm_nds32"
+version_group = "stratum"
+
+[[package]]
+name = "stratum_asm_nios2"
+version_group = "stratum"
+
+[[package]]
+name = "stratum_asm_ns32k"
+version_group = "stratum"
+
+[[package]]
+name = "stratum_asm_or1k"
+version_group = "stratum"
+
+[[package]]
+name = "stratum_asm_parisc"
+version_group = "stratum"
+
+[[package]]
+name = "stratum_asm_parser"
+version_group = "stratum"
+
+[[package]]
+name = "stratum_asm_pdp11"
+version_group = "stratum"
+
+[[package]]
+name = "stratum_asm_pj"
+version_group = "stratum"
+
+[[package]]
+name = "stratum_asm_powerpc"
+version_group = "stratum"
+
+[[package]]
+name = "stratum_asm_pru"
+version_group = "stratum"
+
+[[package]]
+name = "stratum_asm_riscv"
+version_group = "stratum"
+
+[[package]]
+name = "stratum_asm_rl78"
+version_group = "stratum"
+
+[[package]]
+name = "stratum_asm_rx"
+version_group = "stratum"
+
+[[package]]
+name = "stratum_asm_s12z"
+version_group = "stratum"
+
+[[package]]
+name = "stratum_asm_score"
+version_group = "stratum"
+
+[[package]]
+name = "stratum_asm_sema"
+version_group = "stratum"
+
+[[package]]
+name = "stratum_asm_sparc"
+version_group = "stratum"
+
+[[package]]
+name = "stratum_asm_spu"
+version_group = "stratum"
+
+[[package]]
+name = "stratum_asm_superh"
+version_group = "stratum"
+
+[[package]]
+name = "stratum_asm_systemz"
+version_group = "stratum"
+
+[[package]]
+name = "stratum_asm_targets"
+version_group = "stratum"
+
+[[package]]
+name = "stratum_asm_tic30"
+version_group = "stratum"
+
+[[package]]
+name = "stratum_asm_tic4x"
+version_group = "stratum"
+
+[[package]]
+name = "stratum_asm_tic54x"
+version_group = "stratum"
+
+[[package]]
+name = "stratum_asm_tic6x"
+version_group = "stratum"
+
+[[package]]
+name = "stratum_asm_tilegx"
+version_group = "stratum"
+
+[[package]]
+name = "stratum_asm_tilepro"
+version_group = "stratum"
+
+[[package]]
+name = "stratum_asm_v850"
+version_group = "stratum"
+
+[[package]]
+name = "stratum_asm_vax"
+version_group = "stratum"
+
+[[package]]
+name = "stratum_asm_visium"
+version_group = "stratum"
+
+[[package]]
+name = "stratum_asm_wasm"
+version_group = "stratum"
+
+[[package]]
+name = "stratum_asm_wdc65816"
+version_group = "stratum"
+
+[[package]]
+name = "stratum_asm_x86"
+version_group = "stratum"
+
+[[package]]
+name = "stratum_asm_xgate"
+version_group = "stratum"
+
+[[package]]
+name = "stratum_asm_xstormy16"
+version_group = "stratum"
+
+[[package]]
+name = "stratum_asm_xtensa"
+version_group = "stratum"
+
+[[package]]
+name = "stratum_asm_z80"
+version_group = "stratum"
+
+[[package]]
+name = "stratum_asm_z8k"
 version_group = "stratum"
 
 [[package]]
@@ -48,18 +388,693 @@ name = "stratum_c_sema"
 version_group = "stratum"
 
 [[package]]
+name = "stratum_codeview"
+version_group = "stratum"
+
+[[package]]
+name = "stratum_diagnostics"
+version_group = "stratum"
+
+[[package]]
+name = "stratum_dwarf"
+version_group = "stratum"
+
+[[package]]
+name = "stratum_elf"
+version_group = "stratum"
+
+[[package]]
+name = "stratum_emu"
+version_group = "stratum"
+
+[[package]]
+name = "stratum_emu_avr"
+version_group = "stratum"
+
+[[package]]
+name = "stratum_emu_bpf"
+version_group = "stratum"
+
+[[package]]
+name = "stratum_emu_dlx"
+version_group = "stratum"
+
+[[package]]
+name = "stratum_emu_external"
+version_group = "stratum"
+
+[[package]]
+name = "stratum_emu_i8085"
+version_group = "stratum"
+
+[[package]]
+name = "stratum_emu_lm32"
+version_group = "stratum"
+
+[[package]]
+name = "stratum_emu_m6800"
+version_group = "stratum"
+
+[[package]]
+name = "stratum_emu_m6805"
+version_group = "stratum"
+
+[[package]]
+name = "stratum_emu_m6809"
+version_group = "stratum"
+
+[[package]]
+name = "stratum_emu_mcs48"
+version_group = "stratum"
+
+[[package]]
+name = "stratum_emu_mcs51"
+version_group = "stratum"
+
+[[package]]
+name = "stratum_emu_mos6502"
+version_group = "stratum"
+
+[[package]]
+name = "stratum_emu_moxie"
+version_group = "stratum"
+
+[[package]]
+name = "stratum_emu_msp430"
+version_group = "stratum"
+
+[[package]]
+name = "stratum_emu_pdp11"
+version_group = "stratum"
+
+[[package]]
+name = "stratum_emu_wdc65816"
+version_group = "stratum"
+
+[[package]]
+name = "stratum_emu_z80"
+version_group = "stratum"
+
+[[package]]
+name = "stratum_gas"
+version_group = "stratum"
+
+[[package]]
+name = "stratum_gas_aarch64"
+version_group = "stratum"
+
+[[package]]
+name = "stratum_gas_alpha"
+version_group = "stratum"
+
+[[package]]
+name = "stratum_gas_arc"
+version_group = "stratum"
+
+[[package]]
+name = "stratum_gas_arm"
+version_group = "stratum"
+
+[[package]]
+name = "stratum_gas_as"
+version_group = "stratum"
+
+[[package]]
+name = "stratum_gas_avr"
+version_group = "stratum"
+
+[[package]]
+name = "stratum_gas_bfin"
+version_group = "stratum"
+
+[[package]]
+name = "stratum_gas_bpf"
+version_group = "stratum"
+
+[[package]]
+name = "stratum_gas_cfi"
+version_group = "stratum"
+
+[[package]]
+name = "stratum_gas_conditionals"
+version_group = "stratum"
+
+[[package]]
+name = "stratum_gas_conformance"
+version_group = "stratum"
+
+[[package]]
+name = "stratum_gas_cr16"
+version_group = "stratum"
+
+[[package]]
+name = "stratum_gas_cris"
+version_group = "stratum"
+
+[[package]]
+name = "stratum_gas_crx"
+version_group = "stratum"
+
+[[package]]
+name = "stratum_gas_csky"
+version_group = "stratum"
+
+[[package]]
+name = "stratum_gas_d10v"
+version_group = "stratum"
+
+[[package]]
+name = "stratum_gas_d30v"
+version_group = "stratum"
+
+[[package]]
+name = "stratum_gas_directives"
+version_group = "stratum"
+
+[[package]]
+name = "stratum_gas_dlx"
+version_group = "stratum"
+
+[[package]]
+name = "stratum_gas_emit"
+version_group = "stratum"
+
+[[package]]
+name = "stratum_gas_epiphany"
+version_group = "stratum"
+
+[[package]]
+name = "stratum_gas_expr"
+version_group = "stratum"
+
+[[package]]
+name = "stratum_gas_fr30"
+version_group = "stratum"
+
+[[package]]
+name = "stratum_gas_frv"
+version_group = "stratum"
+
+[[package]]
+name = "stratum_gas_ft32"
+version_group = "stratum"
+
+[[package]]
+name = "stratum_gas_golden"
+version_group = "stratum"
+
+[[package]]
+name = "stratum_gas_h8300"
+version_group = "stratum"
+
+[[package]]
+name = "stratum_gas_harness"
+version_group = "stratum"
+
+[[package]]
+name = "stratum_gas_hppa"
+version_group = "stratum"
+
+[[package]]
+name = "stratum_gas_ia64"
+version_group = "stratum"
+
+[[package]]
+name = "stratum_gas_ip2k"
+version_group = "stratum"
+
+[[package]]
+name = "stratum_gas_iq2000"
+version_group = "stratum"
+
+[[package]]
+name = "stratum_gas_kvx"
+version_group = "stratum"
+
+[[package]]
+name = "stratum_gas_layout"
+version_group = "stratum"
+
+[[package]]
+name = "stratum_gas_lexer"
+version_group = "stratum"
+
+[[package]]
+name = "stratum_gas_lm32"
+version_group = "stratum"
+
+[[package]]
+name = "stratum_gas_loongarch"
+version_group = "stratum"
+
+[[package]]
+name = "stratum_gas_m32c"
+version_group = "stratum"
+
+[[package]]
+name = "stratum_gas_m32r"
+version_group = "stratum"
+
+[[package]]
+name = "stratum_gas_m68hc11"
+version_group = "stratum"
+
+[[package]]
+name = "stratum_gas_m68k"
+version_group = "stratum"
+
+[[package]]
+name = "stratum_gas_macros"
+version_group = "stratum"
+
+[[package]]
+name = "stratum_gas_mcore"
+version_group = "stratum"
+
+[[package]]
+name = "stratum_gas_mep"
+version_group = "stratum"
+
+[[package]]
+name = "stratum_gas_metag"
+version_group = "stratum"
+
+[[package]]
+name = "stratum_gas_microblaze"
+version_group = "stratum"
+
+[[package]]
+name = "stratum_gas_mips"
+version_group = "stratum"
+
+[[package]]
+name = "stratum_gas_mmix"
+version_group = "stratum"
+
+[[package]]
+name = "stratum_gas_mn10200"
+version_group = "stratum"
+
+[[package]]
+name = "stratum_gas_mn10300"
+version_group = "stratum"
+
+[[package]]
+name = "stratum_gas_moxie"
+version_group = "stratum"
+
+[[package]]
+name = "stratum_gas_msp430"
+version_group = "stratum"
+
+[[package]]
+name = "stratum_gas_mt"
+version_group = "stratum"
+
+[[package]]
+name = "stratum_gas_nds32"
+version_group = "stratum"
+
+[[package]]
+name = "stratum_gas_nios2"
+version_group = "stratum"
+
+[[package]]
+name = "stratum_gas_ns32k"
+version_group = "stratum"
+
+[[package]]
+name = "stratum_gas_or1k"
+version_group = "stratum"
+
+[[package]]
+name = "stratum_gas_pdp11"
+version_group = "stratum"
+
+[[package]]
+name = "stratum_gas_pj"
+version_group = "stratum"
+
+[[package]]
+name = "stratum_gas_ppc"
+version_group = "stratum"
+
+[[package]]
+name = "stratum_gas_pru"
+version_group = "stratum"
+
+[[package]]
+name = "stratum_gas_riscv"
+version_group = "stratum"
+
+[[package]]
+name = "stratum_gas_rl78"
+version_group = "stratum"
+
+[[package]]
+name = "stratum_gas_rx"
+version_group = "stratum"
+
+[[package]]
+name = "stratum_gas_s12z"
+version_group = "stratum"
+
+[[package]]
+name = "stratum_gas_s390"
+version_group = "stratum"
+
+[[package]]
+name = "stratum_gas_score"
+version_group = "stratum"
+
+[[package]]
+name = "stratum_gas_sh"
+version_group = "stratum"
+
+[[package]]
+name = "stratum_gas_sparc"
+version_group = "stratum"
+
+[[package]]
+name = "stratum_gas_spu"
+version_group = "stratum"
+
+[[package]]
+name = "stratum_gas_symbols"
+version_group = "stratum"
+
+[[package]]
+name = "stratum_gas_tic30"
+version_group = "stratum"
+
+[[package]]
+name = "stratum_gas_tic4x"
+version_group = "stratum"
+
+[[package]]
+name = "stratum_gas_tic54x"
+version_group = "stratum"
+
+[[package]]
+name = "stratum_gas_tic6x"
+version_group = "stratum"
+
+[[package]]
+name = "stratum_gas_tilegx"
+version_group = "stratum"
+
+[[package]]
+name = "stratum_gas_tilepro"
+version_group = "stratum"
+
+[[package]]
+name = "stratum_gas_v850"
+version_group = "stratum"
+
+[[package]]
+name = "stratum_gas_vax"
+version_group = "stratum"
+
+[[package]]
+name = "stratum_gas_visium"
+version_group = "stratum"
+
+[[package]]
+name = "stratum_gas_wasm"
+version_group = "stratum"
+
+[[package]]
+name = "stratum_gas_x86"
+version_group = "stratum"
+
+[[package]]
+name = "stratum_gas_xgate"
+version_group = "stratum"
+
+[[package]]
+name = "stratum_gas_xstormy16"
+version_group = "stratum"
+
+[[package]]
+name = "stratum_gas_xtensa"
+version_group = "stratum"
+
+[[package]]
+name = "stratum_gas_z80"
+version_group = "stratum"
+
+[[package]]
+name = "stratum_gas_z8k"
+version_group = "stratum"
+
+[[package]]
+name = "stratum_hir"
+version_group = "stratum"
+
+[[package]]
+name = "stratum_macho"
+version_group = "stratum"
+
+[[package]]
+name = "stratum_object_driver"
+version_group = "stratum"
+
+[[package]]
+name = "stratum_oir"
+version_group = "stratum"
+
+[[package]]
+name = "stratum_pdb"
+version_group = "stratum"
+
+[[package]]
+name = "stratum_pe"
+version_group = "stratum"
+
+[[package]]
+name = "stratum_utils"
+version_group = "stratum"
+
+[[package]]
+name = "stratum_wasm"
+version_group = "stratum"
+
+[[package]]
 name = "stratum_c_driver"
 changelog_include = [
     "stratum_arena",
-    "stratum_diagnostics",
-    "stratum_hir",
-    "stratum_utils",
+    "stratum_asm",
+    "stratum_asm_aarch64",
+    "stratum_asm_alpha",
+    "stratum_asm_arc",
+    "stratum_asm_arm",
+    "stratum_asm_avr",
+    "stratum_asm_bfin",
+    "stratum_asm_bpf",
+    "stratum_asm_cr16",
+    "stratum_asm_cris",
+    "stratum_asm_crx",
+    "stratum_asm_csky",
+    "stratum_asm_d10v",
+    "stratum_asm_d30v",
+    "stratum_asm_dlx",
+    "stratum_asm_driver",
+    "stratum_asm_epiphany",
+    "stratum_asm_fr30",
+    "stratum_asm_frv",
+    "stratum_asm_ft32",
+    "stratum_asm_h8300",
+    "stratum_asm_hexagon",
+    "stratum_asm_i8085",
+    "stratum_asm_ia64",
+    "stratum_asm_ip2k",
+    "stratum_asm_iq2000",
+    "stratum_asm_kvx",
+    "stratum_asm_lm32",
+    "stratum_asm_loongarch",
+    "stratum_asm_m32c",
+    "stratum_asm_m32r",
+    "stratum_asm_m6800",
+    "stratum_asm_m6805",
+    "stratum_asm_m6809",
+    "stratum_asm_m68hc11",
+    "stratum_asm_m68k",
+    "stratum_asm_mcore",
+    "stratum_asm_mcs48",
+    "stratum_asm_mcs51",
+    "stratum_asm_mep",
+    "stratum_asm_metag",
+    "stratum_asm_microblaze",
+    "stratum_asm_mips",
+    "stratum_asm_mmix",
+    "stratum_asm_mn10200",
+    "stratum_asm_mn10300",
+    "stratum_asm_mos6502",
+    "stratum_asm_moxie",
+    "stratum_asm_msp430",
+    "stratum_asm_mt",
+    "stratum_asm_nds32",
+    "stratum_asm_nios2",
+    "stratum_asm_ns32k",
+    "stratum_asm_or1k",
+    "stratum_asm_parisc",
+    "stratum_asm_parser",
+    "stratum_asm_pdp11",
+    "stratum_asm_pj",
+    "stratum_asm_powerpc",
+    "stratum_asm_pru",
+    "stratum_asm_riscv",
+    "stratum_asm_rl78",
+    "stratum_asm_rx",
+    "stratum_asm_s12z",
+    "stratum_asm_score",
+    "stratum_asm_sema",
+    "stratum_asm_sparc",
+    "stratum_asm_spu",
+    "stratum_asm_superh",
+    "stratum_asm_systemz",
+    "stratum_asm_targets",
+    "stratum_asm_tic30",
+    "stratum_asm_tic4x",
+    "stratum_asm_tic54x",
+    "stratum_asm_tic6x",
+    "stratum_asm_tilegx",
+    "stratum_asm_tilepro",
+    "stratum_asm_v850",
+    "stratum_asm_vax",
+    "stratum_asm_visium",
+    "stratum_asm_wasm",
+    "stratum_asm_wdc65816",
+    "stratum_asm_x86",
+    "stratum_asm_xgate",
+    "stratum_asm_xstormy16",
+    "stratum_asm_xtensa",
+    "stratum_asm_z80",
+    "stratum_asm_z8k",
     "stratum_c_ast",
     "stratum_c_bridge",
     "stratum_c_lexer",
     "stratum_c_parser",
     "stratum_c_preprocessor",
     "stratum_c_sema",
+    "stratum_codeview",
+    "stratum_diagnostics",
+    "stratum_dwarf",
+    "stratum_elf",
+    "stratum_emu",
+    "stratum_emu_avr",
+    "stratum_emu_bpf",
+    "stratum_emu_dlx",
+    "stratum_emu_external",
+    "stratum_emu_i8085",
+    "stratum_emu_lm32",
+    "stratum_emu_m6800",
+    "stratum_emu_m6805",
+    "stratum_emu_m6809",
+    "stratum_emu_mcs48",
+    "stratum_emu_mcs51",
+    "stratum_emu_mos6502",
+    "stratum_emu_moxie",
+    "stratum_emu_msp430",
+    "stratum_emu_pdp11",
+    "stratum_emu_wdc65816",
+    "stratum_emu_z80",
+    "stratum_gas",
+    "stratum_gas_aarch64",
+    "stratum_gas_alpha",
+    "stratum_gas_arc",
+    "stratum_gas_arm",
+    "stratum_gas_as",
+    "stratum_gas_avr",
+    "stratum_gas_bfin",
+    "stratum_gas_bpf",
+    "stratum_gas_cfi",
+    "stratum_gas_conditionals",
+    "stratum_gas_conformance",
+    "stratum_gas_cr16",
+    "stratum_gas_cris",
+    "stratum_gas_crx",
+    "stratum_gas_csky",
+    "stratum_gas_d10v",
+    "stratum_gas_d30v",
+    "stratum_gas_directives",
+    "stratum_gas_dlx",
+    "stratum_gas_emit",
+    "stratum_gas_epiphany",
+    "stratum_gas_expr",
+    "stratum_gas_fr30",
+    "stratum_gas_frv",
+    "stratum_gas_ft32",
+    "stratum_gas_golden",
+    "stratum_gas_h8300",
+    "stratum_gas_harness",
+    "stratum_gas_hppa",
+    "stratum_gas_ia64",
+    "stratum_gas_ip2k",
+    "stratum_gas_iq2000",
+    "stratum_gas_kvx",
+    "stratum_gas_layout",
+    "stratum_gas_lexer",
+    "stratum_gas_lm32",
+    "stratum_gas_loongarch",
+    "stratum_gas_m32c",
+    "stratum_gas_m32r",
+    "stratum_gas_m68hc11",
+    "stratum_gas_m68k",
+    "stratum_gas_macros",
+    "stratum_gas_mcore",
+    "stratum_gas_mep",
+    "stratum_gas_metag",
+    "stratum_gas_microblaze",
+    "stratum_gas_mips",
+    "stratum_gas_mmix",
+    "stratum_gas_mn10200",
+    "stratum_gas_mn10300",
+    "stratum_gas_moxie",
+    "stratum_gas_msp430",
+    "stratum_gas_mt",
+    "stratum_gas_nds32",
+    "stratum_gas_nios2",
+    "stratum_gas_ns32k",
+    "stratum_gas_or1k",
+    "stratum_gas_pdp11",
+    "stratum_gas_pj",
+    "stratum_gas_ppc",
+    "stratum_gas_pru",
+    "stratum_gas_riscv",
+    "stratum_gas_rl78",
+    "stratum_gas_rx",
+    "stratum_gas_s12z",
+    "stratum_gas_s390",
+    "stratum_gas_score",
+    "stratum_gas_sh",
+    "stratum_gas_sparc",
+    "stratum_gas_spu",
+    "stratum_gas_symbols",
+    "stratum_gas_tic30",
+    "stratum_gas_tic4x",
+    "stratum_gas_tic54x",
+    "stratum_gas_tic6x",
+    "stratum_gas_tilegx",
+    "stratum_gas_tilepro",
+    "stratum_gas_v850",
+    "stratum_gas_vax",
+    "stratum_gas_visium",
+    "stratum_gas_wasm",
+    "stratum_gas_x86",
+    "stratum_gas_xgate",
+    "stratum_gas_xstormy16",
+    "stratum_gas_xtensa",
+    "stratum_gas_z80",
+    "stratum_gas_z8k",
+    "stratum_hir",
+    "stratum_macho",
+    "stratum_object_driver",
+    "stratum_oir",
+    "stratum_pdb",
+    "stratum_pe",
+    "stratum_utils",
+    "stratum_wasm",
 ]
 changelog_path = "./CHANGELOG.md"
 changelog_update = true

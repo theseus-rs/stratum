@@ -16,8 +16,10 @@ pub fn parse_integer(raw: &str) -> Option<(i128, bool)> {
         .or_else(|| digits.strip_prefix("0X"))
     {
         i128::from_str_radix(hex, 16).ok()?
-    } else if digits.len() > 1 && digits.starts_with('0') {
-        i128::from_str_radix(&digits[1..], 8).ok()?
+    } else if let Some(octal) = digits.strip_prefix('0')
+        && !octal.is_empty()
+    {
+        i128::from_str_radix(octal, 8).ok()?
     } else {
         digits.parse::<i128>().ok()?
     };

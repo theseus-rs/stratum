@@ -1,0 +1,51 @@
+# pru instruction -> machine-code byte fixtures.
+# Generated offline from GNU as 2.47 (pru-elf). Each line: HEXBYTES<TAB>INSTRUCTION.
+e0e0e012	nop
+0000002a	halt
+e1e2e300	add r1, r2, r3
+e1e20501	add r1, r2, 5
+ffe0ff01	add r31, r0, 255
+e4e5e604	sub r4, r5, r6
+e4e50705	sub r4, r5, 7
+e7e8e910	and r7, r8, r9
+e7e80011	and r7, r8, 0
+eaebec12	or r10, r11, r12
+eaeb0d13	or r10, r11, 13
+edeeef14	xor r13, r14, r15
+edee0115	xor r13, r14, 1
+f0f1f20c	rsb r16, r17, r18
+f0f1130d	rsb r16, r17, 19
+f3f4f508	lsl r19, r20, r21
+f3f40309	lsl r19, r20, 3
+f6f7f80a	lsr r22, r23, r24
+f6f7040b	lsr r22, r23, 4
+f9fafb18	min r25, r26, r27
+f9fa1f19	min r25, r26, 31
+fcfdfe1a	max r28, r29, r30
+fcfd201b	max r28, r29, 32
+e1e20013	mov r1, r2
+ffe00013	mov r31, r0
+e3341224	ldi r3, 0x1234
+e4ffff24	ldi r4, 65535
+e5000024	ldi r5, 0
+e1e2e302	adc r1, r2, r3
+e1e20503	adc r1, r2, 5
+e4e5e606	suc r4, r5, r6
+e4e50707	suc r4, r5, 7
+e7e8e90e	rsc r7, r8, r9
+e7e80a0f	rsc r7, r8, 10
+eaeb0017	not r10, r11
+edeeef1c	clr r13, r14, r15
+edee0f1d	clr r13, r14, 15
+f0f1f21e	set r16, r17, r18
+f0f1121f	set r16, r17, 18
+812203f1	lbbo r1, r2, 3, 4
+8344e5f0	lbbo r3, r4, r5, 6
+878809e1	sbbo r7, r8, 9, 10
+89aaebe0	sbbo r9, r10, r11, 12
+81220391	lbco r1, 2, 3, 4
+8344e590	lbco r3, 4, r5, 6
+85660781	sbco r5, 6, 7, 8
+89aaeb80	sbco r9, 10, r11, 12
+0000003e	slp 0
+0000803e	slp 1

@@ -1,0 +1,81 @@
+# Stratum first-party FR30 GAS instruction fixture
+# Independently authored Stratum test vectors; bytes captured offline from fr30-elf-as as a black-box oracle.
+# Format: hex bytes<TAB>GAS syntax
+9fa0	nop
+9720	ret
+9730	reti
+a612	add r1, r2
+a442	add #4, r2
+a5c2	add2 #-4, r2
+a712	addc r1, r2
+a212	addn r1, r2
+a023	addn #2, r3
+a1e3	addn2 #-2, r3
+a304	addsp #16
+ac12	sub r1, r2
+ad12	subc r1, r2
+ae12	subn r1, r2
+aa12	cmp r1, r2
+a852	cmp #5, r2
+a983	cmp2 #-8, r3
+8212	and r1, r2
+8412	and r1, @r2
+8512	andh r1, @r2
+8612	andb r1, @r2
+9212	or r1, r2
+9412	or r1, @r2
+9512	orh r1, @r2
+9612	orb r1, @r2
+9a12	eor r1, r2
+9c12	eor r1, @r2
+8052	bandl #0x5, @r2
+8132	bandh #0x3, @r2
+9022	borl #0x2, @r2
+9112	borh #0x1, @r2
+9842	beorl #0x4, @r2
+8812	btstl #0x1, @r2
+8922	btsth #0x2, @r2
+af12	mul r1, r2
+ab12	mulu r1, r2
+bf12	mulh r1, r2
+bb12	muluh r1, r2
+9741	div0s r1
+9751	div0u r1
+9761	div1 r1
+9771	div2 r1
+9f60	div3
+9f70	div4s
+b421	lsl #2, r1
+b532	lsl2 #3, r2
+b612	lsl r1, r2
+b021	lsr #2, r1
+b132	lsr2 #3, r2
+b212	lsr r1, r2
+b811	asr #1, r1
+ba12	asr r1, r2
+9781	extsb r1
+9792	extub r2
+97a3	extsh r3
+97b4	extuh r4
+8b12	mov r1, r2
+c2a1	ldi:8 #0x2a, r1
+9b122345	ldi:20 #0x12345, r2
+9f8301020304	ldi:32 #0x01020304, r3
+0421	ld @r2, r1
+0021	ld @(r13, r2), r1
+2011	ld @(r14, #4), r1
+0321	ld @(r15, #8), r1
+0521	lduh @r2, r1
+0621	ldub @r2, r1
+1421	st r1, @r2
+1021	st r1, @(r13, r2)
+3011	st r1, @(r14, #4)
+1321	st r1, @(r15, #8)
+1521	sth r1, @r2
+1621	stb r1, @r2
+8a21	xchb @r2, r1
+0f04	enter #16
+9f90	leave
+9701	jmp @r1
+9712	call @r2
+1f01	int #1

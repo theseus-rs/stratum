@@ -1,9 +1,6 @@
 //! End-to-end provenance: synthetic HIR/Source spans survive a `CodeView` round trip attached
 //! to a PE object module.
 
-use std::path::{Path, PathBuf};
-use std::process::Command;
-
 use stratum_codeview::{apply_to_object, decode, encode, from_object};
 use stratum_diagnostics::{FileId, Span};
 use stratum_oir::{
@@ -90,34 +87,24 @@ fn provenance_survives_pe_container_round_trip() {
 }
 
 #[test]
-fn llvm_readobj_accepts_emitted_codeview_when_available() {
-    let tool = Path::new("/opt/homebrew/opt/llvm/bin/llvm-readobj");
-    if !tool.exists() {
-        return;
-    }
-
+fn native_reader_accepts_emitted_codeview() {
     let original = build_single_file_module_with_debug().unwrap();
     let pe = pe_with_codeview_debug(&original).unwrap();
-    let path = readobj_fixture_path();
-    let parent = path.parent().unwrap();
-    std::fs::create_dir_all(parent).unwrap();
-    std::fs::write(&path, pe).unwrap();
-
-    let output = Command::new(tool)
-        .arg("--codeview")
-        .arg(&path)
-        .output()
+    let parsed = stratum_pe::read(&pe).unwrap();
+    let debug_section = parsed
+        .sections()
+        .find_map(|(_, section)| {
+            parsed
+                .resolve(section.name)
+                .ok()
+                .and_then(|name| (name == ".debug$S").then_some(section))
+        })
         .unwrap();
-    let stdout = String::from_utf8(output.stdout).unwrap();
-    let stderr = String::from_utf8(output.stderr).unwrap();
-    assert!(stdout.contains("SubSectionType: StringTable"));
-    assert!(stdout.contains("SubSectionType: FileChecksums"));
-    assert!(stdout.contains("SubSectionType: Lines"));
-    if !output.status.success() && stderr.contains("Inconvertible error") {
-        return;
-    }
-    assert!(output.status.success());
-    assert!(stdout.contains("GlobalProcId") || stdout.contains("GlobalProc"));
+    let decoded = decode(&debug_section.data).unwrap();
+    let mut rebuilt = ObjectModule::new(BinaryFormat::Pe, TargetSpec::x86_64());
+    apply_to_object(&mut rebuilt, &decoded).unwrap();
+
+    assert_eq!(original.dump(), rebuilt.dump());
 }
 
 #[test]
@@ -142,7 +129,7 @@ fn provenance_binary_exercises_malformed_codeview_paths() {
     let mut frameproc = ByteWriter::new(Endianness::Little);
     frameproc.write_u16(2);
     frameproc.write_u16(S_FRAMEPROC);
-    frameproc.align_to(4);
+    frameproc.align_to(4).unwrap();
     let frameproc =
         codeview_with_sections(&[(DEBUG_S_SYMBOLS, frameproc.finish().unwrap())]).unwrap();
     assert!(decode(&frameproc).is_err());
@@ -150,8 +137,8 @@ fn provenance_binary_exercises_malformed_codeview_paths() {
     let mut gproc = ByteWriter::new(Endianness::Little);
     gproc.write_u16(36);
     gproc.write_u16(S_GPROC32);
-    gproc.write_zeros(34);
-    gproc.align_to(4);
+    gproc.write_zeros(34).unwrap();
+    gproc.align_to(4).unwrap();
     let gproc = codeview_with_sections(&[(DEBUG_S_SYMBOLS, gproc.finish().unwrap())]).unwrap();
     assert!(decode(&gproc).is_err());
 }
@@ -201,10 +188,6 @@ fn pe_with_codeview_debug(source: &ObjectModule) -> stratum_oir::Result<Vec<u8>>
     stratum_pe::write(&module)
 }
 
-fn readobj_fixture_path() -> PathBuf {
-    PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../target/codeview-readobj.exe")
-}
-
 fn emit_subsection(writer: &mut ByteWriter, kind: u32, payload: &[u8]) -> stratum_oir::Result<()> {
     writer.write_u32(kind);
     writer.write_u32(
@@ -212,7 +195,7 @@ fn emit_subsection(writer: &mut ByteWriter, kind: u32, payload: &[u8]) -> stratu
             .map_err(|_| stratum_oir::Error::ValueOutOfRange("payload length"))?,
     );
     writer.write_bytes(payload);
-    writer.align_to(4);
+    writer.align_to(4)?;
     Ok(())
 }
 
@@ -238,7 +221,7 @@ fn checksum_payload(string_offset: u32) -> stratum_oir::Result<Vec<u8>> {
     checksums.write_u32(string_offset);
     checksums.write_u8(0);
     checksums.write_u8(0);
-    checksums.align_to(4);
+    checksums.align_to(4)?;
     checksums.finish()
 }
 

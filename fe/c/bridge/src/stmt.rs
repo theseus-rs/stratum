@@ -280,7 +280,7 @@ mod tests {
         assert!(out.contains("while"), "got: {out}");
         assert!(
             !out.contains("break"),
-            "loop must not synthesise a break: {out}"
+            "loop must not synthesize a break: {out}"
         );
     }
 

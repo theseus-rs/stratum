@@ -1,0 +1,69 @@
+# nds32 instruction -> machine-code byte fixtures.
+# Generated offline from GNU as 2.47 (nds32le-elf), raw .text bytes. Line: HEXBYTES<TAB>INSTRUCTION.
+40000009	nop
+40008800	add $r0, $r1, $r2
+40321400	add $r3, $r4, $r5
+4063a001	sub $r6, $r7, $r8
+40952c02	and $r9, $r10, $r11
+40c6b804	or $r12, $r13, $r14
+40f84403	xor $r15, $r16, $r17
+4129d005	nor $r18, $r19, $r20
+415b5c06	slt $r21, $r22, $r23
+418ce807	slts $r24, $r25, $r26
+40110c0c	sll $r1, $r2, $r3
+4042980d	srl $r4, $r5, $r6
+4074240e	sra $r7, $r8, $r9
+40a58408	slli $r10, $r11, 1
+40c6fc09	srli $r12, $r13, 31
+40e7c00a	srai $r14, $r15, 16
+50110005	addi $r1, $r2, 5
+50327fff	addi $r3, $r4, -1
+50534000	addi $r5, $r6, -16384
+54741234	andi $r7, $r8, 0x1234
+54957fff	andi $r9, $r10, 32767
+58b60000	ori $r11, $r12, 0
+58d77fff	ori $r13, $r14, 0x7fff
+56f855aa	xori $r15, $r16, 0x55aa
+57f00001	xori $r31, $r0, 1
+52110001	subri $r1, $r2, 1
+5c327fff	slti $r3, $r4, -1
+5e537ff0	sltsi $r5, $r6, -16
+447fffff	movi $r7, -1
+46812345	sethi $r8, 0x12345
+40952c0f	rotr $r9, $r10, $r11
+40c69c0b	rotri $r12, $r13, 7
+40e78010	seb $r14, $r15
+41088011	seh $r16, $r17
+41298013	zeh $r18, $r19
+414a8014	wsbh $r20, $r21
+42110c00	max $r1, $r2, $r3
+42429801	min $r4, $r5, $r6
+42742402	ave $r7, $r8, $r9
+42a5b00e	ffb $r10, $r11, $r12
+42d73c0f	ffmism $r13, $r14, $r15
+4308c84f	flmism $r16, $r17, $r18
+433a5424	mul $r19, $r20, $r21
+436be068	mulsr64 $r22, $r23, $r24
+439d6c69	mulr64 $r25, $r26, $r27
+43ce8003	abs $r28, $r29
+43efb004	clips $r30, $r31, 12
+42110006	clo $r1, $r2
+42320007	clz $r3, $r4
+425304ce	ffbi $r5, $r6, 9
+00117fff	lbi $r1, [$r2 + -1]
+02320003	lhi $r3, [$r4 + 6]
+04530003	lwi $r5, [$r6 + 12]
+10740009	sbi $r7, [$r8 + 9]
+12957ffe	shi $r9, [$r10 + -4]
+14b60004	swi $r11, [$r12 + 16]
+0cd77fff	lwi.bi $r13, [$r14], -4
+1cf80005	swi.bi $r15, [$r16], 20
+4f120002	beqz $r17, 4
+4f23fffe	bnez $r18, -4
+48000002	j 4
+49fffffe	jal -4
+6400002a	break 1
+6400004b	syscall 2
+64000004	iret
+64000009	isb
+6400000c	msync

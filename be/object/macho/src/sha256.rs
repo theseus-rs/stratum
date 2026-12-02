@@ -109,8 +109,12 @@ fn compress(state: &mut [u32; 8], block: &[u8]) {
             .wrapping_add(s0)
             .wrapping_add(get(&sched, index - 7))
             .wrapping_add(s1);
-        if let Some(slot) = sched.get_mut(index) {
-            *slot = value;
+        #[expect(
+            clippy::indexing_slicing,
+            reason = "index is bounded to 16..64 for a 64-word schedule"
+        )]
+        {
+            sched[index] = value;
         }
     }
 
@@ -150,16 +154,18 @@ fn compress(state: &mut [u32; 8], block: &[u8]) {
     }
 }
 
-/// Computes the SHA-256 digest of `data`.
+/// Computes the standard SHA-256 digest of `data` without external dependencies.
+///
+/// Used internally by [`crate::write()`] to populate the page hashes of an embedded Mach-O ad-hoc
+/// `CodeDirectory`.
 #[must_use]
 pub fn sha256(data: &[u8]) -> [u8; 32] {
     let mut state = H0;
-    let mut chunks = data.chunks_exact(64);
-    for block in chunks.by_ref() {
+    let (chunks, remainder) = data.as_chunks::<64>();
+    for block in chunks {
         compress(&mut state, block);
     }
 
-    let remainder = chunks.remainder();
     let bit_len = (data.len() as u64).wrapping_mul(8);
     let mut tail: Vec<u8> = Vec::with_capacity(128);
     tail.extend_from_slice(remainder);
@@ -168,12 +174,12 @@ pub fn sha256(data: &[u8]) -> [u8; 32] {
         tail.push(0);
     }
     tail.extend_from_slice(&bit_len.to_be_bytes());
-    for block in tail.chunks_exact(64) {
+    for block in tail.as_chunks::<64>().0 {
         compress(&mut state, block);
     }
 
     let mut out = [0u8; 32];
-    for (chunk, value) in out.chunks_exact_mut(4).zip(state) {
+    for (chunk, value) in out.as_chunks_mut::<4>().0.iter_mut().zip(state) {
         chunk.copy_from_slice(&value.to_be_bytes());
     }
     out
@@ -183,12 +189,16 @@ pub fn sha256(data: &[u8]) -> [u8; 32] {
 mod tests {
     use super::sha256;
     extern crate std;
-    use std::vec::Vec;
+    use alloc::vec::Vec;
 
-    fn hex(bytes: &[u8]) -> std::string::String {
+    fn hex(bytes: &[u8]) -> alloc::string::String {
         use core::fmt::Write as _;
-        let mut s = std::string::String::new();
+        let mut s = alloc::string::String::new();
         for b in bytes {
+            #[expect(
+                clippy::let_underscore_must_use,
+                reason = "fmt::Write for String is infallible"
+            )]
             let _ = write!(s, "{b:02x}");
         }
         s

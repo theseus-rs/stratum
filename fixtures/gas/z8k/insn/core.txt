@@ -1,0 +1,68 @@
+# z8k instruction -> machine-code byte fixtures.
+# Generated offline from GNU as 2.47 (z8k-coff). Each line: HEXBYTES<TAB>INSTRUCTION.
+8d07	nop
+8121	add r1, r2
+8303	sub r3, r0
+8745	and r5, r4
+8567	or r7, r6
+8989	xor r9, r8
+8bab	cp r11, r10
+a1cd	ld r13, r12
+81f0	add r0, r15
+83ef	sub r15, r14
+8d08	clr r0
+8d18	clr r1
+8df8	clr r15
+8d02	neg r0
+8d12	neg r1
+8df2	neg r15
+8d00	com r0
+8d10	com r1
+8df0	com r15
+a900	inc r0, #1
+a911	inc r1, #2
+a9ff	inc r15, #16
+ab00	dec r0, #1
+ab21	dec r2, #2
+abff	dec r15, #16
+01010001	add r1, #1
+0302ffff	sub r2, #-1
+070300ff	and r3, #255
+05040100	or r4, #256
+09057fff	xor r5, #32767
+0b068000	cp r6, #-32768
+21070012	ld r7, #0x12
+2108ffff	ld r8, #65535
+a0a9	ldb rl1, rl2
+a021	ldb rh1, rh2
+a0c3	ldb rh3, rl4
+a06d	ldb rl5, rh6
+80a9	addb rl1, rl2
+8021	addb rh1, rh2
+82cb	subb rl3, rl4
+86ed	andb rl5, rl6
+848f	orb rl7, rl0
+2121	ld r1, @r2
+2f21	ld @r2, r1
+61011234	ld r1, 0x1234
+6f011234	ld 0x1234, r1
+61210012	ld r1, 0x12(r2)
+6f210012	ld 0x12(r2), r1
+0121	add r1, @r2
+41210012	add r1, 0x12(r2)
+bd15	ldk r1, #5
+bdf8	ldk r15, #-8
+b3190001	sla r1, #1
+b329fffe	sra r2, #2
+b3310003	sll r3, #3
+b341fffc	srl r4, #4
+b350	rl r5, #1
+b366	rr r6, #2
+b378	rlc r7, #1
+b38e	rrc r8, #2
+b110	extsb r1
+b521	adc r1, r2
+b743	sbc r3, r4
+8d54	test r5
+93f1	push @r15, r1
+97f1	pop r1, @r15

@@ -2,13 +2,15 @@
 name = "stratum_oir"
 description = "Format-neutral object model (OIR) and the symmetric OirBridge read/write seam"
 authors.workspace = true
-categories.workspace = true
+categories = ["compilers", "encoding", "no-std"]
 edition.workspace = true
-keywords.workspace = true
+keywords = ["object-file", "binary", "ir", "linker", "stratum"]
 license.workspace = true
 repository.workspace = true
 rust-version.workspace = true
 version.workspace = true
+readme = "README.md"
+documentation = "https://docs.rs/stratum_oir"
 
 [dependencies]
 stratum_arena.workspace = true

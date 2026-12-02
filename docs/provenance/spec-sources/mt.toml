@@ -1,0 +1,71 @@
+family = "mt"
+status = "approval-required"
+implementation_usable = false
+retrieved = "2026-07-02"
+notes = "No public official opcode-level Morpho MT/MS1/MS2 architecture or instruction-set manual was located. Public compiler documentation, Microprocessor Report coverage, and academic architecture articles provide architecture names and high-level MS1 rDSP/mRISC context only. Searches for MS1/MS2 programmer/reference/instruction-set manuals found no exact public manual title. Resolved under Tier 2 two-team clean-room black-box provenance in docs/provenance/cleanroom/mt.toml, docs/provenance/sources/mt/SOURCE.toml, and be/asm/mt/AUDIT.md."
+
+[[sources]]
+title = "MT Options"
+publisher = "GNU Compiler Collection documentation"
+version = "GCC 4.2.4 online documentation"
+url = "https://gcc.gnu.org/onlinedocs/gcc-4.2.4/gcc/MT-Options.html"
+access = "official"
+rights = "Public GCC documentation; used only for architecture option names, not implementation facts."
+opcode_level = false
+use_for_implementation = false
+notes = "Identifies Morpho MT architecture option names ms1-64-001, ms1-16-002, ms1-16-003, and ms2, plus byte-load/store option."
+
+[[sources]]
+title = "cc(1) MT Options"
+publisher = "OpenBSD manual pages"
+version = "OpenBSD 5.9"
+url = "https://man.openbsd.org/OpenBSD-5.9/cc.1"
+access = "official"
+rights = "Public OpenBSD manual page; architecture-option context only."
+opcode_level = false
+use_for_implementation = false
+notes = "Names Morpho MT processor options ms1-64-001, ms1-16-002, ms1-16-003, and ms2 independently of GCC-hosted documentation. It is not an ISA encoding source."
+
+[[sources]]
+title = "Mission-specific processing techniques enable low-power, high-performance surveillance sensors"
+publisher = "IEEE Circuits and Devices Magazine; public author-hosted PDF"
+version = "July/August 2004"
+url = "https://shanbhag.ece.illinois.edu/publications/michael_IEEECircuitsDevicesMag2004.pdf"
+access = "academic"
+rights = "Public author-hosted article PDF; copyright retained by publisher/authors."
+opcode_level = false
+use_for_implementation = false
+notes = "High-level MS1 rDSP architecture context, including the mRISC 32-bit RISC controller and reconfigurable array; no instruction encodings or operand forms."
+
+[[sources]]
+title = "Morpho Gains Motorola Design Win"
+publisher = "Microprocessor Report; public author-hosted PDF"
+version = "Microprocessor Report, 2003-02-17"
+url = "https://halfhill.com/mpr/2003/172801.pdf"
+access = "article"
+rights = "Public article PDF; copyright retained by publisher/author."
+opcode_level = false
+use_for_implementation = false
+notes = "Publisher-context source for Morpho's MS1 rDSP, mRISC controller, and Motorola MRC6011 design win. It provides no instruction encodings or complete operand forms."
+
+[[sources]]
+title = "MS2 Reconfigurable DSP Architecture abstract"
+publisher = "Wireless Innovation Forum SDR'05 proceedings"
+version = "SDR Forum Technical Conference 2005"
+url = "https://www.wirelessinnovation.org/sdr05-proceedings"
+access = "article"
+rights = "Public conference-proceedings index; abstract/context only."
+opcode_level = false
+use_for_implementation = false
+notes = "Mentions an MS2 reconfigurable DSP architecture overview, but does not provide instruction encodings, operand fields, or a manual."
+
+[[sources]]
+title = "Search record: Morpho MT/MS1/MS2 opcode manual"
+publisher = "Web search"
+version = "Searched 2026-07-02"
+url = "https://www.google.com/search?q=Morpho+MT+MS1+MS2+instruction+set+manual"
+access = "snippet"
+rights = "Search metadata only."
+opcode_level = false
+use_for_implementation = false
+notes = "Queries for Morpho MT, MS1, MS2, programmer reference, and instruction-set manuals found high-level articles and compiler-option documentation, but no official opcode-level manual or exact public manual title."

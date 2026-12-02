@@ -203,8 +203,10 @@ fn parse_pp_number(text: &str, span: Span) -> Result<i64, Diagnostic> {
         .or_else(|| digits.strip_prefix("0X"))
     {
         i64::from_str_radix(hex, 16)
-    } else if digits.len() > 1 && digits.starts_with('0') {
-        i64::from_str_radix(&digits[1..], 8)
+    } else if let Some(octal) = digits.strip_prefix('0')
+        && !octal.is_empty()
+    {
+        i64::from_str_radix(octal, 8)
     } else {
         digits.parse::<i64>()
     };
@@ -293,6 +295,8 @@ mod tests {
 
     #[test]
     fn bitwise_comparison_shift_and_unary_operators() {
+        assert_eq!(run("1 && 0"), 0);
+        assert_eq!(run("0 && 1"), 0);
         assert_eq!(run("1 | 2"), 3);
         assert_eq!(run("3 ^ 1"), 2);
         assert_eq!(run("3 & 1"), 1);
@@ -318,6 +322,7 @@ mod tests {
         fails("");
         fails("1 2");
         fails("1 ? 2");
+        fails("1 ? 2 3");
         fails("1 ? ? : 2");
         fails("1 ? 2 : ?");
         fails("1 ? 1 + : 2");

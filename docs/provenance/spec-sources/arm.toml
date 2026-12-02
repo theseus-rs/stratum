@@ -1,0 +1,17 @@
+family = "arm"
+status = "official"
+implementation_usable = true
+retrieved = "2026-12-04"
+notes = "Official Arm Architecture Reference Manual for A-profile architecture (ARM DDI 0487, Issue M.d, published 2026-09-29) downloaded and SHA-256 verified for Tier 1 clean-room re-derivation of be/asm/arm (1,099 A32 + 83 T16 + 1,038 T32 = 2,220 structured forms + 3 raw)."
+
+[[sources]]
+title = "Arm Architecture Reference Manual for A-profile architecture"
+publisher = "Arm Limited"
+version = "ARM DDI 0487, Issue M.d (2026-09-29); PDF SHA-256 80d589a4645feba6bdb9d77edfaf04d4394d5d5444a4c41f97cf4fdd20eee3d5"
+url = "https://documentation-service.arm.com/static/6abbec2a6db85c5e6614a4a1?token="
+sha256 = "80d589a4645feba6bdb9d77edfaf04d4394d5d5444a4c41f97cf4fdd20eee3d5"
+access = "official"
+rights = "Copyrighted vendor specification (Arm Limited; Non-Confidential). Stratum records only uncopyrightable bare A32, T16, and T32 hardware encoding facts (opcode bits, bit masks, field positions/widths) for software interoperability; Stratum Rust code is independently licensed Apache-2.0 OR MIT."
+opcode_level = true
+use_for_implementation = true
+notes = "Verified HTTP 200 application/pdf (129,014,701 bytes, DDI0487M_d_a-profile_architecture_reference_manual.pdf, canonical https://support.arm.com/documentation/ddi0487/md/, linked from https://developer.arm.com/documentation/ddi0487/latest/). Chapters F3 (T32 Instruction Set Encoding), F4 (A32 Instruction Set Encoding), F5 (T32 and A32 Base Instruction Set Instruction Descriptions), and F6 (T32 and A32 Advanced SIMD and Floating-point Instruction Descriptions) define all 1,099 A32, 83 T16, and 1,038 T32 bitfield encodings."

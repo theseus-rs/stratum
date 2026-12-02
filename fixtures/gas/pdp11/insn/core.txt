@@ -1,0 +1,169 @@
+# Stratum first-party PDP-11 instruction fixtures.
+# Expected bytes verified offline against the black-box GNU as oracle.
+# Format: HEXBYTES<TAB>INSTRUCTION
+0000	halt
+0100	wait
+0200	rti
+0300	bpt
+0400	iot
+0500	reset
+0600	rtt
+0700	mfpt
+a000	nop
+a100	clc
+a200	clv
+a400	clz
+a800	cln
+af00	ccc
+b100	sec
+b200	sev
+b400	sez
+b800	sen
+bf00	scc
+4800	jmp (r0)
+5100	jmp (r1)+
+8000	rts r0
+8300	rts r3
+9800	spl 0
+9d00	spl 5
+c000	swab r0
+c900	swab (r1)
+040d	mark 4
+c17d	xfc 1
+0188	emt 1
+0289	sys 2
+0389	trap 3
+000a	clr r0
+090a	clr (r1)
+260a	clr -(sp)
+410a	com r1
+820a	inc r2
+c30a	dec r3
+040b	neg r4
+450b	adc r5
+800b	sbc r0
+c10b	tst r1
+d60b	tst (sp)+
+020c	ror r2
+430c	rol r3
+840c	asr r4
+b10c0200	asr 2(r1)
+c50c	asl r5
+fa0c0400	asl @4(r2)
+400d	mfpi r0
+810d	mtpi r1
+c20d	sxt r2
+330e0400	csm 4(r3)
+4a0e	tstset (r2)
+b30e0600	wrtlck 6(r3)
+008a	clrb r0
+418a	comb r1
+828a	incb r2
+c38a	decb r3
+048b	negb r4
+458b	adcb r5
+808b	sbcb r0
+c18b	tstb r1
+028c	rorb r2
+438c	rolb r3
+848c	asrb r4
+c58c	aslb r5
+178d8000	mtps $0200
+408d	mfpd r0
+818d	mtpd r1
+c28d	mfps r2
+0110	mov r0,r1
+c2151000	mov $16,r2
+2314	mov (r0)+,-(r3)
+721c04000800	mov 4(r1),8(r2)
+0120	cmp r0,r1
+4a22	cmp (r1),(r2)
+8330	bit r2,r3
+c440	bic r3,r4
+0551	bis r4,r5
+0160	add r0,r1
+c2650800	add $8,r2
+42e0	sub r1,r2
+c3e50400	sub $4,r3
+0190	movb r0,r1
+42a0	cmpb r1,r2
+83b0	bitb r2,r3
+c4c0	bicb r3,r4
+05d1	bisb r4,r5
+4070	mul r0,r1
+97700400	mul $4,r2
+0272	div r2,r0
+57740200	ash $2,r1
+97760400	ashc $4,r2
+4278	xor r1,r2
+007a	fadd r0
+097a	fsub r1
+127a	fmul r2
+1b7a	fdiv r3
+107c	l2dr r0
+117c	l2d r1
+327c	l3dr r2
+337c	l3d r3
+187c	movc
+197c	movrc
+1a7c	movtc
+207c	locc
+217c	skpc
+227c	scanc
+237c	spanc
+247c	cmpc
+257c	matc
+287c	addn
+297c	subn
+2a7c	cmpn
+2b7c	cvtnl
+2c7c	cvtpn
+2d7c	cvtnp
+2e7c	ashn
+2f7c	cvtln
+387c	addp
+397c	subp
+3a7c	cmpp
+3b7c	cvtpl
+3c7c	mulp
+3d7c	divp
+3e7c	ashp
+3f7c	cvtlp
+00f0	cfcc
+01f0	setf
+02f0	seti
+09f0	setd
+0af0	setl
+40f0	ldfps r0
+81f0	stfps r1
+c2f0	stst r2
+00f1	clrf ac0
+41f1	tstf ac1
+82f1	absf ac2
+c3f1	negf ac3
+01f2	mulf ac1,ac0
+02f3	modf ac2,ac0
+01f4	addf ac1,ac0
+02f5	ldf ac2,ac0
+01f6	subf ac1,ac0
+02f7	cmpf ac2,ac0
+01f8	stf ac0,ac1
+01f9	divf ac1,ac0
+00fa	stexp ac0,r0
+01fb	stcfi ac0,r1
+01fc	stcfd ac0,ac1
+00fd	ldexp r0,ac0
+01fe	ldcif r1,ac0
+01ff	ldcdf ac1,ac0
+00f1	clrd ac0
+41f1	tstd ac1
+82f1	absd ac2
+c3f1	negd ac3
+01f2	muld ac1,ac0
+02f3	modd ac2,ac0
+01f4	addd ac1,ac0
+02f5	ldd ac2,ac0
+01f6	subd ac1,ac0
+02f7	cmpd ac2,ac0
+01f8	std ac0,ac1
+01f9	divd ac1,ac0

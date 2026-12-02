@@ -1,0 +1,2006 @@
+family = "m32r"
+status = "approved"
+source_basis = "public-spec"
+implementation = "handwritten"
+notes = "Complete neutral extraction from the official Renesas-hosted M32R Family Software Manual. The manual states that the CPU implements 83 instructions; Appendix A expands these into 99 syntax/encoding forms. This file also records the documented parallel-NOP halfword marker from the instruction-format section."
+register_notes = "R0-R15 are 32-bit general registers; R14 is the link register; R15 is the stack pointer view selected by PSW.SM. Control-register encodings are CR0/PSW, CR1/CBR, CR2/SPI, CR3/SPU, and CR6/BPC."
+encoding_notes = "Instruction encodings are recorded with the leftmost manual bit as the most-significant bit. A 16-bit form uses bit ranges 15:0; a 32-bit form uses bit ranges 31:0. Instruction fields named dest, src, src1, and src2 are four-bit register numbers unless an operand constraint says control-register."
+compound_constraints = "Instructions are fetched on 32-bit word boundaries as either two 16-bit halfwords or one 32-bit instruction. The MSB of a 32-bit instruction is 1. A 16-bit instruction in the high-order halfword has MSB 0. For the following 16-bit halfword, MSB 0 means sequential execution and MSB 1 marks parallel execution. The manual states that the current implementation allows only NOP as the second instruction for parallel execution, yielding the 0xf000 no-cycle NOP marker. Load/store address-update forms are separate documented instruction forms. Branch targets are word-aligned; register branch forms ignore the low two target-address bits; PC-relative branch displacements are sign-extended and shifted left two bits."
+
+[[sources]]
+name = "M32R Family Software Manual"
+version = "Renesas, Rev. 1.20, January 22, 2004"
+rights = "Official vendor-hosted software manual; copyright retained by Renesas. This record contains derived neutral ISA facts only."
+url = "https://www.renesas.cn/zh/document/mah/m32r-family-software-manual"
+pages = "Chapter 1.1-1.7 register and addressing model; Chapter 2.1-2.2 instruction overview, branch rules, and instruction formats; Chapter 3.1 operand conventions; Chapter 3.2 instruction descriptions and encodings, pages 3-6 through 3-91; Appendix A instruction list, pages A-2 through A-4"
+
+[[aliases]]
+name = "psw"
+kind = "control-register"
+target = "cr0"
+source_ref = "Chapter 1.3, page 1-3; Chapter 3.1, page 3-2"
+
+[[aliases]]
+name = "cbr"
+kind = "control-register"
+target = "cr1"
+source_ref = "Chapter 1.3, page 1-3; Chapter 3.1, page 3-2"
+
+[[aliases]]
+name = "spi"
+kind = "control-register"
+target = "cr2"
+source_ref = "Chapter 1.3, page 1-3; Chapter 3.1, page 3-2"
+
+[[aliases]]
+name = "spu"
+kind = "control-register"
+target = "cr3"
+source_ref = "Chapter 1.3, page 1-3; Chapter 3.1, page 3-2"
+
+[[aliases]]
+name = "bpc"
+kind = "control-register"
+target = "cr6"
+source_ref = "Chapter 1.3, page 1-3; Chapter 3.1, page 3-2"
+
+[[forms]]
+mnemonic = "add"
+size = 2
+endian = "big"
+mask = "0xf0f0"
+value = "0x00a0"
+feature = "base"
+syntax = "add <rd>,<rs>"
+source_ref = "Chapter 3.2 ADD, page 3-6"
+
+[[forms.operands]]
+name = "rd"
+kind = "register"
+bits = "dest[11:8]"
+
+[[forms.operands]]
+name = "rs"
+kind = "register"
+bits = "src[3:0]"
+
+[[forms]]
+mnemonic = "add3"
+size = 4
+endian = "big"
+mask = "0xf0f00000"
+value = "0x80a00000"
+feature = "base"
+syntax = "add3 <rd>,<rs>,#<imm16>"
+source_ref = "Chapter 3.2 ADD3, page 3-7"
+
+[[forms.operands]]
+name = "rd"
+kind = "register"
+bits = "dest[27:24]"
+
+[[forms.operands]]
+name = "rs"
+kind = "register"
+bits = "src[19:16]"
+
+[[forms.operands]]
+name = "imm16"
+kind = "immediate"
+bits = "imm16[15:0]"
+
+[[forms]]
+mnemonic = "addi"
+size = 2
+endian = "big"
+mask = "0xf000"
+value = "0x4000"
+feature = "base"
+syntax = "addi <rd>,#<imm8>"
+source_ref = "Chapter 3.2 ADDI, page 3-8"
+
+[[forms.operands]]
+name = "rd"
+kind = "register"
+bits = "dest[11:8]"
+
+[[forms.operands]]
+name = "imm8"
+kind = "immediate"
+bits = "imm8[7:0]"
+
+[[forms]]
+mnemonic = "addv"
+size = 2
+endian = "big"
+mask = "0xf0f0"
+value = "0x0080"
+feature = "base"
+syntax = "addv <rd>,<rs>"
+source_ref = "Chapter 3.2 ADDV, page 3-9"
+
+[[forms.operands]]
+name = "rd"
+kind = "register"
+bits = "dest[11:8]"
+
+[[forms.operands]]
+name = "rs"
+kind = "register"
+bits = "src[3:0]"
+
+[[forms]]
+mnemonic = "addv3"
+size = 4
+endian = "big"
+mask = "0xf0f00000"
+value = "0x80800000"
+feature = "base"
+syntax = "addv3 <rd>,<rs>,#<imm16>"
+source_ref = "Chapter 3.2 ADDV3, page 3-10"
+
+[[forms.operands]]
+name = "rd"
+kind = "register"
+bits = "dest[27:24]"
+
+[[forms.operands]]
+name = "rs"
+kind = "register"
+bits = "src[19:16]"
+
+[[forms.operands]]
+name = "imm16"
+kind = "immediate"
+bits = "imm16[15:0]"
+
+[[forms]]
+mnemonic = "addx"
+size = 2
+endian = "big"
+mask = "0xf0f0"
+value = "0x0090"
+feature = "base"
+syntax = "addx <rd>,<rs>"
+source_ref = "Chapter 3.2 ADDX, page 3-11"
+
+[[forms.operands]]
+name = "rd"
+kind = "register"
+bits = "dest[11:8]"
+
+[[forms.operands]]
+name = "rs"
+kind = "register"
+bits = "src[3:0]"
+
+[[forms]]
+mnemonic = "and"
+size = 2
+endian = "big"
+mask = "0xf0f0"
+value = "0x00c0"
+feature = "base"
+syntax = "and <rd>,<rs>"
+source_ref = "Chapter 3.2 AND, page 3-12"
+
+[[forms.operands]]
+name = "rd"
+kind = "register"
+bits = "dest[11:8]"
+
+[[forms.operands]]
+name = "rs"
+kind = "register"
+bits = "src[3:0]"
+
+[[forms]]
+mnemonic = "and3"
+size = 4
+endian = "big"
+mask = "0xf0f00000"
+value = "0x80c00000"
+feature = "base"
+syntax = "and3 <rd>,<rs>,#<imm16>"
+source_ref = "Chapter 3.2 AND3, page 3-13"
+
+[[forms.operands]]
+name = "rd"
+kind = "register"
+bits = "dest[27:24]"
+
+[[forms.operands]]
+name = "rs"
+kind = "register"
+bits = "src[19:16]"
+
+[[forms.operands]]
+name = "imm16"
+kind = "immediate"
+bits = "imm16[15:0]"
+
+[[forms]]
+mnemonic = "bc"
+size = 2
+endian = "big"
+mask = "0xff00"
+value = "0x7c00"
+feature = "base"
+syntax = "bc <pcdisp8>"
+source_ref = "Chapter 3.2 BC, page 3-14"
+
+[[forms.operands]]
+name = "pcdisp8"
+kind = "branch"
+bits = "pcdisp8[7:0]"
+
+[[forms]]
+mnemonic = "bc"
+size = 4
+endian = "big"
+mask = "0xff000000"
+value = "0xfc000000"
+feature = "base"
+syntax = "bc <pcdisp24>"
+source_ref = "Chapter 3.2 BC, page 3-14"
+
+[[forms.operands]]
+name = "pcdisp24"
+kind = "branch"
+bits = "pcdisp24[23:0]"
+
+[[forms]]
+mnemonic = "beq"
+size = 4
+endian = "big"
+mask = "0xf0f00000"
+value = "0xb0000000"
+feature = "base"
+syntax = "beq <rs1>,<rs2>,<pcdisp16>"
+source_ref = "Chapter 3.2 BEQ, page 3-15"
+
+[[forms.operands]]
+name = "rs1"
+kind = "register"
+bits = "src1[27:24]"
+
+[[forms.operands]]
+name = "rs2"
+kind = "register"
+bits = "src2[19:16]"
+
+[[forms.operands]]
+name = "pcdisp16"
+kind = "branch"
+bits = "pcdisp16[15:0]"
+
+[[forms]]
+mnemonic = "beqz"
+size = 4
+endian = "big"
+mask = "0xfff00000"
+value = "0xb0800000"
+feature = "base"
+syntax = "beqz <rs>,<pcdisp16>"
+source_ref = "Chapter 3.2 BEQZ, page 3-16"
+
+[[forms.operands]]
+name = "rs"
+kind = "register"
+bits = "src[19:16]"
+
+[[forms.operands]]
+name = "pcdisp16"
+kind = "branch"
+bits = "pcdisp16[15:0]"
+
+[[forms]]
+mnemonic = "bgez"
+size = 4
+endian = "big"
+mask = "0xfff00000"
+value = "0xb0b00000"
+feature = "base"
+syntax = "bgez <rs>,<pcdisp16>"
+source_ref = "Chapter 3.2 BGEZ, page 3-17"
+
+[[forms.operands]]
+name = "rs"
+kind = "register"
+bits = "src[19:16]"
+
+[[forms.operands]]
+name = "pcdisp16"
+kind = "branch"
+bits = "pcdisp16[15:0]"
+
+[[forms]]
+mnemonic = "bgtz"
+size = 4
+endian = "big"
+mask = "0xfff00000"
+value = "0xb0d00000"
+feature = "base"
+syntax = "bgtz <rs>,<pcdisp16>"
+source_ref = "Chapter 3.2 BGTZ, page 3-18"
+
+[[forms.operands]]
+name = "rs"
+kind = "register"
+bits = "src[19:16]"
+
+[[forms.operands]]
+name = "pcdisp16"
+kind = "branch"
+bits = "pcdisp16[15:0]"
+
+[[forms]]
+mnemonic = "bl"
+size = 2
+endian = "big"
+mask = "0xff00"
+value = "0x7e00"
+feature = "base"
+syntax = "bl <pcdisp8>"
+source_ref = "Chapter 3.2 BL, page 3-19"
+
+[[forms.operands]]
+name = "pcdisp8"
+kind = "branch"
+bits = "pcdisp8[7:0]"
+
+[[forms]]
+mnemonic = "bl"
+size = 4
+endian = "big"
+mask = "0xff000000"
+value = "0xfe000000"
+feature = "base"
+syntax = "bl <pcdisp24>"
+source_ref = "Chapter 3.2 BL, page 3-19"
+
+[[forms.operands]]
+name = "pcdisp24"
+kind = "branch"
+bits = "pcdisp24[23:0]"
+
+[[forms]]
+mnemonic = "blez"
+size = 4
+endian = "big"
+mask = "0xfff00000"
+value = "0xb0c00000"
+feature = "base"
+syntax = "blez <rs>,<pcdisp16>"
+source_ref = "Chapter 3.2 BLEZ, page 3-20"
+
+[[forms.operands]]
+name = "rs"
+kind = "register"
+bits = "src[19:16]"
+
+[[forms.operands]]
+name = "pcdisp16"
+kind = "branch"
+bits = "pcdisp16[15:0]"
+
+[[forms]]
+mnemonic = "bltz"
+size = 4
+endian = "big"
+mask = "0xfff00000"
+value = "0xb0a00000"
+feature = "base"
+syntax = "bltz <rs>,<pcdisp16>"
+source_ref = "Chapter 3.2 BLTZ, page 3-21"
+
+[[forms.operands]]
+name = "rs"
+kind = "register"
+bits = "src[19:16]"
+
+[[forms.operands]]
+name = "pcdisp16"
+kind = "branch"
+bits = "pcdisp16[15:0]"
+
+[[forms]]
+mnemonic = "bnc"
+size = 2
+endian = "big"
+mask = "0xff00"
+value = "0x7d00"
+feature = "base"
+syntax = "bnc <pcdisp8>"
+source_ref = "Chapter 3.2 BNC, page 3-22"
+
+[[forms.operands]]
+name = "pcdisp8"
+kind = "branch"
+bits = "pcdisp8[7:0]"
+
+[[forms]]
+mnemonic = "bnc"
+size = 4
+endian = "big"
+mask = "0xff000000"
+value = "0xfd000000"
+feature = "base"
+syntax = "bnc <pcdisp24>"
+source_ref = "Chapter 3.2 BNC, page 3-22"
+
+[[forms.operands]]
+name = "pcdisp24"
+kind = "branch"
+bits = "pcdisp24[23:0]"
+
+[[forms]]
+mnemonic = "bne"
+size = 4
+endian = "big"
+mask = "0xf0f00000"
+value = "0xb0100000"
+feature = "base"
+syntax = "bne <rs1>,<rs2>,<pcdisp16>"
+source_ref = "Chapter 3.2 BNE, page 3-23"
+
+[[forms.operands]]
+name = "rs1"
+kind = "register"
+bits = "src1[27:24]"
+
+[[forms.operands]]
+name = "rs2"
+kind = "register"
+bits = "src2[19:16]"
+
+[[forms.operands]]
+name = "pcdisp16"
+kind = "branch"
+bits = "pcdisp16[15:0]"
+
+[[forms]]
+mnemonic = "bnez"
+size = 4
+endian = "big"
+mask = "0xfff00000"
+value = "0xb0900000"
+feature = "base"
+syntax = "bnez <rs>,<pcdisp16>"
+source_ref = "Chapter 3.2 BNEZ, page 3-24"
+
+[[forms.operands]]
+name = "rs"
+kind = "register"
+bits = "src[19:16]"
+
+[[forms.operands]]
+name = "pcdisp16"
+kind = "branch"
+bits = "pcdisp16[15:0]"
+
+[[forms]]
+mnemonic = "bra"
+size = 2
+endian = "big"
+mask = "0xff00"
+value = "0x7f00"
+feature = "base"
+syntax = "bra <pcdisp8>"
+source_ref = "Chapter 3.2 BRA, page 3-25"
+
+[[forms.operands]]
+name = "pcdisp8"
+kind = "branch"
+bits = "pcdisp8[7:0]"
+
+[[forms]]
+mnemonic = "bra"
+size = 4
+endian = "big"
+mask = "0xff000000"
+value = "0xff000000"
+feature = "base"
+syntax = "bra <pcdisp24>"
+source_ref = "Chapter 3.2 BRA, page 3-25"
+
+[[forms.operands]]
+name = "pcdisp24"
+kind = "branch"
+bits = "pcdisp24[23:0]"
+
+[[forms]]
+mnemonic = "cmp"
+size = 2
+endian = "big"
+mask = "0xf0f0"
+value = "0x0040"
+feature = "base"
+syntax = "cmp <rs1>,<rs2>"
+source_ref = "Chapter 3.2 CMP, page 3-26"
+
+[[forms.operands]]
+name = "rs1"
+kind = "register"
+bits = "src1[11:8]"
+
+[[forms.operands]]
+name = "rs2"
+kind = "register"
+bits = "src2[3:0]"
+
+[[forms]]
+mnemonic = "cmpi"
+size = 4
+endian = "big"
+mask = "0xfff00000"
+value = "0x80400000"
+feature = "base"
+syntax = "cmpi <rs>,#<imm16>"
+source_ref = "Chapter 3.2 CMPI, page 3-27"
+
+[[forms.operands]]
+name = "rs"
+kind = "register"
+bits = "src[19:16]"
+
+[[forms.operands]]
+name = "imm16"
+kind = "immediate"
+bits = "imm16[15:0]"
+
+[[forms]]
+mnemonic = "cmpu"
+size = 2
+endian = "big"
+mask = "0xf0f0"
+value = "0x0050"
+feature = "base"
+syntax = "cmpu <rs1>,<rs2>"
+source_ref = "Chapter 3.2 CMPU, page 3-28"
+
+[[forms.operands]]
+name = "rs1"
+kind = "register"
+bits = "src1[11:8]"
+
+[[forms.operands]]
+name = "rs2"
+kind = "register"
+bits = "src2[3:0]"
+
+[[forms]]
+mnemonic = "cmpui"
+size = 4
+endian = "big"
+mask = "0xfff00000"
+value = "0x80500000"
+feature = "base"
+syntax = "cmpui <rs>,#<imm16>"
+source_ref = "Chapter 3.2 CMPUI, page 3-29"
+
+[[forms.operands]]
+name = "rs"
+kind = "register"
+bits = "src[19:16]"
+
+[[forms.operands]]
+name = "imm16"
+kind = "immediate"
+bits = "imm16[15:0]"
+
+[[forms]]
+mnemonic = "div"
+size = 4
+endian = "big"
+mask = "0xf0f0ffff"
+value = "0x90000000"
+feature = "base"
+syntax = "div <rd>,<rs>"
+source_ref = "Chapter 3.2 DIV, page 3-30"
+
+[[forms.operands]]
+name = "rd"
+kind = "register"
+bits = "dest[27:24]"
+
+[[forms.operands]]
+name = "rs"
+kind = "register"
+bits = "src[19:16]"
+
+[[forms]]
+mnemonic = "divu"
+size = 4
+endian = "big"
+mask = "0xf0f0ffff"
+value = "0x90100000"
+feature = "base"
+syntax = "divu <rd>,<rs>"
+source_ref = "Chapter 3.2 DIVU, page 3-31"
+
+[[forms.operands]]
+name = "rd"
+kind = "register"
+bits = "dest[27:24]"
+
+[[forms.operands]]
+name = "rs"
+kind = "register"
+bits = "src[19:16]"
+
+[[forms]]
+mnemonic = "jl"
+size = 2
+endian = "big"
+mask = "0xfff0"
+value = "0x1ec0"
+feature = "base"
+syntax = "jl <rs>"
+source_ref = "Chapter 3.2 JL, page 3-32"
+
+[[forms.operands]]
+name = "rs"
+kind = "register"
+bits = "src[3:0]"
+
+[[forms]]
+mnemonic = "jmp"
+size = 2
+endian = "big"
+mask = "0xfff0"
+value = "0x1fc0"
+feature = "base"
+syntax = "jmp <rs>"
+source_ref = "Chapter 3.2 JMP, page 3-33"
+
+[[forms.operands]]
+name = "rs"
+kind = "register"
+bits = "src[3:0]"
+
+[[forms]]
+mnemonic = "ld"
+size = 2
+endian = "big"
+mask = "0xf0f0"
+value = "0x20c0"
+feature = "base"
+syntax = "ld <rd>,@<rs>"
+source_ref = "Chapter 3.2 LD, page 3-34"
+
+[[forms.operands]]
+name = "rd"
+kind = "register"
+bits = "dest[11:8]"
+
+[[forms.operands]]
+name = "rs"
+kind = "memory"
+bits = "src[3:0]"
+
+[[forms]]
+mnemonic = "ld"
+size = 2
+endian = "big"
+mask = "0xf0f0"
+value = "0x20e0"
+feature = "base"
+syntax = "ld <rd>,@<rs>+"
+source_ref = "Chapter 3.2 LD, page 3-34"
+
+[[forms.operands]]
+name = "rd"
+kind = "register"
+bits = "dest[11:8]"
+
+[[forms.operands]]
+name = "rs"
+kind = "memory"
+bits = "src[3:0]"
+
+[[forms]]
+mnemonic = "ld"
+size = 4
+endian = "big"
+mask = "0xf0f00000"
+value = "0xa0c00000"
+feature = "base"
+syntax = "ld <rd>,@(<disp16>,<rs>)"
+source_ref = "Chapter 3.2 LD, page 3-34"
+
+[[forms.operands]]
+name = "rd"
+kind = "register"
+bits = "dest[27:24]"
+
+[[forms.operands]]
+name = "rs"
+kind = "memory"
+bits = "src[19:16]"
+
+[[forms.operands]]
+name = "disp16"
+kind = "immediate"
+bits = "disp16[15:0]"
+
+[[forms]]
+mnemonic = "ld24"
+size = 4
+endian = "big"
+mask = "0xf0000000"
+value = "0xe0000000"
+feature = "base"
+syntax = "ld24 <rd>,#<imm24>"
+source_ref = "Chapter 3.2 LD24, page 3-35"
+
+[[forms.operands]]
+name = "rd"
+kind = "register"
+bits = "dest[27:24]"
+
+[[forms.operands]]
+name = "imm24"
+kind = "immediate"
+bits = "imm24[23:0]"
+
+[[forms]]
+mnemonic = "ldb"
+size = 2
+endian = "big"
+mask = "0xf0f0"
+value = "0x2080"
+feature = "base"
+syntax = "ldb <rd>,@<rs>"
+source_ref = "Chapter 3.2 LDB, page 3-36"
+
+[[forms.operands]]
+name = "rd"
+kind = "register"
+bits = "dest[11:8]"
+
+[[forms.operands]]
+name = "rs"
+kind = "memory"
+bits = "src[3:0]"
+
+[[forms]]
+mnemonic = "ldb"
+size = 4
+endian = "big"
+mask = "0xf0f00000"
+value = "0xa0800000"
+feature = "base"
+syntax = "ldb <rd>,@(<disp16>,<rs>)"
+source_ref = "Chapter 3.2 LDB, page 3-36"
+
+[[forms.operands]]
+name = "rd"
+kind = "register"
+bits = "dest[27:24]"
+
+[[forms.operands]]
+name = "rs"
+kind = "memory"
+bits = "src[19:16]"
+
+[[forms.operands]]
+name = "disp16"
+kind = "immediate"
+bits = "disp16[15:0]"
+
+[[forms]]
+mnemonic = "ldh"
+size = 2
+endian = "big"
+mask = "0xf0f0"
+value = "0x20a0"
+feature = "base"
+syntax = "ldh <rd>,@<rs>"
+source_ref = "Chapter 3.2 LDH, page 3-37"
+
+[[forms.operands]]
+name = "rd"
+kind = "register"
+bits = "dest[11:8]"
+
+[[forms.operands]]
+name = "rs"
+kind = "memory"
+bits = "src[3:0]"
+
+[[forms]]
+mnemonic = "ldh"
+size = 4
+endian = "big"
+mask = "0xf0f00000"
+value = "0xa0a00000"
+feature = "base"
+syntax = "ldh <rd>,@(<disp16>,<rs>)"
+source_ref = "Chapter 3.2 LDH, page 3-37"
+
+[[forms.operands]]
+name = "rd"
+kind = "register"
+bits = "dest[27:24]"
+
+[[forms.operands]]
+name = "rs"
+kind = "memory"
+bits = "src[19:16]"
+
+[[forms.operands]]
+name = "disp16"
+kind = "immediate"
+bits = "disp16[15:0]"
+
+[[forms]]
+mnemonic = "ldi"
+size = 2
+endian = "big"
+mask = "0xf000"
+value = "0x6000"
+feature = "base"
+syntax = "ldi <rd>,#<imm8>"
+source_ref = "Chapter 3.2 LDI, page 3-38"
+
+[[forms.operands]]
+name = "rd"
+kind = "register"
+bits = "dest[11:8]"
+
+[[forms.operands]]
+name = "imm8"
+kind = "immediate"
+bits = "imm8[7:0]"
+
+[[forms]]
+mnemonic = "ldi"
+size = 4
+endian = "big"
+mask = "0xf0ff0000"
+value = "0x90f00000"
+feature = "base"
+syntax = "ldi <rd>,#<imm16>"
+source_ref = "Chapter 3.2 LDI, page 3-38"
+
+[[forms.operands]]
+name = "rd"
+kind = "register"
+bits = "dest[27:24]"
+
+[[forms.operands]]
+name = "imm16"
+kind = "immediate"
+bits = "imm16[15:0]"
+
+[[forms]]
+mnemonic = "ldub"
+size = 2
+endian = "big"
+mask = "0xf0f0"
+value = "0x2090"
+feature = "base"
+syntax = "ldub <rd>,@<rs>"
+source_ref = "Chapter 3.2 LDUB, page 3-39"
+
+[[forms.operands]]
+name = "rd"
+kind = "register"
+bits = "dest[11:8]"
+
+[[forms.operands]]
+name = "rs"
+kind = "memory"
+bits = "src[3:0]"
+
+[[forms]]
+mnemonic = "ldub"
+size = 4
+endian = "big"
+mask = "0xf0f00000"
+value = "0xa0900000"
+feature = "base"
+syntax = "ldub <rd>,@(<disp16>,<rs>)"
+source_ref = "Chapter 3.2 LDUB, page 3-39"
+
+[[forms.operands]]
+name = "rd"
+kind = "register"
+bits = "dest[27:24]"
+
+[[forms.operands]]
+name = "rs"
+kind = "memory"
+bits = "src[19:16]"
+
+[[forms.operands]]
+name = "disp16"
+kind = "immediate"
+bits = "disp16[15:0]"
+
+[[forms]]
+mnemonic = "lduh"
+size = 2
+endian = "big"
+mask = "0xf0f0"
+value = "0x20b0"
+feature = "base"
+syntax = "lduh <rd>,@<rs>"
+source_ref = "Chapter 3.2 LDUH, page 3-40"
+
+[[forms.operands]]
+name = "rd"
+kind = "register"
+bits = "dest[11:8]"
+
+[[forms.operands]]
+name = "rs"
+kind = "memory"
+bits = "src[3:0]"
+
+[[forms]]
+mnemonic = "lduh"
+size = 4
+endian = "big"
+mask = "0xf0f00000"
+value = "0xa0b00000"
+feature = "base"
+syntax = "lduh <rd>,@(<disp16>,<rs>)"
+source_ref = "Chapter 3.2 LDUH, page 3-40"
+
+[[forms.operands]]
+name = "rd"
+kind = "register"
+bits = "dest[27:24]"
+
+[[forms.operands]]
+name = "rs"
+kind = "memory"
+bits = "src[19:16]"
+
+[[forms.operands]]
+name = "disp16"
+kind = "immediate"
+bits = "disp16[15:0]"
+
+[[forms]]
+mnemonic = "lock"
+size = 2
+endian = "big"
+mask = "0xf0f0"
+value = "0x20d0"
+feature = "base"
+syntax = "lock <rd>,@<rs>"
+source_ref = "Chapter 3.2 LOCK, page 3-41"
+
+[[forms.operands]]
+name = "rd"
+kind = "register"
+bits = "dest[11:8]"
+
+[[forms.operands]]
+name = "rs"
+kind = "memory"
+bits = "src[3:0]"
+
+[[forms]]
+mnemonic = "machi"
+size = 2
+endian = "big"
+mask = "0xf0f0"
+value = "0x3040"
+feature = "dsp"
+syntax = "machi <rs1>,<rs2>"
+source_ref = "Chapter 3.2 MACHI, page 3-42"
+
+[[forms.operands]]
+name = "rs1"
+kind = "register"
+bits = "src1[11:8]"
+
+[[forms.operands]]
+name = "rs2"
+kind = "register"
+bits = "src2[3:0]"
+
+[[forms]]
+mnemonic = "maclo"
+size = 2
+endian = "big"
+mask = "0xf0f0"
+value = "0x3050"
+feature = "dsp"
+syntax = "maclo <rs1>,<rs2>"
+source_ref = "Chapter 3.2 MACLO, page 3-43"
+
+[[forms.operands]]
+name = "rs1"
+kind = "register"
+bits = "src1[11:8]"
+
+[[forms.operands]]
+name = "rs2"
+kind = "register"
+bits = "src2[3:0]"
+
+[[forms]]
+mnemonic = "macwhi"
+size = 2
+endian = "big"
+mask = "0xf0f0"
+value = "0x3060"
+feature = "dsp"
+syntax = "macwhi <rs1>,<rs2>"
+source_ref = "Chapter 3.2 MACWHI, page 3-44"
+
+[[forms.operands]]
+name = "rs1"
+kind = "register"
+bits = "src1[11:8]"
+
+[[forms.operands]]
+name = "rs2"
+kind = "register"
+bits = "src2[3:0]"
+
+[[forms]]
+mnemonic = "macwlo"
+size = 2
+endian = "big"
+mask = "0xf0f0"
+value = "0x3070"
+feature = "dsp"
+syntax = "macwlo <rs1>,<rs2>"
+source_ref = "Chapter 3.2 MACWLO, page 3-45"
+
+[[forms.operands]]
+name = "rs1"
+kind = "register"
+bits = "src1[11:8]"
+
+[[forms.operands]]
+name = "rs2"
+kind = "register"
+bits = "src2[3:0]"
+
+[[forms]]
+mnemonic = "mul"
+size = 2
+endian = "big"
+mask = "0xf0f0"
+value = "0x1060"
+feature = "base"
+syntax = "mul <rd>,<rs>"
+source_ref = "Chapter 3.2 MUL, page 3-46"
+
+[[forms.operands]]
+name = "rd"
+kind = "register"
+bits = "dest[11:8]"
+
+[[forms.operands]]
+name = "rs"
+kind = "register"
+bits = "src[3:0]"
+
+[[forms]]
+mnemonic = "mulhi"
+size = 2
+endian = "big"
+mask = "0xf0f0"
+value = "0x3000"
+feature = "dsp"
+syntax = "mulhi <rs1>,<rs2>"
+source_ref = "Chapter 3.2 MULHI, page 3-47"
+
+[[forms.operands]]
+name = "rs1"
+kind = "register"
+bits = "src1[11:8]"
+
+[[forms.operands]]
+name = "rs2"
+kind = "register"
+bits = "src2[3:0]"
+
+[[forms]]
+mnemonic = "mullo"
+size = 2
+endian = "big"
+mask = "0xf0f0"
+value = "0x3010"
+feature = "dsp"
+syntax = "mullo <rs1>,<rs2>"
+source_ref = "Chapter 3.2 MULLO, page 3-48"
+
+[[forms.operands]]
+name = "rs1"
+kind = "register"
+bits = "src1[11:8]"
+
+[[forms.operands]]
+name = "rs2"
+kind = "register"
+bits = "src2[3:0]"
+
+[[forms]]
+mnemonic = "mulwhi"
+size = 2
+endian = "big"
+mask = "0xf0f0"
+value = "0x3020"
+feature = "dsp"
+syntax = "mulwhi <rs1>,<rs2>"
+source_ref = "Chapter 3.2 MULWHI, page 3-49"
+
+[[forms.operands]]
+name = "rs1"
+kind = "register"
+bits = "src1[11:8]"
+
+[[forms.operands]]
+name = "rs2"
+kind = "register"
+bits = "src2[3:0]"
+
+[[forms]]
+mnemonic = "mulwlo"
+size = 2
+endian = "big"
+mask = "0xf0f0"
+value = "0x3030"
+feature = "dsp"
+syntax = "mulwlo <rs1>,<rs2>"
+source_ref = "Chapter 3.2 MULWLO, page 3-50"
+
+[[forms.operands]]
+name = "rs1"
+kind = "register"
+bits = "src1[11:8]"
+
+[[forms.operands]]
+name = "rs2"
+kind = "register"
+bits = "src2[3:0]"
+
+[[forms]]
+mnemonic = "mv"
+size = 2
+endian = "big"
+mask = "0xf0f0"
+value = "0x1080"
+feature = "base"
+syntax = "mv <rd>,<rs>"
+source_ref = "Chapter 3.2 MV, page 3-51"
+
+[[forms.operands]]
+name = "rd"
+kind = "register"
+bits = "dest[11:8]"
+
+[[forms.operands]]
+name = "rs"
+kind = "register"
+bits = "src[3:0]"
+
+[[forms]]
+mnemonic = "mvfachi"
+size = 2
+endian = "big"
+mask = "0xf0ff"
+value = "0x50f0"
+feature = "dsp"
+syntax = "mvfachi <rd>"
+source_ref = "Chapter 3.2 MVFACHI, page 3-52"
+
+[[forms.operands]]
+name = "rd"
+kind = "register"
+bits = "dest[11:8]"
+
+[[forms]]
+mnemonic = "mvfaclo"
+size = 2
+endian = "big"
+mask = "0xf0ff"
+value = "0x50f1"
+feature = "dsp"
+syntax = "mvfaclo <rd>"
+source_ref = "Chapter 3.2 MVFACLO, page 3-53"
+
+[[forms.operands]]
+name = "rd"
+kind = "register"
+bits = "dest[11:8]"
+
+[[forms]]
+mnemonic = "mvfacmi"
+size = 2
+endian = "big"
+mask = "0xf0ff"
+value = "0x50f2"
+feature = "dsp"
+syntax = "mvfacmi <rd>"
+source_ref = "Chapter 3.2 MVFACMI, page 3-54"
+
+[[forms.operands]]
+name = "rd"
+kind = "register"
+bits = "dest[11:8]"
+
+[[forms]]
+mnemonic = "mvfc"
+size = 2
+endian = "big"
+mask = "0xf0f0"
+value = "0x1090"
+feature = "base"
+syntax = "mvfc <rd>,<crs>"
+source_ref = "Chapter 3.2 MVFC, page 3-55"
+
+[[forms.operands]]
+name = "rd"
+kind = "register"
+bits = "dest[11:8]"
+
+[[forms.operands]]
+name = "crs"
+kind = "register"
+bits = "src[3:0]"
+
+[[forms]]
+mnemonic = "mvtachi"
+size = 2
+endian = "big"
+mask = "0xf0ff"
+value = "0x5070"
+feature = "dsp"
+syntax = "mvtachi <rs>"
+source_ref = "Chapter 3.2 MVTACHI, page 3-56"
+
+[[forms.operands]]
+name = "rs"
+kind = "register"
+bits = "src[11:8]"
+
+[[forms]]
+mnemonic = "mvtaclo"
+size = 2
+endian = "big"
+mask = "0xf0ff"
+value = "0x5071"
+feature = "dsp"
+syntax = "mvtaclo <rs>"
+source_ref = "Chapter 3.2 MVTACLO, page 3-57"
+
+[[forms.operands]]
+name = "rs"
+kind = "register"
+bits = "src[11:8]"
+
+[[forms]]
+mnemonic = "mvtc"
+size = 2
+endian = "big"
+mask = "0xf0f0"
+value = "0x10a0"
+feature = "base"
+syntax = "mvtc <rs>,<crd>"
+source_ref = "Chapter 3.2 MVTC, page 3-58"
+
+[[forms.operands]]
+name = "crd"
+kind = "register"
+bits = "dest[11:8]"
+
+[[forms.operands]]
+name = "rs"
+kind = "register"
+bits = "src[3:0]"
+
+[[forms]]
+mnemonic = "neg"
+size = 2
+endian = "big"
+mask = "0xf0f0"
+value = "0x0030"
+feature = "base"
+syntax = "neg <rd>,<rs>"
+source_ref = "Chapter 3.2 NEG, page 3-59"
+
+[[forms.operands]]
+name = "rd"
+kind = "register"
+bits = "dest[11:8]"
+
+[[forms.operands]]
+name = "rs"
+kind = "register"
+bits = "src[3:0]"
+
+[[forms]]
+mnemonic = "nop"
+size = 2
+endian = "big"
+mask = "0xffff"
+value = "0x7000"
+feature = "base"
+syntax = "nop"
+source_ref = "Chapter 3.2 NOP, page 3-60"
+
+[[forms]]
+mnemonic = "nop"
+size = 2
+endian = "big"
+mask = "0xffff"
+value = "0xf000"
+feature = "base"
+syntax = "nop"
+alias_of = "nop"
+source_ref = "Chapter 2.2 instruction format, page 2-12"
+
+[[forms]]
+mnemonic = "not"
+size = 2
+endian = "big"
+mask = "0xf0f0"
+value = "0x00b0"
+feature = "base"
+syntax = "not <rd>,<rs>"
+source_ref = "Chapter 3.2 NOT, page 3-61"
+
+[[forms.operands]]
+name = "rd"
+kind = "register"
+bits = "dest[11:8]"
+
+[[forms.operands]]
+name = "rs"
+kind = "register"
+bits = "src[3:0]"
+
+[[forms]]
+mnemonic = "or"
+size = 2
+endian = "big"
+mask = "0xf0f0"
+value = "0x00e0"
+feature = "base"
+syntax = "or <rd>,<rs>"
+source_ref = "Chapter 3.2 OR, page 3-62"
+
+[[forms.operands]]
+name = "rd"
+kind = "register"
+bits = "dest[11:8]"
+
+[[forms.operands]]
+name = "rs"
+kind = "register"
+bits = "src[3:0]"
+
+[[forms]]
+mnemonic = "or3"
+size = 4
+endian = "big"
+mask = "0xf0f00000"
+value = "0x80e00000"
+feature = "base"
+syntax = "or3 <rd>,<rs>,#<imm16>"
+source_ref = "Chapter 3.2 OR3, page 3-63"
+
+[[forms.operands]]
+name = "rd"
+kind = "register"
+bits = "dest[27:24]"
+
+[[forms.operands]]
+name = "rs"
+kind = "register"
+bits = "src[19:16]"
+
+[[forms.operands]]
+name = "imm16"
+kind = "immediate"
+bits = "imm16[15:0]"
+
+[[forms]]
+mnemonic = "rac"
+size = 2
+endian = "big"
+mask = "0xffff"
+value = "0x5090"
+feature = "dsp"
+syntax = "rac"
+source_ref = "Chapter 3.2 RAC, pages 3-64 and 3-65"
+
+[[forms]]
+mnemonic = "rach"
+size = 2
+endian = "big"
+mask = "0xffff"
+value = "0x5080"
+feature = "dsp"
+syntax = "rach"
+source_ref = "Chapter 3.2 RACH, pages 3-66 and 3-67"
+
+[[forms]]
+mnemonic = "rem"
+size = 4
+endian = "big"
+mask = "0xf0f0ffff"
+value = "0x90200000"
+feature = "base"
+syntax = "rem <rd>,<rs>"
+source_ref = "Chapter 3.2 REM, page 3-68"
+
+[[forms.operands]]
+name = "rd"
+kind = "register"
+bits = "dest[27:24]"
+
+[[forms.operands]]
+name = "rs"
+kind = "register"
+bits = "src[19:16]"
+
+[[forms]]
+mnemonic = "remu"
+size = 4
+endian = "big"
+mask = "0xf0f0ffff"
+value = "0x90300000"
+feature = "base"
+syntax = "remu <rd>,<rs>"
+source_ref = "Chapter 3.2 REMU, page 3-69"
+
+[[forms.operands]]
+name = "rd"
+kind = "register"
+bits = "dest[27:24]"
+
+[[forms.operands]]
+name = "rs"
+kind = "register"
+bits = "src[19:16]"
+
+[[forms]]
+mnemonic = "rte"
+size = 2
+endian = "big"
+mask = "0xffff"
+value = "0x10d6"
+feature = "base"
+syntax = "rte"
+source_ref = "Chapter 3.2 RTE, page 3-70"
+
+[[forms]]
+mnemonic = "seth"
+size = 4
+endian = "big"
+mask = "0xf0ff0000"
+value = "0xd0c00000"
+feature = "base"
+syntax = "seth <rd>,#<imm16>"
+source_ref = "Chapter 3.2 SETH, page 3-71"
+
+[[forms.operands]]
+name = "rd"
+kind = "register"
+bits = "dest[27:24]"
+
+[[forms.operands]]
+name = "imm16"
+kind = "immediate"
+bits = "imm16[15:0]"
+
+[[forms]]
+mnemonic = "sll"
+size = 2
+endian = "big"
+mask = "0xf0f0"
+value = "0x1040"
+feature = "base"
+syntax = "sll <rd>,<rs>"
+source_ref = "Chapter 3.2 SLL, page 3-72"
+
+[[forms.operands]]
+name = "rd"
+kind = "register"
+bits = "dest[11:8]"
+
+[[forms.operands]]
+name = "rs"
+kind = "register"
+bits = "src[3:0]"
+
+[[forms]]
+mnemonic = "sll3"
+size = 4
+endian = "big"
+mask = "0xf0f00000"
+value = "0x90c00000"
+feature = "base"
+syntax = "sll3 <rd>,<rs>,#<imm16>"
+source_ref = "Chapter 3.2 SLL3, page 3-73"
+
+[[forms.operands]]
+name = "rd"
+kind = "register"
+bits = "dest[27:24]"
+
+[[forms.operands]]
+name = "rs"
+kind = "register"
+bits = "src[19:16]"
+
+[[forms.operands]]
+name = "imm16"
+kind = "immediate"
+bits = "imm16[15:0]"
+
+[[forms]]
+mnemonic = "slli"
+size = 2
+endian = "big"
+mask = "0xf0e0"
+value = "0x5040"
+feature = "base"
+syntax = "slli <rd>,#<imm5>"
+source_ref = "Chapter 3.2 SLLI, page 3-74"
+
+[[forms.operands]]
+name = "rd"
+kind = "register"
+bits = "dest[11:8]"
+
+[[forms.operands]]
+name = "imm5"
+kind = "immediate"
+bits = "imm5[4:0]"
+
+[[forms]]
+mnemonic = "sra"
+size = 2
+endian = "big"
+mask = "0xf0f0"
+value = "0x1020"
+feature = "base"
+syntax = "sra <rd>,<rs>"
+source_ref = "Chapter 3.2 SRA, page 3-75"
+
+[[forms.operands]]
+name = "rd"
+kind = "register"
+bits = "dest[11:8]"
+
+[[forms.operands]]
+name = "rs"
+kind = "register"
+bits = "src[3:0]"
+
+[[forms]]
+mnemonic = "sra3"
+size = 4
+endian = "big"
+mask = "0xf0f00000"
+value = "0x90a00000"
+feature = "base"
+syntax = "sra3 <rd>,<rs>,#<imm16>"
+source_ref = "Chapter 3.2 SRA3, page 3-76"
+
+[[forms.operands]]
+name = "rd"
+kind = "register"
+bits = "dest[27:24]"
+
+[[forms.operands]]
+name = "rs"
+kind = "register"
+bits = "src[19:16]"
+
+[[forms.operands]]
+name = "imm16"
+kind = "immediate"
+bits = "imm16[15:0]"
+
+[[forms]]
+mnemonic = "srai"
+size = 2
+endian = "big"
+mask = "0xf0e0"
+value = "0x5020"
+feature = "base"
+syntax = "srai <rd>,#<imm5>"
+source_ref = "Chapter 3.2 SRAI, page 3-77"
+
+[[forms.operands]]
+name = "rd"
+kind = "register"
+bits = "dest[11:8]"
+
+[[forms.operands]]
+name = "imm5"
+kind = "immediate"
+bits = "imm5[4:0]"
+
+[[forms]]
+mnemonic = "srl"
+size = 2
+endian = "big"
+mask = "0xf0f0"
+value = "0x1000"
+feature = "base"
+syntax = "srl <rd>,<rs>"
+source_ref = "Chapter 3.2 SRL, page 3-78"
+
+[[forms.operands]]
+name = "rd"
+kind = "register"
+bits = "dest[11:8]"
+
+[[forms.operands]]
+name = "rs"
+kind = "register"
+bits = "src[3:0]"
+
+[[forms]]
+mnemonic = "srl3"
+size = 4
+endian = "big"
+mask = "0xf0f00000"
+value = "0x90800000"
+feature = "base"
+syntax = "srl3 <rd>,<rs>,#<imm16>"
+source_ref = "Chapter 3.2 SRL3, page 3-79"
+
+[[forms.operands]]
+name = "rd"
+kind = "register"
+bits = "dest[27:24]"
+
+[[forms.operands]]
+name = "rs"
+kind = "register"
+bits = "src[19:16]"
+
+[[forms.operands]]
+name = "imm16"
+kind = "immediate"
+bits = "imm16[15:0]"
+
+[[forms]]
+mnemonic = "srli"
+size = 2
+endian = "big"
+mask = "0xf0e0"
+value = "0x5000"
+feature = "base"
+syntax = "srli <rd>,#<imm5>"
+source_ref = "Chapter 3.2 SRLI, page 3-80"
+
+[[forms.operands]]
+name = "rd"
+kind = "register"
+bits = "dest[11:8]"
+
+[[forms.operands]]
+name = "imm5"
+kind = "immediate"
+bits = "imm5[4:0]"
+
+[[forms]]
+mnemonic = "st"
+size = 2
+endian = "big"
+mask = "0xf0f0"
+value = "0x2040"
+feature = "base"
+syntax = "st <rs1>,@<rs2>"
+source_ref = "Chapter 3.2 ST, pages 3-81 and 3-82"
+
+[[forms.operands]]
+name = "rs1"
+kind = "register"
+bits = "src1[11:8]"
+
+[[forms.operands]]
+name = "rs2"
+kind = "memory"
+bits = "src2[3:0]"
+
+[[forms]]
+mnemonic = "st"
+size = 2
+endian = "big"
+mask = "0xf0f0"
+value = "0x2060"
+feature = "base"
+syntax = "st <rs1>,@+<rs2>"
+source_ref = "Chapter 3.2 ST, pages 3-81 and 3-82"
+
+[[forms.operands]]
+name = "rs1"
+kind = "register"
+bits = "src1[11:8]"
+
+[[forms.operands]]
+name = "rs2"
+kind = "memory"
+bits = "src2[3:0]"
+
+[[forms]]
+mnemonic = "st"
+size = 2
+endian = "big"
+mask = "0xf0f0"
+value = "0x2070"
+feature = "base"
+syntax = "st <rs1>,@-<rs2>"
+source_ref = "Chapter 3.2 ST, pages 3-81 and 3-82"
+
+[[forms.operands]]
+name = "rs1"
+kind = "register"
+bits = "src1[11:8]"
+
+[[forms.operands]]
+name = "rs2"
+kind = "memory"
+bits = "src2[3:0]"
+
+[[forms]]
+mnemonic = "st"
+size = 4
+endian = "big"
+mask = "0xf0f00000"
+value = "0xa0400000"
+feature = "base"
+syntax = "st <rs1>,@(<disp16>,<rs2>)"
+source_ref = "Chapter 3.2 ST, pages 3-81 and 3-82"
+
+[[forms.operands]]
+name = "rs1"
+kind = "register"
+bits = "src1[27:24]"
+
+[[forms.operands]]
+name = "rs2"
+kind = "memory"
+bits = "src2[19:16]"
+
+[[forms.operands]]
+name = "disp16"
+kind = "immediate"
+bits = "disp16[15:0]"
+
+[[forms]]
+mnemonic = "stb"
+size = 2
+endian = "big"
+mask = "0xf0f0"
+value = "0x2000"
+feature = "base"
+syntax = "stb <rs1>,@<rs2>"
+source_ref = "Chapter 3.2 STB, page 3-83"
+
+[[forms.operands]]
+name = "rs1"
+kind = "register"
+bits = "src1[11:8]"
+
+[[forms.operands]]
+name = "rs2"
+kind = "memory"
+bits = "src2[3:0]"
+
+[[forms]]
+mnemonic = "stb"
+size = 4
+endian = "big"
+mask = "0xf0f00000"
+value = "0xa0000000"
+feature = "base"
+syntax = "stb <rs1>,@(<disp16>,<rs2>)"
+source_ref = "Chapter 3.2 STB, page 3-83"
+
+[[forms.operands]]
+name = "rs1"
+kind = "register"
+bits = "src1[27:24]"
+
+[[forms.operands]]
+name = "rs2"
+kind = "memory"
+bits = "src2[19:16]"
+
+[[forms.operands]]
+name = "disp16"
+kind = "immediate"
+bits = "disp16[15:0]"
+
+[[forms]]
+mnemonic = "sth"
+size = 2
+endian = "big"
+mask = "0xf0f0"
+value = "0x2020"
+feature = "base"
+syntax = "sth <rs1>,@<rs2>"
+source_ref = "Chapter 3.2 STH, page 3-84"
+
+[[forms.operands]]
+name = "rs1"
+kind = "register"
+bits = "src1[11:8]"
+
+[[forms.operands]]
+name = "rs2"
+kind = "memory"
+bits = "src2[3:0]"
+
+[[forms]]
+mnemonic = "sth"
+size = 4
+endian = "big"
+mask = "0xf0f00000"
+value = "0xa0200000"
+feature = "base"
+syntax = "sth <rs1>,@(<disp16>,<rs2>)"
+source_ref = "Chapter 3.2 STH, page 3-84"
+
+[[forms.operands]]
+name = "rs1"
+kind = "register"
+bits = "src1[27:24]"
+
+[[forms.operands]]
+name = "rs2"
+kind = "memory"
+bits = "src2[19:16]"
+
+[[forms.operands]]
+name = "disp16"
+kind = "immediate"
+bits = "disp16[15:0]"
+
+[[forms]]
+mnemonic = "sub"
+size = 2
+endian = "big"
+mask = "0xf0f0"
+value = "0x0020"
+feature = "base"
+syntax = "sub <rd>,<rs>"
+source_ref = "Chapter 3.2 SUB, page 3-85"
+
+[[forms.operands]]
+name = "rd"
+kind = "register"
+bits = "dest[11:8]"
+
+[[forms.operands]]
+name = "rs"
+kind = "register"
+bits = "src[3:0]"
+
+[[forms]]
+mnemonic = "subv"
+size = 2
+endian = "big"
+mask = "0xf0f0"
+value = "0x0000"
+feature = "base"
+syntax = "subv <rd>,<rs>"
+source_ref = "Chapter 3.2 SUBV, page 3-86"
+
+[[forms.operands]]
+name = "rd"
+kind = "register"
+bits = "dest[11:8]"
+
+[[forms.operands]]
+name = "rs"
+kind = "register"
+bits = "src[3:0]"
+
+[[forms]]
+mnemonic = "subx"
+size = 2
+endian = "big"
+mask = "0xf0f0"
+value = "0x0010"
+feature = "base"
+syntax = "subx <rd>,<rs>"
+source_ref = "Chapter 3.2 SUBX, page 3-87"
+
+[[forms.operands]]
+name = "rd"
+kind = "register"
+bits = "dest[11:8]"
+
+[[forms.operands]]
+name = "rs"
+kind = "register"
+bits = "src[3:0]"
+
+[[forms]]
+mnemonic = "trap"
+size = 2
+endian = "big"
+mask = "0xfff0"
+value = "0x10f0"
+feature = "base"
+syntax = "trap #<imm4>"
+source_ref = "Chapter 3.2 TRAP, page 3-88"
+
+[[forms.operands]]
+name = "imm4"
+kind = "immediate"
+bits = "imm4[3:0]"
+
+[[forms]]
+mnemonic = "unlock"
+size = 2
+endian = "big"
+mask = "0xf0f0"
+value = "0x2050"
+feature = "base"
+syntax = "unlock <rs1>,@<rs2>"
+source_ref = "Chapter 3.2 UNLOCK, page 3-89"
+
+[[forms.operands]]
+name = "rs1"
+kind = "register"
+bits = "src1[11:8]"
+
+[[forms.operands]]
+name = "rs2"
+kind = "memory"
+bits = "src2[3:0]"
+
+[[forms]]
+mnemonic = "xor"
+size = 2
+endian = "big"
+mask = "0xf0f0"
+value = "0x00d0"
+feature = "base"
+syntax = "xor <rd>,<rs>"
+source_ref = "Chapter 3.2 XOR, page 3-90"
+
+[[forms.operands]]
+name = "rd"
+kind = "register"
+bits = "dest[11:8]"
+
+[[forms.operands]]
+name = "rs"
+kind = "register"
+bits = "src[3:0]"
+
+[[forms]]
+mnemonic = "xor3"
+size = 4
+endian = "big"
+mask = "0xf0f00000"
+value = "0x80d00000"
+feature = "base"
+syntax = "xor3 <rd>,<rs>,#<imm16>"
+source_ref = "Chapter 3.2 XOR3, page 3-91"
+
+[[forms.operands]]
+name = "rd"
+kind = "register"
+bits = "dest[27:24]"
+
+[[forms.operands]]
+name = "rs"
+kind = "register"
+bits = "src[19:16]"
+
+[[forms.operands]]
+name = "imm16"
+kind = "immediate"
+bits = "imm16[15:0]"

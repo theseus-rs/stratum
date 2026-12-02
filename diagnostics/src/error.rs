@@ -1,9 +1,14 @@
+//! Error types for [`SourceMap`](crate::SourceMap) registration and lookup.
+
 use crate::source_map::FileId;
 use core::fmt;
 
+/// Errors returned by [`SourceMap`](crate::SourceMap) operations.
 #[derive(Debug)]
 pub enum Error {
+    /// The source map has reached its `u32::MAX` file capacity.
     SourceMapFull,
+    /// The referenced [`FileId`] does not exist in the source map.
     UnknownFile(FileId),
 }
 
@@ -18,6 +23,7 @@ impl fmt::Display for Error {
 
 impl core::error::Error for Error {}
 
+/// Convenience result alias for `stratum_diagnostics` operations.
 pub type Result<T> = core::result::Result<T, Error>;
 
 #[cfg(test)]

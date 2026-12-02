@@ -8,8 +8,13 @@ use core::ops::{Index, IndexMut};
 
 /// A growable, contiguous store of `T` values addressed by [`Id<T>`].
 ///
-/// Values are never moved or freed individually; the whole arena is dropped at once. This
-/// makes allocation `O(1)` amortised and deallocation a single `Vec` drop.
+/// Values are appended with [`Arena::alloc`] and never moved or freed individually; the whole
+/// arena is dropped at once. This makes allocation `O(1)` amortized, lookup by [`Id`] a single
+/// bounds-checked slice index via [`Arena::get`] or [`Index`], and deallocation a single `Vec`
+/// drop.
+///
+/// Up to `u32::MAX` elements can be stored before [`Arena::alloc`] returns
+/// [`Error::ArenaFull`](crate::Error::ArenaFull).
 ///
 /// # Examples
 ///
@@ -115,14 +120,14 @@ impl<T: fmt::Debug> fmt::Debug for Arena<T> {
 impl<T> Index<Id<T>> for Arena<T> {
     type Output = T;
 
-    fn index(&self, id: Id<T>) -> &Self::Output {
-        self.items.index(id.index())
+    fn index(&self, index: Id<T>) -> &Self::Output {
+        self.items.index(index.index())
     }
 }
 
 impl<T> IndexMut<Id<T>> for Arena<T> {
-    fn index_mut(&mut self, id: Id<T>) -> &mut Self::Output {
-        self.items.index_mut(id.index())
+    fn index_mut(&mut self, index: Id<T>) -> &mut Self::Output {
+        self.items.index_mut(index.index())
     }
 }
 
@@ -175,6 +180,10 @@ mod tests {
         let updated = arena.get_mut(a).map(|value| *value = 99).is_some();
         assert!(updated);
         *core::ops::IndexMut::index_mut(&mut arena, a) = 100;
+        assert_eq!(
+            core::ops::Index::index(core::hint::black_box(&arena), core::hint::black_box(a)),
+            &100
+        );
         assert_eq!(arena.get(a), Some(&100));
     }
 

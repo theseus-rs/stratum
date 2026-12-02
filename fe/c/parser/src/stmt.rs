@@ -101,10 +101,11 @@ impl Parser<'_> {
         let cond = self.parse_expr()?;
         self.expect_punct(Punctuator::RParen)?;
         let then_branch = self.parse_statement()?;
-        let mut else_branch = None;
-        if self.eat_keyword(Keyword::Else) {
-            else_branch = Some(self.parse_statement()?);
-        }
+        let else_branch = if self.eat_keyword(Keyword::Else) {
+            Some(self.parse_statement()?)
+        } else {
+            None
+        };
         let end = else_branch.unwrap_or(then_branch);
         let node = CNode::If {
             cond,
@@ -313,8 +314,15 @@ mod tests {
         ];
         let mut parser = parser_with(&tokens);
         let id = parser.parse_declaration().ok().unwrap();
-        assert!(
-            matches!(parser.ast.node(id), CNode::Declaration { declarators, .. } if declarators.is_empty())
+        assert_eq!(
+            parser.ast.node(id),
+            &CNode::Declaration {
+                specifiers: stratum_c_ast::DeclSpecifiers {
+                    type_specifiers: vec![stratum_c_ast::TypeSpecifier::Int],
+                    ..stratum_c_ast::DeclSpecifiers::default()
+                },
+                declarators: Vec::new(),
+            }
         );
     }
 

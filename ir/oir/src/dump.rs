@@ -4,7 +4,8 @@
 use crate::alloc_prelude::*;
 use crate::debug::DebugFileFormat;
 use crate::model::{
-    ObjectModule, Section, SectionKind, Segment, SymbolBinding, SymbolEntry, SymbolKind,
+    ObjectKind, ObjectModule, Section, SectionKind, Segment, SymbolBinding, SymbolEntry,
+    SymbolKind, SymbolVisibility,
 };
 use crate::reloc::RelocKind;
 use crate::target::{Architecture, Endianness};
@@ -17,6 +18,10 @@ impl ObjectModule {
     /// semantically equal (e.g. before and after a `write → read` cycle) produce identical
     /// text, which is how the round-trip tests assert losslessness.
     #[must_use]
+    #[expect(
+        clippy::let_underscore_must_use,
+        reason = "fmt::Write for String is infallible"
+    )]
     pub fn dump(&self) -> String {
         let mut out = String::new();
         let target = self.target();
@@ -31,14 +36,22 @@ impl ObjectModule {
         let width = u16::from(target.ptr_width.bytes()) * 8;
         let _ = writeln!(
             out,
-            "module format={} arch={arch} endian={endian} ptr={width}",
-            self.format().name()
+            "module format={} kind={} arch={arch} endian={endian} ptr={width}",
+            self.format().name(),
+            object_kind_name(self.kind()),
         );
         match self.entry() {
             Some(entry) => {
                 let _ = writeln!(out, "entry 0x{entry:x}");
             }
             None => out.push_str("entry none\n"),
+        }
+        if let Some(template) = self.tls_template() {
+            let _ = writeln!(
+                out,
+                "tls_template addr=0x{:x} filesz={} memsz={} align={}",
+                template.address, template.file_size, template.memory_size, template.align
+            );
         }
 
         for (id, section) in self.sections() {
@@ -51,9 +64,18 @@ impl ObjectModule {
             self.dump_symbol(id.raw(), symbol, &mut out);
         }
         for (id, reloc) in self.relocations() {
+            let width = self
+                .relocation_width(id)
+                .map_or_else(|| "unknown".to_string(), |width| width.to_string());
+            let pc_relative = self
+                .relocation_pc_relative(id)
+                .map_or_else(String::new, |value| format!(" pcrel={value}"));
+            let explicit_addend = self
+                .relocation_explicit_addend(id)
+                .map_or_else(String::new, |value| format!(" explicit_addend={value}"));
             let _ = writeln!(
                 out,
-                "reloc[{}] section={} offset=0x{:x} symbol={} kind={} addend={}",
+                "reloc[{}] section={} offset=0x{:x} symbol={} kind={} width={width}{pc_relative}{explicit_addend} addend={}",
                 id.raw(),
                 reloc.section.raw(),
                 reloc.offset,
@@ -85,6 +107,10 @@ impl ObjectModule {
         out
     }
 
+    #[expect(
+        clippy::let_underscore_must_use,
+        reason = "fmt::Write for String is infallible"
+    )]
     fn dump_debug(&self, out: &mut String) {
         for line in self.debug().lines() {
             let _ = writeln!(
@@ -188,6 +214,10 @@ impl ObjectModule {
         }
     }
 
+    #[expect(
+        clippy::let_underscore_must_use,
+        reason = "fmt::Write for String is infallible"
+    )]
     fn dump_section(&self, index: u32, section: &Section, out: &mut String) {
         let name = self.resolve(section.name).unwrap_or("<bad>");
         let kind = match section.kind {
@@ -198,7 +228,7 @@ impl ObjectModule {
             SectionKind::Debug => "debug",
             SectionKind::Other => "other",
         };
-        let flags = [
+        let mut flags = [
             (section.flags.read, 'r'),
             (section.flags.write, 'w'),
             (section.flags.execute, 'x'),
@@ -206,6 +236,9 @@ impl ObjectModule {
         .into_iter()
         .map(|(set, ch)| if set { ch } else { '-' })
         .collect::<String>();
+        if section.flags.tls {
+            flags.push('t');
+        }
         let _ = writeln!(
             out,
             "section[{index}] {name} kind={kind} addr=0x{:x} align={} flags={flags} size={} data={}",
@@ -216,18 +249,27 @@ impl ObjectModule {
         );
     }
 
+    #[expect(
+        clippy::let_underscore_must_use,
+        reason = "fmt::Write for String is infallible"
+    )]
     fn dump_symbol(&self, index: u32, symbol: &SymbolEntry, out: &mut String) {
         let name = self.resolve(symbol.name).unwrap_or("<bad>");
         let kind = match symbol.kind {
             SymbolKind::Function => "function",
+            SymbolKind::IndirectFunction => "indirect_function",
             SymbolKind::Object => "object",
+            SymbolKind::Common => "common",
+            SymbolKind::File => "file",
             SymbolKind::Section => "section",
+            SymbolKind::Tls => "tls",
             SymbolKind::None => "none",
         };
         let binding = match symbol.binding {
             SymbolBinding::Local => "local",
             SymbolBinding::Global => "global",
             SymbolBinding::Weak => "weak",
+            SymbolBinding::Unique => "unique",
         };
         let section = match symbol.section {
             Some(id) => {
@@ -237,14 +279,30 @@ impl ObjectModule {
             }
             None => "none".to_string(),
         };
-        let flags = [
+        let mut flags = [
             (symbol.flags.undefined, 'u'),
             (symbol.flags.imported, 'i'),
             (symbol.flags.exported, 'e'),
+            (symbol.flags.common, 'c'),
         ]
         .into_iter()
         .map(|(set, ch)| if set { ch } else { '-' })
         .collect::<String>();
+        if symbol.flags.signed_absolute {
+            flags.push('s');
+        }
+        match symbol.flags.visibility {
+            SymbolVisibility::Default => {}
+            SymbolVisibility::Internal => flags.push('I'),
+            SymbolVisibility::Hidden => flags.push('H'),
+            SymbolVisibility::Protected => flags.push('P'),
+        }
+        if let Some(elf_type) = symbol.flags.elf_type {
+            let _ = write!(flags, "T{elf_type:02x}");
+        }
+        if symbol.flags.elf_other != 0 {
+            let _ = write!(flags, "O{:02x}", symbol.flags.elf_other);
+        }
         let _ = writeln!(
             out,
             "symbol[{index}] {name} kind={kind} binding={binding} value=0x{:x} size={} section={section} flags={flags}",
@@ -252,6 +310,10 @@ impl ObjectModule {
         );
     }
 
+    #[expect(
+        clippy::let_underscore_must_use,
+        reason = "fmt::Write for String is infallible"
+    )]
     fn dump_segment(&self, segment: &Segment, out: &mut String) {
         let name = self.resolve(segment.name).unwrap_or("<bad>");
         let flags = [
@@ -277,6 +339,19 @@ impl ObjectModule {
     }
 }
 
+const fn object_kind_name(kind: ObjectKind) -> &'static str {
+    match kind {
+        ObjectKind::Relocatable => "relocatable",
+        ObjectKind::Executable => "executable",
+        ObjectKind::Shared => "shared",
+        ObjectKind::Core => "core",
+    }
+}
+
+#[expect(
+    clippy::let_underscore_must_use,
+    reason = "fmt::Write for String is infallible"
+)]
 fn opt(value: Option<u16>) -> String {
     match value {
         Some(v) => {
@@ -338,6 +413,10 @@ fn debug_symbol_kind(kind: crate::debug::DebugSymbolKind) -> String {
     }
 }
 
+#[expect(
+    clippy::let_underscore_must_use,
+    reason = "fmt::Write for String is infallible"
+)]
 fn hex(bytes: &[u8]) -> String {
     let mut out = String::with_capacity(bytes.len().saturating_mul(2));
     for byte in bytes {
@@ -348,22 +427,32 @@ fn hex(bytes: &[u8]) -> String {
 
 #[cfg(test)]
 mod tests {
-    use super::hex;
+    use super::{hex, object_kind_name};
     use crate::alloc_prelude::*;
-    use crate::model::{ObjectModule, Section, SectionFlags, SectionKind, Segment};
+    use crate::model::{ObjectKind, ObjectModule, Section, SectionFlags, SectionKind, Segment};
     use crate::target::{BinaryFormat, TargetSpec};
 
     #[test]
     fn hex_encodes_lowercase() {
         assert_eq!(hex(&[0x00, 0x0f, 0xa0, 0xff]), "000fa0ff");
+        assert_eq!(object_kind_name(ObjectKind::Relocatable), "relocatable");
+        assert_eq!(object_kind_name(ObjectKind::Executable), "executable");
+        assert_eq!(object_kind_name(ObjectKind::Shared), "shared");
+        assert_eq!(object_kind_name(ObjectKind::Core), "core");
     }
 
     #[test]
     fn dump_is_deterministic_and_includes_sections() {
         let mut module = ObjectModule::new(BinaryFormat::Elf, TargetSpec::x86_64());
         module.set_entry(0x1000);
+        module.set_tls_template(crate::model::TlsTemplate {
+            address: 0x2000,
+            file_size: 1,
+            memory_size: 8,
+            align: 8,
+        });
         let name = module.intern(".text").unwrap();
-        module
+        let section = module
             .add_section(Section {
                 name,
                 kind: SectionKind::Text,
@@ -374,14 +463,91 @@ mod tests {
                 size: 1,
             })
             .unwrap();
+        module.section_mut(section).flags.tls = true;
         let first = module.dump();
         let second = module.dump();
         assert_eq!(first, second);
-        assert!(first.contains("module format=elf arch=x86_64 endian=little ptr=64"));
+        assert!(
+            first.contains("module format=elf kind=executable arch=x86_64 endian=little ptr=64")
+        );
         assert!(first.contains("entry 0x1000"));
+        assert!(first.contains("tls_template addr=0x2000 filesz=1 memsz=8 align=8"));
         assert!(first.contains("section[0] .text kind=text"));
-        assert!(first.contains("flags=r-x"));
+        assert!(first.contains("flags=r-xt"));
         assert!(first.contains("data=90"));
+    }
+
+    #[test]
+    fn dump_renders_every_non_default_symbol_visibility() {
+        use crate::model::{SymbolBinding, SymbolEntry, SymbolFlags, SymbolKind, SymbolVisibility};
+
+        let mut module = ObjectModule::new(BinaryFormat::Elf, TargetSpec::x86_64());
+        for (name, visibility, suffix) in [
+            ("internal", SymbolVisibility::Internal, "----I"),
+            ("hidden", SymbolVisibility::Hidden, "----H"),
+            ("protected", SymbolVisibility::Protected, "----P"),
+        ] {
+            let name = module.intern(name).unwrap();
+            let mut flags = SymbolFlags::none();
+            flags.visibility = visibility;
+            module
+                .add_symbol(SymbolEntry {
+                    name,
+                    value: 0,
+                    size: 0,
+                    section: None,
+                    kind: SymbolKind::None,
+                    binding: SymbolBinding::Global,
+                    flags,
+                })
+                .unwrap();
+            assert!(module.dump().contains(&format!("flags={suffix}")));
+        }
+    }
+
+    #[test]
+    fn dump_marks_signed_absolute_symbols() {
+        use crate::model::{SymbolBinding, SymbolEntry, SymbolFlags, SymbolKind};
+
+        let mut module = ObjectModule::new(BinaryFormat::Elf, TargetSpec::x86_64());
+        let name = module.intern("negative").unwrap();
+        let mut flags = SymbolFlags::none();
+        flags.signed_absolute = true;
+        module
+            .add_symbol(SymbolEntry {
+                name,
+                value: u64::MAX,
+                size: 0,
+                section: None,
+                kind: SymbolKind::None,
+                binding: SymbolBinding::Local,
+                flags,
+            })
+            .unwrap();
+        assert!(module.dump().contains("flags=----s"));
+    }
+
+    #[test]
+    fn dump_marks_processor_specific_elf_symbol_fields() {
+        use crate::model::{SymbolBinding, SymbolEntry, SymbolFlags, SymbolKind};
+
+        let mut module = ObjectModule::new(BinaryFormat::Elf, TargetSpec::sparc64());
+        let mut flags = SymbolFlags::undefined();
+        flags.elf_type = Some(13);
+        flags.elf_other = 0x40;
+        let name = module.intern("").unwrap();
+        module
+            .add_symbol(SymbolEntry {
+                name,
+                value: 2,
+                size: 0,
+                section: None,
+                kind: SymbolKind::None,
+                binding: SymbolBinding::Global,
+                flags,
+            })
+            .unwrap();
+        assert!(module.dump().contains("flags=u---T0dO40"));
     }
 
     #[test]
@@ -613,7 +779,9 @@ mod tests {
         });
 
         let dump = module.dump();
-        assert!(dump.contains("reloc[0] section=0 offset=0x0 symbol=0 kind=rel32 addend=-4"));
+        assert!(
+            dump.contains("reloc[0] section=0 offset=0x0 symbol=0 kind=rel32 width=4 addend=-4")
+        );
         assert!(dump.contains("import kernel32.dll!ExitProcess ordinal=none hint=7"));
         assert!(dump.contains("export start addr=0x1000 ordinal=1"));
         assert!(dump.contains("segment __TEXT addr=0x1000 vmsize=4096 flags=r-x sections=[0]"));
@@ -661,7 +829,7 @@ mod tests {
         assert!(dump.contains("kind=debug"));
         assert!(dump.contains("kind=other"));
         assert!(dump.contains("size=8"));
-        assert!(dump.contains("flags=--e"));
+        assert!(dump.contains("flags=--e-"));
     }
 
     #[test]
@@ -684,15 +852,20 @@ mod tests {
                 address: 0,
                 align: 4,
                 flags: SectionFlags::code(),
-                data: vec![0, 0, 0, 0],
-                size: 4,
+                data: vec![0; 8],
+                size: 8,
             })
             .unwrap();
 
         let entries = [
             (SymbolKind::Function, SymbolBinding::Local),
+            (SymbolKind::IndirectFunction, SymbolBinding::Global),
             (SymbolKind::Object, SymbolBinding::Global),
+            (SymbolKind::Common, SymbolBinding::Global),
+            (SymbolKind::File, SymbolBinding::Local),
             (SymbolKind::Section, SymbolBinding::Weak),
+            (SymbolKind::Object, SymbolBinding::Unique),
+            (SymbolKind::Tls, SymbolBinding::Local),
             (SymbolKind::None, SymbolBinding::Local),
         ];
         for (i, (kind, binding)) in entries.into_iter().enumerate() {

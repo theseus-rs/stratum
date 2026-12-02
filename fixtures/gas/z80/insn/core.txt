@@ -1,0 +1,74 @@
+# Z80 instruction -> machine-code byte fixtures.
+# Captured offline from z80-unknown-elf-as as a black-box byte oracle.
+# Each line: HEXBYTES<TAB>INSTRUCTION.
+00	nop
+76	halt
+f3	di
+fb	ei
+d9	exx
+3f	ccf
+37	scf
+2f	cpl
+27	daa
+ed44	neg
+ed4d	reti
+ed45	retn
+ed67	rrd
+ed6f	rld
+78	ld a,b
+0611	ld b,17
+213412	ld hl,0x1234
+77	ld (hl),a
+7e	ld a,(hl)
+dd7705	ld (ix+5),a
+fd7efd	ld a,(iy-3)
+323412	ld (0x1234),a
+3a3412	ld a,(0x1234)
+224523	ld (0x2345),hl
+2a4523	ld hl,(0x2345)
+3c	inc a
+05	dec b
+23	inc hl
+3b	dec sp
+80	add a,b
+c611	add a,17
+89	adc a,c
+92	sub d
+9b	sbc a,e
+a4	and h
+ad	xor l
+b6	or (hl)
+fe11	cp 17
+09	add hl,bc
+ed5a	adc hl,de
+ed72	sbc hl,sp
+07	rlca
+0f	rrca
+17	rla
+1f	rra
+cb00	rlc b
+cb09	rrc c
+cb12	rl d
+cb1b	rr e
+cb24	sla h
+cb2d	sra l
+cb3f	srl a
+cb5f	bit 3,a
+cbe6	set 4,(hl)
+cba8	res 5,b
+c5	push bc
+d1	pop de
+c33412	jp 0x1234
+ca3412	jp z,0x1234
+e9	jp (hl)
+cd3412	call 0x1234
+dc3412	call c,0x1234
+c9	ret
+c8	ret z
+ff	rst 0x38
+eda0	ldi
+edb0	ldir
+eda1	cpi
+edb1	cpir
+eda3	outi
+edb3	otir

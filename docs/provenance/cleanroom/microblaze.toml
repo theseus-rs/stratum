@@ -1,0 +1,5741 @@
+family = "microblaze"
+status = "approved"
+source_basis = "public-spec"
+implementation = "handwritten"
+notes = "Approved public-spec record for UG984 2026.1. Records neutral opcode forms for the main 32-bit base subset plus branch, special-register, cache, stream, FPU, atomic, extended-address, 64-bit, and optional-feature instruction families, with operand tables on all recorded forms. Bit numbering follows UG984 diagrams where bits 0..5 are the primary opcode. Hex masks/values express source bit 0 as the most-significant instruction bit. Stream modifier operands record the distinct UG984 get/getd/put/putd diagram positions and spelling order. Extended-address 64-bit branch aliases record both the UG984 navigation page names and the D/L-bit long/delay variants described on those pages. The UG984 bsi and bsli pages define the 32-bit and long bit-field width constraints and canonical assembler-to-field transformations."
+
+[[sources]]
+name = "MicroBlaze Processor Reference Guide (UG984): Instruction Summary"
+version = "2026.1 English, release date 2026-06-23"
+rights = "Public AMD technical documentation; copyright retained by AMD/Xilinx. Record metadata and derived facts only."
+pages = "Instruction Summary; instruction set nomenclature; Type A and Type B formats; instruction encoding table"
+url = "https://docs.amd.com/r/en-US/ug984-vivado-microblaze-ref/Instruction-Summary"
+
+[[sources]]
+name = "MicroBlaze Processor Reference Guide (UG984): MicroBlaze 32-bit Instructions"
+version = "2026.1 English, release date 2026-06-23"
+rights = "Public AMD technical documentation; copyright retained by AMD/Xilinx. Record metadata and derived facts only."
+pages = "MicroBlaze 32-bit Instructions; get, getd, put, putd pages for stream modifier positions and spelling; bsi page for bsefi/bsifi width rules"
+url = "https://docs.amd.com/r/en-US/ug984-vivado-microblaze-ref/MicroBlaze-32-bit-Instructions"
+
+[[sources]]
+name = "MicroBlaze Processor Reference Guide (UG984): MicroBlaze 64-bit Instructions"
+version = "2026.1 English, release date 2026-06-23"
+rights = "Public AMD technical documentation; copyright retained by AMD/Xilinx. Record metadata and derived facts only."
+pages = "MicroBlaze 64-bit Instructions; beaeq/beage/beagt/beale/bealt/beane, brea, breai, bsl, bsli, andl, andnl, orl, xorl instruction pages for alias spellings"
+url = "https://docs.amd.com/r/en-US/ug984-vivado-microblaze-ref/MicroBlaze-64-bit-Instructions"
+
+[[forms]]
+mnemonic = "add"
+size = 4
+endian = "target"
+mask = "0xfc0007ff"
+value = "0x00000000"
+feature = "base"
+syntax = "add rd,ra,rb"
+
+[[forms.operands]]
+name = "rd"
+kind = "register"
+bits = "6:10"
+
+[[forms.operands]]
+name = "ra"
+kind = "register"
+bits = "11:15"
+
+[[forms.operands]]
+name = "rb"
+kind = "register"
+bits = "16:20"
+
+[[forms]]
+mnemonic = "rsub"
+size = 4
+endian = "target"
+mask = "0xfc0007ff"
+value = "0x04000000"
+feature = "base"
+syntax = "rsub rd,ra,rb"
+
+[[forms.operands]]
+name = "rd"
+kind = "register"
+bits = "6:10"
+
+[[forms.operands]]
+name = "ra"
+kind = "register"
+bits = "11:15"
+
+[[forms.operands]]
+name = "rb"
+kind = "register"
+bits = "16:20"
+
+[[forms]]
+mnemonic = "addc"
+size = 4
+endian = "target"
+mask = "0xfc0007ff"
+value = "0x08000000"
+feature = "base"
+syntax = "addc rd,ra,rb"
+
+[[forms.operands]]
+name = "rd"
+kind = "register"
+bits = "6:10"
+
+[[forms.operands]]
+name = "ra"
+kind = "register"
+bits = "11:15"
+
+[[forms.operands]]
+name = "rb"
+kind = "register"
+bits = "16:20"
+
+[[forms]]
+mnemonic = "rsubc"
+size = 4
+endian = "target"
+mask = "0xfc0007ff"
+value = "0x0c000000"
+feature = "base"
+syntax = "rsubc rd,ra,rb"
+
+[[forms.operands]]
+name = "rd"
+kind = "register"
+bits = "6:10"
+
+[[forms.operands]]
+name = "ra"
+kind = "register"
+bits = "11:15"
+
+[[forms.operands]]
+name = "rb"
+kind = "register"
+bits = "16:20"
+
+[[forms]]
+mnemonic = "addk"
+size = 4
+endian = "target"
+mask = "0xfc0007ff"
+value = "0x10000000"
+feature = "base"
+syntax = "addk rd,ra,rb"
+
+[[forms.operands]]
+name = "rd"
+kind = "register"
+bits = "6:10"
+
+[[forms.operands]]
+name = "ra"
+kind = "register"
+bits = "11:15"
+
+[[forms.operands]]
+name = "rb"
+kind = "register"
+bits = "16:20"
+
+[[forms]]
+mnemonic = "rsubk"
+size = 4
+endian = "target"
+mask = "0xfc0007ff"
+value = "0x14000000"
+feature = "base"
+syntax = "rsubk rd,ra,rb"
+
+[[forms.operands]]
+name = "rd"
+kind = "register"
+bits = "6:10"
+
+[[forms.operands]]
+name = "ra"
+kind = "register"
+bits = "11:15"
+
+[[forms.operands]]
+name = "rb"
+kind = "register"
+bits = "16:20"
+
+[[forms]]
+mnemonic = "addkc"
+size = 4
+endian = "target"
+mask = "0xfc0007ff"
+value = "0x18000000"
+feature = "base"
+syntax = "addkc rd,ra,rb"
+
+[[forms.operands]]
+name = "rd"
+kind = "register"
+bits = "6:10"
+
+[[forms.operands]]
+name = "ra"
+kind = "register"
+bits = "11:15"
+
+[[forms.operands]]
+name = "rb"
+kind = "register"
+bits = "16:20"
+
+[[forms]]
+mnemonic = "rsubkc"
+size = 4
+endian = "target"
+mask = "0xfc0007ff"
+value = "0x1c000000"
+feature = "base"
+syntax = "rsubkc rd,ra,rb"
+
+[[forms.operands]]
+name = "rd"
+kind = "register"
+bits = "6:10"
+
+[[forms.operands]]
+name = "ra"
+kind = "register"
+bits = "11:15"
+
+[[forms.operands]]
+name = "rb"
+kind = "register"
+bits = "16:20"
+
+[[forms]]
+mnemonic = "cmp"
+size = 4
+endian = "target"
+mask = "0xfc0007ff"
+value = "0x14000001"
+feature = "base"
+syntax = "cmp rd,ra,rb"
+
+[[forms.operands]]
+name = "rd"
+kind = "register"
+bits = "6:10"
+
+[[forms.operands]]
+name = "ra"
+kind = "register"
+bits = "11:15"
+
+[[forms.operands]]
+name = "rb"
+kind = "register"
+bits = "16:20"
+
+[[forms]]
+mnemonic = "cmpu"
+size = 4
+endian = "target"
+mask = "0xfc0007ff"
+value = "0x14000003"
+feature = "base"
+syntax = "cmpu rd,ra,rb"
+
+[[forms.operands]]
+name = "rd"
+kind = "register"
+bits = "6:10"
+
+[[forms.operands]]
+name = "ra"
+kind = "register"
+bits = "11:15"
+
+[[forms.operands]]
+name = "rb"
+kind = "register"
+bits = "16:20"
+
+[[forms]]
+mnemonic = "mul"
+size = 4
+endian = "target"
+mask = "0xfc0007ff"
+value = "0x40000000"
+feature = "hw-mul"
+syntax = "mul rd,ra,rb"
+
+[[forms.operands]]
+name = "rd"
+kind = "register"
+bits = "6:10"
+
+[[forms.operands]]
+name = "ra"
+kind = "register"
+bits = "11:15"
+
+[[forms.operands]]
+name = "rb"
+kind = "register"
+bits = "16:20"
+
+[[forms]]
+mnemonic = "mulh"
+size = 4
+endian = "target"
+mask = "0xfc0007ff"
+value = "0x40000001"
+feature = "hw-mul"
+syntax = "mulh rd,ra,rb"
+
+[[forms.operands]]
+name = "rd"
+kind = "register"
+bits = "6:10"
+
+[[forms.operands]]
+name = "ra"
+kind = "register"
+bits = "11:15"
+
+[[forms.operands]]
+name = "rb"
+kind = "register"
+bits = "16:20"
+
+[[forms]]
+mnemonic = "mulhu"
+size = 4
+endian = "target"
+mask = "0xfc0007ff"
+value = "0x40000003"
+feature = "hw-mul"
+syntax = "mulhu rd,ra,rb"
+
+[[forms.operands]]
+name = "rd"
+kind = "register"
+bits = "6:10"
+
+[[forms.operands]]
+name = "ra"
+kind = "register"
+bits = "11:15"
+
+[[forms.operands]]
+name = "rb"
+kind = "register"
+bits = "16:20"
+
+[[forms]]
+mnemonic = "mulhsu"
+size = 4
+endian = "target"
+mask = "0xfc0007ff"
+value = "0x40000002"
+feature = "hw-mul"
+syntax = "mulhsu rd,ra,rb"
+
+[[forms.operands]]
+name = "rd"
+kind = "register"
+bits = "6:10"
+
+[[forms.operands]]
+name = "ra"
+kind = "register"
+bits = "11:15"
+
+[[forms.operands]]
+name = "rb"
+kind = "register"
+bits = "16:20"
+
+[[forms]]
+mnemonic = "idiv"
+size = 4
+endian = "target"
+mask = "0xfc0007ff"
+value = "0x48000000"
+feature = "divider"
+syntax = "idiv rd,ra,rb"
+
+[[forms.operands]]
+name = "rd"
+kind = "register"
+bits = "6:10"
+
+[[forms.operands]]
+name = "ra"
+kind = "register"
+bits = "11:15"
+
+[[forms.operands]]
+name = "rb"
+kind = "register"
+bits = "16:20"
+
+[[forms]]
+mnemonic = "idivu"
+size = 4
+endian = "target"
+mask = "0xfc0007ff"
+value = "0x48000002"
+feature = "divider"
+syntax = "idivu rd,ra,rb"
+
+[[forms.operands]]
+name = "rd"
+kind = "register"
+bits = "6:10"
+
+[[forms.operands]]
+name = "ra"
+kind = "register"
+bits = "11:15"
+
+[[forms.operands]]
+name = "rb"
+kind = "register"
+bits = "16:20"
+
+[[forms]]
+mnemonic = "bsrl"
+size = 4
+endian = "target"
+mask = "0xfc0007ff"
+value = "0x44000000"
+feature = "barrel-shift"
+syntax = "bsrl rd,ra,rb"
+
+[[forms.operands]]
+name = "rd"
+kind = "register"
+bits = "6:10"
+
+[[forms.operands]]
+name = "ra"
+kind = "register"
+bits = "11:15"
+
+[[forms.operands]]
+name = "rb"
+kind = "register"
+bits = "16:20"
+
+[[forms]]
+mnemonic = "bsra"
+size = 4
+endian = "target"
+mask = "0xfc0007ff"
+value = "0x44000200"
+feature = "barrel-shift"
+syntax = "bsra rd,ra,rb"
+
+[[forms.operands]]
+name = "rd"
+kind = "register"
+bits = "6:10"
+
+[[forms.operands]]
+name = "ra"
+kind = "register"
+bits = "11:15"
+
+[[forms.operands]]
+name = "rb"
+kind = "register"
+bits = "16:20"
+
+[[forms]]
+mnemonic = "bsll"
+size = 4
+endian = "target"
+mask = "0xfc0007ff"
+value = "0x44000400"
+feature = "barrel-shift"
+syntax = "bsll rd,ra,rb"
+
+[[forms.operands]]
+name = "rd"
+kind = "register"
+bits = "6:10"
+
+[[forms.operands]]
+name = "ra"
+kind = "register"
+bits = "11:15"
+
+[[forms.operands]]
+name = "rb"
+kind = "register"
+bits = "16:20"
+
+[[forms]]
+mnemonic = "or"
+size = 4
+endian = "target"
+mask = "0xfc0007ff"
+value = "0x80000000"
+feature = "base"
+syntax = "or rd,ra,rb"
+
+[[forms.operands]]
+name = "rd"
+kind = "register"
+bits = "6:10"
+
+[[forms.operands]]
+name = "ra"
+kind = "register"
+bits = "11:15"
+
+[[forms.operands]]
+name = "rb"
+kind = "register"
+bits = "16:20"
+
+[[forms]]
+mnemonic = "and"
+size = 4
+endian = "target"
+mask = "0xfc0007ff"
+value = "0x84000000"
+feature = "base"
+syntax = "and rd,ra,rb"
+
+[[forms.operands]]
+name = "rd"
+kind = "register"
+bits = "6:10"
+
+[[forms.operands]]
+name = "ra"
+kind = "register"
+bits = "11:15"
+
+[[forms.operands]]
+name = "rb"
+kind = "register"
+bits = "16:20"
+
+[[forms]]
+mnemonic = "xor"
+size = 4
+endian = "target"
+mask = "0xfc0007ff"
+value = "0x88000000"
+feature = "base"
+syntax = "xor rd,ra,rb"
+
+[[forms.operands]]
+name = "rd"
+kind = "register"
+bits = "6:10"
+
+[[forms.operands]]
+name = "ra"
+kind = "register"
+bits = "11:15"
+
+[[forms.operands]]
+name = "rb"
+kind = "register"
+bits = "16:20"
+
+[[forms]]
+mnemonic = "andn"
+size = 4
+endian = "target"
+mask = "0xfc0007ff"
+value = "0x8c000000"
+feature = "base"
+syntax = "andn rd,ra,rb"
+
+[[forms.operands]]
+name = "rd"
+kind = "register"
+bits = "6:10"
+
+[[forms.operands]]
+name = "ra"
+kind = "register"
+bits = "11:15"
+
+[[forms.operands]]
+name = "rb"
+kind = "register"
+bits = "16:20"
+
+[[forms]]
+mnemonic = "pcmpbf"
+size = 4
+endian = "target"
+mask = "0xfc0007ff"
+value = "0x80000400"
+feature = "pattern-compare"
+syntax = "pcmpbf rd,ra,rb"
+
+[[forms.operands]]
+name = "rd"
+kind = "register"
+bits = "6:10"
+
+[[forms.operands]]
+name = "ra"
+kind = "register"
+bits = "11:15"
+
+[[forms.operands]]
+name = "rb"
+kind = "register"
+bits = "16:20"
+
+[[forms]]
+mnemonic = "pcmpeq"
+size = 4
+endian = "target"
+mask = "0xfc0007ff"
+value = "0x88000400"
+feature = "pattern-compare"
+syntax = "pcmpeq rd,ra,rb"
+
+[[forms.operands]]
+name = "rd"
+kind = "register"
+bits = "6:10"
+
+[[forms.operands]]
+name = "ra"
+kind = "register"
+bits = "11:15"
+
+[[forms.operands]]
+name = "rb"
+kind = "register"
+bits = "16:20"
+
+[[forms]]
+mnemonic = "pcmpne"
+size = 4
+endian = "target"
+mask = "0xfc0007ff"
+value = "0x8c000400"
+feature = "pattern-compare"
+syntax = "pcmpne rd,ra,rb"
+
+[[forms.operands]]
+name = "rd"
+kind = "register"
+bits = "6:10"
+
+[[forms.operands]]
+name = "ra"
+kind = "register"
+bits = "11:15"
+
+[[forms.operands]]
+name = "rb"
+kind = "register"
+bits = "16:20"
+
+[[forms]]
+mnemonic = "sra"
+size = 4
+endian = "target"
+mask = "0xfc00ffff"
+value = "0x90000001"
+feature = "base"
+syntax = "sra rd,ra"
+
+[[forms.operands]]
+name = "rd"
+kind = "register"
+bits = "6:10"
+
+[[forms.operands]]
+name = "ra"
+kind = "register"
+bits = "11:15"
+
+[[forms]]
+mnemonic = "src"
+size = 4
+endian = "target"
+mask = "0xfc00ffff"
+value = "0x90000021"
+feature = "base"
+syntax = "src rd,ra"
+
+[[forms.operands]]
+name = "rd"
+kind = "register"
+bits = "6:10"
+
+[[forms.operands]]
+name = "ra"
+kind = "register"
+bits = "11:15"
+
+[[forms]]
+mnemonic = "srl"
+size = 4
+endian = "target"
+mask = "0xfc00ffff"
+value = "0x90000041"
+feature = "base"
+syntax = "srl rd,ra"
+
+[[forms.operands]]
+name = "rd"
+kind = "register"
+bits = "6:10"
+
+[[forms.operands]]
+name = "ra"
+kind = "register"
+bits = "11:15"
+
+[[forms]]
+mnemonic = "sext8"
+size = 4
+endian = "target"
+mask = "0xfc00ffff"
+value = "0x90000060"
+feature = "base"
+syntax = "sext8 rd,ra"
+
+[[forms.operands]]
+name = "rd"
+kind = "register"
+bits = "6:10"
+
+[[forms.operands]]
+name = "ra"
+kind = "register"
+bits = "11:15"
+
+[[forms]]
+mnemonic = "sext16"
+size = 4
+endian = "target"
+mask = "0xfc00ffff"
+value = "0x90000061"
+feature = "base"
+syntax = "sext16 rd,ra"
+
+[[forms.operands]]
+name = "rd"
+kind = "register"
+bits = "6:10"
+
+[[forms.operands]]
+name = "ra"
+kind = "register"
+bits = "11:15"
+
+[[forms]]
+mnemonic = "clz"
+size = 4
+endian = "target"
+mask = "0xfc00ffff"
+value = "0x900000e0"
+feature = "base"
+syntax = "clz rd,ra"
+
+[[forms.operands]]
+name = "rd"
+kind = "register"
+bits = "6:10"
+
+[[forms.operands]]
+name = "ra"
+kind = "register"
+bits = "11:15"
+
+[[forms]]
+mnemonic = "addi"
+size = 4
+endian = "target"
+mask = "0xfc000000"
+value = "0x20000000"
+feature = "base"
+syntax = "addi rd,ra,imm"
+
+[[forms.operands]]
+name = "rd"
+kind = "register"
+bits = "6:10"
+
+[[forms.operands]]
+name = "ra"
+kind = "register"
+bits = "11:15"
+
+[[forms.operands]]
+name = "imm"
+kind = "immediate"
+bits = "16:31"
+
+[[forms]]
+mnemonic = "rsubi"
+size = 4
+endian = "target"
+mask = "0xfc000000"
+value = "0x24000000"
+feature = "base"
+syntax = "rsubi rd,ra,imm"
+
+[[forms.operands]]
+name = "rd"
+kind = "register"
+bits = "6:10"
+
+[[forms.operands]]
+name = "ra"
+kind = "register"
+bits = "11:15"
+
+[[forms.operands]]
+name = "imm"
+kind = "immediate"
+bits = "16:31"
+
+[[forms]]
+mnemonic = "addic"
+size = 4
+endian = "target"
+mask = "0xfc000000"
+value = "0x28000000"
+feature = "base"
+syntax = "addic rd,ra,imm"
+
+[[forms.operands]]
+name = "rd"
+kind = "register"
+bits = "6:10"
+
+[[forms.operands]]
+name = "ra"
+kind = "register"
+bits = "11:15"
+
+[[forms.operands]]
+name = "imm"
+kind = "immediate"
+bits = "16:31"
+
+[[forms]]
+mnemonic = "rsubic"
+size = 4
+endian = "target"
+mask = "0xfc000000"
+value = "0x2c000000"
+feature = "base"
+syntax = "rsubic rd,ra,imm"
+
+[[forms.operands]]
+name = "rd"
+kind = "register"
+bits = "6:10"
+
+[[forms.operands]]
+name = "ra"
+kind = "register"
+bits = "11:15"
+
+[[forms.operands]]
+name = "imm"
+kind = "immediate"
+bits = "16:31"
+
+[[forms]]
+mnemonic = "addik"
+size = 4
+endian = "target"
+mask = "0xfc000000"
+value = "0x30000000"
+feature = "base"
+syntax = "addik rd,ra,imm"
+
+[[forms.operands]]
+name = "rd"
+kind = "register"
+bits = "6:10"
+
+[[forms.operands]]
+name = "ra"
+kind = "register"
+bits = "11:15"
+
+[[forms.operands]]
+name = "imm"
+kind = "immediate"
+bits = "16:31"
+
+[[forms]]
+mnemonic = "rsubik"
+size = 4
+endian = "target"
+mask = "0xfc000000"
+value = "0x34000000"
+feature = "base"
+syntax = "rsubik rd,ra,imm"
+
+[[forms.operands]]
+name = "rd"
+kind = "register"
+bits = "6:10"
+
+[[forms.operands]]
+name = "ra"
+kind = "register"
+bits = "11:15"
+
+[[forms.operands]]
+name = "imm"
+kind = "immediate"
+bits = "16:31"
+
+[[forms]]
+mnemonic = "addikc"
+size = 4
+endian = "target"
+mask = "0xfc000000"
+value = "0x38000000"
+feature = "base"
+syntax = "addikc rd,ra,imm"
+
+[[forms.operands]]
+name = "rd"
+kind = "register"
+bits = "6:10"
+
+[[forms.operands]]
+name = "ra"
+kind = "register"
+bits = "11:15"
+
+[[forms.operands]]
+name = "imm"
+kind = "immediate"
+bits = "16:31"
+
+[[forms]]
+mnemonic = "rsubikc"
+size = 4
+endian = "target"
+mask = "0xfc000000"
+value = "0x3c000000"
+feature = "base"
+syntax = "rsubikc rd,ra,imm"
+
+[[forms.operands]]
+name = "rd"
+kind = "register"
+bits = "6:10"
+
+[[forms.operands]]
+name = "ra"
+kind = "register"
+bits = "11:15"
+
+[[forms.operands]]
+name = "imm"
+kind = "immediate"
+bits = "16:31"
+
+[[forms]]
+mnemonic = "muli"
+size = 4
+endian = "target"
+mask = "0xfc000000"
+value = "0x60000000"
+feature = "hw-mul"
+syntax = "muli rd,ra,imm"
+
+[[forms.operands]]
+name = "rd"
+kind = "register"
+bits = "6:10"
+
+[[forms.operands]]
+name = "ra"
+kind = "register"
+bits = "11:15"
+
+[[forms.operands]]
+name = "imm"
+kind = "immediate"
+bits = "16:31"
+
+[[forms]]
+mnemonic = "ori"
+size = 4
+endian = "target"
+mask = "0xfc000000"
+value = "0xa0000000"
+feature = "base"
+syntax = "ori rd,ra,imm"
+
+[[forms.operands]]
+name = "rd"
+kind = "register"
+bits = "6:10"
+
+[[forms.operands]]
+name = "ra"
+kind = "register"
+bits = "11:15"
+
+[[forms.operands]]
+name = "imm"
+kind = "immediate"
+bits = "16:31"
+
+[[forms]]
+mnemonic = "andi"
+size = 4
+endian = "target"
+mask = "0xfc000000"
+value = "0xa4000000"
+feature = "base"
+syntax = "andi rd,ra,imm"
+
+[[forms.operands]]
+name = "rd"
+kind = "register"
+bits = "6:10"
+
+[[forms.operands]]
+name = "ra"
+kind = "register"
+bits = "11:15"
+
+[[forms.operands]]
+name = "imm"
+kind = "immediate"
+bits = "16:31"
+
+[[forms]]
+mnemonic = "xori"
+size = 4
+endian = "target"
+mask = "0xfc000000"
+value = "0xa8000000"
+feature = "base"
+syntax = "xori rd,ra,imm"
+
+[[forms.operands]]
+name = "rd"
+kind = "register"
+bits = "6:10"
+
+[[forms.operands]]
+name = "ra"
+kind = "register"
+bits = "11:15"
+
+[[forms.operands]]
+name = "imm"
+kind = "immediate"
+bits = "16:31"
+
+[[forms]]
+mnemonic = "andni"
+size = 4
+endian = "target"
+mask = "0xfc000000"
+value = "0xac000000"
+feature = "base"
+syntax = "andni rd,ra,imm"
+
+[[forms.operands]]
+name = "rd"
+kind = "register"
+bits = "6:10"
+
+[[forms.operands]]
+name = "ra"
+kind = "register"
+bits = "11:15"
+
+[[forms.operands]]
+name = "imm"
+kind = "immediate"
+bits = "16:31"
+
+[[forms]]
+mnemonic = "imm"
+size = 4
+endian = "target"
+mask = "0xffff0000"
+value = "0xb0000000"
+feature = "base"
+syntax = "imm imm"
+
+[[forms.operands]]
+name = "imm"
+kind = "immediate"
+bits = "16:31"
+
+[[forms]]
+mnemonic = "lbu"
+size = 4
+endian = "target"
+mask = "0xfc0007ff"
+value = "0xc0000000"
+feature = "base"
+syntax = "lbu rd,ra,rb"
+
+[[forms.operands]]
+name = "rd"
+kind = "register"
+bits = "6:10"
+
+[[forms.operands]]
+name = "ra"
+kind = "register"
+bits = "11:15"
+
+[[forms.operands]]
+name = "rb"
+kind = "register"
+bits = "16:20"
+
+[[forms]]
+mnemonic = "lhu"
+size = 4
+endian = "target"
+mask = "0xfc0007ff"
+value = "0xc4000000"
+feature = "base"
+syntax = "lhu rd,ra,rb"
+
+[[forms.operands]]
+name = "rd"
+kind = "register"
+bits = "6:10"
+
+[[forms.operands]]
+name = "ra"
+kind = "register"
+bits = "11:15"
+
+[[forms.operands]]
+name = "rb"
+kind = "register"
+bits = "16:20"
+
+[[forms]]
+mnemonic = "lw"
+size = 4
+endian = "target"
+mask = "0xfc0007ff"
+value = "0xc8000000"
+feature = "base"
+syntax = "lw rd,ra,rb"
+
+[[forms.operands]]
+name = "rd"
+kind = "register"
+bits = "6:10"
+
+[[forms.operands]]
+name = "ra"
+kind = "register"
+bits = "11:15"
+
+[[forms.operands]]
+name = "rb"
+kind = "register"
+bits = "16:20"
+
+[[forms]]
+mnemonic = "sb"
+size = 4
+endian = "target"
+mask = "0xfc0007ff"
+value = "0xd0000000"
+feature = "base"
+syntax = "sb rd,ra,rb"
+
+[[forms.operands]]
+name = "rd"
+kind = "register"
+bits = "6:10"
+
+[[forms.operands]]
+name = "ra"
+kind = "register"
+bits = "11:15"
+
+[[forms.operands]]
+name = "rb"
+kind = "register"
+bits = "16:20"
+
+[[forms]]
+mnemonic = "sh"
+size = 4
+endian = "target"
+mask = "0xfc0007ff"
+value = "0xd4000000"
+feature = "base"
+syntax = "sh rd,ra,rb"
+
+[[forms.operands]]
+name = "rd"
+kind = "register"
+bits = "6:10"
+
+[[forms.operands]]
+name = "ra"
+kind = "register"
+bits = "11:15"
+
+[[forms.operands]]
+name = "rb"
+kind = "register"
+bits = "16:20"
+
+[[forms]]
+mnemonic = "sw"
+size = 4
+endian = "target"
+mask = "0xfc0007ff"
+value = "0xd8000000"
+feature = "base"
+syntax = "sw rd,ra,rb"
+
+[[forms.operands]]
+name = "rd"
+kind = "register"
+bits = "6:10"
+
+[[forms.operands]]
+name = "ra"
+kind = "register"
+bits = "11:15"
+
+[[forms.operands]]
+name = "rb"
+kind = "register"
+bits = "16:20"
+
+[[forms]]
+mnemonic = "lbui"
+size = 4
+endian = "target"
+mask = "0xfc000000"
+value = "0xe0000000"
+feature = "base"
+syntax = "lbui rd,ra,imm"
+
+[[forms.operands]]
+name = "rd"
+kind = "register"
+bits = "6:10"
+
+[[forms.operands]]
+name = "ra"
+kind = "register"
+bits = "11:15"
+
+[[forms.operands]]
+name = "imm"
+kind = "immediate"
+bits = "16:31"
+
+[[forms]]
+mnemonic = "lhui"
+size = 4
+endian = "target"
+mask = "0xfc000000"
+value = "0xe4000000"
+feature = "base"
+syntax = "lhui rd,ra,imm"
+
+[[forms.operands]]
+name = "rd"
+kind = "register"
+bits = "6:10"
+
+[[forms.operands]]
+name = "ra"
+kind = "register"
+bits = "11:15"
+
+[[forms.operands]]
+name = "imm"
+kind = "immediate"
+bits = "16:31"
+
+[[forms]]
+mnemonic = "lwi"
+size = 4
+endian = "target"
+mask = "0xfc000000"
+value = "0xe8000000"
+feature = "base"
+syntax = "lwi rd,ra,imm"
+
+[[forms.operands]]
+name = "rd"
+kind = "register"
+bits = "6:10"
+
+[[forms.operands]]
+name = "ra"
+kind = "register"
+bits = "11:15"
+
+[[forms.operands]]
+name = "imm"
+kind = "immediate"
+bits = "16:31"
+
+[[forms]]
+mnemonic = "sbi"
+size = 4
+endian = "target"
+mask = "0xfc000000"
+value = "0xf0000000"
+feature = "base"
+syntax = "sbi rd,ra,imm"
+
+[[forms.operands]]
+name = "rd"
+kind = "register"
+bits = "6:10"
+
+[[forms.operands]]
+name = "ra"
+kind = "register"
+bits = "11:15"
+
+[[forms.operands]]
+name = "imm"
+kind = "immediate"
+bits = "16:31"
+
+[[forms]]
+mnemonic = "shi"
+size = 4
+endian = "target"
+mask = "0xfc000000"
+value = "0xf4000000"
+feature = "base"
+syntax = "shi rd,ra,imm"
+
+[[forms.operands]]
+name = "rd"
+kind = "register"
+bits = "6:10"
+
+[[forms.operands]]
+name = "ra"
+kind = "register"
+bits = "11:15"
+
+[[forms.operands]]
+name = "imm"
+kind = "immediate"
+bits = "16:31"
+
+[[forms]]
+mnemonic = "swi"
+size = 4
+endian = "target"
+mask = "0xfc000000"
+value = "0xf8000000"
+feature = "base"
+syntax = "swi rd,ra,imm"
+
+[[forms.operands]]
+name = "rd"
+kind = "register"
+bits = "6:10"
+
+[[forms.operands]]
+name = "ra"
+kind = "register"
+bits = "11:15"
+
+[[forms.operands]]
+name = "imm"
+kind = "immediate"
+bits = "16:31"
+
+[[forms]]
+mnemonic = "br"
+size = 4
+endian = "target"
+mask = "0xffff07ff"
+value = "0x98000000"
+feature = "branch"
+syntax = "br rb"
+
+[[forms.operands]]
+name = "rb"
+kind = "register"
+bits = "16:20"
+
+[[forms]]
+mnemonic = "brd"
+size = 4
+endian = "target"
+mask = "0xffff07ff"
+value = "0x98100000"
+feature = "branch"
+syntax = "brd rb"
+
+[[forms.operands]]
+name = "rb"
+kind = "register"
+bits = "16:20"
+
+[[forms]]
+mnemonic = "brld"
+size = 4
+endian = "target"
+mask = "0xfc1f07ff"
+value = "0x98140000"
+feature = "branch"
+syntax = "brld rd,rb"
+
+[[forms.operands]]
+name = "rd"
+kind = "register"
+bits = "6:10"
+
+[[forms.operands]]
+name = "rb"
+kind = "register"
+bits = "16:20"
+
+[[forms]]
+mnemonic = "bra"
+size = 4
+endian = "target"
+mask = "0xffff07ff"
+value = "0x98080000"
+feature = "branch"
+syntax = "bra rb"
+
+[[forms.operands]]
+name = "rb"
+kind = "register"
+bits = "16:20"
+
+[[forms]]
+mnemonic = "brad"
+size = 4
+endian = "target"
+mask = "0xffff07ff"
+value = "0x98180000"
+feature = "branch"
+syntax = "brad rb"
+
+[[forms.operands]]
+name = "rb"
+kind = "register"
+bits = "16:20"
+
+[[forms]]
+mnemonic = "brald"
+size = 4
+endian = "target"
+mask = "0xfc1f07ff"
+value = "0x981c0000"
+feature = "branch"
+syntax = "brald rd,rb"
+
+[[forms.operands]]
+name = "rd"
+kind = "register"
+bits = "6:10"
+
+[[forms.operands]]
+name = "rb"
+kind = "register"
+bits = "16:20"
+
+[[forms]]
+mnemonic = "brk"
+size = 4
+endian = "target"
+mask = "0xfc1f07ff"
+value = "0x980c0000"
+feature = "branch"
+syntax = "brk rd,rb"
+
+[[forms.operands]]
+name = "rd"
+kind = "register"
+bits = "6:10"
+
+[[forms.operands]]
+name = "rb"
+kind = "register"
+bits = "16:20"
+
+[[forms]]
+mnemonic = "beq"
+size = 4
+endian = "target"
+mask = "0xffe007ff"
+value = "0x9c000000"
+feature = "branch"
+syntax = "beq ra,rb"
+
+[[forms.operands]]
+name = "ra"
+kind = "register"
+bits = "11:15"
+
+[[forms.operands]]
+name = "rb"
+kind = "register"
+bits = "16:20"
+
+[[forms]]
+mnemonic = "bne"
+size = 4
+endian = "target"
+mask = "0xffe007ff"
+value = "0x9c200000"
+feature = "branch"
+syntax = "bne ra,rb"
+
+[[forms.operands]]
+name = "ra"
+kind = "register"
+bits = "11:15"
+
+[[forms.operands]]
+name = "rb"
+kind = "register"
+bits = "16:20"
+
+[[forms]]
+mnemonic = "blt"
+size = 4
+endian = "target"
+mask = "0xffe007ff"
+value = "0x9c400000"
+feature = "branch"
+syntax = "blt ra,rb"
+
+[[forms.operands]]
+name = "ra"
+kind = "register"
+bits = "11:15"
+
+[[forms.operands]]
+name = "rb"
+kind = "register"
+bits = "16:20"
+
+[[forms]]
+mnemonic = "ble"
+size = 4
+endian = "target"
+mask = "0xffe007ff"
+value = "0x9c600000"
+feature = "branch"
+syntax = "ble ra,rb"
+
+[[forms.operands]]
+name = "ra"
+kind = "register"
+bits = "11:15"
+
+[[forms.operands]]
+name = "rb"
+kind = "register"
+bits = "16:20"
+
+[[forms]]
+mnemonic = "bgt"
+size = 4
+endian = "target"
+mask = "0xffe007ff"
+value = "0x9c800000"
+feature = "branch"
+syntax = "bgt ra,rb"
+
+[[forms.operands]]
+name = "ra"
+kind = "register"
+bits = "11:15"
+
+[[forms.operands]]
+name = "rb"
+kind = "register"
+bits = "16:20"
+
+[[forms]]
+mnemonic = "bge"
+size = 4
+endian = "target"
+mask = "0xffe007ff"
+value = "0x9ca00000"
+feature = "branch"
+syntax = "bge ra,rb"
+
+[[forms.operands]]
+name = "ra"
+kind = "register"
+bits = "11:15"
+
+[[forms.operands]]
+name = "rb"
+kind = "register"
+bits = "16:20"
+
+[[forms]]
+mnemonic = "beqd"
+size = 4
+endian = "target"
+mask = "0xffe007ff"
+value = "0x9e000000"
+feature = "branch"
+syntax = "beqd ra,rb"
+
+[[forms.operands]]
+name = "ra"
+kind = "register"
+bits = "11:15"
+
+[[forms.operands]]
+name = "rb"
+kind = "register"
+bits = "16:20"
+
+[[forms]]
+mnemonic = "bned"
+size = 4
+endian = "target"
+mask = "0xffe007ff"
+value = "0x9e200000"
+feature = "branch"
+syntax = "bned ra,rb"
+
+[[forms.operands]]
+name = "ra"
+kind = "register"
+bits = "11:15"
+
+[[forms.operands]]
+name = "rb"
+kind = "register"
+bits = "16:20"
+
+[[forms]]
+mnemonic = "bltd"
+size = 4
+endian = "target"
+mask = "0xffe007ff"
+value = "0x9e400000"
+feature = "branch"
+syntax = "bltd ra,rb"
+
+[[forms.operands]]
+name = "ra"
+kind = "register"
+bits = "11:15"
+
+[[forms.operands]]
+name = "rb"
+kind = "register"
+bits = "16:20"
+
+[[forms]]
+mnemonic = "bled"
+size = 4
+endian = "target"
+mask = "0xffe007ff"
+value = "0x9e600000"
+feature = "branch"
+syntax = "bled ra,rb"
+
+[[forms.operands]]
+name = "ra"
+kind = "register"
+bits = "11:15"
+
+[[forms.operands]]
+name = "rb"
+kind = "register"
+bits = "16:20"
+
+[[forms]]
+mnemonic = "bgtd"
+size = 4
+endian = "target"
+mask = "0xffe007ff"
+value = "0x9e800000"
+feature = "branch"
+syntax = "bgtd ra,rb"
+
+[[forms.operands]]
+name = "ra"
+kind = "register"
+bits = "11:15"
+
+[[forms.operands]]
+name = "rb"
+kind = "register"
+bits = "16:20"
+
+[[forms]]
+mnemonic = "bged"
+size = 4
+endian = "target"
+mask = "0xffe007ff"
+value = "0x9ea00000"
+feature = "branch"
+syntax = "bged ra,rb"
+
+[[forms.operands]]
+name = "ra"
+kind = "register"
+bits = "11:15"
+
+[[forms.operands]]
+name = "rb"
+kind = "register"
+bits = "16:20"
+
+[[forms]]
+mnemonic = "rtsd"
+size = 4
+endian = "target"
+mask = "0xffe00000"
+value = "0xb6000000"
+feature = "return"
+syntax = "rtsd ra,imm"
+
+[[forms.operands]]
+name = "ra"
+kind = "register"
+bits = "11:15"
+
+[[forms.operands]]
+name = "imm"
+kind = "immediate"
+bits = "16:31"
+
+[[forms]]
+mnemonic = "rtid"
+size = 4
+endian = "target"
+mask = "0xffe00000"
+value = "0xb6200000"
+feature = "interrupt"
+syntax = "rtid ra,imm"
+
+[[forms.operands]]
+name = "ra"
+kind = "register"
+bits = "11:15"
+
+[[forms.operands]]
+name = "imm"
+kind = "immediate"
+bits = "16:31"
+
+[[forms]]
+mnemonic = "rtbd"
+size = 4
+endian = "target"
+mask = "0xffe00000"
+value = "0xb6400000"
+feature = "break"
+syntax = "rtbd ra,imm"
+
+[[forms.operands]]
+name = "ra"
+kind = "register"
+bits = "11:15"
+
+[[forms.operands]]
+name = "imm"
+kind = "immediate"
+bits = "16:31"
+
+[[forms]]
+mnemonic = "rted"
+size = 4
+endian = "target"
+mask = "0xffe00000"
+value = "0xb6800000"
+feature = "exception"
+syntax = "rted ra,imm"
+
+[[forms.operands]]
+name = "ra"
+kind = "register"
+bits = "11:15"
+
+[[forms.operands]]
+name = "imm"
+kind = "immediate"
+bits = "16:31"
+
+[[forms]]
+mnemonic = "bri"
+size = 4
+endian = "target"
+mask = "0xffff0000"
+value = "0xb8000000"
+feature = "branch"
+syntax = "bri imm"
+
+[[forms.operands]]
+name = "imm"
+kind = "immediate"
+bits = "16:31"
+
+[[forms]]
+mnemonic = "brid"
+size = 4
+endian = "target"
+mask = "0xffff0000"
+value = "0xb8100000"
+feature = "branch"
+syntax = "brid imm"
+
+[[forms.operands]]
+name = "imm"
+kind = "immediate"
+bits = "16:31"
+
+[[forms]]
+mnemonic = "brlid"
+size = 4
+endian = "target"
+mask = "0xfc1f0000"
+value = "0xb8140000"
+feature = "branch"
+syntax = "brlid rd,imm"
+
+[[forms.operands]]
+name = "rd"
+kind = "register"
+bits = "6:10"
+
+[[forms.operands]]
+name = "imm"
+kind = "immediate"
+bits = "16:31"
+
+[[forms]]
+mnemonic = "brai"
+size = 4
+endian = "target"
+mask = "0xffff0000"
+value = "0xb8080000"
+feature = "branch"
+syntax = "brai imm"
+
+[[forms.operands]]
+name = "imm"
+kind = "immediate"
+bits = "16:31"
+
+[[forms]]
+mnemonic = "braid"
+size = 4
+endian = "target"
+mask = "0xffff0000"
+value = "0xb8180000"
+feature = "branch"
+syntax = "braid imm"
+
+[[forms.operands]]
+name = "imm"
+kind = "immediate"
+bits = "16:31"
+
+[[forms]]
+mnemonic = "bralid"
+size = 4
+endian = "target"
+mask = "0xfc1f0000"
+value = "0xb81c0000"
+feature = "branch"
+syntax = "bralid rd,imm"
+
+[[forms.operands]]
+name = "rd"
+kind = "register"
+bits = "6:10"
+
+[[forms.operands]]
+name = "imm"
+kind = "immediate"
+bits = "16:31"
+
+[[forms]]
+mnemonic = "brki"
+size = 4
+endian = "target"
+mask = "0xfc1f0000"
+value = "0xb80c0000"
+feature = "branch"
+syntax = "brki rd,imm"
+
+[[forms.operands]]
+name = "rd"
+kind = "register"
+bits = "6:10"
+
+[[forms.operands]]
+name = "imm"
+kind = "immediate"
+bits = "16:31"
+
+[[forms]]
+mnemonic = "beqi"
+size = 4
+endian = "target"
+mask = "0xffe00000"
+value = "0xbc000000"
+feature = "branch"
+syntax = "beqi ra,imm"
+
+[[forms.operands]]
+name = "ra"
+kind = "register"
+bits = "11:15"
+
+[[forms.operands]]
+name = "imm"
+kind = "immediate"
+bits = "16:31"
+
+[[forms]]
+mnemonic = "bnei"
+size = 4
+endian = "target"
+mask = "0xffe00000"
+value = "0xbc200000"
+feature = "branch"
+syntax = "bnei ra,imm"
+
+[[forms.operands]]
+name = "ra"
+kind = "register"
+bits = "11:15"
+
+[[forms.operands]]
+name = "imm"
+kind = "immediate"
+bits = "16:31"
+
+[[forms]]
+mnemonic = "blti"
+size = 4
+endian = "target"
+mask = "0xffe00000"
+value = "0xbc400000"
+feature = "branch"
+syntax = "blti ra,imm"
+
+[[forms.operands]]
+name = "ra"
+kind = "register"
+bits = "11:15"
+
+[[forms.operands]]
+name = "imm"
+kind = "immediate"
+bits = "16:31"
+
+[[forms]]
+mnemonic = "blei"
+size = 4
+endian = "target"
+mask = "0xffe00000"
+value = "0xbc600000"
+feature = "branch"
+syntax = "blei ra,imm"
+
+[[forms.operands]]
+name = "ra"
+kind = "register"
+bits = "11:15"
+
+[[forms.operands]]
+name = "imm"
+kind = "immediate"
+bits = "16:31"
+
+[[forms]]
+mnemonic = "bgti"
+size = 4
+endian = "target"
+mask = "0xffe00000"
+value = "0xbc800000"
+feature = "branch"
+syntax = "bgti ra,imm"
+
+[[forms.operands]]
+name = "ra"
+kind = "register"
+bits = "11:15"
+
+[[forms.operands]]
+name = "imm"
+kind = "immediate"
+bits = "16:31"
+
+[[forms]]
+mnemonic = "bgei"
+size = 4
+endian = "target"
+mask = "0xffe00000"
+value = "0xbca00000"
+feature = "branch"
+syntax = "bgei ra,imm"
+
+[[forms.operands]]
+name = "ra"
+kind = "register"
+bits = "11:15"
+
+[[forms.operands]]
+name = "imm"
+kind = "immediate"
+bits = "16:31"
+
+[[forms]]
+mnemonic = "beqid"
+size = 4
+endian = "target"
+mask = "0xffe00000"
+value = "0xbe000000"
+feature = "branch"
+syntax = "beqid ra,imm"
+
+[[forms.operands]]
+name = "ra"
+kind = "register"
+bits = "11:15"
+
+[[forms.operands]]
+name = "imm"
+kind = "immediate"
+bits = "16:31"
+
+[[forms]]
+mnemonic = "bneid"
+size = 4
+endian = "target"
+mask = "0xffe00000"
+value = "0xbe200000"
+feature = "branch"
+syntax = "bneid ra,imm"
+
+[[forms.operands]]
+name = "ra"
+kind = "register"
+bits = "11:15"
+
+[[forms.operands]]
+name = "imm"
+kind = "immediate"
+bits = "16:31"
+
+[[forms]]
+mnemonic = "bltid"
+size = 4
+endian = "target"
+mask = "0xffe00000"
+value = "0xbe400000"
+feature = "branch"
+syntax = "bltid ra,imm"
+
+[[forms.operands]]
+name = "ra"
+kind = "register"
+bits = "11:15"
+
+[[forms.operands]]
+name = "imm"
+kind = "immediate"
+bits = "16:31"
+
+[[forms]]
+mnemonic = "bleid"
+size = 4
+endian = "target"
+mask = "0xffe00000"
+value = "0xbe600000"
+feature = "branch"
+syntax = "bleid ra,imm"
+
+[[forms.operands]]
+name = "ra"
+kind = "register"
+bits = "11:15"
+
+[[forms.operands]]
+name = "imm"
+kind = "immediate"
+bits = "16:31"
+
+[[forms]]
+mnemonic = "bgtid"
+size = 4
+endian = "target"
+mask = "0xffe00000"
+value = "0xbe800000"
+feature = "branch"
+syntax = "bgtid ra,imm"
+
+[[forms.operands]]
+name = "ra"
+kind = "register"
+bits = "11:15"
+
+[[forms.operands]]
+name = "imm"
+kind = "immediate"
+bits = "16:31"
+
+[[forms]]
+mnemonic = "bgeid"
+size = 4
+endian = "target"
+mask = "0xffe00000"
+value = "0xbea00000"
+feature = "branch"
+syntax = "bgeid ra,imm"
+
+[[forms.operands]]
+name = "ra"
+kind = "register"
+bits = "11:15"
+
+[[forms.operands]]
+name = "imm"
+kind = "immediate"
+bits = "16:31"
+
+[[forms]]
+mnemonic = "mbar"
+size = 4
+endian = "target"
+mask = "0xfc1fffff"
+value = "0xb8020004"
+feature = "memory-barrier"
+syntax = "mbar imm"
+
+[[forms.operands]]
+name = "imm"
+kind = "immediate"
+bits = "6:10"
+
+[[forms]]
+mnemonic = "mts"
+size = 4
+endian = "target"
+mask = "0xffe0c000"
+value = "0x9400c000"
+feature = "special-register"
+syntax = "mts sd,ra"
+
+[[forms.operands]]
+name = "sd"
+kind = "register"
+bits = "18:31"
+
+[[forms.operands]]
+name = "ra"
+kind = "register"
+bits = "11:15"
+
+[[forms]]
+mnemonic = "mtse"
+size = 4
+endian = "target"
+mask = "0xffe0c000"
+value = "0x9500c000"
+feature = "special-register-64"
+syntax = "mtse sd,ra"
+
+[[forms.operands]]
+name = "sd"
+kind = "register"
+bits = "18:31"
+
+[[forms.operands]]
+name = "ra"
+kind = "register"
+bits = "11:15"
+
+[[forms]]
+mnemonic = "mfs"
+size = 4
+endian = "target"
+mask = "0xfc1fc000"
+value = "0x94008000"
+feature = "special-register"
+syntax = "mfs rd,sa"
+
+[[forms.operands]]
+name = "rd"
+kind = "register"
+bits = "6:10"
+
+[[forms.operands]]
+name = "sa"
+kind = "register"
+bits = "18:31"
+
+[[forms]]
+mnemonic = "mfse"
+size = 4
+endian = "target"
+mask = "0xfc1fc000"
+value = "0x94088000"
+feature = "special-register-64"
+syntax = "mfse rd,sa"
+
+[[forms.operands]]
+name = "rd"
+kind = "register"
+bits = "6:10"
+
+[[forms.operands]]
+name = "sa"
+kind = "register"
+bits = "18:31"
+
+[[forms]]
+mnemonic = "msrclr"
+size = 4
+endian = "target"
+mask = "0xfc1f8000"
+value = "0x94110000"
+feature = "special-register"
+syntax = "msrclr rd,imm"
+
+[[forms.operands]]
+name = "rd"
+kind = "register"
+bits = "6:10"
+
+[[forms.operands]]
+name = "imm"
+kind = "immediate"
+bits = "17:31"
+
+[[forms]]
+mnemonic = "msrset"
+size = 4
+endian = "target"
+mask = "0xfc1f8000"
+value = "0x94100000"
+feature = "special-register"
+syntax = "msrset rd,imm"
+
+[[forms.operands]]
+name = "rd"
+kind = "register"
+bits = "6:10"
+
+[[forms.operands]]
+name = "imm"
+kind = "immediate"
+bits = "17:31"
+
+[[forms]]
+mnemonic = "wic"
+size = 4
+endian = "target"
+mask = "0xffe007ff"
+value = "0x90000068"
+feature = "icache"
+syntax = "wic ra,rb"
+
+[[forms.operands]]
+name = "ra"
+kind = "register"
+bits = "11:15"
+
+[[forms.operands]]
+name = "rb"
+kind = "register"
+bits = "16:20"
+
+[[forms]]
+mnemonic = "wdc"
+size = 4
+endian = "target"
+mask = "0xffe007ff"
+value = "0x90000064"
+feature = "dcache"
+syntax = "wdc ra,rb"
+
+[[forms.operands]]
+name = "ra"
+kind = "register"
+bits = "11:15"
+
+[[forms.operands]]
+name = "rb"
+kind = "register"
+bits = "16:20"
+
+[[forms]]
+mnemonic = "wdc.flush"
+size = 4
+endian = "target"
+mask = "0xffe007ff"
+value = "0x90000074"
+feature = "dcache-writeback"
+syntax = "wdc.flush ra,rb"
+
+[[forms.operands]]
+name = "ra"
+kind = "register"
+bits = "11:15"
+
+[[forms.operands]]
+name = "rb"
+kind = "register"
+bits = "16:20"
+
+[[forms]]
+mnemonic = "wdc.clear"
+size = 4
+endian = "target"
+mask = "0xffe007ff"
+value = "0x90000066"
+feature = "dcache-writeback"
+syntax = "wdc.clear ra,rb"
+
+[[forms.operands]]
+name = "ra"
+kind = "register"
+bits = "11:15"
+
+[[forms.operands]]
+name = "rb"
+kind = "register"
+bits = "16:20"
+
+[[forms]]
+mnemonic = "wdc.clear.ea"
+size = 4
+endian = "target"
+mask = "0xffe007ff"
+value = "0x900000e6"
+feature = "extended-address"
+syntax = "wdc.clear.ea ra,rb"
+
+[[forms.operands]]
+name = "ra"
+kind = "register"
+bits = "11:15"
+
+[[forms.operands]]
+name = "rb"
+kind = "register"
+bits = "16:20"
+
+[[forms]]
+mnemonic = "getd"
+size = 4
+endian = "target"
+mask = "0xfc1f051f"
+value = "0x4c000000"
+feature = "stream"
+syntax = "getd rd,rb"
+
+[[forms.operands]]
+name = "rd"
+kind = "register"
+bits = "6:10"
+
+[[forms.operands]]
+name = "rb"
+kind = "register"
+bits = "16:20"
+
+[[forms.operands]]
+name = "mods"
+kind = "modifier"
+bits = "22,24:26"
+
+[[forms]]
+mnemonic = "putd"
+size = 4
+endian = "target"
+mask = "0xffe0053f"
+value = "0x4c000400"
+feature = "stream"
+syntax = "putd ra,rb"
+
+[[forms.operands]]
+name = "ra"
+kind = "register"
+bits = "11:15"
+
+[[forms.operands]]
+name = "rb"
+kind = "register"
+bits = "16:20"
+
+[[forms.operands]]
+name = "mods"
+kind = "modifier"
+bits = "22,24:25"
+
+[[forms]]
+mnemonic = "cgetd"
+size = 4
+endian = "target"
+mask = "0xfc1f051f"
+value = "0x4c000100"
+feature = "stream"
+syntax = "cgetd rd,rb"
+
+[[forms.operands]]
+name = "rd"
+kind = "register"
+bits = "6:10"
+
+[[forms.operands]]
+name = "rb"
+kind = "register"
+bits = "16:20"
+
+[[forms.operands]]
+name = "mods"
+kind = "modifier"
+bits = "22,24:26"
+
+[[forms]]
+mnemonic = "cputd"
+size = 4
+endian = "target"
+mask = "0xffe0053f"
+value = "0x4c000500"
+feature = "stream"
+syntax = "cputd ra,rb"
+
+[[forms.operands]]
+name = "ra"
+kind = "register"
+bits = "11:15"
+
+[[forms.operands]]
+name = "rb"
+kind = "register"
+bits = "16:20"
+
+[[forms.operands]]
+name = "mods"
+kind = "modifier"
+bits = "22,24:25"
+
+[[forms]]
+mnemonic = "get"
+size = 4
+endian = "target"
+mask = "0xfc1fa3f0"
+value = "0x6c000000"
+feature = "stream"
+syntax = "get rd,fslx"
+
+[[forms.operands]]
+name = "rd"
+kind = "register"
+bits = "6:10"
+
+[[forms.operands]]
+name = "fslx"
+kind = "immediate"
+bits = "28:31"
+
+[[forms.operands]]
+name = "mods"
+kind = "modifier"
+bits = "17,19:21"
+
+[[forms]]
+mnemonic = "put"
+size = 4
+endian = "target"
+mask = "0xffe0a7f0"
+value = "0x6c008000"
+feature = "stream"
+syntax = "put ra,fslx"
+
+[[forms.operands]]
+name = "ra"
+kind = "register"
+bits = "11:15"
+
+[[forms.operands]]
+name = "fslx"
+kind = "immediate"
+bits = "28:31"
+
+[[forms.operands]]
+name = "mods"
+kind = "modifier"
+bits = "17,19:20"
+
+[[forms]]
+mnemonic = "cget"
+size = 4
+endian = "target"
+mask = "0xfc1fa3f0"
+value = "0x6c002000"
+feature = "stream"
+syntax = "cget rd,fslx"
+
+[[forms.operands]]
+name = "rd"
+kind = "register"
+bits = "6:10"
+
+[[forms.operands]]
+name = "fslx"
+kind = "immediate"
+bits = "28:31"
+
+[[forms.operands]]
+name = "mods"
+kind = "modifier"
+bits = "17,19:21"
+
+[[forms]]
+mnemonic = "cput"
+size = 4
+endian = "target"
+mask = "0xffe0a7f0"
+value = "0x6c00a000"
+feature = "stream"
+syntax = "cput ra,fslx"
+
+[[forms.operands]]
+name = "ra"
+kind = "register"
+bits = "11:15"
+
+[[forms.operands]]
+name = "fslx"
+kind = "immediate"
+bits = "28:31"
+
+[[forms.operands]]
+name = "mods"
+kind = "modifier"
+bits = "17,19:20"
+
+[[forms]]
+mnemonic = "fadd"
+size = 4
+endian = "target"
+mask = "0xfc0007ff"
+value = "0x58000000"
+feature = "fpu-single"
+syntax = "fadd rd,ra,rb"
+
+[[forms.operands]]
+name = "rd"
+kind = "register"
+bits = "6:10"
+
+[[forms.operands]]
+name = "ra"
+kind = "register"
+bits = "11:15"
+
+[[forms.operands]]
+name = "rb"
+kind = "register"
+bits = "16:20"
+
+[[forms]]
+mnemonic = "frsub"
+size = 4
+endian = "target"
+mask = "0xfc0007ff"
+value = "0x58000080"
+feature = "fpu-single"
+syntax = "frsub rd,ra,rb"
+
+[[forms.operands]]
+name = "rd"
+kind = "register"
+bits = "6:10"
+
+[[forms.operands]]
+name = "ra"
+kind = "register"
+bits = "11:15"
+
+[[forms.operands]]
+name = "rb"
+kind = "register"
+bits = "16:20"
+
+[[forms]]
+mnemonic = "fmul"
+size = 4
+endian = "target"
+mask = "0xfc0007ff"
+value = "0x58000100"
+feature = "fpu-single"
+syntax = "fmul rd,ra,rb"
+
+[[forms.operands]]
+name = "rd"
+kind = "register"
+bits = "6:10"
+
+[[forms.operands]]
+name = "ra"
+kind = "register"
+bits = "11:15"
+
+[[forms.operands]]
+name = "rb"
+kind = "register"
+bits = "16:20"
+
+[[forms]]
+mnemonic = "fdiv"
+size = 4
+endian = "target"
+mask = "0xfc0007ff"
+value = "0x58000180"
+feature = "fpu-single"
+syntax = "fdiv rd,ra,rb"
+
+[[forms.operands]]
+name = "rd"
+kind = "register"
+bits = "6:10"
+
+[[forms.operands]]
+name = "ra"
+kind = "register"
+bits = "11:15"
+
+[[forms.operands]]
+name = "rb"
+kind = "register"
+bits = "16:20"
+
+[[forms]]
+mnemonic = "fcmp.un"
+size = 4
+endian = "target"
+mask = "0xfc0007ff"
+value = "0x58000200"
+feature = "fpu-single"
+syntax = "fcmp.un rd,ra,rb"
+
+[[forms.operands]]
+name = "rd"
+kind = "register"
+bits = "6:10"
+
+[[forms.operands]]
+name = "ra"
+kind = "register"
+bits = "11:15"
+
+[[forms.operands]]
+name = "rb"
+kind = "register"
+bits = "16:20"
+
+[[forms]]
+mnemonic = "fcmp.lt"
+size = 4
+endian = "target"
+mask = "0xfc0007ff"
+value = "0x58000210"
+feature = "fpu-single"
+syntax = "fcmp.lt rd,ra,rb"
+
+[[forms.operands]]
+name = "rd"
+kind = "register"
+bits = "6:10"
+
+[[forms.operands]]
+name = "ra"
+kind = "register"
+bits = "11:15"
+
+[[forms.operands]]
+name = "rb"
+kind = "register"
+bits = "16:20"
+
+[[forms]]
+mnemonic = "fcmp.eq"
+size = 4
+endian = "target"
+mask = "0xfc0007ff"
+value = "0x58000220"
+feature = "fpu-single"
+syntax = "fcmp.eq rd,ra,rb"
+
+[[forms.operands]]
+name = "rd"
+kind = "register"
+bits = "6:10"
+
+[[forms.operands]]
+name = "ra"
+kind = "register"
+bits = "11:15"
+
+[[forms.operands]]
+name = "rb"
+kind = "register"
+bits = "16:20"
+
+[[forms]]
+mnemonic = "fcmp.le"
+size = 4
+endian = "target"
+mask = "0xfc0007ff"
+value = "0x58000230"
+feature = "fpu-single"
+syntax = "fcmp.le rd,ra,rb"
+
+[[forms.operands]]
+name = "rd"
+kind = "register"
+bits = "6:10"
+
+[[forms.operands]]
+name = "ra"
+kind = "register"
+bits = "11:15"
+
+[[forms.operands]]
+name = "rb"
+kind = "register"
+bits = "16:20"
+
+[[forms]]
+mnemonic = "fcmp.gt"
+size = 4
+endian = "target"
+mask = "0xfc0007ff"
+value = "0x58000240"
+feature = "fpu-single"
+syntax = "fcmp.gt rd,ra,rb"
+
+[[forms.operands]]
+name = "rd"
+kind = "register"
+bits = "6:10"
+
+[[forms.operands]]
+name = "ra"
+kind = "register"
+bits = "11:15"
+
+[[forms.operands]]
+name = "rb"
+kind = "register"
+bits = "16:20"
+
+[[forms]]
+mnemonic = "fcmp.ne"
+size = 4
+endian = "target"
+mask = "0xfc0007ff"
+value = "0x58000250"
+feature = "fpu-single"
+syntax = "fcmp.ne rd,ra,rb"
+
+[[forms.operands]]
+name = "rd"
+kind = "register"
+bits = "6:10"
+
+[[forms.operands]]
+name = "ra"
+kind = "register"
+bits = "11:15"
+
+[[forms.operands]]
+name = "rb"
+kind = "register"
+bits = "16:20"
+
+[[forms]]
+mnemonic = "fcmp.ge"
+size = 4
+endian = "target"
+mask = "0xfc0007ff"
+value = "0x58000260"
+feature = "fpu-single"
+syntax = "fcmp.ge rd,ra,rb"
+
+[[forms.operands]]
+name = "rd"
+kind = "register"
+bits = "6:10"
+
+[[forms.operands]]
+name = "ra"
+kind = "register"
+bits = "11:15"
+
+[[forms.operands]]
+name = "rb"
+kind = "register"
+bits = "16:20"
+
+[[forms]]
+mnemonic = "flt"
+size = 4
+endian = "target"
+mask = "0xfc00ffff"
+value = "0x58000280"
+feature = "fpu-single"
+syntax = "flt rd,ra"
+
+[[forms.operands]]
+name = "rd"
+kind = "register"
+bits = "6:10"
+
+[[forms.operands]]
+name = "ra"
+kind = "register"
+bits = "11:15"
+
+[[forms]]
+mnemonic = "fint"
+size = 4
+endian = "target"
+mask = "0xfc00ffff"
+value = "0x58000300"
+feature = "fpu-single"
+syntax = "fint rd,ra"
+
+[[forms.operands]]
+name = "rd"
+kind = "register"
+bits = "6:10"
+
+[[forms.operands]]
+name = "ra"
+kind = "register"
+bits = "11:15"
+
+[[forms]]
+mnemonic = "fsqrt"
+size = 4
+endian = "target"
+mask = "0xfc00ffff"
+value = "0x58000380"
+feature = "fpu-single"
+syntax = "fsqrt rd,ra"
+
+[[forms.operands]]
+name = "rd"
+kind = "register"
+bits = "6:10"
+
+[[forms.operands]]
+name = "ra"
+kind = "register"
+bits = "11:15"
+
+[[forms]]
+mnemonic = "dadd"
+size = 4
+endian = "target"
+mask = "0xfc0007ff"
+value = "0x58000400"
+feature = "fpu-double-64"
+syntax = "dadd rd,ra,rb"
+
+[[forms.operands]]
+name = "rd"
+kind = "register"
+bits = "6:10"
+
+[[forms.operands]]
+name = "ra"
+kind = "register"
+bits = "11:15"
+
+[[forms.operands]]
+name = "rb"
+kind = "register"
+bits = "16:20"
+
+[[forms]]
+mnemonic = "drsub"
+size = 4
+endian = "target"
+mask = "0xfc0007ff"
+value = "0x58000480"
+feature = "fpu-double-64"
+syntax = "drsub rd,ra,rb"
+
+[[forms.operands]]
+name = "rd"
+kind = "register"
+bits = "6:10"
+
+[[forms.operands]]
+name = "ra"
+kind = "register"
+bits = "11:15"
+
+[[forms.operands]]
+name = "rb"
+kind = "register"
+bits = "16:20"
+
+[[forms]]
+mnemonic = "dmul"
+size = 4
+endian = "target"
+mask = "0xfc0007ff"
+value = "0x58000500"
+feature = "fpu-double-64"
+syntax = "dmul rd,ra,rb"
+
+[[forms.operands]]
+name = "rd"
+kind = "register"
+bits = "6:10"
+
+[[forms.operands]]
+name = "ra"
+kind = "register"
+bits = "11:15"
+
+[[forms.operands]]
+name = "rb"
+kind = "register"
+bits = "16:20"
+
+[[forms]]
+mnemonic = "ddiv"
+size = 4
+endian = "target"
+mask = "0xfc0007ff"
+value = "0x58000580"
+feature = "fpu-double-64"
+syntax = "ddiv rd,ra,rb"
+
+[[forms.operands]]
+name = "rd"
+kind = "register"
+bits = "6:10"
+
+[[forms.operands]]
+name = "ra"
+kind = "register"
+bits = "11:15"
+
+[[forms.operands]]
+name = "rb"
+kind = "register"
+bits = "16:20"
+
+[[forms]]
+mnemonic = "dcmp.un"
+size = 4
+endian = "target"
+mask = "0xfc0007ff"
+value = "0x58000600"
+feature = "fpu-double-64"
+syntax = "dcmp.un rd,ra,rb"
+
+[[forms.operands]]
+name = "rd"
+kind = "register"
+bits = "6:10"
+
+[[forms.operands]]
+name = "ra"
+kind = "register"
+bits = "11:15"
+
+[[forms.operands]]
+name = "rb"
+kind = "register"
+bits = "16:20"
+
+[[forms]]
+mnemonic = "dcmp.lt"
+size = 4
+endian = "target"
+mask = "0xfc0007ff"
+value = "0x58000610"
+feature = "fpu-double-64"
+syntax = "dcmp.lt rd,ra,rb"
+
+[[forms.operands]]
+name = "rd"
+kind = "register"
+bits = "6:10"
+
+[[forms.operands]]
+name = "ra"
+kind = "register"
+bits = "11:15"
+
+[[forms.operands]]
+name = "rb"
+kind = "register"
+bits = "16:20"
+
+[[forms]]
+mnemonic = "dcmp.eq"
+size = 4
+endian = "target"
+mask = "0xfc0007ff"
+value = "0x58000620"
+feature = "fpu-double-64"
+syntax = "dcmp.eq rd,ra,rb"
+
+[[forms.operands]]
+name = "rd"
+kind = "register"
+bits = "6:10"
+
+[[forms.operands]]
+name = "ra"
+kind = "register"
+bits = "11:15"
+
+[[forms.operands]]
+name = "rb"
+kind = "register"
+bits = "16:20"
+
+[[forms]]
+mnemonic = "dcmp.le"
+size = 4
+endian = "target"
+mask = "0xfc0007ff"
+value = "0x58000630"
+feature = "fpu-double-64"
+syntax = "dcmp.le rd,ra,rb"
+
+[[forms.operands]]
+name = "rd"
+kind = "register"
+bits = "6:10"
+
+[[forms.operands]]
+name = "ra"
+kind = "register"
+bits = "11:15"
+
+[[forms.operands]]
+name = "rb"
+kind = "register"
+bits = "16:20"
+
+[[forms]]
+mnemonic = "dcmp.gt"
+size = 4
+endian = "target"
+mask = "0xfc0007ff"
+value = "0x58000640"
+feature = "fpu-double-64"
+syntax = "dcmp.gt rd,ra,rb"
+
+[[forms.operands]]
+name = "rd"
+kind = "register"
+bits = "6:10"
+
+[[forms.operands]]
+name = "ra"
+kind = "register"
+bits = "11:15"
+
+[[forms.operands]]
+name = "rb"
+kind = "register"
+bits = "16:20"
+
+[[forms]]
+mnemonic = "dcmp.ne"
+size = 4
+endian = "target"
+mask = "0xfc0007ff"
+value = "0x58000650"
+feature = "fpu-double-64"
+syntax = "dcmp.ne rd,ra,rb"
+
+[[forms.operands]]
+name = "rd"
+kind = "register"
+bits = "6:10"
+
+[[forms.operands]]
+name = "ra"
+kind = "register"
+bits = "11:15"
+
+[[forms.operands]]
+name = "rb"
+kind = "register"
+bits = "16:20"
+
+[[forms]]
+mnemonic = "dcmp.ge"
+size = 4
+endian = "target"
+mask = "0xfc0007ff"
+value = "0x58000660"
+feature = "fpu-double-64"
+syntax = "dcmp.ge rd,ra,rb"
+
+[[forms.operands]]
+name = "rd"
+kind = "register"
+bits = "6:10"
+
+[[forms.operands]]
+name = "ra"
+kind = "register"
+bits = "11:15"
+
+[[forms.operands]]
+name = "rb"
+kind = "register"
+bits = "16:20"
+
+[[forms]]
+mnemonic = "dbl"
+size = 4
+endian = "target"
+mask = "0xfc00ffff"
+value = "0x58000680"
+feature = "fpu-double-64"
+syntax = "dbl rd,ra"
+
+[[forms.operands]]
+name = "rd"
+kind = "register"
+bits = "6:10"
+
+[[forms.operands]]
+name = "ra"
+kind = "register"
+bits = "11:15"
+
+[[forms]]
+mnemonic = "dlong"
+size = 4
+endian = "target"
+mask = "0xfc00ffff"
+value = "0x58000700"
+feature = "fpu-double-64"
+syntax = "dlong rd,ra"
+
+[[forms.operands]]
+name = "rd"
+kind = "register"
+bits = "6:10"
+
+[[forms.operands]]
+name = "ra"
+kind = "register"
+bits = "11:15"
+
+[[forms]]
+mnemonic = "dsqrt"
+size = 4
+endian = "target"
+mask = "0xfc00ffff"
+value = "0x58000780"
+feature = "fpu-double-64"
+syntax = "dsqrt rd,ra"
+
+[[forms.operands]]
+name = "rd"
+kind = "register"
+bits = "6:10"
+
+[[forms.operands]]
+name = "ra"
+kind = "register"
+bits = "11:15"
+
+[[forms]]
+mnemonic = "bsrli"
+size = 4
+endian = "target"
+mask = "0xfc00ffe0"
+value = "0x64000000"
+feature = "shift-immediate"
+syntax = "bsrli rd,ra,imm"
+
+[[forms.operands]]
+name = "rd"
+kind = "register"
+bits = "6:10"
+
+[[forms.operands]]
+name = "ra"
+kind = "register"
+bits = "11:15"
+
+[[forms.operands]]
+name = "imm"
+kind = "immediate"
+bits = "27:31"
+
+[[forms]]
+mnemonic = "bsrai"
+size = 4
+endian = "target"
+mask = "0xfc00ffe0"
+value = "0x64000200"
+feature = "shift-immediate"
+syntax = "bsrai rd,ra,imm"
+
+[[forms.operands]]
+name = "rd"
+kind = "register"
+bits = "6:10"
+
+[[forms.operands]]
+name = "ra"
+kind = "register"
+bits = "11:15"
+
+[[forms.operands]]
+name = "imm"
+kind = "immediate"
+bits = "27:31"
+
+[[forms]]
+mnemonic = "bslli"
+size = 4
+endian = "target"
+mask = "0xfc00ffe0"
+value = "0x64000400"
+feature = "shift-immediate"
+syntax = "bslli rd,ra,imm"
+
+[[forms.operands]]
+name = "rd"
+kind = "register"
+bits = "6:10"
+
+[[forms.operands]]
+name = "ra"
+kind = "register"
+bits = "11:15"
+
+[[forms.operands]]
+name = "imm"
+kind = "immediate"
+bits = "27:31"
+
+[[forms]]
+mnemonic = "bsefi"
+size = 4
+endian = "target"
+mask = "0xfc00f820"
+value = "0x64004000"
+feature = "bit-field"
+syntax = "bsefi rd,ra,width,imm"
+
+[[forms.operands]]
+name = "rd"
+kind = "register"
+bits = "6:10"
+
+[[forms.operands]]
+name = "ra"
+kind = "register"
+bits = "11:15"
+
+[[forms.operands]]
+name = "width"
+kind = "immediate"
+bits = "21:25"
+
+[[forms.operands]]
+name = "imm"
+kind = "immediate"
+bits = "27:31"
+
+[[forms]]
+mnemonic = "bsifi"
+size = 4
+endian = "target"
+mask = "0xfc00f820"
+value = "0x64008000"
+feature = "bit-field"
+syntax = "bsifi rd,ra,width,imm"
+
+[[forms.operands]]
+name = "rd"
+kind = "register"
+bits = "6:10"
+
+[[forms.operands]]
+name = "ra"
+kind = "register"
+bits = "11:15"
+
+[[forms.operands]]
+name = "width"
+kind = "immediate"
+bits = "21:25"
+
+[[forms.operands]]
+name = "imm"
+kind = "immediate"
+bits = "27:31"
+
+[[forms]]
+mnemonic = "swapb"
+size = 4
+endian = "target"
+mask = "0xfc00ffff"
+value = "0x900001e0"
+feature = "byte-swap"
+syntax = "swapb rd,ra"
+
+[[forms.operands]]
+name = "rd"
+kind = "register"
+bits = "6:10"
+
+[[forms.operands]]
+name = "ra"
+kind = "register"
+bits = "11:15"
+
+[[forms]]
+mnemonic = "swaph"
+size = 4
+endian = "target"
+mask = "0xfc00ffff"
+value = "0x900001e2"
+feature = "byte-swap"
+syntax = "swaph rd,ra"
+
+[[forms.operands]]
+name = "rd"
+kind = "register"
+bits = "6:10"
+
+[[forms.operands]]
+name = "ra"
+kind = "register"
+bits = "11:15"
+
+[[forms]]
+mnemonic = "lbur"
+size = 4
+endian = "target"
+mask = "0xfc0007ff"
+value = "0xc0000200"
+feature = "reverse-load-store"
+syntax = "lbur rd,ra,rb"
+
+[[forms.operands]]
+name = "rd"
+kind = "register"
+bits = "6:10"
+
+[[forms.operands]]
+name = "ra"
+kind = "register"
+bits = "11:15"
+
+[[forms.operands]]
+name = "rb"
+kind = "register"
+bits = "16:20"
+
+[[forms]]
+mnemonic = "lbuea"
+size = 4
+endian = "target"
+mask = "0xfc0007ff"
+value = "0xc0000080"
+feature = "extended-address"
+syntax = "lbuea rd,ra,rb"
+
+[[forms.operands]]
+name = "rd"
+kind = "register"
+bits = "6:10"
+
+[[forms.operands]]
+name = "ra"
+kind = "register"
+bits = "11:15"
+
+[[forms.operands]]
+name = "rb"
+kind = "register"
+bits = "16:20"
+
+[[forms]]
+mnemonic = "lhur"
+size = 4
+endian = "target"
+mask = "0xfc0007ff"
+value = "0xc4000200"
+feature = "reverse-load-store"
+syntax = "lhur rd,ra,rb"
+
+[[forms.operands]]
+name = "rd"
+kind = "register"
+bits = "6:10"
+
+[[forms.operands]]
+name = "ra"
+kind = "register"
+bits = "11:15"
+
+[[forms.operands]]
+name = "rb"
+kind = "register"
+bits = "16:20"
+
+[[forms]]
+mnemonic = "lhuea"
+size = 4
+endian = "target"
+mask = "0xfc0007ff"
+value = "0xc4000080"
+feature = "extended-address"
+syntax = "lhuea rd,ra,rb"
+
+[[forms.operands]]
+name = "rd"
+kind = "register"
+bits = "6:10"
+
+[[forms.operands]]
+name = "ra"
+kind = "register"
+bits = "11:15"
+
+[[forms.operands]]
+name = "rb"
+kind = "register"
+bits = "16:20"
+
+[[forms]]
+mnemonic = "lwr"
+size = 4
+endian = "target"
+mask = "0xfc0007ff"
+value = "0xc8000200"
+feature = "reverse-load-store"
+syntax = "lwr rd,ra,rb"
+
+[[forms.operands]]
+name = "rd"
+kind = "register"
+bits = "6:10"
+
+[[forms.operands]]
+name = "ra"
+kind = "register"
+bits = "11:15"
+
+[[forms.operands]]
+name = "rb"
+kind = "register"
+bits = "16:20"
+
+[[forms]]
+mnemonic = "lwx"
+size = 4
+endian = "target"
+mask = "0xfc0007ff"
+value = "0xc8000400"
+feature = "atomic"
+syntax = "lwx rd,ra,rb"
+
+[[forms.operands]]
+name = "rd"
+kind = "register"
+bits = "6:10"
+
+[[forms.operands]]
+name = "ra"
+kind = "register"
+bits = "11:15"
+
+[[forms.operands]]
+name = "rb"
+kind = "register"
+bits = "16:20"
+
+[[forms]]
+mnemonic = "lwea"
+size = 4
+endian = "target"
+mask = "0xfc0007ff"
+value = "0xc8000080"
+feature = "extended-address"
+syntax = "lwea rd,ra,rb"
+
+[[forms.operands]]
+name = "rd"
+kind = "register"
+bits = "6:10"
+
+[[forms.operands]]
+name = "ra"
+kind = "register"
+bits = "11:15"
+
+[[forms.operands]]
+name = "rb"
+kind = "register"
+bits = "16:20"
+
+[[forms]]
+mnemonic = "sbr"
+size = 4
+endian = "target"
+mask = "0xfc0007ff"
+value = "0xd0000200"
+feature = "reverse-load-store"
+syntax = "sbr rd,ra,rb"
+
+[[forms.operands]]
+name = "rd"
+kind = "register"
+bits = "6:10"
+
+[[forms.operands]]
+name = "ra"
+kind = "register"
+bits = "11:15"
+
+[[forms.operands]]
+name = "rb"
+kind = "register"
+bits = "16:20"
+
+[[forms]]
+mnemonic = "sbea"
+size = 4
+endian = "target"
+mask = "0xfc0007ff"
+value = "0xd0000080"
+feature = "extended-address"
+syntax = "sbea rd,ra,rb"
+
+[[forms.operands]]
+name = "rd"
+kind = "register"
+bits = "6:10"
+
+[[forms.operands]]
+name = "ra"
+kind = "register"
+bits = "11:15"
+
+[[forms.operands]]
+name = "rb"
+kind = "register"
+bits = "16:20"
+
+[[forms]]
+mnemonic = "shr"
+size = 4
+endian = "target"
+mask = "0xfc0007ff"
+value = "0xd4000200"
+feature = "reverse-load-store"
+syntax = "shr rd,ra,rb"
+
+[[forms.operands]]
+name = "rd"
+kind = "register"
+bits = "6:10"
+
+[[forms.operands]]
+name = "ra"
+kind = "register"
+bits = "11:15"
+
+[[forms.operands]]
+name = "rb"
+kind = "register"
+bits = "16:20"
+
+[[forms]]
+mnemonic = "shea"
+size = 4
+endian = "target"
+mask = "0xfc0007ff"
+value = "0xd4000080"
+feature = "extended-address"
+syntax = "shea rd,ra,rb"
+
+[[forms.operands]]
+name = "rd"
+kind = "register"
+bits = "6:10"
+
+[[forms.operands]]
+name = "ra"
+kind = "register"
+bits = "11:15"
+
+[[forms.operands]]
+name = "rb"
+kind = "register"
+bits = "16:20"
+
+[[forms]]
+mnemonic = "swr"
+size = 4
+endian = "target"
+mask = "0xfc0007ff"
+value = "0xd8000200"
+feature = "reverse-load-store"
+syntax = "swr rd,ra,rb"
+
+[[forms.operands]]
+name = "rd"
+kind = "register"
+bits = "6:10"
+
+[[forms.operands]]
+name = "ra"
+kind = "register"
+bits = "11:15"
+
+[[forms.operands]]
+name = "rb"
+kind = "register"
+bits = "16:20"
+
+[[forms]]
+mnemonic = "swx"
+size = 4
+endian = "target"
+mask = "0xfc0007ff"
+value = "0xd8000400"
+feature = "atomic"
+syntax = "swx rd,ra,rb"
+
+[[forms.operands]]
+name = "rd"
+kind = "register"
+bits = "6:10"
+
+[[forms.operands]]
+name = "ra"
+kind = "register"
+bits = "11:15"
+
+[[forms.operands]]
+name = "rb"
+kind = "register"
+bits = "16:20"
+
+[[forms]]
+mnemonic = "swea"
+size = 4
+endian = "target"
+mask = "0xfc0007ff"
+value = "0xd8000080"
+feature = "extended-address"
+syntax = "swea rd,ra,rb"
+
+[[forms.operands]]
+name = "rd"
+kind = "register"
+bits = "6:10"
+
+[[forms.operands]]
+name = "ra"
+kind = "register"
+bits = "11:15"
+
+[[forms.operands]]
+name = "rb"
+kind = "register"
+bits = "16:20"
+
+[[forms]]
+mnemonic = "ll"
+size = 4
+endian = "target"
+mask = "0xfc0007ff"
+value = "0xc8000100"
+feature = "atomic-64"
+syntax = "ll rd,ra,rb"
+
+[[forms.operands]]
+name = "rd"
+kind = "register"
+bits = "6:10"
+
+[[forms.operands]]
+name = "ra"
+kind = "register"
+bits = "11:15"
+
+[[forms.operands]]
+name = "rb"
+kind = "register"
+bits = "16:20"
+
+[[forms]]
+mnemonic = "llr"
+size = 4
+endian = "target"
+mask = "0xfc0007ff"
+value = "0xc8000300"
+feature = "atomic-64"
+syntax = "llr rd,ra,rb"
+
+[[forms.operands]]
+name = "rd"
+kind = "register"
+bits = "6:10"
+
+[[forms.operands]]
+name = "ra"
+kind = "register"
+bits = "11:15"
+
+[[forms.operands]]
+name = "rb"
+kind = "register"
+bits = "16:20"
+
+[[forms]]
+mnemonic = "sl"
+size = 4
+endian = "target"
+mask = "0xfc0007ff"
+value = "0xd8000100"
+feature = "atomic-64"
+syntax = "sl rd,ra,rb"
+
+[[forms.operands]]
+name = "rd"
+kind = "register"
+bits = "6:10"
+
+[[forms.operands]]
+name = "ra"
+kind = "register"
+bits = "11:15"
+
+[[forms.operands]]
+name = "rb"
+kind = "register"
+bits = "16:20"
+
+[[forms]]
+mnemonic = "slr"
+size = 4
+endian = "target"
+mask = "0xfc0007ff"
+value = "0xd8000300"
+feature = "atomic-64"
+syntax = "slr rd,ra,rb"
+
+[[forms.operands]]
+name = "rd"
+kind = "register"
+bits = "6:10"
+
+[[forms.operands]]
+name = "ra"
+kind = "register"
+bits = "11:15"
+
+[[forms.operands]]
+name = "rb"
+kind = "register"
+bits = "16:20"
+
+[[forms]]
+mnemonic = "addl"
+size = 4
+endian = "target"
+mask = "0xfc0007ff"
+value = "0x00000100"
+feature = "integer-64"
+syntax = "addl rd,ra,rb"
+
+[[forms.operands]]
+name = "rd"
+kind = "register"
+bits = "6:10"
+
+[[forms.operands]]
+name = "ra"
+kind = "register"
+bits = "11:15"
+
+[[forms.operands]]
+name = "rb"
+kind = "register"
+bits = "16:20"
+
+[[forms]]
+mnemonic = "rsubl"
+size = 4
+endian = "target"
+mask = "0xfc0007ff"
+value = "0x04000100"
+feature = "integer-64"
+syntax = "rsubl rd,ra,rb"
+
+[[forms.operands]]
+name = "rd"
+kind = "register"
+bits = "6:10"
+
+[[forms.operands]]
+name = "ra"
+kind = "register"
+bits = "11:15"
+
+[[forms.operands]]
+name = "rb"
+kind = "register"
+bits = "16:20"
+
+[[forms]]
+mnemonic = "orl"
+size = 4
+endian = "target"
+mask = "0xfc0007ff"
+value = "0x80000100"
+feature = "integer-64"
+syntax = "orl rd,ra,rb"
+
+[[forms.operands]]
+name = "rd"
+kind = "register"
+bits = "6:10"
+
+[[forms.operands]]
+name = "ra"
+kind = "register"
+bits = "11:15"
+
+[[forms.operands]]
+name = "rb"
+kind = "register"
+bits = "16:20"
+
+[[forms]]
+mnemonic = "andl"
+size = 4
+endian = "target"
+mask = "0xfc0007ff"
+value = "0x84000100"
+feature = "integer-64"
+syntax = "andl rd,ra,rb"
+
+[[forms.operands]]
+name = "rd"
+kind = "register"
+bits = "6:10"
+
+[[forms.operands]]
+name = "ra"
+kind = "register"
+bits = "11:15"
+
+[[forms.operands]]
+name = "rb"
+kind = "register"
+bits = "16:20"
+
+[[forms]]
+mnemonic = "xorl"
+size = 4
+endian = "target"
+mask = "0xfc0007ff"
+value = "0x88000100"
+feature = "integer-64"
+syntax = "xorl rd,ra,rb"
+
+[[forms.operands]]
+name = "rd"
+kind = "register"
+bits = "6:10"
+
+[[forms.operands]]
+name = "ra"
+kind = "register"
+bits = "11:15"
+
+[[forms.operands]]
+name = "rb"
+kind = "register"
+bits = "16:20"
+
+[[forms]]
+mnemonic = "andnl"
+size = 4
+endian = "target"
+mask = "0xfc0007ff"
+value = "0x8c000100"
+feature = "integer-64"
+syntax = "andnl rd,ra,rb"
+
+[[forms.operands]]
+name = "rd"
+kind = "register"
+bits = "6:10"
+
+[[forms.operands]]
+name = "ra"
+kind = "register"
+bits = "11:15"
+
+[[forms.operands]]
+name = "rb"
+kind = "register"
+bits = "16:20"
+
+[[forms]]
+mnemonic = "addlc"
+size = 4
+endian = "target"
+mask = "0xfc0007ff"
+value = "0x08000100"
+feature = "integer-64"
+syntax = "addlc rd,ra,rb"
+
+[[forms.operands]]
+name = "rd"
+kind = "register"
+bits = "6:10"
+
+[[forms.operands]]
+name = "ra"
+kind = "register"
+bits = "11:15"
+
+[[forms.operands]]
+name = "rb"
+kind = "register"
+bits = "16:20"
+
+[[forms]]
+mnemonic = "rsublc"
+size = 4
+endian = "target"
+mask = "0xfc0007ff"
+value = "0x0c000100"
+feature = "integer-64"
+syntax = "rsublc rd,ra,rb"
+
+[[forms.operands]]
+name = "rd"
+kind = "register"
+bits = "6:10"
+
+[[forms.operands]]
+name = "ra"
+kind = "register"
+bits = "11:15"
+
+[[forms.operands]]
+name = "rb"
+kind = "register"
+bits = "16:20"
+
+[[forms]]
+mnemonic = "addlk"
+size = 4
+endian = "target"
+mask = "0xfc0007ff"
+value = "0x10000100"
+feature = "integer-64"
+syntax = "addlk rd,ra,rb"
+
+[[forms.operands]]
+name = "rd"
+kind = "register"
+bits = "6:10"
+
+[[forms.operands]]
+name = "ra"
+kind = "register"
+bits = "11:15"
+
+[[forms.operands]]
+name = "rb"
+kind = "register"
+bits = "16:20"
+
+[[forms]]
+mnemonic = "rsublk"
+size = 4
+endian = "target"
+mask = "0xfc0007ff"
+value = "0x14000100"
+feature = "integer-64"
+syntax = "rsublk rd,ra,rb"
+
+[[forms.operands]]
+name = "rd"
+kind = "register"
+bits = "6:10"
+
+[[forms.operands]]
+name = "ra"
+kind = "register"
+bits = "11:15"
+
+[[forms.operands]]
+name = "rb"
+kind = "register"
+bits = "16:20"
+
+[[forms]]
+mnemonic = "addlkc"
+size = 4
+endian = "target"
+mask = "0xfc0007ff"
+value = "0x18000100"
+feature = "integer-64"
+syntax = "addlkc rd,ra,rb"
+
+[[forms.operands]]
+name = "rd"
+kind = "register"
+bits = "6:10"
+
+[[forms.operands]]
+name = "ra"
+kind = "register"
+bits = "11:15"
+
+[[forms.operands]]
+name = "rb"
+kind = "register"
+bits = "16:20"
+
+[[forms]]
+mnemonic = "rsublkc"
+size = 4
+endian = "target"
+mask = "0xfc0007ff"
+value = "0x1c000100"
+feature = "integer-64"
+syntax = "rsublkc rd,ra,rb"
+
+[[forms.operands]]
+name = "rd"
+kind = "register"
+bits = "6:10"
+
+[[forms.operands]]
+name = "ra"
+kind = "register"
+bits = "11:15"
+
+[[forms.operands]]
+name = "rb"
+kind = "register"
+bits = "16:20"
+
+[[forms]]
+mnemonic = "cmpl"
+size = 4
+endian = "target"
+mask = "0xfc0007ff"
+value = "0x14000101"
+feature = "integer-64"
+syntax = "cmpl rd,ra,rb"
+
+[[forms.operands]]
+name = "rd"
+kind = "register"
+bits = "6:10"
+
+[[forms.operands]]
+name = "ra"
+kind = "register"
+bits = "11:15"
+
+[[forms.operands]]
+name = "rb"
+kind = "register"
+bits = "16:20"
+
+[[forms]]
+mnemonic = "cmplu"
+size = 4
+endian = "target"
+mask = "0xfc0007ff"
+value = "0x14000103"
+feature = "integer-64"
+syntax = "cmplu rd,ra,rb"
+
+[[forms.operands]]
+name = "rd"
+kind = "register"
+bits = "6:10"
+
+[[forms.operands]]
+name = "ra"
+kind = "register"
+bits = "11:15"
+
+[[forms.operands]]
+name = "rb"
+kind = "register"
+bits = "16:20"
+
+[[forms]]
+mnemonic = "bslrl"
+size = 4
+endian = "target"
+mask = "0xfc0007ff"
+value = "0x44000100"
+feature = "integer-64"
+syntax = "bslrl rd,ra,rb"
+
+[[forms.operands]]
+name = "rd"
+kind = "register"
+bits = "6:10"
+
+[[forms.operands]]
+name = "ra"
+kind = "register"
+bits = "11:15"
+
+[[forms.operands]]
+name = "rb"
+kind = "register"
+bits = "16:20"
+
+[[forms]]
+mnemonic = "bslra"
+size = 4
+endian = "target"
+mask = "0xfc0007ff"
+value = "0x44000300"
+feature = "integer-64"
+syntax = "bslra rd,ra,rb"
+
+[[forms.operands]]
+name = "rd"
+kind = "register"
+bits = "6:10"
+
+[[forms.operands]]
+name = "ra"
+kind = "register"
+bits = "11:15"
+
+[[forms.operands]]
+name = "rb"
+kind = "register"
+bits = "16:20"
+
+[[forms]]
+mnemonic = "bslll"
+size = 4
+endian = "target"
+mask = "0xfc0007ff"
+value = "0x44000500"
+feature = "integer-64"
+syntax = "bslll rd,ra,rb"
+
+[[forms.operands]]
+name = "rd"
+kind = "register"
+bits = "6:10"
+
+[[forms.operands]]
+name = "ra"
+kind = "register"
+bits = "11:15"
+
+[[forms.operands]]
+name = "rb"
+kind = "register"
+bits = "16:20"
+
+[[forms]]
+mnemonic = "bslrli"
+size = 4
+endian = "target"
+mask = "0xfc00ffe0"
+value = "0x64002000"
+feature = "integer-64"
+syntax = "bslrli rd,ra,imm"
+
+[[forms.operands]]
+name = "rd"
+kind = "register"
+bits = "6:10"
+
+[[forms.operands]]
+name = "ra"
+kind = "register"
+bits = "11:15"
+
+[[forms.operands]]
+name = "imm"
+kind = "immediate"
+bits = "27:31"
+
+[[forms]]
+mnemonic = "bslrai"
+size = 4
+endian = "target"
+mask = "0xfc00ffe0"
+value = "0x64002200"
+feature = "integer-64"
+syntax = "bslrai rd,ra,imm"
+
+[[forms.operands]]
+name = "rd"
+kind = "register"
+bits = "6:10"
+
+[[forms.operands]]
+name = "ra"
+kind = "register"
+bits = "11:15"
+
+[[forms.operands]]
+name = "imm"
+kind = "immediate"
+bits = "27:31"
+
+[[forms]]
+mnemonic = "bsllli"
+size = 4
+endian = "target"
+mask = "0xfc00ffe0"
+value = "0x64002400"
+feature = "integer-64"
+syntax = "bsllli rd,ra,imm"
+
+[[forms.operands]]
+name = "rd"
+kind = "register"
+bits = "6:10"
+
+[[forms.operands]]
+name = "ra"
+kind = "register"
+bits = "11:15"
+
+[[forms.operands]]
+name = "imm"
+kind = "immediate"
+bits = "27:31"
+
+[[forms]]
+mnemonic = "bslefi"
+size = 4
+endian = "target"
+mask = "0xfc00f000"
+value = "0x64006000"
+feature = "integer-64"
+syntax = "bslefi rd,ra,width,imm"
+
+[[forms.operands]]
+name = "rd"
+kind = "register"
+bits = "6:10"
+
+[[forms.operands]]
+name = "ra"
+kind = "register"
+bits = "11:15"
+
+[[forms.operands]]
+name = "width"
+kind = "immediate"
+bits = "20:25"
+
+[[forms.operands]]
+name = "imm"
+kind = "immediate"
+bits = "26:31"
+
+[[forms]]
+mnemonic = "bslifi"
+size = 4
+endian = "target"
+mask = "0xfc00f000"
+value = "0x6400a000"
+feature = "integer-64"
+syntax = "bslifi rd,ra,width,imm"
+
+[[forms.operands]]
+name = "rd"
+kind = "register"
+bits = "6:10"
+
+[[forms.operands]]
+name = "ra"
+kind = "register"
+bits = "11:15"
+
+[[forms.operands]]
+name = "width"
+kind = "immediate"
+bits = "20:25"
+
+[[forms.operands]]
+name = "imm"
+kind = "immediate"
+bits = "26:31"
+
+[[forms]]
+mnemonic = "addli"
+size = 4
+endian = "target"
+mask = "0xfc1f0000"
+value = "0x68000000"
+feature = "integer-64"
+syntax = "addli rd,imm"
+
+[[forms.operands]]
+name = "rd"
+kind = "register"
+bits = "6:10"
+
+[[forms.operands]]
+name = "imm"
+kind = "immediate"
+bits = "16:31"
+
+[[forms]]
+mnemonic = "rsubli"
+size = 4
+endian = "target"
+mask = "0xfc1f0000"
+value = "0x68010000"
+feature = "integer-64"
+syntax = "rsubli rd,imm"
+
+[[forms.operands]]
+name = "rd"
+kind = "register"
+bits = "6:10"
+
+[[forms.operands]]
+name = "imm"
+kind = "immediate"
+bits = "16:31"
+
+[[forms]]
+mnemonic = "addlic"
+size = 4
+endian = "target"
+mask = "0xfc1f0000"
+value = "0x68020000"
+feature = "integer-64"
+syntax = "addlic rd,imm"
+
+[[forms.operands]]
+name = "rd"
+kind = "register"
+bits = "6:10"
+
+[[forms.operands]]
+name = "imm"
+kind = "immediate"
+bits = "16:31"
+
+[[forms]]
+mnemonic = "rsublic"
+size = 4
+endian = "target"
+mask = "0xfc1f0000"
+value = "0x68030000"
+feature = "integer-64"
+syntax = "rsublic rd,imm"
+
+[[forms.operands]]
+name = "rd"
+kind = "register"
+bits = "6:10"
+
+[[forms.operands]]
+name = "imm"
+kind = "immediate"
+bits = "16:31"
+
+[[forms]]
+mnemonic = "addlik"
+size = 4
+endian = "target"
+mask = "0xfc1f0000"
+value = "0x68040000"
+feature = "integer-64"
+syntax = "addlik rd,imm"
+
+[[forms.operands]]
+name = "rd"
+kind = "register"
+bits = "6:10"
+
+[[forms.operands]]
+name = "imm"
+kind = "immediate"
+bits = "16:31"
+
+[[forms]]
+mnemonic = "rsublik"
+size = 4
+endian = "target"
+mask = "0xfc1f0000"
+value = "0x68050000"
+feature = "integer-64"
+syntax = "rsublik rd,imm"
+
+[[forms.operands]]
+name = "rd"
+kind = "register"
+bits = "6:10"
+
+[[forms.operands]]
+name = "imm"
+kind = "immediate"
+bits = "16:31"
+
+[[forms]]
+mnemonic = "addlikc"
+size = 4
+endian = "target"
+mask = "0xfc1f0000"
+value = "0x68060000"
+feature = "integer-64"
+syntax = "addlikc rd,imm"
+
+[[forms.operands]]
+name = "rd"
+kind = "register"
+bits = "6:10"
+
+[[forms.operands]]
+name = "imm"
+kind = "immediate"
+bits = "16:31"
+
+[[forms]]
+mnemonic = "rsublikc"
+size = 4
+endian = "target"
+mask = "0xfc1f0000"
+value = "0x68070000"
+feature = "integer-64"
+syntax = "rsublikc rd,imm"
+
+[[forms.operands]]
+name = "rd"
+kind = "register"
+bits = "6:10"
+
+[[forms.operands]]
+name = "imm"
+kind = "immediate"
+bits = "16:31"
+
+[[forms]]
+mnemonic = "orli"
+size = 4
+endian = "target"
+mask = "0xfc1f0000"
+value = "0x68100000"
+feature = "integer-64"
+syntax = "orli rd,imm"
+
+[[forms.operands]]
+name = "rd"
+kind = "register"
+bits = "6:10"
+
+[[forms.operands]]
+name = "imm"
+kind = "immediate"
+bits = "16:31"
+
+[[forms]]
+mnemonic = "andli"
+size = 4
+endian = "target"
+mask = "0xfc1f0000"
+value = "0x68110000"
+feature = "integer-64"
+syntax = "andli rd,imm"
+
+[[forms.operands]]
+name = "rd"
+kind = "register"
+bits = "6:10"
+
+[[forms.operands]]
+name = "imm"
+kind = "immediate"
+bits = "16:31"
+
+[[forms]]
+mnemonic = "xorli"
+size = 4
+endian = "target"
+mask = "0xfc1f0000"
+value = "0x68120000"
+feature = "integer-64"
+syntax = "xorli rd,imm"
+
+[[forms.operands]]
+name = "rd"
+kind = "register"
+bits = "6:10"
+
+[[forms.operands]]
+name = "imm"
+kind = "immediate"
+bits = "16:31"
+
+[[forms]]
+mnemonic = "andnli"
+size = 4
+endian = "target"
+mask = "0xfc1f0000"
+value = "0x68130000"
+feature = "integer-64"
+syntax = "andnli rd,imm"
+
+[[forms.operands]]
+name = "rd"
+kind = "register"
+bits = "6:10"
+
+[[forms.operands]]
+name = "imm"
+kind = "immediate"
+bits = "16:31"
+
+[[forms]]
+mnemonic = "imml"
+size = 4
+endian = "target"
+mask = "0xff000000"
+value = "0xb2000000"
+feature = "integer-64"
+syntax = "imml imm"
+
+[[forms.operands]]
+name = "imm"
+kind = "immediate"
+bits = "8:31"
+
+[[forms]]
+mnemonic = "lli"
+size = 4
+endian = "target"
+mask = "0xfc000000"
+value = "0xec000000"
+feature = "integer-64"
+syntax = "lli rd,ra,imm"
+
+[[forms.operands]]
+name = "rd"
+kind = "register"
+bits = "6:10"
+
+[[forms.operands]]
+name = "ra"
+kind = "register"
+bits = "11:15"
+
+[[forms.operands]]
+name = "imm"
+kind = "immediate"
+bits = "16:31"
+
+[[forms]]
+mnemonic = "sli"
+size = 4
+endian = "target"
+mask = "0xfc000000"
+value = "0xfc000000"
+feature = "integer-64"
+syntax = "sli rd,ra,imm"
+
+[[forms.operands]]
+name = "rd"
+kind = "register"
+bits = "6:10"
+
+[[forms.operands]]
+name = "ra"
+kind = "register"
+bits = "11:15"
+
+[[forms.operands]]
+name = "imm"
+kind = "immediate"
+bits = "16:31"
+
+[[forms]]
+mnemonic = "sextl8"
+size = 4
+endian = "target"
+mask = "0xfc00ffff"
+value = "0x90000060"
+feature = "integer-64"
+syntax = "sextl8 rd,ra"
+
+[[forms.operands]]
+name = "rd"
+kind = "register"
+bits = "6:10"
+
+[[forms.operands]]
+name = "ra"
+kind = "register"
+bits = "11:15"
+
+[[forms]]
+mnemonic = "sextl16"
+size = 4
+endian = "target"
+mask = "0xfc00ffff"
+value = "0x90000061"
+feature = "integer-64"
+syntax = "sextl16 rd,ra"
+
+[[forms.operands]]
+name = "rd"
+kind = "register"
+bits = "6:10"
+
+[[forms.operands]]
+name = "ra"
+kind = "register"
+bits = "11:15"
+
+[[forms]]
+mnemonic = "sextl32"
+size = 4
+endian = "target"
+mask = "0xfc00ffff"
+value = "0x90000062"
+feature = "integer-64"
+syntax = "sextl32 rd,ra"
+
+[[forms.operands]]
+name = "rd"
+kind = "register"
+bits = "6:10"
+
+[[forms.operands]]
+name = "ra"
+kind = "register"
+bits = "11:15"
+
+[[forms]]
+mnemonic = "srla"
+size = 4
+endian = "target"
+mask = "0xfc00ffff"
+value = "0x90000001"
+feature = "integer-64"
+syntax = "srla rd,ra"
+
+[[forms.operands]]
+name = "rd"
+kind = "register"
+bits = "6:10"
+
+[[forms.operands]]
+name = "ra"
+kind = "register"
+bits = "11:15"
+
+[[forms]]
+mnemonic = "srlc"
+size = 4
+endian = "target"
+mask = "0xfc00ffff"
+value = "0x90000021"
+feature = "integer-64"
+syntax = "srlc rd,ra"
+
+[[forms.operands]]
+name = "rd"
+kind = "register"
+bits = "6:10"
+
+[[forms.operands]]
+name = "ra"
+kind = "register"
+bits = "11:15"
+
+[[forms]]
+mnemonic = "srll"
+size = 4
+endian = "target"
+mask = "0xfc00ffff"
+value = "0x90000041"
+feature = "integer-64"
+syntax = "srll rd,ra"
+
+[[forms.operands]]
+name = "rd"
+kind = "register"
+bits = "6:10"
+
+[[forms.operands]]
+name = "ra"
+kind = "register"
+bits = "11:15"
+
+[[forms]]
+mnemonic = "brea"
+size = 4
+endian = "target"
+mask = "0xffff07ff"
+value = "0x98000000"
+feature = "branch-64"
+syntax = "brea rb"
+
+[[forms.operands]]
+name = "rb"
+kind = "register"
+bits = "16:20"
+
+[[forms]]
+mnemonic = "bread"
+size = 4
+endian = "target"
+mask = "0xffff07ff"
+value = "0x98100000"
+feature = "branch-64"
+syntax = "bread rb"
+
+[[forms.operands]]
+name = "rb"
+kind = "register"
+bits = "16:20"
+
+[[forms]]
+mnemonic = "breald"
+size = 4
+endian = "target"
+mask = "0xfc1f07ff"
+value = "0x98140000"
+feature = "branch-64"
+syntax = "breald rd,rb"
+
+[[forms.operands]]
+name = "rd"
+kind = "register"
+bits = "6:10"
+
+[[forms.operands]]
+name = "rb"
+kind = "register"
+bits = "16:20"
+
+[[forms]]
+mnemonic = "breai"
+size = 4
+endian = "target"
+mask = "0xffff0000"
+value = "0xb8000000"
+feature = "branch-64"
+syntax = "breai imm"
+
+[[forms.operands]]
+name = "imm"
+kind = "immediate"
+bits = "16:31"
+
+[[forms]]
+mnemonic = "breaid"
+size = 4
+endian = "target"
+mask = "0xffff0000"
+value = "0xb8100000"
+feature = "branch-64"
+syntax = "breaid imm"
+
+[[forms.operands]]
+name = "imm"
+kind = "immediate"
+bits = "16:31"
+
+[[forms]]
+mnemonic = "brealid"
+size = 4
+endian = "target"
+mask = "0xfc1f0000"
+value = "0xb8140000"
+feature = "branch-64"
+syntax = "brealid rd,imm"
+
+[[forms.operands]]
+name = "rd"
+kind = "register"
+bits = "6:10"
+
+[[forms.operands]]
+name = "imm"
+kind = "immediate"
+bits = "16:31"
+
+[[forms]]
+mnemonic = "beaeq"
+size = 4
+endian = "target"
+mask = "0xffe007ff"
+value = "0x9c000000"
+feature = "branch-64"
+syntax = "beaeq ra,rb"
+
+[[forms.operands]]
+name = "ra"
+kind = "register"
+bits = "11:15"
+
+[[forms.operands]]
+name = "rb"
+kind = "register"
+bits = "16:20"
+
+[[forms]]
+mnemonic = "beane"
+size = 4
+endian = "target"
+mask = "0xffe007ff"
+value = "0x9c200000"
+feature = "branch-64"
+syntax = "beane ra,rb"
+
+[[forms.operands]]
+name = "ra"
+kind = "register"
+bits = "11:15"
+
+[[forms.operands]]
+name = "rb"
+kind = "register"
+bits = "16:20"
+
+[[forms]]
+mnemonic = "bealt"
+size = 4
+endian = "target"
+mask = "0xffe007ff"
+value = "0x9c400000"
+feature = "branch-64"
+syntax = "bealt ra,rb"
+
+[[forms.operands]]
+name = "ra"
+kind = "register"
+bits = "11:15"
+
+[[forms.operands]]
+name = "rb"
+kind = "register"
+bits = "16:20"
+
+[[forms]]
+mnemonic = "beale"
+size = 4
+endian = "target"
+mask = "0xffe007ff"
+value = "0x9c600000"
+feature = "branch-64"
+syntax = "beale ra,rb"
+
+[[forms.operands]]
+name = "ra"
+kind = "register"
+bits = "11:15"
+
+[[forms.operands]]
+name = "rb"
+kind = "register"
+bits = "16:20"
+
+[[forms]]
+mnemonic = "beagt"
+size = 4
+endian = "target"
+mask = "0xffe007ff"
+value = "0x9c800000"
+feature = "branch-64"
+syntax = "beagt ra,rb"
+
+[[forms.operands]]
+name = "ra"
+kind = "register"
+bits = "11:15"
+
+[[forms.operands]]
+name = "rb"
+kind = "register"
+bits = "16:20"
+
+[[forms]]
+mnemonic = "beage"
+size = 4
+endian = "target"
+mask = "0xffe007ff"
+value = "0x9ca00000"
+feature = "branch-64"
+syntax = "beage ra,rb"
+
+[[forms.operands]]
+name = "ra"
+kind = "register"
+bits = "11:15"
+
+[[forms.operands]]
+name = "rb"
+kind = "register"
+bits = "16:20"
+
+[[forms]]
+mnemonic = "beaeqd"
+size = 4
+endian = "target"
+mask = "0xffe007ff"
+value = "0x9e000000"
+feature = "branch-64"
+syntax = "beaeqd ra,rb"
+
+[[forms.operands]]
+name = "ra"
+kind = "register"
+bits = "11:15"
+
+[[forms.operands]]
+name = "rb"
+kind = "register"
+bits = "16:20"
+
+[[forms]]
+mnemonic = "beaned"
+size = 4
+endian = "target"
+mask = "0xffe007ff"
+value = "0x9e200000"
+feature = "branch-64"
+syntax = "beaned ra,rb"
+
+[[forms.operands]]
+name = "ra"
+kind = "register"
+bits = "11:15"
+
+[[forms.operands]]
+name = "rb"
+kind = "register"
+bits = "16:20"
+
+[[forms]]
+mnemonic = "bealtd"
+size = 4
+endian = "target"
+mask = "0xffe007ff"
+value = "0x9e400000"
+feature = "branch-64"
+syntax = "bealtd ra,rb"
+
+[[forms.operands]]
+name = "ra"
+kind = "register"
+bits = "11:15"
+
+[[forms.operands]]
+name = "rb"
+kind = "register"
+bits = "16:20"
+
+[[forms]]
+mnemonic = "bealed"
+size = 4
+endian = "target"
+mask = "0xffe007ff"
+value = "0x9e600000"
+feature = "branch-64"
+syntax = "bealed ra,rb"
+
+[[forms.operands]]
+name = "ra"
+kind = "register"
+bits = "11:15"
+
+[[forms.operands]]
+name = "rb"
+kind = "register"
+bits = "16:20"
+
+[[forms]]
+mnemonic = "beagtd"
+size = 4
+endian = "target"
+mask = "0xffe007ff"
+value = "0x9e800000"
+feature = "branch-64"
+syntax = "beagtd ra,rb"
+
+[[forms.operands]]
+name = "ra"
+kind = "register"
+bits = "11:15"
+
+[[forms.operands]]
+name = "rb"
+kind = "register"
+bits = "16:20"
+
+[[forms]]
+mnemonic = "beaged"
+size = 4
+endian = "target"
+mask = "0xffe007ff"
+value = "0x9ea00000"
+feature = "branch-64"
+syntax = "beaged ra,rb"
+
+[[forms.operands]]
+name = "ra"
+kind = "register"
+bits = "11:15"
+
+[[forms.operands]]
+name = "rb"
+kind = "register"
+bits = "16:20"
+
+[[forms]]
+mnemonic = "beaeqi"
+size = 4
+endian = "target"
+mask = "0xffe00000"
+value = "0xbc000000"
+feature = "branch-64"
+syntax = "beaeqi ra,imm"
+
+[[forms.operands]]
+name = "ra"
+kind = "register"
+bits = "11:15"
+
+[[forms.operands]]
+name = "imm"
+kind = "immediate"
+bits = "16:31"
+
+[[forms]]
+mnemonic = "beanei"
+size = 4
+endian = "target"
+mask = "0xffe00000"
+value = "0xbc200000"
+feature = "branch-64"
+syntax = "beanei ra,imm"
+
+[[forms.operands]]
+name = "ra"
+kind = "register"
+bits = "11:15"
+
+[[forms.operands]]
+name = "imm"
+kind = "immediate"
+bits = "16:31"
+
+[[forms]]
+mnemonic = "bealti"
+size = 4
+endian = "target"
+mask = "0xffe00000"
+value = "0xbc400000"
+feature = "branch-64"
+syntax = "bealti ra,imm"
+
+[[forms.operands]]
+name = "ra"
+kind = "register"
+bits = "11:15"
+
+[[forms.operands]]
+name = "imm"
+kind = "immediate"
+bits = "16:31"
+
+[[forms]]
+mnemonic = "bealei"
+size = 4
+endian = "target"
+mask = "0xffe00000"
+value = "0xbc600000"
+feature = "branch-64"
+syntax = "bealei ra,imm"
+
+[[forms.operands]]
+name = "ra"
+kind = "register"
+bits = "11:15"
+
+[[forms.operands]]
+name = "imm"
+kind = "immediate"
+bits = "16:31"
+
+[[forms]]
+mnemonic = "beagti"
+size = 4
+endian = "target"
+mask = "0xffe00000"
+value = "0xbc800000"
+feature = "branch-64"
+syntax = "beagti ra,imm"
+
+[[forms.operands]]
+name = "ra"
+kind = "register"
+bits = "11:15"
+
+[[forms.operands]]
+name = "imm"
+kind = "immediate"
+bits = "16:31"
+
+[[forms]]
+mnemonic = "beagei"
+size = 4
+endian = "target"
+mask = "0xffe00000"
+value = "0xbca00000"
+feature = "branch-64"
+syntax = "beagei ra,imm"
+
+[[forms.operands]]
+name = "ra"
+kind = "register"
+bits = "11:15"
+
+[[forms.operands]]
+name = "imm"
+kind = "immediate"
+bits = "16:31"
+
+[[forms]]
+mnemonic = "beaeqid"
+size = 4
+endian = "target"
+mask = "0xffe00000"
+value = "0xbe000000"
+feature = "branch-64"
+syntax = "beaeqid ra,imm"
+
+[[forms.operands]]
+name = "ra"
+kind = "register"
+bits = "11:15"
+
+[[forms.operands]]
+name = "imm"
+kind = "immediate"
+bits = "16:31"
+
+[[forms]]
+mnemonic = "beaneid"
+size = 4
+endian = "target"
+mask = "0xffe00000"
+value = "0xbe200000"
+feature = "branch-64"
+syntax = "beaneid ra,imm"
+
+[[forms.operands]]
+name = "ra"
+kind = "register"
+bits = "11:15"
+
+[[forms.operands]]
+name = "imm"
+kind = "immediate"
+bits = "16:31"
+
+[[forms]]
+mnemonic = "bealtid"
+size = 4
+endian = "target"
+mask = "0xffe00000"
+value = "0xbe400000"
+feature = "branch-64"
+syntax = "bealtid ra,imm"
+
+[[forms.operands]]
+name = "ra"
+kind = "register"
+bits = "11:15"
+
+[[forms.operands]]
+name = "imm"
+kind = "immediate"
+bits = "16:31"
+
+[[forms]]
+mnemonic = "bealeid"
+size = 4
+endian = "target"
+mask = "0xffe00000"
+value = "0xbe600000"
+feature = "branch-64"
+syntax = "bealeid ra,imm"
+
+[[forms.operands]]
+name = "ra"
+kind = "register"
+bits = "11:15"
+
+[[forms.operands]]
+name = "imm"
+kind = "immediate"
+bits = "16:31"
+
+[[forms]]
+mnemonic = "beagtid"
+size = 4
+endian = "target"
+mask = "0xffe00000"
+value = "0xbe800000"
+feature = "branch-64"
+syntax = "beagtid ra,imm"
+
+[[forms.operands]]
+name = "ra"
+kind = "register"
+bits = "11:15"
+
+[[forms.operands]]
+name = "imm"
+kind = "immediate"
+bits = "16:31"
+
+[[forms]]
+mnemonic = "beageid"
+size = 4
+endian = "target"
+mask = "0xffe00000"
+value = "0xbea00000"
+feature = "branch-64"
+syntax = "beageid ra,imm"
+
+[[forms.operands]]
+name = "ra"
+kind = "register"
+bits = "11:15"
+
+[[forms.operands]]
+name = "imm"
+kind = "immediate"
+bits = "16:31"
+
+[[forms]]
+mnemonic = "bealeq"
+size = 4
+endian = "target"
+mask = "0xffe007ff"
+value = "0x9d000000"
+feature = "branch-64"
+syntax = "bealeq ra,rb"
+
+[[forms.operands]]
+name = "ra"
+kind = "register"
+bits = "11:15"
+
+[[forms.operands]]
+name = "rb"
+kind = "register"
+bits = "16:20"
+
+[[forms]]
+mnemonic = "bealne"
+size = 4
+endian = "target"
+mask = "0xffe007ff"
+value = "0x9d200000"
+feature = "branch-64"
+syntax = "bealne ra,rb"
+
+[[forms.operands]]
+name = "ra"
+kind = "register"
+bits = "11:15"
+
+[[forms.operands]]
+name = "rb"
+kind = "register"
+bits = "16:20"
+
+[[forms]]
+mnemonic = "beallt"
+size = 4
+endian = "target"
+mask = "0xffe007ff"
+value = "0x9d400000"
+feature = "branch-64"
+syntax = "beallt ra,rb"
+
+[[forms.operands]]
+name = "ra"
+kind = "register"
+bits = "11:15"
+
+[[forms.operands]]
+name = "rb"
+kind = "register"
+bits = "16:20"
+
+[[forms]]
+mnemonic = "bealle"
+size = 4
+endian = "target"
+mask = "0xffe007ff"
+value = "0x9d600000"
+feature = "branch-64"
+syntax = "bealle ra,rb"
+
+[[forms.operands]]
+name = "ra"
+kind = "register"
+bits = "11:15"
+
+[[forms.operands]]
+name = "rb"
+kind = "register"
+bits = "16:20"
+
+[[forms]]
+mnemonic = "bealgt"
+size = 4
+endian = "target"
+mask = "0xffe007ff"
+value = "0x9d800000"
+feature = "branch-64"
+syntax = "bealgt ra,rb"
+
+[[forms.operands]]
+name = "ra"
+kind = "register"
+bits = "11:15"
+
+[[forms.operands]]
+name = "rb"
+kind = "register"
+bits = "16:20"
+
+[[forms]]
+mnemonic = "bealge"
+size = 4
+endian = "target"
+mask = "0xffe007ff"
+value = "0x9da00000"
+feature = "branch-64"
+syntax = "bealge ra,rb"
+
+[[forms.operands]]
+name = "ra"
+kind = "register"
+bits = "11:15"
+
+[[forms.operands]]
+name = "rb"
+kind = "register"
+bits = "16:20"
+
+[[forms]]
+mnemonic = "bealeqd"
+size = 4
+endian = "target"
+mask = "0xffe007ff"
+value = "0x9f000000"
+feature = "branch-64"
+syntax = "bealeqd ra,rb"
+
+[[forms.operands]]
+name = "ra"
+kind = "register"
+bits = "11:15"
+
+[[forms.operands]]
+name = "rb"
+kind = "register"
+bits = "16:20"
+
+[[forms]]
+mnemonic = "bealned"
+size = 4
+endian = "target"
+mask = "0xffe007ff"
+value = "0x9f200000"
+feature = "branch-64"
+syntax = "bealned ra,rb"
+
+[[forms.operands]]
+name = "ra"
+kind = "register"
+bits = "11:15"
+
+[[forms.operands]]
+name = "rb"
+kind = "register"
+bits = "16:20"
+
+[[forms]]
+mnemonic = "bealltd"
+size = 4
+endian = "target"
+mask = "0xffe007ff"
+value = "0x9f400000"
+feature = "branch-64"
+syntax = "bealltd ra,rb"
+
+[[forms.operands]]
+name = "ra"
+kind = "register"
+bits = "11:15"
+
+[[forms.operands]]
+name = "rb"
+kind = "register"
+bits = "16:20"
+
+[[forms]]
+mnemonic = "bealled"
+size = 4
+endian = "target"
+mask = "0xffe007ff"
+value = "0x9f600000"
+feature = "branch-64"
+syntax = "bealled ra,rb"
+
+[[forms.operands]]
+name = "ra"
+kind = "register"
+bits = "11:15"
+
+[[forms.operands]]
+name = "rb"
+kind = "register"
+bits = "16:20"
+
+[[forms]]
+mnemonic = "bealgtd"
+size = 4
+endian = "target"
+mask = "0xffe007ff"
+value = "0x9f800000"
+feature = "branch-64"
+syntax = "bealgtd ra,rb"
+
+[[forms.operands]]
+name = "ra"
+kind = "register"
+bits = "11:15"
+
+[[forms.operands]]
+name = "rb"
+kind = "register"
+bits = "16:20"
+
+[[forms]]
+mnemonic = "bealged"
+size = 4
+endian = "target"
+mask = "0xffe007ff"
+value = "0x9fa00000"
+feature = "branch-64"
+syntax = "bealged ra,rb"
+
+[[forms.operands]]
+name = "ra"
+kind = "register"
+bits = "11:15"
+
+[[forms.operands]]
+name = "rb"
+kind = "register"
+bits = "16:20"
+
+[[forms]]
+mnemonic = "bealeqi"
+size = 4
+endian = "target"
+mask = "0xffe00000"
+value = "0xbd000000"
+feature = "branch-64"
+syntax = "bealeqi ra,imm"
+
+[[forms.operands]]
+name = "ra"
+kind = "register"
+bits = "11:15"
+
+[[forms.operands]]
+name = "imm"
+kind = "immediate"
+bits = "16:31"
+
+[[forms]]
+mnemonic = "bealnei"
+size = 4
+endian = "target"
+mask = "0xffe00000"
+value = "0xbd200000"
+feature = "branch-64"
+syntax = "bealnei ra,imm"
+
+[[forms.operands]]
+name = "ra"
+kind = "register"
+bits = "11:15"
+
+[[forms.operands]]
+name = "imm"
+kind = "immediate"
+bits = "16:31"
+
+[[forms]]
+mnemonic = "beallti"
+size = 4
+endian = "target"
+mask = "0xffe00000"
+value = "0xbd400000"
+feature = "branch-64"
+syntax = "beallti ra,imm"
+
+[[forms.operands]]
+name = "ra"
+kind = "register"
+bits = "11:15"
+
+[[forms.operands]]
+name = "imm"
+kind = "immediate"
+bits = "16:31"
+
+[[forms]]
+mnemonic = "beallei"
+size = 4
+endian = "target"
+mask = "0xffe00000"
+value = "0xbd600000"
+feature = "branch-64"
+syntax = "beallei ra,imm"
+
+[[forms.operands]]
+name = "ra"
+kind = "register"
+bits = "11:15"
+
+[[forms.operands]]
+name = "imm"
+kind = "immediate"
+bits = "16:31"
+
+[[forms]]
+mnemonic = "bealgti"
+size = 4
+endian = "target"
+mask = "0xffe00000"
+value = "0xbd800000"
+feature = "branch-64"
+syntax = "bealgti ra,imm"
+
+[[forms.operands]]
+name = "ra"
+kind = "register"
+bits = "11:15"
+
+[[forms.operands]]
+name = "imm"
+kind = "immediate"
+bits = "16:31"
+
+[[forms]]
+mnemonic = "bealgei"
+size = 4
+endian = "target"
+mask = "0xffe00000"
+value = "0xbda00000"
+feature = "branch-64"
+syntax = "bealgei ra,imm"
+
+[[forms.operands]]
+name = "ra"
+kind = "register"
+bits = "11:15"
+
+[[forms.operands]]
+name = "imm"
+kind = "immediate"
+bits = "16:31"
+
+[[forms]]
+mnemonic = "bealeqid"
+size = 4
+endian = "target"
+mask = "0xffe00000"
+value = "0xbf000000"
+feature = "branch-64"
+syntax = "bealeqid ra,imm"
+
+[[forms.operands]]
+name = "ra"
+kind = "register"
+bits = "11:15"
+
+[[forms.operands]]
+name = "imm"
+kind = "immediate"
+bits = "16:31"
+
+[[forms]]
+mnemonic = "bealneid"
+size = 4
+endian = "target"
+mask = "0xffe00000"
+value = "0xbf200000"
+feature = "branch-64"
+syntax = "bealneid ra,imm"
+
+[[forms.operands]]
+name = "ra"
+kind = "register"
+bits = "11:15"
+
+[[forms.operands]]
+name = "imm"
+kind = "immediate"
+bits = "16:31"
+
+[[forms]]
+mnemonic = "bealltid"
+size = 4
+endian = "target"
+mask = "0xffe00000"
+value = "0xbf400000"
+feature = "branch-64"
+syntax = "bealltid ra,imm"
+
+[[forms.operands]]
+name = "ra"
+kind = "register"
+bits = "11:15"
+
+[[forms.operands]]
+name = "imm"
+kind = "immediate"
+bits = "16:31"
+
+[[forms]]
+mnemonic = "bealleid"
+size = 4
+endian = "target"
+mask = "0xffe00000"
+value = "0xbf600000"
+feature = "branch-64"
+syntax = "bealleid ra,imm"
+
+[[forms.operands]]
+name = "ra"
+kind = "register"
+bits = "11:15"
+
+[[forms.operands]]
+name = "imm"
+kind = "immediate"
+bits = "16:31"
+
+[[forms]]
+mnemonic = "bealgtid"
+size = 4
+endian = "target"
+mask = "0xffe00000"
+value = "0xbf800000"
+feature = "branch-64"
+syntax = "bealgtid ra,imm"
+
+[[forms.operands]]
+name = "ra"
+kind = "register"
+bits = "11:15"
+
+[[forms.operands]]
+name = "imm"
+kind = "immediate"
+bits = "16:31"
+
+[[forms]]
+mnemonic = "bealgeid"
+size = 4
+endian = "target"
+mask = "0xffe00000"
+value = "0xbfa00000"
+feature = "branch-64"
+syntax = "bealgeid ra,imm"
+
+[[forms.operands]]
+name = "ra"
+kind = "register"
+bits = "11:15"
+
+[[forms.operands]]
+name = "imm"
+kind = "immediate"
+bits = "16:31"

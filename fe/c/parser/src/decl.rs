@@ -160,10 +160,11 @@ impl Parser<'_> {
     fn parse_struct_or_union(&mut self, kw: Keyword) -> PResult<TypeSpecifier> {
         self.bump(); // `struct` / `union`
         let tag = self.eat_identifier();
-        let mut fields = None;
-        if self.is_punct(Punctuator::LBrace) {
-            fields = Some(self.parse_field_list()?);
-        }
+        let fields = if self.is_punct(Punctuator::LBrace) {
+            Some(self.parse_field_list()?)
+        } else {
+            None
+        };
         Ok(if kw == Keyword::Struct {
             TypeSpecifier::Struct { tag, fields }
         } else {
@@ -224,10 +225,11 @@ impl Parser<'_> {
                 return Err(self.error("expected an enumerator name"));
             };
             self.add_ordinary_identifier(name);
-            let mut value = None;
-            if self.eat_punct(Punctuator::Assign) {
-                value = Some(self.parse_conditional()?);
-            }
+            let value = if self.eat_punct(Punctuator::Assign) {
+                Some(self.parse_conditional()?)
+            } else {
+                None
+            };
             enumerators.push(Enumerator { name, value });
             if !self.eat_punct(Punctuator::Comma) {
                 break;
@@ -320,10 +322,11 @@ impl Parser<'_> {
 
     fn parse_array_suffix(&mut self) -> PResult<Derivation> {
         self.expect_punct(Punctuator::LBracket)?;
-        let mut size = None;
-        if !self.is_punct(Punctuator::RBracket) {
-            size = Some(self.parse_assignment()?);
-        }
+        let size = if self.is_punct(Punctuator::RBracket) {
+            None
+        } else {
+            Some(self.parse_assignment()?)
+        };
         self.expect_punct(Punctuator::RBracket)?;
         Ok(Derivation::Array { size })
     }
@@ -988,11 +991,12 @@ mod tests {
         ];
         let mut parser = parser_with(&tokens, Interner::new());
         let pointers = parser.parse_pointers();
-        assert!(matches!(
-            pointers.as_slice(),
-            [Derivation::Pointer { qualifiers }]
-                if qualifiers == &[TypeQualifier::Const, TypeQualifier::Volatile]
-        ));
+        assert_eq!(
+            pointers,
+            vec![Derivation::Pointer {
+                qualifiers: vec![TypeQualifier::Const, TypeQualifier::Volatile],
+            }]
+        );
 
         let tokens = [
             Token {
@@ -1016,5 +1020,36 @@ mod tests {
             parser.parse_array_suffix().ok().unwrap(),
             Derivation::Array { size: Some(_) }
         ));
+    }
+
+    #[test]
+    fn single_bracket_and_non_specifier_keyword_stop_decl_specifiers() {
+        let single_bracket = [
+            Token {
+                kind: TokenKind::Punct(Punctuator::LBracket),
+                span: span(),
+            },
+            Token {
+                kind: TokenKind::Punct(Punctuator::RBracket),
+                span: span(),
+            },
+        ];
+        let parser = parser_with(&single_bracket, Interner::new());
+        assert!(!parser.at_declaration_start());
+
+        let non_spec_kw = [
+            Token {
+                kind: TokenKind::Keyword(Keyword::Int),
+                span: span(),
+            },
+            Token {
+                kind: TokenKind::Keyword(Keyword::Return),
+                span: span(),
+            },
+        ];
+        let mut parser = parser_with(&non_spec_kw, Interner::new());
+        let specs = parser.parse_decl_specifiers().ok().unwrap();
+        assert_eq!(specs.type_specifiers, vec![TypeSpecifier::Int]);
+        assert_eq!(parser.peek_kind(), TokenKind::Keyword(Keyword::Return));
     }
 }
