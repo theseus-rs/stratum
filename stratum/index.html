@@ -1,0 +1,446 @@
+<!DOCTYPE html>
+<html lang="en" id="oranda" class="dark">
+  <head>
+    <title>My Oranda Project</title>
+    
+    
+      <link rel="icon" href="/stratum/stratum/favicon.ico" />
+    
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    
+    <meta property="og:type" content="website" />
+    <meta property="og:title" content="My Oranda Project" />
+    
+    
+    
+    <meta http-equiv="Permissions-Policy" content="interest-cohort=()" />
+    <link rel="stylesheet" href="/stratum/stratum/oranda-v0.6.1.css" />
+    
+    
+  </head>
+  <body>
+    <div class="container">
+      <div class="page-body">
+        
+
+        <main>
+          <header>
+            
+            <h1 class="title">My Oranda Project</h1>
+            
+  <nav class="nav">
+    <ul>
+      <li><a href="/stratum/stratum/">Home</a></li>
+
+      
+
+      
+
+      
+
+      
+        <li><a href="/stratum/stratum/funding/">Funding</a></li>
+      
+
+      
+    </ul>
+  </nav>
+
+          </header>
+
+          
+
+
+    <h1>stratum</h1>
+<p><a href="https://github.com/theseus-rs/stratum/actions/workflows/ci.yml" rel="noopener noreferrer"><img src="https://github.com/theseus-rs/stratum/actions/workflows/ci.yml/badge.svg?branch=main" alt="ci"></a>
+<a href="https://docs.rs/stratum_hir" rel="noopener noreferrer"><img src="https://docs.rs/stratum_hir/badge.svg" alt="Documentation"></a>
+<a href="https://codecov.io/gh/theseus-rs/stratum" rel="noopener noreferrer"><img src="https://codecov.io/gh/theseus-rs/stratum/branch/main/graph/badge.svg" alt="Code Coverage"></a>
+<a href="https://crates.io/crates/stratum_hir" rel="noopener noreferrer"><img src="https://img.shields.io/crates/v/stratum_hir.svg" alt="Latest version"></a>
+<a href="https://github.com/theseus-rs/stratum#license" rel="noopener noreferrer"><img src="https://img.shields.io/crates/l/stratum_hir" alt="License"></a>
+<a href="https://semver.org/spec/v2.0.0.html" rel="noopener noreferrer"><img src="https://img.shields.io/badge/%E2%9A%99%EF%B8%8F_SemVer-2.0.0-blue" alt="Semantic Versioning"></a></p>
+<p>Experimental, multi-language compiler tools built around unified intermediate
+representations. Stratum is designed so that multiple source languages converge on a
+single, language-neutral <strong>High-level Intermediate Representation (HIR)</strong>, while
+assembly, object containers, and debug formats converge on neutral <strong>ASM</strong> and <strong>OIR</strong>
+models at the binary end.</p>
+<h2>Pipeline</h2>
+<p>The long-term target is the full bidirectional lowering chain:</p>
+<pre style="background-color:#263238;"><span style="color:#eeffff;">Source ↔ HIR ↔ MIR (SSA + CFG) ↔ LIR (roles + layout) ↔ ASM ↔ OIR ↔ Binary
+</span></pre>
+
+<p>This repository currently implements the <strong>frontend convergence point (<code>C → HIR</code>)</strong>, the
+<strong>assembly layer (<code>ASM ↔ OIR</code>)</strong> across 83 ISA families, and the <strong>binary layer
+(<code>OIR ↔ Binary</code>)</strong> for ELF, Mach-O, PE/COFF, WebAssembly, DWARF, CodeView, and PDB/MSF,
+along with shared arena, diagnostics, and emulation crates.</p>
+<h3>C Frontend (<code>C → HIR</code>)</h3>
+<p>The dialect-aware C frontend (<code>fe/c/</code>, CLI binary <code>stratum-c</code> in <code>stratum_c_driver</code>)
+accepts C89/C90, C99, C11, C17/C18, and C23 modes and lowers into the language-neutral
+HIR (<code>stratum_hir</code> in <code>ir/hir/</code>). The C89/C99 surface has the most complete
+structure-preserving HIR coverage, while selected C11/C23 constructs are parsed and
+carried through the current representation.</p>
+<pre style="background-color:#263238;"><span style="color:#eeffff;">   C source (stratum-c / stratum_c_driver)
+</span><span style="color:#eeffff;">        |
+</span><span style="color:#eeffff;">        v
+</span><span style="color:#eeffff;">+-----------------+  pp-tokens  +------------------------+  pp-tokens
+</span><span style="color:#eeffff;">| stratum_c_lexer | ----------&gt; | stratum_c_preprocessor | ----------+
+</span><span style="color:#eeffff;">+-----------------+             +------------------------+           |
+</span><span style="color:#eeffff;">                                                                     v
+</span><span style="color:#eeffff;">                                                           +--------------------+
+</span><span style="color:#eeffff;">                                                           |  stratum_c_parser  |
+</span><span style="color:#eeffff;">                                                           | (finalize + parse) |
+</span><span style="color:#eeffff;">                                                           +---------+----------+
+</span><span style="color:#eeffff;">                                                                     |
+</span><span style="color:#eeffff;">                                  +---------------+       C AST      |
+</span><span style="color:#eeffff;">                                  | stratum_c_ast | &lt;----------------+
+</span><span style="color:#eeffff;">                                  +-------+-------+
+</span><span style="color:#eeffff;">                                          |
+</span><span style="color:#eeffff;">                          +---------------+---------------+
+</span><span style="color:#eeffff;">                          |                               |
+</span><span style="color:#eeffff;">                          v                               v
+</span><span style="color:#eeffff;">                 +----------------+              +------------------+
+</span><span style="color:#eeffff;">                 | stratum_c_sema |              | stratum_c_bridge |
+</span><span style="color:#eeffff;">                 |  (diagnostics) |              +--------+---------+
+</span><span style="color:#eeffff;">                 +----------------+                       | HirBridge
+</span><span style="color:#eeffff;">                                                          v
+</span><span style="color:#eeffff;">                                                   +-------------+
+</span><span style="color:#eeffff;">                                                   | stratum_hir | (language-neutral)
+</span><span style="color:#eeffff;">                                                   +-------------+
+</span></pre>
+
+<h3>Assembly Layer (<code>ASM ↔ OIR</code>)</h3>
+<p>Between code generation and object serialization sits the neutral assembly model
+(<code>stratum_asm</code> in <code>ir/asm/</code>). Two assembly frontends converge on <code>AsmModule</code>:</p>
+<ul>
+<li><strong>Canonical Stratum assembly</strong> (<code>fe/asm/</code>, CLI binary <code>stratum-asm</code> in
+<code>stratum_asm_driver</code>): <code>stratum_asm_parser</code> parses and prints canonical assembly, and
+<code>stratum_asm_sema</code> validates structure and expressions before lowering.</li>
+<li><strong>GNU Assembler (GAS) compatible frontend</strong> (<code>fe/gas/</code>, umbrella crate <code>stratum_gas</code>,
+CLI binary <code>stratum-gas-as</code> in <code>stratum_gas_as</code>): targets <strong>byte-for-byte identical</strong>
+output versus GNU <code>as</code>. GNU <code>as</code> is used only as an offline black-box oracle captured
+into checked-in golden fixtures (<code>fixtures/gas/</code>), never by reading assembler source or
+GPL testsuites. Instruction backends are derived from pinned official architecture
+specifications for uncopyrightable bare hardware encoding facts (28 families) or Stratum's
+audited two-team clean-room black-box policy (55 families accompanied by <code>AUDIT.md</code> and <code>THIRD_PARTY_NOTICES.md</code>); all 83 ISA
+families and all 214 workspace crates are publishable (see
+<a href="docs/provenance/README.md" rel="noopener noreferrer"><code>docs/provenance/README.md</code></a>). (<code>stratum_gas_emit</code> also
+provides direct ELF64 emission for GAS-specific metadata.)</li>
+</ul>
+<p>The bidirectional <code>AsmBridge</code> trait (<code>lower_to_oir</code> and <code>raise_from_oir</code>), implemented
+generically by <code>ObjectLowering&lt;B&gt;</code>, pairs with a per-ISA <code>TargetBackend</code> from
+<code>stratum_asm_targets</code> (the aggregate facade over 83 per-family crates under <code>be/asm/</code>).
+Lowering encodes instructions, materializes data and alignment, resolves local
+expressions, and converts remaining fixups into OIR <code>Relocation</code>s inside an
+<code>ObjectModule</code>. Raising decodes executable sections back into instructions and
+reconstructs an <code>AsmModule</code>, which <code>stratum_asm_parser</code> can print back to canonical
+assembly.</p>
+<pre style="background-color:#263238;"><span style="color:#eeffff;">  Canonical Stratum ASM                             GNU Assembler (GAS) source
+</span><span style="color:#eeffff;">  (stratum-asm / stratum_asm_driver)                     (stratum-gas-as)
+</span><span style="color:#eeffff;">           |                  ^                                 |
+</span><span style="color:#eeffff;">     parse |                  | print (stratum_asm_parser)      |
+</span><span style="color:#eeffff;">           v                  |                                 v
+</span><span style="color:#eeffff;">+--------------------+        |                     +-----------------------+
+</span><span style="color:#eeffff;">| stratum_asm_parser |        |                     |      stratum_gas      |
+</span><span style="color:#eeffff;">+----------+---------+        |                     | macros, conditionals, |
+</span><span style="color:#eeffff;">           |                  |                     | directives, layout    |
+</span><span style="color:#eeffff;">           v                  |                     +-----------+-----------+
+</span><span style="color:#eeffff;">+--------------------+        |                                 |
+</span><span style="color:#eeffff;">|  stratum_asm_sema  |        |                                 |
+</span><span style="color:#eeffff;">| (structural/expr)  |        |                                 |
+</span><span style="color:#eeffff;">+----------+---------+        |                                 |
+</span><span style="color:#eeffff;">           |                  |                                 |
+</span><span style="color:#eeffff;">           +------------+     |     +---------------------------+
+</span><span style="color:#eeffff;">                        v     |     v
+</span><span style="color:#eeffff;">                  +---------------------------+
+</span><span style="color:#eeffff;">                  |        stratum_asm        |  target-aware,
+</span><span style="color:#eeffff;">                  | AsmModule (sections,      |  format-neutral
+</span><span style="color:#eeffff;">                  | items, symbols, fixups)   |  + AsmBridge trait
+</span><span style="color:#eeffff;">                  +-------------+-------------+
+</span><span style="color:#eeffff;">                                ^
+</span><span style="color:#eeffff;">                                | lower_to_oir / raise_from_oir
+</span><span style="color:#eeffff;">                                v
+</span><span style="color:#eeffff;">                  +---------------------------+  encode/decode  +---------------------+
+</span><span style="color:#eeffff;">                  |     ObjectLowering&lt;B&gt;     | &lt;-------------&gt; | stratum_asm_targets |
+</span><span style="color:#eeffff;">                  |     (AsmBridge impl)      |                 | (be/asm/*, 83 ISAs) |
+</span><span style="color:#eeffff;">                  +-------------+-------------+                 +---------------------+
+</span><span style="color:#eeffff;">                                ^
+</span><span style="color:#eeffff;">                                | ObjectModule (sections, symbols,
+</span><span style="color:#eeffff;">                                | relocations, segments, facts)
+</span><span style="color:#eeffff;">                                v
+</span><span style="color:#eeffff;">                  +---------------------------+
+</span><span style="color:#eeffff;">                  |        stratum_oir        |  format-neutral object model
+</span><span style="color:#eeffff;">                  +---------------------------+
+</span></pre>
+
+<h3>Object &amp; Debug Layer (<code>OIR ↔ Binary</code>)</h3>
+<p>At the binary end, source/HIR provenance and assembled code converge on the
+format-neutral <strong>Object Intermediate Representation (OIR)</strong> (<code>stratum_oir</code> in <code>ir/oir/</code>).
+Object containers (<code>be/object/</code>) are symmetric codecs behind a single <code>OirBridge</code> trait
+(<code>read</code> parses bytes into an <code>ObjectModule</code>, <code>write</code> serializes an <code>ObjectModule</code> back to
+bytes), and <code>stratum_object_driver</code> (<code>be/object/driver/</code>) sniffs magic bytes to dispatch
+to the matching codec. Debug codecs (<code>be/debug/</code>) adapt the <code>DebugInfo</code> embedded in OIR.</p>
+<pre style="background-color:#263238;"><span style="color:#eeffff;">    HIR / Source provenance              ASM / emitted code + target facts
+</span><span style="color:#eeffff;">   (FunctionRecord, LineRecord)       (sections, symbols, relocations,
+</span><span style="color:#eeffff;">               |                        segments, imports/exports, entry)
+</span><span style="color:#eeffff;">               |                                       |
+</span><span style="color:#eeffff;">               +------------------+   +----------------+
+</span><span style="color:#eeffff;">                                  v   v
+</span><span style="color:#eeffff;">                        +-----------------------+
+</span><span style="color:#eeffff;">                        |      stratum_oir      |  format-neutral model
+</span><span style="color:#eeffff;">                        | ObjectModule + arenas |  + OirBridge trait
+</span><span style="color:#eeffff;">                        +-----------+-----------+
+</span><span style="color:#eeffff;">                                    ^
+</span><span style="color:#eeffff;">                                    |  OirBridge (read / write)
+</span><span style="color:#eeffff;">        +----------------+----------+----------+---------------+
+</span><span style="color:#eeffff;">        ^                ^                     ^               ^
+</span><span style="color:#eeffff;">        v                v                     v               v
+</span><span style="color:#eeffff;"> +-------------+ +---------------+       +------------+ +--------------+
+</span><span style="color:#eeffff;"> | stratum_elf | | stratum_macho |       | stratum_pe | | stratum_wasm |
+</span><span style="color:#eeffff;"> +------+------+ +-------+-------+       +-----+------+ +------+-------+
+</span><span style="color:#eeffff;">        |                |                     |               |
+</span><span style="color:#eeffff;">    ELF32/64         32/64-bit             PE32/PE32+     standard +
+</span><span style="color:#eeffff;">    LE/BE            load cmds             data dirs      custom name
+</span><span style="color:#eeffff;">    e_machine        ad-hoc sign           imports/exp    wasm32-wasi
+</span><span style="color:#eeffff;">        |                |                     |               |
+</span><span style="color:#eeffff;">        +----------------+----------+----------+---------------+
+</span><span style="color:#eeffff;">                                    ^
+</span><span style="color:#eeffff;">                                    v
+</span><span style="color:#eeffff;">                        +-----------------------+
+</span><span style="color:#eeffff;">                        | stratum_object_driver |  magic-byte sniff + dispatch
+</span><span style="color:#eeffff;">                        +-----------------------+
+</span><span style="color:#eeffff;">
+</span><span style="color:#eeffff;">  DebugInfo adapters on stratum_oir:
+</span><span style="color:#eeffff;">    stratum_dwarf    (.debug_* DIEs + line program)
+</span><span style="color:#eeffff;">    stratum_codeview (C13 line + symbol subsections)
+</span><span style="color:#eeffff;">    stratum_pdb      (MSF7 streams + RSDS id)
+</span></pre>
+
+<h2>Execution Verification &amp; Emulation</h2>
+<p>Every ISA family tracked in <a href="targets/isa-support.toml" rel="noopener noreferrer"><code>targets/isa-support.toml</code></a> is
+assigned an explicit execution verification tier under <code>emu/</code>: <code>stratum_emu</code> (<code>emu/core/</code>)
+defines the core emulator trait and memory model, 16 compact architectures have native
+clean-room emulators (<code>emu/&lt;isa&gt;/</code>), and <code>stratum_emu_external</code> (<code>emu/external/</code>) wraps
+external black-box execution oracles (<code>qemu-user</code>, <code>qemu-system</code>, <code>wasmtime</code>, <code>simh</code>, and
+GNU GDB <code>sim</code>). See <a href="docs/emulator-policy.md" rel="noopener noreferrer"><code>docs/emulator-policy.md</code></a> for the
+verification tiers and rationale.</p>
+<h2>Quick Start</h2>
+<p>Requires Rust <strong>1.100.1</strong> or newer (edition 2024; see <a href="rust-toolchain.toml" rel="noopener noreferrer"><code>rust-toolchain.toml</code></a>).</p>
+<pre style="background-color:#263238;"><span style="font-style:italic;color:#546e7a;"># Check, test, and build rustdoc across the workspace
+</span><span style="color:#82aaff;">cargo check</span><span style="color:#89ddff;"> --</span><span style="color:#f78c6c;">workspace</span><span style="color:#89ddff;"> --</span><span style="color:#f78c6c;">all-targets</span><span style="color:#89ddff;"> --</span><span style="color:#f78c6c;">all-features
+</span><span style="color:#82aaff;">cargo test</span><span style="color:#89ddff;"> --</span><span style="color:#f78c6c;">workspace</span><span style="color:#89ddff;"> --</span><span style="color:#f78c6c;">all-features
+</span><span style="color:#eeffff;">RUSTDOCFLAGS</span><span style="color:#89ddff;">="</span><span style="color:#c3e88d;">-D warnings</span><span style="color:#89ddff;">" </span><span style="color:#82aaff;">cargo doc</span><span style="color:#89ddff;"> --</span><span style="color:#f78c6c;">workspace</span><span style="color:#89ddff;"> --</span><span style="color:#f78c6c;">no-deps</span><span style="color:#89ddff;"> --</span><span style="color:#f78c6c;">document-private-items</span><span style="color:#89ddff;"> --</span><span style="color:#f78c6c;">all-features
+</span><span style="color:#eeffff;">
+</span><span style="font-style:italic;color:#546e7a;"># Lower C source to language-neutral HIR (stratum-c CLI)
+</span><span style="color:#82aaff;">cargo run</span><span style="color:#89ddff;"> -</span><span style="color:#f78c6c;">p</span><span style="color:#82aaff;"> stratum_c_driver</span><span style="color:#89ddff;"> --</span><span style="color:#82aaff;"> --std c99 path/to/file.c
+</span><span style="color:#eeffff;">
+</span><span style="font-style:italic;color:#546e7a;"># Parse, assemble, or disassemble canonical Stratum assembly (stratum-asm CLI)
+</span><span style="color:#82aaff;">cargo run</span><span style="color:#89ddff;"> -</span><span style="color:#f78c6c;">p</span><span style="color:#82aaff;"> stratum_asm_driver</span><span style="color:#89ddff;"> --</span><span style="color:#82aaff;"> assemble path/to/file.s -o path/to/file.o
+</span><span style="color:#82aaff;">cargo run</span><span style="color:#89ddff;"> -</span><span style="color:#f78c6c;">p</span><span style="color:#82aaff;"> stratum_asm_driver</span><span style="color:#89ddff;"> --</span><span style="color:#82aaff;"> disassemble path/to/file.o
+</span><span style="color:#eeffff;">
+</span><span style="font-style:italic;color:#546e7a;"># Assemble GNU Assembler (GAS) syntax into an ELF object (stratum-gas-as CLI)
+</span><span style="color:#82aaff;">cargo run</span><span style="color:#89ddff;"> -</span><span style="color:#f78c6c;">p</span><span style="color:#82aaff;"> stratum_gas_as</span><span style="color:#89ddff;"> --</span><span style="color:#82aaff;"> -o path/to/file.o path/to/file.s
+</span></pre>
+
+<h2>Workspace Layout</h2>
+<p>The workspace contains <strong>214 crates</strong> organized by compiler layer:</p>
+<table>
+<thead>
+<tr>
+<th>Path</th>
+<th align="right">Crates</th>
+<th>Role</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>arena/</code>, <code>diagnostics/</code>, <code>utils/</code></td>
+<td align="right">3</td>
+<td>Shared index arenas (<code>stratum_arena</code>), spans/diagnostics (<code>stratum_diagnostics</code>), and utilities (<code>stratum_utils</code>)</td>
+</tr>
+<tr>
+<td><code>ir/hir/</code>, <code>ir/asm/</code>, <code>ir/oir/</code></td>
+<td align="right">3</td>
+<td>Neutral intermediate representations (<code>stratum_hir</code>, <code>stratum_asm</code>, <code>stratum_oir</code>)</td>
+</tr>
+<tr>
+<td><code>fe/c/</code></td>
+<td align="right">7</td>
+<td>Dialect-aware C frontend (<code>stratum_c_*</code>) and <code>stratum-c</code> CLI (<code>stratum_c_driver</code>)</td>
+</tr>
+<tr>
+<td><code>fe/asm/</code></td>
+<td align="right">3</td>
+<td>Canonical Stratum assembly parser (<code>stratum_asm_parser</code>), sema (<code>stratum_asm_sema</code>), and <code>stratum-asm</code> CLI (<code>stratum_asm_driver</code>)</td>
+</tr>
+<tr>
+<td><code>fe/gas/</code></td>
+<td align="right">88</td>
+<td>GNU <code>as</code>-compatible frontend (<code>stratum_gas</code>, core passes, 74 per-ISA adapters, golden/harness/conformance suites, <code>stratum-gas-as</code> CLI)</td>
+</tr>
+<tr>
+<td><code>be/asm/</code></td>
+<td align="right">84</td>
+<td>83 per-ISA assembly backends (<code>stratum_asm_&lt;isa&gt;</code>) and <code>stratum_asm_targets</code> aggregate registry facade</td>
+</tr>
+<tr>
+<td><code>be/object/</code></td>
+<td align="right">5</td>
+<td>Symmetric object codecs (<code>stratum_elf</code>, <code>stratum_macho</code>, <code>stratum_pe</code>, <code>stratum_wasm</code>) and <code>stratum_object_driver</code></td>
+</tr>
+<tr>
+<td><code>be/debug/</code></td>
+<td align="right">3</td>
+<td>Debug format adapters (<code>stratum_dwarf</code>, <code>stratum_codeview</code>, <code>stratum_pdb</code>)</td>
+</tr>
+<tr>
+<td><code>emu/</code></td>
+<td align="right">18</td>
+<td>Core emulator traits (<code>stratum_emu</code>), 16 native <code>#![no_std]</code> ISA emulators (<code>stratum_emu_&lt;isa&gt;</code>), and external runners (<code>stratum_emu_external</code>)</td>
+</tr>
+<tr>
+<td><code>targets/</code>, <code>fixtures/</code>, <code>oracle/</code></td>
+<td align="right">—</td>
+<td>83-family ISA support registry (<code>targets/isa-support.toml</code>), checked-in golden fixtures, and offline oracle tooling</td>
+</tr>
+</tbody>
+</table>
+<p>All library crates in the workspace are <code>#![no_std]</code> (using <code>alloc</code>, with optional <code>std</code> features
+for filesystem I/O and CLI binaries).</p>
+<h2>Core &amp; Workspace Crates</h2>
+<p>All <strong>214 of 214</strong> workspace crates are publishable under <code>Apache-2.0 OR MIT</code> and tracked in
+<a href="release-plz.toml" rel="noopener noreferrer"><code>release-plz.toml</code></a> (<code>28</code> Tier 1 public-specification ISA families recording
+only uncopyrightable bare hardware encoding facts from copyrighted official specifications + <code>55</code>
+Tier 2 audited two-team clean-room black-box ISA families, plus all shared IR, frontend, object,
+debug, emulator, aggregate, and CLI driver crates).</p>
+<table>
+<thead>
+<tr>
+<th>Crate</th>
+<th>Path</th>
+<th>Publishable</th>
+<th>Summary</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>stratum_arena</code></td>
+<td><a href="arena/README.md" rel="noopener noreferrer"><code>arena/</code></a></td>
+<td>Yes</td>
+<td>Typed index arenas (<code>Id&lt;T&gt;</code>, <code>Arena&lt;T&gt;</code>) and string interner (<code>Symbol</code>, <code>Interner</code>)</td>
+</tr>
+<tr>
+<td><code>stratum_diagnostics</code></td>
+<td><a href="diagnostics/README.md" rel="noopener noreferrer"><code>diagnostics/</code></a></td>
+<td>Yes</td>
+<td>Source map with include/macro provenance, spans, and diagnostic rendering</td>
+</tr>
+<tr>
+<td><code>stratum_utils</code></td>
+<td><a href="utils/README.md" rel="noopener noreferrer"><code>utils/</code></a></td>
+<td>Yes</td>
+<td>Shared <code>no_std</code> collections and hashing utilities</td>
+</tr>
+<tr>
+<td><code>stratum_hir</code></td>
+<td><a href="ir/hir/README.md" rel="noopener noreferrer"><code>ir/hir/</code></a></td>
+<td>Yes</td>
+<td>Language-neutral High-level IR (<code>HirContext</code>, <code>HirNode</code>, <code>HirType</code>, <code>HirBridge</code>)</td>
+</tr>
+<tr>
+<td><code>stratum_asm</code></td>
+<td><a href="ir/asm/README.md" rel="noopener noreferrer"><code>ir/asm/</code></a></td>
+<td>Yes</td>
+<td>Target-aware, format-neutral assembly IR (<code>AsmModule</code>, <code>AsmBridge</code>, <code>TargetBackend</code>, <code>ObjectLowering</code>)</td>
+</tr>
+<tr>
+<td><code>stratum_oir</code></td>
+<td><a href="ir/oir/README.md" rel="noopener noreferrer"><code>ir/oir/</code></a></td>
+<td>Yes</td>
+<td>Format-neutral Object IR (<code>ObjectModule</code>, <code>OirBridge</code>, <code>TargetSpec</code>, <code>DebugInfo</code>)</td>
+</tr>
+<tr>
+<td><code>stratum_c_*</code></td>
+<td><a href="fe/c/driver/README.md" rel="noopener noreferrer"><code>fe/c/</code></a></td>
+<td>Yes (7)</td>
+<td>C89–C23 lexer, preprocessor, AST, parser, sema, HIR bridge, and <code>stratum-c</code> driver</td>
+</tr>
+<tr>
+<td><code>stratum_asm_parser</code> / <code>stratum_asm_sema</code> / <code>stratum_asm_driver</code></td>
+<td><a href="fe/asm/driver/README.md" rel="noopener noreferrer"><code>fe/asm/</code></a></td>
+<td>Yes (3)</td>
+<td>Canonical Stratum assembly parser, printer, semantic checker, and <code>stratum-asm</code> driver</td>
+</tr>
+<tr>
+<td><code>stratum_gas_*</code></td>
+<td><a href="fe/gas/pipeline/README.md" rel="noopener noreferrer"><code>fe/gas/pipeline/</code></a></td>
+<td>Yes (88)</td>
+<td>GNU <code>as</code>-compatible pipeline, core passes (<code>fe/gas/*</code>), 74 per-ISA adapters, and <code>stratum-gas-as</code> driver</td>
+</tr>
+<tr>
+<td><code>stratum_asm_*</code></td>
+<td><a href="be/asm/targets/README.md" rel="noopener noreferrer"><code>be/asm/targets/</code></a></td>
+<td>Yes (84)</td>
+<td>83 per-ISA assembly backends (<code>be/asm/*</code>) and <code>stratum_asm_targets</code> aggregate facade</td>
+</tr>
+<tr>
+<td><code>stratum_elf</code> / <code>stratum_macho</code> / <code>stratum_pe</code> / <code>stratum_wasm</code></td>
+<td><a href="be/object/driver/README.md" rel="noopener noreferrer"><code>be/object/</code></a></td>
+<td>Yes (5)</td>
+<td>Symmetric <code>OirBridge</code> binary codecs and magic-byte <code>stratum_object_driver</code></td>
+</tr>
+<tr>
+<td><code>stratum_dwarf</code> / <code>stratum_codeview</code> / <code>stratum_pdb</code></td>
+<td><a href="be/debug/dwarf/README.md" rel="noopener noreferrer"><code>be/debug/</code></a></td>
+<td>Yes (3)</td>
+<td>DWARF v5, CodeView C13, and PDB/MSF7 debug metadata codecs</td>
+</tr>
+<tr>
+<td><code>stratum_emu</code> / <code>stratum_emu_external</code> / <code>stratum_emu_*</code></td>
+<td><a href="emu/core/README.md" rel="noopener noreferrer"><code>emu/core/</code></a></td>
+<td>Yes (18)</td>
+<td>Core <code>#![no_std]</code> emulator interface, 16 native emulators, and external oracle runners</td>
+</tr>
+</tbody>
+</table>
+<h2>Documentation</h2>
+<ul>
+<li><a href="docs/architecture.md" rel="noopener noreferrer"><code>docs/architecture.md</code></a> — frontend, assembly, and binary-end design principles</li>
+<li><a href="docs/gas-compatibility.md" rel="noopener noreferrer"><code>docs/gas-compatibility.md</code></a> — current GNU <code>as</code> compatibility status and crate map</li>
+<li><a href="docs/gas-isa-rollout.md" rel="noopener noreferrer"><code>docs/gas-isa-rollout.md</code></a> — per-ISA rollout process and licensing policy</li>
+<li><a href="docs/emulator-policy.md" rel="noopener noreferrer"><code>docs/emulator-policy.md</code></a> — execution verification tiers and native emulator freeze policy</li>
+<li><a href="be/asm/README.md" rel="noopener noreferrer"><code>be/asm/README.md</code></a> — 83-family assembly backend layout and design</li>
+<li><a href="docs/provenance/README.md" rel="noopener noreferrer"><code>docs/provenance/README.md</code></a> — specification provenance and clean-room tracking</li>
+<li><a href="oracle/README.md" rel="noopener noreferrer"><code>oracle/README.md</code></a> and <a href="oracle/emulator/README.md" rel="noopener noreferrer"><code>oracle/emulator/README.md</code></a> — offline GNU <code>as</code> and multi-arch emulator verification containers</li>
+</ul>
+<h2>License</h2>
+<p>Licensed universally across the entire repository under either of
+<a href="LICENSE-APACHE" rel="noopener noreferrer">Apache License, Version 2.0</a> or <a href="LICENSE-MIT" rel="noopener noreferrer">MIT license</a> at your option
+(<code>Apache-2.0 OR MIT</code>, with zero license exceptions).</p>
+<p>See <a href="THIRD_PARTY_NOTICES.md" rel="noopener noreferrer">THIRD_PARTY_NOTICES.md</a> for upstream copyright notices,
+dependency attributions, and architecture-specification provenance boundaries.</p>
+<p>All third-party product and architecture names referenced in this repository (including GNU,
+Arm, Intel, AMD, RISC-V, IBM, MIPS, PowerPC, SPARC, W3C WebAssembly, and all other vendor
+architecture names) are trademarks of their respective owners and are used solely for
+descriptive and interoperability purposes.</p>
+
+
+
+        </main>
+      </div>
+
+      <footer>
+        
+        <span>
+          My Oranda Project
+        </span>
+      </footer>
+    </div>
+
+    
+    
+
+    
+
+
+  </body>
+</html>
