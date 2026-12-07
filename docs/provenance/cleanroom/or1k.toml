@@ -1,0 +1,90 @@
+family = "or1k"
+status = "approved"
+source_basis = "approved-black-box"
+implementation = "handwritten"
+cleanroom_policy = "two-team-black-box"
+notes = "Approved under Stratum two-team clean-room black-box specification policy (see docs/provenance/cleanroom/process-log.md). be/asm/or1k and its companion frontend encoder crate are publishable with AUDIT.md and THIRD_PARTY_NOTICES.md."
+
+[[sources]]
+name = "Stratum Independent Two-Team Clean-Room OpenRISC 1000 (ORBIS32) Specification"
+version = "2026-12-04"
+rights = "Neutral architectural facts verified through Stratum two-team clean-room specification (publishable with AUDIT.md and THIRD_PARTY_NOTICES.md); implementation rights recorded separately."
+pages = "OpenRISC 1000 32-bit big-endian instruction encodings covering ALU, shifts, extensions, loads/stores, flag comparisons, branches, jumps, traps, and special-purpose register access"
+
+[[sources]]
+name = "Compiled External or1k-elf-as Black-Box Oracle"
+version = "2.47.20260726"
+rights = "External compiled black-box assembler oracle used solely via deliberate machine-code output probing across the clean-room boundary; zero oracle source code read or incorporated."
+pages = "Black-box byte-emission probing of or1k instruction encodings, widths, endianness, and operand field masks via or1k-elf-as"
+
+[[forms]]
+mnemonic = "l.nop"
+size = 4
+endian = "big"
+mask = "0xffffffff"
+value = "0x15000000"
+feature = "base"
+syntax = "l.nop <k>"
+
+[[forms]]
+mnemonic = "l.add"
+size = 4
+endian = "big"
+mask = "0xfc0007ff"
+value = "0xe0000000"
+feature = "base"
+syntax = "l.add <rd>,<ra>,<rb>"
+
+[[forms]]
+mnemonic = "l.sub"
+size = 4
+endian = "big"
+mask = "0xfc0007ff"
+value = "0xe0000002"
+feature = "base"
+syntax = "l.sub <rd>,<ra>,<rb>"
+
+[[forms]]
+mnemonic = "l.addi"
+size = 4
+endian = "big"
+mask = "0xfc000000"
+value = "0x9c000000"
+feature = "base"
+syntax = "l.addi <rd>,<ra>,<simm16>"
+
+[[forms]]
+mnemonic = "l.ori"
+size = 4
+endian = "big"
+mask = "0xfc000000"
+value = "0xa8000000"
+feature = "base"
+syntax = "l.ori <rd>,<ra>,<uimm16>"
+
+[[forms]]
+mnemonic = "l.jr"
+size = 4
+endian = "big"
+mask = "0xffff07ff"
+value = "0x44000000"
+feature = "base"
+syntax = "l.jr <rb>"
+
+[[forms]]
+mnemonic = "l.lwz"
+size = 4
+endian = "big"
+mask = "0xfc000000"
+value = "0x84000000"
+feature = "base"
+syntax = "l.lwz <rd>,<simm16>(<ra>)"
+
+[[forms]]
+mnemonic = "l.sw"
+size = 4
+endian = "big"
+mask = "0xfc000000"
+value = "0xd4000000"
+feature = "base"
+syntax = "l.sw <simm16>(<ra>),<rb>"

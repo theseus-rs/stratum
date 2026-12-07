@@ -1,4 +1,3 @@
-//! Lowering of the C AST into Stratum HIR.
 #![doc = include_str!("../README.md")]
 #![no_std]
 
@@ -17,6 +16,7 @@ pub mod alloc_prelude {
 }
 
 pub mod bridge;
+/// Error and result types for C AST ↔ HIR lowering and raising.
 pub mod error;
 mod expr;
 mod lit;

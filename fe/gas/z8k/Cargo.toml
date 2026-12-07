@@ -1,0 +1,18 @@
+[package]
+name = "stratum_gas_z8k"
+description = "GNU Assembler (GAS) compatible Z8000 instruction adapter stub for Stratum"
+authors.workspace = true
+categories = ["compilers", "parsing", "no-std"]
+edition.workspace = true
+keywords = ["gas", "assembler", "assembly", "z8k", "stratum"]
+license.workspace = true
+repository.workspace = true
+rust-version.workspace = true
+version.workspace = true
+readme = "README.md"
+documentation = "https://docs.rs/stratum_gas_z8k"
+
+[dependencies]
+
+[lints]
+workspace = true

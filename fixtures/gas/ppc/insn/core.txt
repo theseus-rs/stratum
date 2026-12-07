@@ -1,0 +1,53 @@
+# PowerPC instruction -> machine-code byte fixtures.
+# Captured offline from powerpc-linux-gnu-as as a black-box byte oracle.
+# Each line: HEXBYTES<TAB>INSTRUCTION.
+60000000	nop
+4e800020	blr
+4e800420	bctr
+44000002	sc
+4c000064	rfi
+4c00012c	isync
+7c0004ac	sync
+7c0006ac	eieio
+3860ffff	li 3,-1
+38807fff	li 4,32767
+3c801234	lis 4,0x1234
+3864fffb	addi 3,4,-5
+38600005	addi 3,0,5
+3c640005	addis 3,4,5
+60635678	ori 3,3,0x5678
+64831234	oris 3,4,0x1234
+7083ffff	andi. 3,4,0xffff
+80a10008	lwz 5,8(1)
+80a00000	lwz 5,0(0)
+84a10004	lwzu 5,4(1)
+88a10004	lbz 5,4(1)
+a0a10004	lhz 5,4(1)
+90a10008	stw 5,8(1)
+94a10004	stwu 5,4(1)
+98a10004	stb 5,4(1)
+b0a10004	sth 5,4(1)
+2c03ffff	cmpwi 3,-1
+7c642a14	add 3,4,5
+7c642850	subf 3,4,5
+7c832838	and 3,4,5
+7c832b78	or 3,4,5
+7c832a78	xor 3,4,5
+7c8328f8	nor 3,4,5
+7ce63b78	mr 6,7
+48000004	b 4
+4bfffffd	bl -4
+48000006	ba 4
+4800000b	bla 8
+42800008	bc 20,0,8
+4282000e	bca 20,2,12
+4e800020	bclr 20,0
+4e800820	bclr 20,0,1
+7c6703a6	mtspr 7,3
+7c6702a6	mfspr 3,7
+7c6803a6	mtlr 3
+7c6802a6	mflr 3
+7c6903a6	mtctr 3
+7c6902a6	mfctr 3
+7c600124	mtmsr 3
+7c6000a6	mfmsr 3

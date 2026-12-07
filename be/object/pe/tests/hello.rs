@@ -1,7 +1,7 @@
 //! Host-aware "Hello, world!" integration test for the PE codec.
 //!
-//! On `windows + x86_64` the produced executable is run and its stdout is checked. On every
-//! other host the bytes are validated structurally only, so the suite passes everywhere.
+//! On native Windows x86-64 and ARM64 runners, the matching produced executable is run and its
+//! stdout is checked. On every other host the bytes are validated structurally only.
 
 use stratum_oir::{
     BinaryFormat, ObjectModule, Section, SectionFlags, SectionKind, SymbolBinding, SymbolEntry,
@@ -11,6 +11,11 @@ use stratum_pe::{read, samples, write};
 
 fn build_bytes() -> stratum_oir::Result<Vec<u8>> {
     let module = samples::hello_world_x86_64_windows()?;
+    write(&module)
+}
+
+fn build_arm64_bytes() -> stratum_oir::Result<Vec<u8>> {
+    let module = samples::hello_world_aarch64_windows()?;
     write(&module)
 }
 
@@ -46,6 +51,54 @@ fn pe_is_structurally_valid() {
     );
 }
 
+#[test]
+fn arm64_hello_has_exact_windows_call_sequence() {
+    let module = samples::hello_world_aarch64_windows().unwrap();
+    let text = module
+        .sections()
+        .find(|(_, section)| module.resolve(section.name).unwrap() == ".text")
+        .map(|(_, section)| section)
+        .unwrap();
+    let expected = [
+        (0xd100_43ff, "sub sp, sp, #16"),
+        (0x1280_0140, "mov w0, #-11"),
+        (0xb000_0010, "adrp x16, IAT page"),
+        (0xf940_2610, "ldr x16, [x16, #0x48]"),
+        (0xd63f_0200, "blr x16 ; GetStdHandle"),
+        (0x1000_0181, "adr x1, message"),
+        (0x5280_01c2, "mov w2, #14"),
+        (0x9100_03e3, "mov x3, sp"),
+        (0xd280_0004, "mov x4, #0"),
+        (0xb000_0010, "adrp x16, IAT page"),
+        (0xf940_2a10, "ldr x16, [x16, #0x50]"),
+        (0xd63f_0200, "blr x16 ; WriteFile"),
+        (0x5280_0000, "mov w0, #0"),
+        (0xb000_0010, "adrp x16, IAT page"),
+        (0xf940_2e10, "ldr x16, [x16, #0x58]"),
+        (0xd63f_0200, "blr x16 ; ExitProcess"),
+        (0xd420_0000, "brk #0"),
+    ];
+    let code_len = expected.len() * 4;
+    for (index, (expected_word, disassembly)) in expected.iter().enumerate() {
+        let offset = index * 4;
+        let word = u32::from_le_bytes(
+            text.data
+                .get(offset..offset + 4)
+                .and_then(|bytes| bytes.try_into().ok())
+                .unwrap(),
+        );
+        assert_eq!(word, *expected_word, "instruction {index}: {disassembly}");
+    }
+    assert_eq!(
+        text.data.get(code_len..),
+        Some(samples::HELLO_MESSAGE.as_bytes())
+    );
+
+    let emitted = build_arm64_bytes().unwrap();
+    let reparsed = read(&emitted).unwrap();
+    assert_eq!(reparsed.target().arch, stratum_oir::Architecture::Aarch64);
+}
+
 #[cfg(all(target_os = "windows", target_arch = "x86_64"))]
 #[test]
 fn pe_runs_and_prints_hello() {
@@ -61,6 +114,42 @@ fn pe_runs_and_prints_hello() {
     }
 
     let output = std::process::Command::new(&path).output().unwrap();
+    #[expect(
+        clippy::let_underscore_must_use,
+        reason = "best-effort temporary file cleanup"
+    )]
+    let _ = std::fs::remove_file(&path);
+
+    assert!(
+        output.status.success(),
+        "process exited with failure: {:?}",
+        output.status
+    );
+    assert_eq!(
+        String::from_utf8_lossy(&output.stdout),
+        samples::HELLO_MESSAGE
+    );
+}
+
+#[cfg(all(target_os = "windows", target_arch = "aarch64"))]
+#[test]
+fn arm64_pe_runs_and_prints_hello() {
+    use std::io::Write;
+
+    let bytes = build_arm64_bytes().unwrap();
+    let dir = std::env::current_dir().unwrap().join("target");
+    std::fs::create_dir_all(&dir).unwrap();
+    let path = dir.join(format!("stratum_arm64_hello_{}.exe", std::process::id()));
+    {
+        let mut file = std::fs::File::create(&path).unwrap();
+        file.write_all(&bytes).unwrap();
+    }
+
+    let output = std::process::Command::new(&path).output().unwrap();
+    #[expect(
+        clippy::let_underscore_must_use,
+        reason = "best-effort temporary file cleanup"
+    )]
     let _ = std::fs::remove_file(&path);
 
     assert!(
@@ -235,7 +324,7 @@ fn symbol_table_edges_round_trip_through_public_reader() {
             flags: SymbolFlags::none(),
         })
         .unwrap();
-    let imported = symbols.intern("global_imported_symbol").unwrap();
+    let imported = symbols.intern("global_undefined_symbol").unwrap();
     symbols
         .add_symbol(SymbolEntry {
             name: imported,
@@ -244,14 +333,14 @@ fn symbol_table_edges_round_trip_through_public_reader() {
             section: None,
             kind: SymbolKind::None,
             binding: SymbolBinding::Global,
-            flags: SymbolFlags::imported(),
+            flags: SymbolFlags::undefined(),
         })
         .unwrap();
     let parsed = read(&write(&symbols).unwrap()).unwrap();
     let mut saw_object = false;
     let mut saw_section = false;
     let mut saw_local_absolute = false;
-    let mut saw_imported = false;
+    let mut saw_undefined = false;
     for (_, symbol) in parsed.symbols() {
         match parsed.resolve(symbol.name).unwrap() {
             "very_long_local_symbol" => {
@@ -264,8 +353,10 @@ fn symbol_table_edges_round_trip_through_public_reader() {
                 saw_local_absolute =
                     symbol.kind == SymbolKind::None && symbol.binding == SymbolBinding::Local;
             }
-            "global_imported_symbol" => {
-                saw_imported = symbol.kind == SymbolKind::None && symbol.flags.imported;
+            "global_undefined_symbol" => {
+                saw_undefined = symbol.kind == SymbolKind::None
+                    && symbol.flags.undefined
+                    && !symbol.flags.imported;
             }
             _ => {}
         }
@@ -273,7 +364,7 @@ fn symbol_table_edges_round_trip_through_public_reader() {
     assert!(saw_object);
     assert!(saw_section);
     assert!(saw_local_absolute);
-    assert!(saw_imported);
+    assert!(saw_undefined);
 }
 
 #[test]

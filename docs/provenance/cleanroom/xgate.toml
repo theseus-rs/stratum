@@ -1,0 +1,72 @@
+family = "xgate"
+status = "approved"
+source_basis = "approved-black-box"
+implementation = "handwritten"
+cleanroom_policy = "two-team-black-box"
+notes = "Approved under Stratum two-team clean-room black-box specification policy (see docs/provenance/cleanroom/process-log.md). be/asm/xgate and its companion frontend encoder crate are publishable with AUDIT.md and THIRD_PARTY_NOTICES.md."
+
+[[sources]]
+name = "Stratum Independent Two-Team Clean-Room Freescale S12X XGATE Specification"
+version = "2026-12-04"
+rights = "Neutral architectural facts verified through Stratum two-team clean-room specification (publishable with AUDIT.md and THIRD_PARTY_NOTICES.md); implementation rights recorded separately."
+pages = "XGATE 16-bit big-endian instruction encodings covering inherent forms, register ALU, bitfield operations, shifts, 8-bit immediates, indexed loads/stores, transfers, semaphores, and relative branches"
+
+[[sources]]
+name = "Compiled External xgate-elf-as Black-Box Oracle"
+version = "2.47.20260726"
+rights = "External compiled black-box assembler oracle used solely via deliberate machine-code output probing across the clean-room boundary; zero oracle source code read or incorporated."
+pages = "Black-box byte-emission probing of xgate instruction encodings, widths, endianness, and operand field masks via xgate-elf-as"
+
+[[forms]]
+mnemonic = "nop"
+size = 2
+endian = "big"
+mask = "0xffff"
+value = "0x0100"
+feature = "base"
+syntax = "nop"
+
+[[forms]]
+mnemonic = "rts"
+size = 2
+endian = "big"
+mask = "0xffff"
+value = "0x0200"
+feature = "base"
+syntax = "rts"
+
+[[forms]]
+mnemonic = "brk"
+size = 2
+endian = "big"
+mask = "0xffff"
+value = "0x0000"
+feature = "base"
+syntax = "brk"
+
+[[forms]]
+mnemonic = "add"
+size = 2
+endian = "big"
+mask = "0xf803"
+value = "0x1802"
+feature = "base"
+syntax = "add <rd>,<rs1>,<rs2>"
+
+[[forms]]
+mnemonic = "sub"
+size = 2
+endian = "big"
+mask = "0xf803"
+value = "0x1800"
+feature = "base"
+syntax = "sub <rd>,<rs1>,<rs2>"
+
+[[forms]]
+mnemonic = "ldl"
+size = 2
+endian = "big"
+mask = "0xf800"
+value = "0xf000"
+feature = "base"
+syntax = "ldl <rd>,#<imm8>"

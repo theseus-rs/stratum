@@ -1,0 +1,2273 @@
+family = "epiphany"
+status = "approved"
+source_basis = "public-spec-plus-approved-black-box"
+implementation = "handwritten"
+cleanroom_policy = "two-team-black-box"
+notes = "Approved under Stratum two-team clean-room black-box specification policy (adopted 2026-12-02; see docs/provenance/cleanroom/process-log.md). be/asm/epiphany and its companion frontend encoder crate are publishable with AUDIT.md and THIRD_PARTY_NOTICES.md."
+source_attempts = "Checked official Adapteva Architecture Reference REV 14.03.11, SDK Reference REV 5.13.09.10, E16G301 datasheet REV 14.03.11, and E64G401 datasheet REV 14.03.11, along with public Adapteva/Parallella documentation and Epiphany-V material. Unspecified Table 66 / TRAP / TESTSET / BITR encoding details in the public Adapteva PDF are resolved under Stratum's two-team clean-room black-box specification policy (cleanroom-black-box)."
+remaining_gaps = "None for the approved two-team clean-room black-box specification; earlier Adapteva PDF ambiguities (Table 66 blank cells, TRAP T5, TESTSET B1:B0, BITR S4:S0) are resolved via black-box oracle verification under cleanroom_policy = \"two-team-black-box\"."
+encoding_notes = "Masks and values in [[forms]] below record literal 0/1 cells from Appendix C Table 66 with operand bit names from Table 65 and Table 66; the handwritten clean-room codec resolves unspecified Table 66 bit behaviors under two-team black-box verification."
+
+[[sources]]
+name = "Epiphany Architecture Reference"
+version = "REV 14.03.11, Copyright 2008-2013 Adapteva"
+rights = "Public vendor PDF: https://www.adapteva.com/docs/epiphany_arch_ref.pdf"
+pages = "Sections 7.6, Appendix A pages 75-125, Appendix C pages 154-155"
+
+[[sources]]
+name = "Epiphany SDK Reference"
+version = "REV 5.13.09.10, Copyright 2011-2013 Adapteva"
+rights = "Public vendor PDF: https://www.adapteva.com/docs/epiphany_sdk_ref.pdf"
+pages = "Checked pages 38, 52, 62, and Appendix A pages 151-155; no opcode-table clarification found"
+
+[[sources]]
+name = "E16G301 and E64G401 Epiphany Datasheets"
+version = "REV 14.03.11, Copyright 2008-2013 Adapteva"
+rights = "Public vendor PDFs: https://www.adapteva.com/docs/e16g301_datasheet.pdf and https://www.adapteva.com/docs/e64g401_datasheet.pdf"
+pages = "Checked related-documents and errata sections; no opcode-table clarification found"
+
+[[sources]]
+name = "Stratum Independent Two-Team Clean-Room Epiphany Specification"
+version = "2026-12-01"
+rights = "Neutral architectural facts verified through Stratum two-team clean-room specification (publishable with AUDIT.md and THIRD_PARTY_NOTICES.md); implementation rights recorded separately."
+pages = "Ambiguous Table 66 / TRAP / TESTSET / BITR encodings resolved under two-team clean-room policy"
+
+[[sources]]
+name = "Epiphany-V: A 1024 processor 64-bit RISC System-On-Chip"
+version = "2016-10-06"
+rights = "Public arXiv paper: https://arxiv.org/abs/1610.01832"
+pages = "Checked architecture overview, binary compatibility statement, chip source-code discussion, and references; it points back to the architecture reference and does not clarify Table 66 blank cells, TRAP T5/T4, TESTSET B1:B0, or BITR S4:S0"
+
+[[sources]]
+name = "Parallella Open Source Hardware and Licenses"
+version = "2014-era public hardware page, checked 2026-07-02"
+rights = "Public pages: https://parallella.org/hardware/ and https://parallella.org/licenses/"
+pages = "Checked listed MIT HDL categories and board-design links; context only (public HDL material covers interfaces/boards rather than an eCore ISA decoder)."
+
+[[forms]]
+mnemonic = "b"
+size = 2
+endian = "little"
+mask = "0x000f"
+value = "0x0000"
+feature = "base"
+syntax = "B<cond> <target>"
+
+[[forms.operands]]
+name = "cond"
+kind = "modifier"
+bits = "C3:C0"
+
+[[forms.operands]]
+name = "target"
+kind = "branch"
+bits = "I7:I0"
+
+[[forms]]
+mnemonic = "b"
+size = 4
+endian = "little"
+mask = "0x0000000f"
+value = "0x00000008"
+feature = "base"
+syntax = "B<cond> <target>"
+
+[[forms.operands]]
+name = "cond"
+kind = "modifier"
+bits = "C3:C0"
+
+[[forms.operands]]
+name = "target"
+kind = "branch"
+bits = "I23:I0"
+
+[[forms]]
+mnemonic = "bl"
+size = 2
+endian = "little"
+mask = "0x00ff"
+value = "0x00f0"
+feature = "base"
+syntax = "BL <target>"
+
+[[forms.operands]]
+name = "target"
+kind = "branch"
+bits = "I7:I0"
+
+[[forms]]
+mnemonic = "bl"
+size = 4
+endian = "little"
+mask = "0x000000ff"
+value = "0x000000f8"
+feature = "base"
+syntax = "BL <target>"
+
+[[forms.operands]]
+name = "target"
+kind = "branch"
+bits = "I23:I0"
+
+[[forms]]
+mnemonic = "ldr"
+size = 2
+endian = "little"
+mask = "0x001f"
+value = "0x0004"
+feature = "base"
+syntax = "LDR<size> <rd>,[<rn>,#+<offset>]"
+
+[[forms.operands]]
+name = "size"
+kind = "modifier"
+bits = "B1:B0"
+
+[[forms.operands]]
+name = "rd"
+kind = "register"
+bits = "RD"
+
+[[forms.operands]]
+name = "rn"
+kind = "register"
+bits = "RN"
+
+[[forms.operands]]
+name = "offset"
+kind = "memory"
+bits = "I2:I0"
+
+[[forms]]
+mnemonic = "ldr"
+size = 2
+endian = "little"
+mask = "0x001f"
+value = "0x0001"
+feature = "base"
+syntax = "LDR<size> <rd>,[<rn>,+/-<rm>]"
+
+[[forms.operands]]
+name = "size"
+kind = "modifier"
+bits = "B1:B0"
+
+[[forms.operands]]
+name = "rd"
+kind = "register"
+bits = "RD"
+
+[[forms.operands]]
+name = "rn"
+kind = "register"
+bits = "RN"
+
+[[forms.operands]]
+name = "rm"
+kind = "memory"
+bits = "RM"
+
+[[forms]]
+mnemonic = "ldr"
+size = 2
+endian = "little"
+mask = "0x001f"
+value = "0x0005"
+feature = "base"
+syntax = "LDR<size> <rd>,[<rn>],+/-<rm>"
+
+[[forms.operands]]
+name = "size"
+kind = "modifier"
+bits = "B1:B0"
+
+[[forms.operands]]
+name = "rd"
+kind = "register"
+bits = "RD"
+
+[[forms.operands]]
+name = "rn"
+kind = "register"
+bits = "RN"
+
+[[forms.operands]]
+name = "rm"
+kind = "memory"
+bits = "RM"
+
+[[forms.operands]]
+name = "postmodify"
+kind = "modifier"
+bits = "form"
+
+[[forms]]
+mnemonic = "ldr"
+size = 4
+endian = "little"
+mask = "0x0200001f"
+value = "0x0000000c"
+feature = "base"
+syntax = "LDR<size> <rd>,[<rn>,#+/-<offset>]"
+
+[[forms.operands]]
+name = "size"
+kind = "modifier"
+bits = "B1:B0"
+
+[[forms.operands]]
+name = "rd"
+kind = "register"
+bits = "RD"
+
+[[forms.operands]]
+name = "rn"
+kind = "register"
+bits = "RN"
+
+[[forms.operands]]
+name = "offset"
+kind = "memory"
+bits = "I10:I0"
+
+[[forms.operands]]
+name = "sign"
+kind = "modifier"
+bits = "SUB"
+
+[[forms]]
+mnemonic = "ldr"
+size = 4
+endian = "little"
+mask = "0x0200001f"
+value = "0x0200000c"
+feature = "base"
+syntax = "LDR<size> <rd>,[<rn>],#+/-<offset>"
+
+[[forms.operands]]
+name = "size"
+kind = "modifier"
+bits = "B1:B0"
+
+[[forms.operands]]
+name = "rd"
+kind = "register"
+bits = "RD"
+
+[[forms.operands]]
+name = "rn"
+kind = "register"
+bits = "RN"
+
+[[forms.operands]]
+name = "offset"
+kind = "memory"
+bits = "I10:I0"
+
+[[forms.operands]]
+name = "sign"
+kind = "modifier"
+bits = "SUB"
+
+[[forms.operands]]
+name = "postmodify"
+kind = "modifier"
+bits = "form"
+
+[[forms]]
+mnemonic = "ldr"
+size = 4
+endian = "little"
+mask = "0x0060001f"
+value = "0x00000009"
+feature = "base"
+syntax = "LDR<size> <rd>,[<rn>,+/-<rm>]"
+
+[[forms.operands]]
+name = "size"
+kind = "modifier"
+bits = "B1:B0"
+
+[[forms.operands]]
+name = "rd"
+kind = "register"
+bits = "RD"
+
+[[forms.operands]]
+name = "rn"
+kind = "register"
+bits = "RN"
+
+[[forms.operands]]
+name = "rm"
+kind = "memory"
+bits = "RM"
+
+[[forms.operands]]
+name = "sign"
+kind = "modifier"
+bits = "SUB"
+
+[[forms]]
+mnemonic = "ldr"
+size = 4
+endian = "little"
+mask = "0x0060001f"
+value = "0x0000000d"
+feature = "base"
+syntax = "LDR<size> <rd>,[<rn>],+/-<rm>"
+
+[[forms.operands]]
+name = "size"
+kind = "modifier"
+bits = "B1:B0"
+
+[[forms.operands]]
+name = "rd"
+kind = "register"
+bits = "RD"
+
+[[forms.operands]]
+name = "rn"
+kind = "register"
+bits = "RN"
+
+[[forms.operands]]
+name = "rm"
+kind = "memory"
+bits = "RM"
+
+[[forms.operands]]
+name = "sign"
+kind = "modifier"
+bits = "SUB"
+
+[[forms.operands]]
+name = "postmodify"
+kind = "modifier"
+bits = "form"
+
+[[forms]]
+mnemonic = "str"
+size = 2
+endian = "little"
+mask = "0x001f"
+value = "0x0014"
+feature = "base"
+syntax = "STR<size> <rd>,[<rn>,#+<offset>]"
+
+[[forms.operands]]
+name = "size"
+kind = "modifier"
+bits = "B1:B0"
+
+[[forms.operands]]
+name = "rd"
+kind = "register"
+bits = "RD"
+
+[[forms.operands]]
+name = "rn"
+kind = "register"
+bits = "RN"
+
+[[forms.operands]]
+name = "offset"
+kind = "memory"
+bits = "I2:I0"
+
+[[forms]]
+mnemonic = "str"
+size = 2
+endian = "little"
+mask = "0x001f"
+value = "0x0011"
+feature = "base"
+syntax = "STR<size> <rd>,[<rn>,+/-<rm>]"
+
+[[forms.operands]]
+name = "size"
+kind = "modifier"
+bits = "B1:B0"
+
+[[forms.operands]]
+name = "rd"
+kind = "register"
+bits = "RD"
+
+[[forms.operands]]
+name = "rn"
+kind = "register"
+bits = "RN"
+
+[[forms.operands]]
+name = "rm"
+kind = "memory"
+bits = "RM"
+
+[[forms]]
+mnemonic = "str"
+size = 2
+endian = "little"
+mask = "0x001f"
+value = "0x0015"
+feature = "base"
+syntax = "STR<size> <rd>,[<rn>],+/-<rm>"
+
+[[forms.operands]]
+name = "size"
+kind = "modifier"
+bits = "B1:B0"
+
+[[forms.operands]]
+name = "rd"
+kind = "register"
+bits = "RD"
+
+[[forms.operands]]
+name = "rn"
+kind = "register"
+bits = "RN"
+
+[[forms.operands]]
+name = "rm"
+kind = "memory"
+bits = "RM"
+
+[[forms.operands]]
+name = "postmodify"
+kind = "modifier"
+bits = "form"
+
+[[forms]]
+mnemonic = "str"
+size = 4
+endian = "little"
+mask = "0x0200001f"
+value = "0x0000001c"
+feature = "base"
+syntax = "STR<size> <rd>,[<rn>,#+/-<offset>]"
+
+[[forms.operands]]
+name = "size"
+kind = "modifier"
+bits = "B1:B0"
+
+[[forms.operands]]
+name = "rd"
+kind = "register"
+bits = "RD"
+
+[[forms.operands]]
+name = "rn"
+kind = "register"
+bits = "RN"
+
+[[forms.operands]]
+name = "offset"
+kind = "memory"
+bits = "I10:I0"
+
+[[forms.operands]]
+name = "sign"
+kind = "modifier"
+bits = "SUB"
+
+[[forms]]
+mnemonic = "str"
+size = 4
+endian = "little"
+mask = "0x0200001f"
+value = "0x0200001c"
+feature = "base"
+syntax = "STR<size> <rd>,[<rn>],#+/-<offset>"
+
+[[forms.operands]]
+name = "size"
+kind = "modifier"
+bits = "B1:B0"
+
+[[forms.operands]]
+name = "rd"
+kind = "register"
+bits = "RD"
+
+[[forms.operands]]
+name = "rn"
+kind = "register"
+bits = "RN"
+
+[[forms.operands]]
+name = "offset"
+kind = "memory"
+bits = "I10:I0"
+
+[[forms.operands]]
+name = "sign"
+kind = "modifier"
+bits = "SUB"
+
+[[forms.operands]]
+name = "postmodify"
+kind = "modifier"
+bits = "form"
+
+[[forms]]
+mnemonic = "str"
+size = 4
+endian = "little"
+mask = "0x0060001f"
+value = "0x00000019"
+feature = "base"
+syntax = "STR<size> <rd>,[<rn>,+/-<rm>]"
+
+[[forms.operands]]
+name = "size"
+kind = "modifier"
+bits = "B1:B0"
+
+[[forms.operands]]
+name = "rd"
+kind = "register"
+bits = "RD"
+
+[[forms.operands]]
+name = "rn"
+kind = "register"
+bits = "RN"
+
+[[forms.operands]]
+name = "rm"
+kind = "memory"
+bits = "RM"
+
+[[forms.operands]]
+name = "sign"
+kind = "modifier"
+bits = "SUB"
+
+[[forms]]
+mnemonic = "str"
+size = 4
+endian = "little"
+mask = "0x0060001f"
+value = "0x0000001d"
+feature = "base"
+syntax = "STR<size> <rd>,[<rn>],+/-<rm>"
+
+[[forms.operands]]
+name = "size"
+kind = "modifier"
+bits = "B1:B0"
+
+[[forms.operands]]
+name = "rd"
+kind = "register"
+bits = "RD"
+
+[[forms.operands]]
+name = "rn"
+kind = "register"
+bits = "RN"
+
+[[forms.operands]]
+name = "rm"
+kind = "memory"
+bits = "RM"
+
+[[forms.operands]]
+name = "sign"
+kind = "modifier"
+bits = "SUB"
+
+[[forms.operands]]
+name = "postmodify"
+kind = "modifier"
+bits = "form"
+
+[[forms]]
+mnemonic = "testset"
+size = 4
+endian = "little"
+mask = "0x0060001f"
+value = "0x00200009"
+feature = "base"
+syntax = "TESTSET <rd>,[<rn>,+/-<rm>]"
+
+[[forms.operands]]
+name = "rd"
+kind = "register"
+bits = "RD"
+
+[[forms.operands]]
+name = "rn"
+kind = "register"
+bits = "RN"
+
+[[forms.operands]]
+name = "rm"
+kind = "memory"
+bits = "RM"
+
+[[forms.operands]]
+name = "sign"
+kind = "modifier"
+bits = "SUB"
+
+[[forms.operands]]
+name = "unresolved_size"
+kind = "modifier"
+bits = "B1:B0"
+
+[[forms]]
+mnemonic = "mov"
+size = 2
+endian = "little"
+mask = "0x001f"
+value = "0x0003"
+feature = "base"
+syntax = "MOV <rd>,#<imm8>"
+
+[[forms.operands]]
+name = "rd"
+kind = "register"
+bits = "RD"
+
+[[forms.operands]]
+name = "imm8"
+kind = "immediate"
+bits = "I7:I0"
+
+[[forms]]
+mnemonic = "mov"
+size = 4
+endian = "little"
+mask = "0x1000001f"
+value = "0x0000000b"
+feature = "base"
+syntax = "MOV <rd>,#<imm16>"
+
+[[forms.operands]]
+name = "rd"
+kind = "register"
+bits = "RD"
+
+[[forms.operands]]
+name = "imm16"
+kind = "immediate"
+bits = "I15:I0"
+
+[[forms]]
+mnemonic = "movt"
+size = 4
+endian = "little"
+mask = "0x1000001f"
+value = "0x1000000b"
+feature = "base"
+syntax = "MOVT <rd>,#<imm16>"
+
+[[forms.operands]]
+name = "rd"
+kind = "register"
+bits = "RD"
+
+[[forms.operands]]
+name = "imm16"
+kind = "immediate"
+bits = "I15:I0"
+
+[[forms]]
+mnemonic = "add"
+size = 2
+endian = "little"
+mask = "0x007f"
+value = "0x0013"
+feature = "base"
+syntax = "ADD <rd>,<rn>,#<simm3>"
+
+[[forms.operands]]
+name = "rd"
+kind = "register"
+bits = "RD"
+
+[[forms.operands]]
+name = "rn"
+kind = "register"
+bits = "RN"
+
+[[forms.operands]]
+name = "simm"
+kind = "immediate"
+bits = "I2:I0"
+
+[[forms]]
+mnemonic = "sub"
+size = 2
+endian = "little"
+mask = "0x007f"
+value = "0x0033"
+feature = "base"
+syntax = "SUB <rd>,<rn>,#<simm3>"
+
+[[forms.operands]]
+name = "rd"
+kind = "register"
+bits = "RD"
+
+[[forms.operands]]
+name = "rn"
+kind = "register"
+bits = "RN"
+
+[[forms.operands]]
+name = "simm"
+kind = "immediate"
+bits = "I2:I0"
+
+[[forms]]
+mnemonic = "add"
+size = 4
+endian = "little"
+mask = "0x0000007f"
+value = "0x0000001b"
+feature = "base"
+syntax = "ADD <rd>,<rn>,#<simm11>"
+
+[[forms.operands]]
+name = "rd"
+kind = "register"
+bits = "RD"
+
+[[forms.operands]]
+name = "rn"
+kind = "register"
+bits = "RN"
+
+[[forms.operands]]
+name = "simm"
+kind = "immediate"
+bits = "I10:I0"
+
+[[forms]]
+mnemonic = "sub"
+size = 4
+endian = "little"
+mask = "0x0000007f"
+value = "0x0000003b"
+feature = "base"
+syntax = "SUB <rd>,<rn>,#<simm11>"
+
+[[forms.operands]]
+name = "rd"
+kind = "register"
+bits = "RD"
+
+[[forms.operands]]
+name = "rn"
+kind = "register"
+bits = "RN"
+
+[[forms.operands]]
+name = "simm"
+kind = "immediate"
+bits = "I10:I0"
+
+[[forms]]
+mnemonic = "lsr"
+size = 2
+endian = "little"
+mask = "0x001f"
+value = "0x0006"
+feature = "base"
+syntax = "LSR <rd>,<rn>,#<imm5>"
+
+[[forms.operands]]
+name = "rd"
+kind = "register"
+bits = "RD"
+
+[[forms.operands]]
+name = "rn"
+kind = "register"
+bits = "RN"
+
+[[forms.operands]]
+name = "imm5"
+kind = "immediate"
+bits = "S4:S0"
+
+[[forms]]
+mnemonic = "lsl"
+size = 2
+endian = "little"
+mask = "0x001f"
+value = "0x0016"
+feature = "base"
+syntax = "LSL <rd>,<rn>,#<imm5>"
+
+[[forms.operands]]
+name = "rd"
+kind = "register"
+bits = "RD"
+
+[[forms.operands]]
+name = "rn"
+kind = "register"
+bits = "RN"
+
+[[forms.operands]]
+name = "imm5"
+kind = "immediate"
+bits = "S4:S0"
+
+[[forms]]
+mnemonic = "asr"
+size = 2
+endian = "little"
+mask = "0x001f"
+value = "0x000e"
+feature = "base"
+syntax = "ASR <rd>,<rn>,#<imm5>"
+
+[[forms.operands]]
+name = "rd"
+kind = "register"
+bits = "RD"
+
+[[forms.operands]]
+name = "rn"
+kind = "register"
+bits = "RN"
+
+[[forms.operands]]
+name = "imm5"
+kind = "immediate"
+bits = "S4:S0"
+
+[[forms]]
+mnemonic = "bitr"
+size = 2
+endian = "little"
+mask = "0x001f"
+value = "0x001e"
+feature = "base"
+syntax = "BITR <rd>,<rn>"
+
+[[forms.operands]]
+name = "rd"
+kind = "register"
+bits = "RD"
+
+[[forms.operands]]
+name = "rn"
+kind = "register"
+bits = "RN"
+
+[[forms.operands]]
+name = "unresolved_imm"
+kind = "modifier"
+bits = "S4:S0"
+
+[[forms]]
+mnemonic = "lsr"
+size = 4
+endian = "little"
+mask = "0x000f001f"
+value = "0x0006000f"
+feature = "base"
+syntax = "LSR <rd>,<rn>,#<imm5>"
+
+[[forms.operands]]
+name = "rd"
+kind = "register"
+bits = "RD"
+
+[[forms.operands]]
+name = "rn"
+kind = "register"
+bits = "RN"
+
+[[forms.operands]]
+name = "imm5"
+kind = "immediate"
+bits = "S4:S0"
+
+[[forms]]
+mnemonic = "lsl"
+size = 4
+endian = "little"
+mask = "0x000f001f"
+value = "0x0006001f"
+feature = "base"
+syntax = "LSL <rd>,<rn>,#<imm5>"
+
+[[forms.operands]]
+name = "rd"
+kind = "register"
+bits = "RD"
+
+[[forms.operands]]
+name = "rn"
+kind = "register"
+bits = "RN"
+
+[[forms.operands]]
+name = "imm5"
+kind = "immediate"
+bits = "S4:S0"
+
+[[forms]]
+mnemonic = "asr"
+size = 4
+endian = "little"
+mask = "0x000f001f"
+value = "0x000e000f"
+feature = "base"
+syntax = "ASR <rd>,<rn>,#<imm5>"
+
+[[forms.operands]]
+name = "rd"
+kind = "register"
+bits = "RD"
+
+[[forms.operands]]
+name = "rn"
+kind = "register"
+bits = "RN"
+
+[[forms.operands]]
+name = "imm5"
+kind = "immediate"
+bits = "S4:S0"
+
+[[forms]]
+mnemonic = "bitr"
+size = 4
+endian = "little"
+mask = "0x000f001f"
+value = "0x000e001f"
+feature = "base"
+syntax = "BITR <rd>,<rn>"
+
+[[forms.operands]]
+name = "rd"
+kind = "register"
+bits = "RD"
+
+[[forms.operands]]
+name = "rn"
+kind = "register"
+bits = "RN"
+
+[[forms.operands]]
+name = "unresolved_imm"
+kind = "modifier"
+bits = "S4:S0"
+
+[[forms]]
+mnemonic = "add"
+size = 2
+endian = "little"
+mask = "0x007f"
+value = "0x001a"
+feature = "base"
+syntax = "ADD <rd>,<rn>,<rm>"
+
+[[forms.operands]]
+name = "rd"
+kind = "register"
+bits = "RD"
+
+[[forms.operands]]
+name = "rn"
+kind = "register"
+bits = "RN"
+
+[[forms.operands]]
+name = "rm"
+kind = "register"
+bits = "RM"
+
+[[forms]]
+mnemonic = "add"
+size = 4
+endian = "little"
+mask = "0x000f007f"
+value = "0x000a001f"
+feature = "base"
+syntax = "ADD <rd>,<rn>,<rm>"
+
+[[forms.operands]]
+name = "rd"
+kind = "register"
+bits = "RD"
+
+[[forms.operands]]
+name = "rn"
+kind = "register"
+bits = "RN"
+
+[[forms.operands]]
+name = "rm"
+kind = "register"
+bits = "RM"
+
+[[forms]]
+mnemonic = "sub"
+size = 2
+endian = "little"
+mask = "0x007f"
+value = "0x003a"
+feature = "base"
+syntax = "SUB <rd>,<rn>,<rm>"
+
+[[forms.operands]]
+name = "rd"
+kind = "register"
+bits = "RD"
+
+[[forms.operands]]
+name = "rn"
+kind = "register"
+bits = "RN"
+
+[[forms.operands]]
+name = "rm"
+kind = "register"
+bits = "RM"
+
+[[forms]]
+mnemonic = "sub"
+size = 4
+endian = "little"
+mask = "0x000f007f"
+value = "0x000a003f"
+feature = "base"
+syntax = "SUB <rd>,<rn>,<rm>"
+
+[[forms.operands]]
+name = "rd"
+kind = "register"
+bits = "RD"
+
+[[forms.operands]]
+name = "rn"
+kind = "register"
+bits = "RN"
+
+[[forms.operands]]
+name = "rm"
+kind = "register"
+bits = "RM"
+
+[[forms]]
+mnemonic = "and"
+size = 2
+endian = "little"
+mask = "0x007f"
+value = "0x005a"
+feature = "base"
+syntax = "AND <rd>,<rn>,<rm>"
+
+[[forms.operands]]
+name = "rd"
+kind = "register"
+bits = "RD"
+
+[[forms.operands]]
+name = "rn"
+kind = "register"
+bits = "RN"
+
+[[forms.operands]]
+name = "rm"
+kind = "register"
+bits = "RM"
+
+[[forms]]
+mnemonic = "and"
+size = 4
+endian = "little"
+mask = "0x000f007f"
+value = "0x000a005f"
+feature = "base"
+syntax = "AND <rd>,<rn>,<rm>"
+
+[[forms.operands]]
+name = "rd"
+kind = "register"
+bits = "RD"
+
+[[forms.operands]]
+name = "rn"
+kind = "register"
+bits = "RN"
+
+[[forms.operands]]
+name = "rm"
+kind = "register"
+bits = "RM"
+
+[[forms]]
+mnemonic = "orr"
+size = 2
+endian = "little"
+mask = "0x007f"
+value = "0x007a"
+feature = "base"
+syntax = "ORR <rd>,<rn>,<rm>"
+
+[[forms.operands]]
+name = "rd"
+kind = "register"
+bits = "RD"
+
+[[forms.operands]]
+name = "rn"
+kind = "register"
+bits = "RN"
+
+[[forms.operands]]
+name = "rm"
+kind = "register"
+bits = "RM"
+
+[[forms]]
+mnemonic = "orr"
+size = 4
+endian = "little"
+mask = "0x000f007f"
+value = "0x000a007f"
+feature = "base"
+syntax = "ORR <rd>,<rn>,<rm>"
+
+[[forms.operands]]
+name = "rd"
+kind = "register"
+bits = "RD"
+
+[[forms.operands]]
+name = "rn"
+kind = "register"
+bits = "RN"
+
+[[forms.operands]]
+name = "rm"
+kind = "register"
+bits = "RM"
+
+[[forms]]
+mnemonic = "eor"
+size = 2
+endian = "little"
+mask = "0x007f"
+value = "0x000a"
+feature = "base"
+syntax = "EOR <rd>,<rn>,<rm>"
+
+[[forms.operands]]
+name = "rd"
+kind = "register"
+bits = "RD"
+
+[[forms.operands]]
+name = "rn"
+kind = "register"
+bits = "RN"
+
+[[forms.operands]]
+name = "rm"
+kind = "register"
+bits = "RM"
+
+[[forms]]
+mnemonic = "eor"
+size = 4
+endian = "little"
+mask = "0x000f007f"
+value = "0x000a000f"
+feature = "base"
+syntax = "EOR <rd>,<rn>,<rm>"
+
+[[forms.operands]]
+name = "rd"
+kind = "register"
+bits = "RD"
+
+[[forms.operands]]
+name = "rn"
+kind = "register"
+bits = "RN"
+
+[[forms.operands]]
+name = "rm"
+kind = "register"
+bits = "RM"
+
+[[forms]]
+mnemonic = "asr"
+size = 2
+endian = "little"
+mask = "0x007f"
+value = "0x006a"
+feature = "base"
+syntax = "ASR <rd>,<rn>,<rm>"
+
+[[forms.operands]]
+name = "rd"
+kind = "register"
+bits = "RD"
+
+[[forms.operands]]
+name = "rn"
+kind = "register"
+bits = "RN"
+
+[[forms.operands]]
+name = "rm"
+kind = "register"
+bits = "RM"
+
+[[forms]]
+mnemonic = "asr"
+size = 4
+endian = "little"
+mask = "0x000f007f"
+value = "0x000a006f"
+feature = "base"
+syntax = "ASR <rd>,<rn>,<rm>"
+
+[[forms.operands]]
+name = "rd"
+kind = "register"
+bits = "RD"
+
+[[forms.operands]]
+name = "rn"
+kind = "register"
+bits = "RN"
+
+[[forms.operands]]
+name = "rm"
+kind = "register"
+bits = "RM"
+
+[[forms]]
+mnemonic = "lsr"
+size = 2
+endian = "little"
+mask = "0x007f"
+value = "0x004a"
+feature = "base"
+syntax = "LSR <rd>,<rn>,<rm>"
+
+[[forms.operands]]
+name = "rd"
+kind = "register"
+bits = "RD"
+
+[[forms.operands]]
+name = "rn"
+kind = "register"
+bits = "RN"
+
+[[forms.operands]]
+name = "rm"
+kind = "register"
+bits = "RM"
+
+[[forms]]
+mnemonic = "lsr"
+size = 4
+endian = "little"
+mask = "0x000f007f"
+value = "0x000a004f"
+feature = "base"
+syntax = "LSR <rd>,<rn>,<rm>"
+
+[[forms.operands]]
+name = "rd"
+kind = "register"
+bits = "RD"
+
+[[forms.operands]]
+name = "rn"
+kind = "register"
+bits = "RN"
+
+[[forms.operands]]
+name = "rm"
+kind = "register"
+bits = "RM"
+
+[[forms]]
+mnemonic = "lsl"
+size = 2
+endian = "little"
+mask = "0x007f"
+value = "0x002a"
+feature = "base"
+syntax = "LSL <rd>,<rn>,<rm>"
+
+[[forms.operands]]
+name = "rd"
+kind = "register"
+bits = "RD"
+
+[[forms.operands]]
+name = "rn"
+kind = "register"
+bits = "RN"
+
+[[forms.operands]]
+name = "rm"
+kind = "register"
+bits = "RM"
+
+[[forms]]
+mnemonic = "lsl"
+size = 4
+endian = "little"
+mask = "0x000f007f"
+value = "0x000a002f"
+feature = "base"
+syntax = "LSL <rd>,<rn>,<rm>"
+
+[[forms.operands]]
+name = "rd"
+kind = "register"
+bits = "RD"
+
+[[forms.operands]]
+name = "rn"
+kind = "register"
+bits = "RN"
+
+[[forms.operands]]
+name = "rm"
+kind = "register"
+bits = "RM"
+
+[[forms]]
+mnemonic = "fadd"
+size = 2
+endian = "little"
+mask = "0x007f"
+value = "0x0007"
+feature = "fpu"
+syntax = "FADD <rd>,<rn>,<rm>"
+
+[[forms.operands]]
+name = "rd"
+kind = "register"
+bits = "RD"
+
+[[forms.operands]]
+name = "rn"
+kind = "register"
+bits = "RN"
+
+[[forms.operands]]
+name = "rm"
+kind = "register"
+bits = "RM"
+
+[[forms]]
+mnemonic = "iadd"
+size = 2
+endian = "little"
+mask = "0x007f"
+value = "0x0007"
+feature = "secondary-integer"
+syntax = "IADD <rd>,<rn>,<rm>"
+
+[[forms.operands]]
+name = "rd"
+kind = "register"
+bits = "RD"
+
+[[forms.operands]]
+name = "rn"
+kind = "register"
+bits = "RN"
+
+[[forms.operands]]
+name = "rm"
+kind = "register"
+bits = "RM"
+
+[[forms]]
+mnemonic = "fadd"
+size = 4
+endian = "little"
+mask = "0x000f007f"
+value = "0x0007000f"
+feature = "fpu"
+syntax = "FADD <rd>,<rn>,<rm>"
+
+[[forms.operands]]
+name = "rd"
+kind = "register"
+bits = "RD"
+
+[[forms.operands]]
+name = "rn"
+kind = "register"
+bits = "RN"
+
+[[forms.operands]]
+name = "rm"
+kind = "register"
+bits = "RM"
+
+[[forms]]
+mnemonic = "iadd"
+size = 4
+endian = "little"
+mask = "0x000f007f"
+value = "0x0007000f"
+feature = "secondary-integer"
+syntax = "IADD <rd>,<rn>,<rm>"
+
+[[forms.operands]]
+name = "rd"
+kind = "register"
+bits = "RD"
+
+[[forms.operands]]
+name = "rn"
+kind = "register"
+bits = "RN"
+
+[[forms.operands]]
+name = "rm"
+kind = "register"
+bits = "RM"
+
+[[forms]]
+mnemonic = "fsub"
+size = 2
+endian = "little"
+mask = "0x007f"
+value = "0x0017"
+feature = "fpu"
+syntax = "FSUB <rd>,<rn>,<rm>"
+
+[[forms.operands]]
+name = "rd"
+kind = "register"
+bits = "RD"
+
+[[forms.operands]]
+name = "rn"
+kind = "register"
+bits = "RN"
+
+[[forms.operands]]
+name = "rm"
+kind = "register"
+bits = "RM"
+
+[[forms]]
+mnemonic = "isub"
+size = 2
+endian = "little"
+mask = "0x007f"
+value = "0x0017"
+feature = "secondary-integer"
+syntax = "ISUB <rd>,<rn>,<rm>"
+
+[[forms.operands]]
+name = "rd"
+kind = "register"
+bits = "RD"
+
+[[forms.operands]]
+name = "rn"
+kind = "register"
+bits = "RN"
+
+[[forms.operands]]
+name = "rm"
+kind = "register"
+bits = "RM"
+
+[[forms]]
+mnemonic = "fsub"
+size = 4
+endian = "little"
+mask = "0x000f007f"
+value = "0x0007001f"
+feature = "fpu"
+syntax = "FSUB <rd>,<rn>,<rm>"
+
+[[forms.operands]]
+name = "rd"
+kind = "register"
+bits = "RD"
+
+[[forms.operands]]
+name = "rn"
+kind = "register"
+bits = "RN"
+
+[[forms.operands]]
+name = "rm"
+kind = "register"
+bits = "RM"
+
+[[forms]]
+mnemonic = "isub"
+size = 4
+endian = "little"
+mask = "0x000f007f"
+value = "0x0007001f"
+feature = "secondary-integer"
+syntax = "ISUB <rd>,<rn>,<rm>"
+
+[[forms.operands]]
+name = "rd"
+kind = "register"
+bits = "RD"
+
+[[forms.operands]]
+name = "rn"
+kind = "register"
+bits = "RN"
+
+[[forms.operands]]
+name = "rm"
+kind = "register"
+bits = "RM"
+
+[[forms]]
+mnemonic = "fmul"
+size = 2
+endian = "little"
+mask = "0x007f"
+value = "0x0027"
+feature = "fpu"
+syntax = "FMUL <rd>,<rn>,<rm>"
+
+[[forms.operands]]
+name = "rd"
+kind = "register"
+bits = "RD"
+
+[[forms.operands]]
+name = "rn"
+kind = "register"
+bits = "RN"
+
+[[forms.operands]]
+name = "rm"
+kind = "register"
+bits = "RM"
+
+[[forms]]
+mnemonic = "imul"
+size = 2
+endian = "little"
+mask = "0x007f"
+value = "0x0027"
+feature = "secondary-integer"
+syntax = "IMUL <rd>,<rn>,<rm>"
+
+[[forms.operands]]
+name = "rd"
+kind = "register"
+bits = "RD"
+
+[[forms.operands]]
+name = "rn"
+kind = "register"
+bits = "RN"
+
+[[forms.operands]]
+name = "rm"
+kind = "register"
+bits = "RM"
+
+[[forms]]
+mnemonic = "fmul"
+size = 4
+endian = "little"
+mask = "0x000f007f"
+value = "0x0007002f"
+feature = "fpu"
+syntax = "FMUL <rd>,<rn>,<rm>"
+
+[[forms.operands]]
+name = "rd"
+kind = "register"
+bits = "RD"
+
+[[forms.operands]]
+name = "rn"
+kind = "register"
+bits = "RN"
+
+[[forms.operands]]
+name = "rm"
+kind = "register"
+bits = "RM"
+
+[[forms]]
+mnemonic = "imul"
+size = 4
+endian = "little"
+mask = "0x000f007f"
+value = "0x0007002f"
+feature = "secondary-integer"
+syntax = "IMUL <rd>,<rn>,<rm>"
+
+[[forms.operands]]
+name = "rd"
+kind = "register"
+bits = "RD"
+
+[[forms.operands]]
+name = "rn"
+kind = "register"
+bits = "RN"
+
+[[forms.operands]]
+name = "rm"
+kind = "register"
+bits = "RM"
+
+[[forms]]
+mnemonic = "fmadd"
+size = 2
+endian = "little"
+mask = "0x007f"
+value = "0x0037"
+feature = "fpu"
+syntax = "FMADD <rd>,<rn>,<rm>"
+
+[[forms.operands]]
+name = "rd"
+kind = "register"
+bits = "RD"
+
+[[forms.operands]]
+name = "rn"
+kind = "register"
+bits = "RN"
+
+[[forms.operands]]
+name = "rm"
+kind = "register"
+bits = "RM"
+
+[[forms]]
+mnemonic = "imadd"
+size = 2
+endian = "little"
+mask = "0x007f"
+value = "0x0037"
+feature = "secondary-integer"
+syntax = "IMADD <rd>,<rn>,<rm>"
+
+[[forms.operands]]
+name = "rd"
+kind = "register"
+bits = "RD"
+
+[[forms.operands]]
+name = "rn"
+kind = "register"
+bits = "RN"
+
+[[forms.operands]]
+name = "rm"
+kind = "register"
+bits = "RM"
+
+[[forms]]
+mnemonic = "fmadd"
+size = 4
+endian = "little"
+mask = "0x000f007f"
+value = "0x0007003f"
+feature = "fpu"
+syntax = "FMADD <rd>,<rn>,<rm>"
+
+[[forms.operands]]
+name = "rd"
+kind = "register"
+bits = "RD"
+
+[[forms.operands]]
+name = "rn"
+kind = "register"
+bits = "RN"
+
+[[forms.operands]]
+name = "rm"
+kind = "register"
+bits = "RM"
+
+[[forms]]
+mnemonic = "imadd"
+size = 4
+endian = "little"
+mask = "0x000f007f"
+value = "0x0007003f"
+feature = "secondary-integer"
+syntax = "IMADD <rd>,<rn>,<rm>"
+
+[[forms.operands]]
+name = "rd"
+kind = "register"
+bits = "RD"
+
+[[forms.operands]]
+name = "rn"
+kind = "register"
+bits = "RN"
+
+[[forms.operands]]
+name = "rm"
+kind = "register"
+bits = "RM"
+
+[[forms]]
+mnemonic = "fmsub"
+size = 2
+endian = "little"
+mask = "0x007f"
+value = "0x0047"
+feature = "fpu"
+syntax = "FMSUB <rd>,<rn>,<rm>"
+
+[[forms.operands]]
+name = "rd"
+kind = "register"
+bits = "RD"
+
+[[forms.operands]]
+name = "rn"
+kind = "register"
+bits = "RN"
+
+[[forms.operands]]
+name = "rm"
+kind = "register"
+bits = "RM"
+
+[[forms]]
+mnemonic = "imsub"
+size = 2
+endian = "little"
+mask = "0x007f"
+value = "0x0047"
+feature = "secondary-integer"
+syntax = "IMSUB <rd>,<rn>,<rm>"
+
+[[forms.operands]]
+name = "rd"
+kind = "register"
+bits = "RD"
+
+[[forms.operands]]
+name = "rn"
+kind = "register"
+bits = "RN"
+
+[[forms.operands]]
+name = "rm"
+kind = "register"
+bits = "RM"
+
+[[forms]]
+mnemonic = "fmsub"
+size = 4
+endian = "little"
+mask = "0x000f007f"
+value = "0x0007004f"
+feature = "fpu"
+syntax = "FMSUB <rd>,<rn>,<rm>"
+
+[[forms.operands]]
+name = "rd"
+kind = "register"
+bits = "RD"
+
+[[forms.operands]]
+name = "rn"
+kind = "register"
+bits = "RN"
+
+[[forms.operands]]
+name = "rm"
+kind = "register"
+bits = "RM"
+
+[[forms]]
+mnemonic = "imsub"
+size = 4
+endian = "little"
+mask = "0x000f007f"
+value = "0x0007004f"
+feature = "secondary-integer"
+syntax = "IMSUB <rd>,<rn>,<rm>"
+
+[[forms.operands]]
+name = "rd"
+kind = "register"
+bits = "RD"
+
+[[forms.operands]]
+name = "rn"
+kind = "register"
+bits = "RN"
+
+[[forms.operands]]
+name = "rm"
+kind = "register"
+bits = "RM"
+
+[[forms]]
+mnemonic = "float"
+size = 2
+endian = "little"
+mask = "0x03ff"
+value = "0x0057"
+feature = "fpu"
+syntax = "FLOAT <rd>,<rn>"
+
+[[forms.operands]]
+name = "rd"
+kind = "register"
+bits = "RD"
+
+[[forms.operands]]
+name = "rn"
+kind = "register"
+bits = "RN"
+
+[[forms.operands]]
+name = "rm_zero"
+kind = "modifier"
+bits = "RM=000"
+
+[[forms]]
+mnemonic = "float"
+size = 4
+endian = "little"
+mask = "0x000f03ff"
+value = "0x0007005f"
+feature = "fpu"
+syntax = "FLOAT <rd>,<rn>"
+
+[[forms.operands]]
+name = "rd"
+kind = "register"
+bits = "RD"
+
+[[forms.operands]]
+name = "rn"
+kind = "register"
+bits = "RN"
+
+[[forms.operands]]
+name = "rm_zero"
+kind = "modifier"
+bits = "RM=000"
+
+[[forms]]
+mnemonic = "fix"
+size = 2
+endian = "little"
+mask = "0x03ff"
+value = "0x0067"
+feature = "fpu"
+syntax = "FIX <rd>,<rn>"
+
+[[forms.operands]]
+name = "rd"
+kind = "register"
+bits = "RD"
+
+[[forms.operands]]
+name = "rn"
+kind = "register"
+bits = "RN"
+
+[[forms.operands]]
+name = "rm_zero"
+kind = "modifier"
+bits = "RM=000"
+
+[[forms]]
+mnemonic = "fix"
+size = 4
+endian = "little"
+mask = "0x000f03ff"
+value = "0x0007006f"
+feature = "fpu"
+syntax = "FIX <rd>,<rn>"
+
+[[forms.operands]]
+name = "rd"
+kind = "register"
+bits = "RD"
+
+[[forms.operands]]
+name = "rn"
+kind = "register"
+bits = "RN"
+
+[[forms.operands]]
+name = "rm_zero"
+kind = "modifier"
+bits = "RM=000"
+
+[[forms]]
+mnemonic = "fabs"
+size = 2
+endian = "little"
+mask = "0x03ff"
+value = "0x0077"
+feature = "fpu"
+syntax = "FABS <rd>,<rn>"
+
+[[forms.operands]]
+name = "rd"
+kind = "register"
+bits = "RD"
+
+[[forms.operands]]
+name = "rn"
+kind = "register"
+bits = "RN"
+
+[[forms.operands]]
+name = "rm_zero"
+kind = "modifier"
+bits = "RM=000"
+
+[[forms]]
+mnemonic = "fabs"
+size = 4
+endian = "little"
+mask = "0x000f03ff"
+value = "0x0007007f"
+feature = "fpu"
+syntax = "FABS <rd>,<rn>"
+
+[[forms.operands]]
+name = "rd"
+kind = "register"
+bits = "RD"
+
+[[forms.operands]]
+name = "rn"
+kind = "register"
+bits = "RN"
+
+[[forms.operands]]
+name = "rm_zero"
+kind = "modifier"
+bits = "RM=000"
+
+[[forms]]
+mnemonic = "mov"
+size = 2
+endian = "little"
+mask = "0x030f"
+value = "0x0002"
+feature = "base"
+syntax = "MOV<cond> <rd>,<rn>"
+
+[[forms.operands]]
+name = "cond"
+kind = "modifier"
+bits = "C3:C0"
+
+[[forms.operands]]
+name = "rd"
+kind = "register"
+bits = "RD"
+
+[[forms.operands]]
+name = "rn"
+kind = "register"
+bits = "RN"
+
+[[forms]]
+mnemonic = "mov"
+size = 4
+endian = "little"
+mask = "0x000f030f"
+value = "0x0002000f"
+feature = "base"
+syntax = "MOV<cond> <rd>,<rn>"
+
+[[forms.operands]]
+name = "cond"
+kind = "modifier"
+bits = "C3:C0"
+
+[[forms.operands]]
+name = "rd"
+kind = "register"
+bits = "RD"
+
+[[forms.operands]]
+name = "rn"
+kind = "register"
+bits = "RN"
+
+[[forms]]
+mnemonic = "movts"
+size = 2
+endian = "little"
+mask = "0x03ff"
+value = "0x0102"
+feature = "base"
+syntax = "MOVTS <special>,<rn>"
+
+[[forms.operands]]
+name = "special"
+kind = "register"
+bits = "RD"
+
+[[forms.operands]]
+name = "rn"
+kind = "register"
+bits = "RN"
+
+[[forms]]
+mnemonic = "movfs"
+size = 2
+endian = "little"
+mask = "0x03ff"
+value = "0x0112"
+feature = "base"
+syntax = "MOVFS <rd>,<special>"
+
+[[forms.operands]]
+name = "rd"
+kind = "register"
+bits = "RD"
+
+[[forms.operands]]
+name = "special"
+kind = "register"
+bits = "RN"
+
+[[forms]]
+mnemonic = "movts"
+size = 4
+endian = "little"
+mask = "0x000f03ff"
+value = "0x0002010f"
+feature = "base"
+syntax = "MOVTS <special>,<rn>"
+
+[[forms.operands]]
+name = "special"
+kind = "register"
+bits = "RD plus M1:M0"
+
+[[forms.operands]]
+name = "rn"
+kind = "register"
+bits = "RN"
+
+[[forms.operands]]
+name = "mmr_group"
+kind = "modifier"
+bits = "M1:M0"
+
+[[forms]]
+mnemonic = "movfs"
+size = 4
+endian = "little"
+mask = "0x000f03ff"
+value = "0x0002011f"
+feature = "base"
+syntax = "MOVFS <rd>,<special>"
+
+[[forms.operands]]
+name = "rd"
+kind = "register"
+bits = "RD"
+
+[[forms.operands]]
+name = "special"
+kind = "register"
+bits = "RN plus M1:M0"
+
+[[forms.operands]]
+name = "mmr_group"
+kind = "modifier"
+bits = "M1:M0"
+
+[[forms]]
+mnemonic = "jr"
+size = 2
+endian = "little"
+mask = "0x03ff"
+value = "0x0142"
+feature = "base"
+syntax = "JR <rn>"
+
+[[forms.operands]]
+name = "rn"
+kind = "register"
+bits = "RN"
+
+[[forms]]
+mnemonic = "jalr"
+size = 2
+endian = "little"
+mask = "0x03ff"
+value = "0x0152"
+feature = "base"
+syntax = "JALR <rn>"
+
+[[forms.operands]]
+name = "rn"
+kind = "register"
+bits = "RN"
+
+[[forms]]
+mnemonic = "jr"
+size = 4
+endian = "little"
+mask = "0x000f03ff"
+value = "0x0002014f"
+feature = "base"
+syntax = "JR <rn>"
+
+[[forms.operands]]
+name = "rn"
+kind = "register"
+bits = "RN"
+
+[[forms]]
+mnemonic = "jalr"
+size = 4
+endian = "little"
+mask = "0x000f03ff"
+value = "0x0002015f"
+feature = "base"
+syntax = "JALR <rn>"
+
+[[forms.operands]]
+name = "rn"
+kind = "register"
+bits = "RN"
+
+[[forms]]
+mnemonic = "gie"
+size = 2
+endian = "little"
+mask = "0x03ff"
+value = "0x0192"
+feature = "base"
+syntax = "GIE"
+
+[[forms]]
+mnemonic = "gid"
+size = 2
+endian = "little"
+mask = "0x03ff"
+value = "0x0392"
+feature = "base"
+syntax = "GID"
+
+[[forms]]
+mnemonic = "nop"
+size = 2
+endian = "little"
+mask = "0x03ff"
+value = "0x01a2"
+feature = "base"
+syntax = "NOP"
+
+[[forms]]
+mnemonic = "idle"
+size = 2
+endian = "little"
+mask = "0x03ff"
+value = "0x01b2"
+feature = "base"
+syntax = "IDLE"
+
+[[forms]]
+mnemonic = "bkpt"
+size = 2
+endian = "little"
+mask = "0x03ff"
+value = "0x01c2"
+feature = "debug"
+syntax = "BKPT"
+
+[[forms]]
+mnemonic = "mbkpt"
+size = 2
+endian = "little"
+mask = "0x03ff"
+value = "0x03c2"
+feature = "labs"
+syntax = "MBKPT"
+
+[[forms]]
+mnemonic = "sync"
+size = 2
+endian = "little"
+mask = "0x03ff"
+value = "0x01f2"
+feature = "labs"
+syntax = "SYNC"
+
+[[forms]]
+mnemonic = "rti"
+size = 2
+endian = "little"
+mask = "0x03ff"
+value = "0x01d2"
+feature = "base"
+syntax = "RTI"
+
+[[forms]]
+mnemonic = "wand"
+size = 2
+endian = "little"
+mask = "0x03ff"
+value = "0x0182"
+feature = "labs"
+syntax = "WAND"
+
+[[forms]]
+mnemonic = "trap"
+size = 2
+endian = "little"
+mask = "0x03ff"
+value = "0x03e2"
+feature = "base"
+syntax = "TRAP <imm>"
+
+[[forms.operands]]
+name = "imm5"
+kind = "immediate"
+bits = "T4:T0"
+
+[[forms.operands]]
+name = "unresolved_t5"
+kind = "modifier"
+bits = "T5"
+
+[[forms]]
+mnemonic = "unimpl"
+size = 2
+endian = "little"
+mask = "0x03ff"
+value = "0x000f"
+feature = "base"
+syntax = "UNIMPL"

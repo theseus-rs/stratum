@@ -1,4 +1,3 @@
-#![allow(clippy::unwrap_used)]
 //! Unit tests for token finalisation and the parser.
 
 use crate::alloc_prelude::*;
@@ -318,4 +317,33 @@ fn rich_c23_surface_parses_in_unit_test_binary() {
 
     let ast = parse_src_with_dialect(src, Dialect::C23);
     assert!(ast.dump_root().contains("(fn f"));
+}
+
+#[test]
+fn covers_typedef_field_local_void_ptr_abstract_fn_sizeof_alignof_expr_and_c17_label() {
+    let src = "
+        typedef int T;
+        struct WithTypedef { T field; };
+        void take_void_ptr(void *p);
+        void take_abstract_fn(int (int));
+        int f(int x) {
+            T local = x;
+            return sizeof(local) + alignof(local);
+        }
+    ";
+    let ast = parse_src_with_dialect(src, Dialect::C23);
+    assert!(ast.dump_root().contains("(fn f"));
+
+    let c17_ast = parse_src_with_dialect("void g(void) { done: ; }", Dialect::C17);
+    assert!(c17_ast.dump_root().contains("(label done"));
+
+    for truncated in ["struct S { int x;", "enum E { A,", "int a[] = { 1,"] {
+        let mut map = SourceMap::new();
+        let file = map.add_root("eof.c", truncated).unwrap();
+        let mut interner = Interner::new();
+        let lexed = lex(truncated, file, &mut interner).unwrap();
+        let finalized = finalize_with_dialect(&lexed.tokens, &mut interner, Dialect::C23);
+        let parsed = parse_with_dialect(&finalized.tokens, interner, Dialect::C23).unwrap();
+        assert!(parsed.has_errors(), "expected error for `{truncated}`");
+    }
 }

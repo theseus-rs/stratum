@@ -1,0 +1,53 @@
+# or1k instruction -> machine-code byte fixtures.
+# Generated offline from GNU as 2.47 (or1k-elf). Each line: HEXBYTES<TAB>INSTRUCTION.
+15000000	l.nop
+e0221800	l.add r1, r2, r3
+e0853002	l.sub r4, r5, r6
+e0e84803	l.and r7, r8, r9
+e14b6004	l.or r10, r11, r12
+e1ae7805	l.xor r13, r14, r15
+e2119008	l.sll r16, r17, r18
+e274a848	l.srl r19, r20, r21
+e2d7c088	l.sra r22, r23, r24
+e33adb06	l.mul r25, r26, r27
+9c220005	l.addi r1, r2, 5
+9fe0ffff	l.addi r31, r0, -1
+a464ffff	l.andi r3, r4, 0xffff
+a8a61234	l.ori r5, r6, 0x1234
+ace8fffe	l.xori r7, r8, -2
+1920abcd	l.movhi r9, 0xabcd
+84610004	l.lwz r3, 4(r1)
+8c820008	l.lbz r4, 8(r2)
+90a3ffff	l.lbs r5, -1(r3)
+94c40010	l.lhz r6, 16(r4)
+98e50002	l.lhs r7, 2(r5)
+8906000c	l.lws r8, 12(r6)
+d4011804	l.sw 4(r1), r3
+d8022008	l.sb 8(r2), r4
+dc043010	l.sh 16(r4), r6
+e4011000	l.sfeq r1, r2
+e4232000	l.sfne r3, r4
+e4853000	l.sfltu r5, r6
+e4474000	l.sfgtu r7, r8
+bc090005	l.sfeqi r9, 5
+e064004c	l.extbs r3, r4
+e0a600cc	l.extbz r5, r6
+e0e8000c	l.exths r7, r8
+e12a008c	l.exthz r9, r10
+e16c000f	l.ff1 r11, r12
+e1ae010f	l.fl1 r13, r14
+e1f08b0b	l.mulu r15, r16, r17
+e253a309	l.div r18, r19, r20
+e2b6bb0a	l.divu r21, r22, r23
+20000000	l.sys 0
+21000001	l.trap 1
+24000000	l.rfe
+b4640000	l.mfspr r3, r4, 0
+c0053008	l.mtspr r5, r6, 8
+e4611000	l.sfgeu r1, r2
+e4a32000	l.sfleu r3, r4
+e5453000	l.sfgts r5, r6
+e5674000	l.sfges r7, r8
+e5895000	l.sflts r9, r10
+e5ab6000	l.sfles r11, r12
+bc2d0007	l.sfnei r13, 7

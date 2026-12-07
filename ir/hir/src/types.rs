@@ -45,9 +45,9 @@ impl TagKind {
     #[must_use]
     pub const fn spelling(self) -> &'static str {
         match self {
-            TagKind::Struct => "struct",
-            TagKind::Union => "union",
-            TagKind::Enum => "enum",
+            Self::Struct => "struct",
+            Self::Union => "union",
+            Self::Enum => "enum",
         }
     }
 }
@@ -73,10 +73,10 @@ impl IntWidth {
     #[must_use]
     pub const fn bits(self) -> u32 {
         match self {
-            IntWidth::W8 => 8,
-            IntWidth::W16 => 16,
-            IntWidth::W32 => 32,
-            IntWidth::W64 => 64,
+            Self::W8 => 8,
+            Self::W16 => 16,
+            Self::W32 => 32,
+            Self::W64 => 64,
         }
     }
 }
@@ -153,6 +153,33 @@ mod tests {
                 is_volatile: false,
                 is_restrict: false,
                 is_atomic: false,
+            }
+            .is_empty()
+        );
+        assert!(
+            !Qualifiers {
+                is_const: false,
+                is_volatile: true,
+                is_restrict: false,
+                is_atomic: false,
+            }
+            .is_empty()
+        );
+        assert!(
+            !Qualifiers {
+                is_const: false,
+                is_volatile: false,
+                is_restrict: true,
+                is_atomic: false,
+            }
+            .is_empty()
+        );
+        assert!(
+            !Qualifiers {
+                is_const: false,
+                is_volatile: false,
+                is_restrict: false,
+                is_atomic: true,
             }
             .is_empty()
         );

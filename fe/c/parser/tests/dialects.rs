@@ -49,7 +49,7 @@ fn c11_and_c17_accept_static_assert_alignof_atomic_and_generic() {
 
 #[test]
 fn c23_accepts_new_keywords_attributes_and_relaxed_forms() {
-    let src = r"
+    let src = "
         [[maybe_unused]] constexpr int c = true;
         static_assert(c);
         thread_local _BitInt(17) bits;

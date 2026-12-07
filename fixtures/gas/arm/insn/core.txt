@@ -1,0 +1,71 @@
+# arm instruction -> machine-code byte fixtures.
+# Generated offline from GNU as 2.47. Each line: HEXBYTES<TAB>INSTRUCTION.
+0000a0e1	nop
+0100a0e1	mov r0, r1
+0540a0e1	mov r4, r5
+00d0a0e1	mov sp, r0
+0100b0e1	movs r0, r1
+0000a0e3	mov r0, #0
+0110a0e3	mov r1, #1
+ff20a0e3	mov r2, #255
+013ca0e3	mov r3, #256
+0241a0e3	mov r4, #2147483648
+000000e3	movw r0, #0
+341201e3	movw r1, #4660
+ffcf0fe3	movw r12, #65535
+000040e3	movt r0, #0
+cd2b4ae3	movt r2, #43981
+ffcf4fe3	movt r12, #65535
+020081e0	add r0, r1, r2
+053084e0	add r3, r4, r5
+010091e2	adds r0, r1, #1
+012c83e2	add r2, r3, #256
+014b85e2	add r4, r5, #1024
+020041e0	sub r0, r1, r2
+013054e2	subs r3, r4, #1
+015b46e2	sub r5, r6, #1024
+020001e0	and r0, r1, r2
+ff3004e2	and r3, r4, #255
+020081e1	orr r0, r1, r2
+013c84e3	orr r3, r4, #256
+020021e0	eor r0, r1, r2
+ff3024e2	eor r3, r4, #255
+0200c1e1	bic r0, r1, r2
+ff30c4e3	bic r3, r4, #255
+010050e1	cmp r0, r1
+010052e3	cmp r2, #1
+040073e1	cmn r3, r4
+ff0075e3	cmn r5, #255
+070016e1	tst r6, r7
+ff0018e3	tst r8, #255
+0100a0e1	lsl r0, r1, #0
+8320a0e1	lsl r2, r3, #1
+854fa0e1	lsl r4, r5, #31
+a760a0e1	lsr r6, r7, #1
+2980a0e1	lsr r8, r9, #32
+000091e5	ldr r0, [r1]
+042093e5	ldr r2, [r3, #4]
+044015e5	ldr r4, [r5, #-4]
+ff6f9de5	ldr r6, [sp, #4095]
+000081e5	str r0, [r1]
+042083e5	str r2, [r3, #4]
+044005e5	str r4, [r5, #-4]
+ff6f8de5	str r6, [sp, #4095]
+04002de5	push {r0}
+04402de5	push {r4}
+00202de9	push {sp}
+f0002de9	push {r4-r7}
+15002de9	push {r0, r2, r4}
+04009de4	pop {r0}
+04409de4	pop {r4}
+04d09de4	pop {sp}
+f000bde8	pop {r4-r7}
+1500bde8	pop {r0, r2, r4}
+10ff2fe1	bx r0
+1eff2fe1	bx lr
+feffffea	b .
+feffffea	b foo
+ffffffea	b foo+4
+fdffffea	b foo-4
+feffffeb	bl foo
+ffffffeb	bl foo+4

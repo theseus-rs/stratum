@@ -1,4 +1,8 @@
-//! Deterministic WebAssembly samples used by tests and examples.
+//! Deterministic WebAssembly (`wasm32`) samples used by tests and examples.
+//!
+//! Includes the runnable `wasm32-wasi` "Hello, wasm!" module ([`hello_module`] /
+//! [`hello_world_wasm32_wasi`] / [`hello_bytes`]) printing [`HELLO_MESSAGE`] and the full-featured
+//! section fixture ([`full_featured_module`] / [`full_featured_bytes`]).
 
 use crate::consts::{EXPORT_START, WASI_FD_WRITE, WASI_MODULE};
 use crate::write::{
@@ -237,4 +241,21 @@ pub fn hello_bytes() -> Result<Vec<u8>> {
 /// Returns an error if the sample cannot be constructed or serialised.
 pub fn full_featured_bytes() -> Result<Vec<u8>> {
     crate::write(&full_featured_module()?)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn add_skips_wasm_facts_for_non_raw_section_names() {
+        let mut module = ObjectModule::new(BinaryFormat::Wasm, TargetSpec::wasm32());
+        add(
+            &mut module,
+            (".note", SectionKind::Other, Ok(alloc::vec![1])),
+        )
+        .unwrap();
+        assert_eq!(module.section_count(), 1);
+        assert!(module.wasm().is_none());
+    }
 }

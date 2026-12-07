@@ -1,0 +1,73 @@
+# Stratum first-party FR-V GAS instruction fixture
+# Independently authored Stratum test vectors; bytes captured offline from frv-elf-as as a black-box oracle.
+# Format: hex bytes<TAB>GAS syntax
+80880000	nop
+00880000	nop.p
+86001002	add gr1, gr2, gr3
+06001002	add.p gr1, gr2, gr3
+86001042	addcc gr1, gr2, gr3, icc0
+86001082	addx gr1, gr2, gr3, icc0
+86001102	sub gr1, gr2, gr3
+86001542	subcc gr1, gr2, gr3, icc1
+86001582	subx gr1, gr2, gr3, icc1
+86041002	and gr1, gr2, gr3
+86041042	andcc gr1, gr2, gr3, icc0
+86041082	or gr1, gr2, gr3
+860410c2	orcc gr1, gr2, gr3, icc0
+86041102	xor gr1, gr2, gr3
+86041142	xorcc gr1, gr2, gr3, icc0
+84040181	not gr1, gr2
+86041202	sll gr1, gr2, gr3
+86041282	srl gr1, gr2, gr3
+86041302	sra gr1, gr2, gr3
+86001382	sdiv gr1, gr2, gr3
+860013c2	udiv gr1, gr2, gr3
+80001142	cmp gr1, gr2, icc0
+84881000	mov gr1, gr2
+84401008	addi gr1, #8, gr2
+84401ffc	addi gr1, #-4, gr2
+84441001	addicc gr1, #1, gr2, icc0
+84501004	subi gr1, #4, gr2
+8480100f	andi gr1, #0x0f, gr2
+84881010	ori gr1, #0x10, gr2
+84901005	xori gr1, #0x05, gr2
+84a01002	slli gr1, #2, gr2
+84a81003	srli gr1, #3, gr2
+84b01001	srai gr1, #1, gr2
+80541004	cmpi gr1, #4, icc0
+82f41234	setlo #0x1234, gr1
+82f85678	sethi #0x5678, gr1
+84fc0020	setlos #0x20, gr2
+86081102	ld @(gr1, gr2), gr3
+86081502	ldu @(gr1, gr2), gr3
+86081002	ldsb @(gr1, gr2), gr3
+86081042	ldub @(gr1, gr2), gr3
+86081082	ldsh @(gr1, gr2), gr3
+860810c2	lduh @(gr1, gr2), gr3
+88081142	ldd @(gr1, gr2), gr4
+86c81004	ldi @(gr1, #4), gr3
+860c1082	st gr3, @(gr1, gr2)
+860c1002	stb gr3, @(gr1, gr2)
+860c1042	sth gr3, @(gr1, gr2)
+880c10c2	std gr4, @(gr1, gr2)
+87481004	sti gr3, @(gr1, #4)
+87401001	stbi gr3, @(gr1, #1)
+87441002	sthi gr3, @(gr1, #2)
+87e41182	fadds fr1, fr2, fr3
+87e411c2	fsubs fr1, fr2, fr3
+87e41202	fmuls fr1, fr2, fr3
+87e41242	fdivs fr1, fr2, fr3
+85e40081	fmovs fr1, fr2
+85e400c1	fnegs fr1, fr2
+85e40101	fabss fr1, fr2
+85e40001	fitos fr1, fr2
+85e40041	fstoi fr1, fr2
+880d01c1	movsg lr, gr1
+880d0181	movgs gr1, lr
+80301002	jmpl @(gr1, gr2)
+82301002	calll @(gr1, gr2)
+c03a4000	ret
+80140000	rett #0
+801000c0	break
+800c0fc0	membar
+800c0f80	bar

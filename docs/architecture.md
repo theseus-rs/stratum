@@ -31,11 +31,11 @@ only HIR exists.
 
 ## CST / AST vs HIR separation
 
-- **Language AST (private).** The C AST (`stratum-c-ast`) is owned entirely by the C
+- **Language AST (private).** The C AST (`stratum_c_ast`) is owned entirely by the C
   frontend. It mirrors C's grammar: declaration specifiers, declarators with derivations,
   statements, and the full C expressions. No other frontend may depend on it, and it never
   leaks past lowering. A different language would define a completely different AST.
-- **Shared HIR (public).** `stratum-hir` is the entry point to the core pipeline. It is
+- **Shared HIR (public).** `stratum_hir` is the entry point to the core pipeline. It is
   **faithful for the currently modeled high-level shapes**: the C89/C99 core keeps dedicated
   representations for loops, `switch`/`case`, `goto`/labels, casts, `sizeof`, member access,
   the conditional and comma operators, declarations, aggregate initializers, and related
@@ -64,7 +64,7 @@ Why this matters:
 - **Thread-friendliness.** Index-based references are `Copy` and contain no lifetimes, so
   subtrees can be moved across threads if parsing is parallelized per file.
 
-The `stratum-arena` crate provides the reusable primitives: `Id<T>` (a typed index),
+The `stratum_arena` crate provides the reusable primitives: `Id<T>` (a typed index),
 `Arena<T>`, and a string `Interner` that maps identifiers to `Copy` `Symbol` handles so name
 comparisons are `O(1)`.
 
@@ -91,7 +91,7 @@ resulting token to a meaningful source location.
 Parsers emit **unresolved** names. The C parser does not resolve variable bindings or types;
 it only performs the minimal lookahead C grammar genuinely requires, the *typedef
 "lexer hack"*, via a scoped name table it maintains itself. Basic symbol collection lives in
-`stratum-c-sema`: it records ordinary identifiers, typedefs, functions, variables, parameters,
+`stratum_c_sema`: it records ordinary identifiers, typedefs, functions, variables, parameters,
 and enum constants, and reports simple incompatible redeclarations. Full type resolution,
 linkage, promotions, and target-aware layout are future work that slot in before the HIR→MIR
 transition. The HIR continues to carry unresolved `Name` nodes until then.
@@ -101,14 +101,14 @@ transition. The HIR continues to carry unresolved `Name` nodes until then.
 The crate split follows the important C translation boundaries so the
 lexer/preprocessor/parser separation stays correct:
 
-| Stage | Work                                                                           | Crate                                 |
-|-------|--------------------------------------------------------------------------------|---------------------------------------|
-| 1     | Line splicing, comments → space, **pp-tokenization**                           | `stratum-c-lexer`                     |
-| 2     | Directive execution, macro expansion (`#`/`##`, rescan, hide sets), `#include` | `stratum-c-preprocessor`              |
-| 3     | pp-token → final token, **adjacent string-literal concatenation**              | finalize module in `stratum-c-parser` |
-| 4     | Dialect-gated parsing → C AST (typedef table)                                  | `stratum-c-parser`                    |
-| 5     | Symbol/type resolution                                                         | `stratum-c-sema`                      |
-| 6     | Lower resolved AST → HIR (and raise HIR → C source)                            | `stratum-c-bridge`                    |
+- **Stage 1**: Work: Line splicing, comments → space, **pp-tokenization**; Crate: `stratum_c_lexer`
+- **Stage 2**: Work: Directive execution, macro expansion (`#` / `##`, rescan, hide sets),
+  `#include`; Crate: `stratum_c_preprocessor`
+- **Stage 3**: Work: pp-token → final token, **adjacent string-literal concatenation**; Crate:
+  finalize module in `stratum_c_parser`
+- **Stage 4**: Work: Dialect-gated parsing → C AST (typedef table); Crate: `stratum_c_parser`
+- **Stage 5**: Work: Symbol/type resolution; Crate: `stratum_c_sema`
+- **Stage 6**: Work: Lower resolved AST → HIR (and raise HIR → C source); Crate: `stratum_c_bridge`
 
 The lexer emits **preprocessing tokens**, not final tokens. Adjacent string concatenation and
 the pp→final classification happen *after* preprocessing, never in the lexer, exactly as the C
@@ -158,7 +158,7 @@ directly in HIR.
 
 Because the HIR has dedicated representation for the C89/C99 core, lowering avoids
 "unsupported construct" diagnostics for that surface. The faithfulness is verified by
-`source ↔ HIR` **round-trip tests** (in `stratum-c-bridge`): a fixture is lowered to HIR,
+`source ↔ HIR` **round-trip tests** (in `stratum_c_bridge`): a fixture is lowered to HIR,
 raised back to C, and lowered again, and the two HIR dumps must be identical. Newer dialect
 syntax and deeper language rules remain progressive-completion work: variable-length arrays,
 `_Complex`, `_Imaginary`, `_BitInt`, `typeof`, K&R parameter lists, full symbol/type
@@ -171,15 +171,55 @@ every source language converges on one neutral HIR, every executable container c
 one neutral **Object Intermediate Representation (OIR)**: a data-oriented set of arenas
 independent of any particular file format. The core crate is `stratum_oir` in `ir/oir/`.
 
-OIR now models sections, optional segments, richer symbols, relocations, imports, exports, an
-entry point, target facts, and debug provenance. `TargetSpec` carries `Architecture`,
-`Endianness`, and `PtrWidth`, with presets plus `TargetSpec::from_triple()` for the CI ISA
-families (`x86`, `x86_64`, `arm`, `aarch64`, `aarch64_be`, `riscv64`, `powerpc`,
-`powerpc64`, `powerpc64le`, `s390x`, `mips`, `mipsel`, `mips64`, `mips64el`, `loongarch64`,
-`sparc64`, and `wasm32`). `SymbolEntry` records size and `SymbolFlags` (`undefined`,
-`imported`, `exported`), while `RelocKind`/`Relocation`, `Segment`, `Import`, and `Export`
-provide neutral tables for codec fidelity. OIR does not resolve relocations or perform
-linking; it records what codecs read and write.
+The neutral `stratum_asm` crate now provides the target-aware but object-format-neutral ASM model:
+sections, ordered assembly items, symbols, expressions, instructions, operands, fixups,
+target-family facts, source spans, debug provenance, and `AsmBridge` conversion between ASM and OIR.
+`stratum_asm_parser` parses and prints the canonical Stratum assembly surface for sections, labels,
+data directives, alignment, and no-operand instructions. Per-ISA crates under `be/asm/` own backend
+implementation and metadata, while `stratum_asm_targets` remains the aggregate registry facade that
+wires every registry ISA family to a backend object. All registry ISA families are treated as fully
+supported for byte-lossless instruction round trips. The x86 backend is first-party, preserves exact
+16-/32-/64-bit instruction bytes through raw `insn` forms, and provides checked-in structured seed
+encoders. The AArch64 backend is first-party, preserves exact decoded instruction bytes for OIR
+round trips, and provides common A64 decoders plus raw-word encoders for every 32-bit instruction
+pattern. The Alpha backend provides DEC Alpha common-architecture instruction encoders/decoders with
+raw 32-bit word round trips for reserved and implementation-specific opcode space. The IA-64 backend
+provides Intel Itanium 16-byte bundle round trips for all raw bundle byte patterns. The MIPS backend
+provides checked-in core-form encoders/decoders plus raw-word round trips, while SystemZ provides
+checked-in core-form encoders/decoders and raw 2-/4-/6-byte instruction round trips. The LoongArch64
+backend provides checked-in base integer, memory, atomic, privileged, and basic floating-point forms
+with raw 32-bit instruction round trips for extension coverage. The SPARC backend provides a
+checked 166-signature V8/V9 integer, branch, memory, floating-point, state-register, and alias union
+with raw 32-bit instruction round trips. The WebAssembly backend provides checked-in variable-length
+`wasm32` / `wasm64` instruction encoders/decoders for core, bulk-memory, SIMD128, and atomic forms
+with raw byte round trips for reserved opcode space. The AVR backend provides checked-in
+core/enhanced/reduced-core/XMEGA instruction encoders/decoders with raw 16-/32-bit instruction round
+trips for reserved and device-specific opcode space. The BPF backend provides checked-in encoders
+and decoders for all 170 RFC 9669 eBPF semantic assignments in `bpfel` / `bpfeb` order, plus raw
+64-/128-bit instruction round trips for reserved, malformed, and future opcode space. The MOS 6502
+backend provides checked-in documented NMOS opcode encoders/decoders with raw byte round trips for
+undocumented opcode space. The MCS-51 backend provides checked-in Intel 8051 core instruction
+encoders/decoders with raw byte round trips for the reserved A5 opcode. The MCS-48 backend provides
+checked-in Intel 8039/8048-family opcode encoders/decoders with raw byte round trips for undefined
+opcode space. The PDP-11 backend provides checked-in documented integer, EIS, FIS, branch, trap,
+subroutine, and condition-code encoders/decoders with raw word round trips for unassigned opcode
+space. The Z80 backend provides checked-in documented root, CB-prefixed, ED-prefixed, IX/IY indexed,
+and indexed bit-operation encoders/decoders with raw byte round trips for undocumented opcode space.
+The Xtensa backend provides checked-in Cadence ISA-summary mnemonic coverage with stable no-operand
+base encoders and raw 16-/24-/32-bit instruction round trips. The Hexagon backend provides Qualcomm
+Hexagon/QDSP6 fixed-form smoke encoders and raw 32-bit instruction word round trips for byte-pattern
+coverage.
+
+OIR now models sections, optional segments, richer symbols, relocations, imports, exports, an entry
+point, target facts, and debug provenance. `TargetSpec` carries `Architecture`, `Endianness`, and
+`PtrWidth`, with presets plus `TargetSpec::from_triple()` for the CI ISA families (`x86`, `x86_64`,
+`arm`, `aarch64`, `aarch64_be`, `alpha`, `alphaeb`, `ia64`, `riscv64`, `powerpc`, `powerpc64`,
+`powerpc64le`, `parisc`, `parisc64`, `s390x`, `mips`, `mipsel`, `mips64`, `mips64el`, `loongarch64`,
+`sparc64`, `wasm32`, `avr`, `mos6502`, `wdc65816`, `i8085`, `mcs48`, `mcs51`, `z80`, and `xtensa`).
+`SymbolEntry` records size and `SymbolFlags` (`undefined`, `imported`, `exported`), while
+`RelocKind` / `Relocation`, `Segment`, `Import`, and `Export` provide neutral tables for codec
+fidelity. OIR does not resolve relocations or perform linking; it records what codecs read and
+write.
 
 When a format has facts that do not fit the generic section/symbol/linkage projection,
 `ObjectModule` carries explicit format-private facts alongside the generic model. Codecs must
@@ -206,6 +246,12 @@ CodeView, and PDB adapt the `DebugInfo` embedded in OIR rather than implementing
 
 | Crate                   | Role                                                                                  |
 |-------------------------|---------------------------------------------------------------------------------------|
+| `stratum_asm`           | ASM arenas, `AsmBridge`, target families, expressions, instructions, operands, fixups |
+| `stratum_asm_parser`    | Canonical assembly parser/printer for sections, labels, directives, and instructions |
+| `stratum_asm_sema`      | Structural and expression validation for canonical `AsmModule` instances              |
+| `stratum_asm_driver`    | `stratum-asm` CLI and in-memory parse/assemble/disassemble helpers                    |
+| `stratum_asm_*`         | 83 per-ISA backend crates for instruction metadata, encoding, and decoding            |
+| `stratum_asm_targets`   | Aggregate registry facade over all 83 per-ISA ASM backend crates                      |
 | `stratum_oir`           | OIR arenas, `OirBridge`, `TargetSpec`, relocations, segments, imports/exports, bytes  |
 | `stratum_elf`           | ELF32/64 little-/big-endian codec, `e_machine` mapping, headers, symbols, relocations |
 | `stratum_macho`         | 32-/64-bit Mach-O codec, load commands, symbols, dyld metadata, ad-hoc signing        |
@@ -214,14 +260,18 @@ CodeView, and PDB adapt the `DebugInfo` embedded in OIR rather than implementing
 | `stratum_dwarf`         | DWARF v5 `.debug_abbrev`/`.debug_info`/`.debug_line`/`.debug_str`/`.debug_aranges`    |
 | `stratum_codeview`      | CodeView `C13` line and symbol subsections for PE provenance                          |
 | `stratum_pdb`           | MSF7/PDB streams, PDB identity, types/symbols, and debug metadata adapters            |
-| `stratum_object_driver` | magic-byte format sniffing + read/write orchestration                                 |
+| `stratum_object_driver` | Magic-byte format sniffing + read/write orchestration                                 |
+| `stratum_emu`           | Core `#![no_std]` `Emulator` trait, trap/error types, and memory primitives           |
+| `stratum_emu_*`         | 16 native clean-room ISA emulators (`emu/<isa>`) + external runners (`emu/external`)  |
 
 ### Codec fidelity
 
-The ELF codec covers ELF32/64, little- and big-endian byte order, CI `e_machine` values,
-program and section headers, `SHT_SYMTAB`/`SHT_STRTAB`, `SHT_REL`/`SHT_RELA`, note/dynamic
-sections, and runnable Linux hello-world fixtures for `x86_64` and `aarch64`. Structural
-round-trip fixtures cover 16 ELF target families.
+The ELF native parser covers ELF32/64, little- and big-endian byte order, CI `e_machine` values,
+program and section headers, `SHT_SYMTAB`/`SHT_STRTAB`, `SHT_REL`/`SHT_RELA`, and note/dynamic
+records while preserving the original bytes. Its neutral OIR bridge is intentionally narrower: it
+accepts only metadata in Stratum's documented canonical subset and rejects ABI-specific facts that
+OIR cannot preserve. Runnable Linux hello-world fixtures cover `x86_64` and `aarch64`, and
+structural round-trip fixtures cover the mapped target families.
 
 The Mach-O codec covers 32-/64-bit `arm64`, `x86_64`, `i386`, and `arm` fixtures; load
 commands for segments, symbol tables, dynamic symbols, dyld info, dylinker/dylib metadata,
@@ -266,7 +316,7 @@ tests: binaries the codecs *produce* are `write → read → write` **byte-idemp
 canonical `dump()` of a module must survive a parse. Native "Hello, world!" executables are
 `cfg`-gated to run only on their matching CI runner (on this `arm64` macOS host, `aarch64`
 Mach-O and `wasm32-wasi` actually execute); structural fixtures cover remaining ISA families.
-Optional validation is gated on host tools such as `llvm-readobj`, `llvm-dwarfdump`, `otool`,
+Optional validation is gated on native round-trip readers and host tools such as `otool`,
 `codesign`, `wasmtime`, and `wasm-tools`.
 
 ## Dependency graph
@@ -276,30 +326,57 @@ language-frontend halves know nothing about each other, the parser does not depe
 preprocessor, the driver orchestrates them, and every binary codec depends only on the neutral
 object model):
 
-```
-utils             -> hashbrown, rustc-hash
-arena             -> utils
-diagnostics       (no deps)
-hir               -> arena, diagnostics
-c-lexer           -> arena, diagnostics
-c-preprocessor    -> arena, diagnostics, c-lexer, utils
-c-ast             -> arena, diagnostics
-c-parser          -> arena, diagnostics, c-ast, c-lexer, utils
-c-sema            -> arena, diagnostics, c-ast, utils
-c-bridge          -> arena, diagnostics, c-ast, hir
-c-driver          -> all of the above
-oir               -> arena, diagnostics
-dwarf             -> oir, diagnostics
-codeview          -> oir, diagnostics
-pdb               -> oir, diagnostics
-elf | macho | pe | wasm -> oir
-object-driver     -> oir, elf, macho, pe, wasm
+```text
+stratum_utils             -> hashbrown, rustc-hash
+stratum_arena             -> stratum_utils
+stratum_diagnostics       (no workspace deps)
+stratum_hir               -> stratum_arena, stratum_diagnostics
+stratum_c_lexer           -> stratum_arena, stratum_diagnostics
+stratum_c_preprocessor    -> stratum_arena, stratum_diagnostics, stratum_c_lexer, stratum_utils
+stratum_c_ast             -> stratum_arena, stratum_diagnostics
+stratum_c_parser          -> stratum_arena, stratum_diagnostics, stratum_c_ast, stratum_c_lexer, stratum_utils
+stratum_c_sema            -> stratum_arena, stratum_diagnostics, stratum_c_ast, stratum_utils
+stratum_c_bridge          -> stratum_arena, stratum_diagnostics, stratum_c_ast, stratum_hir
+stratum_c_driver          -> all stratum_c_* crates
+stratum_oir               -> stratum_arena, stratum_diagnostics
+stratum_asm               -> stratum_arena, stratum_diagnostics, stratum_oir
+stratum_asm_parser        -> stratum_arena, stratum_diagnostics, stratum_asm, stratum_oir
+stratum_asm_sema          -> stratum_diagnostics, stratum_asm, stratum_oir
+stratum_asm_targets       -> stratum_asm, stratum_oir, 83 stratum_asm_<isa> backends
+stratum_asm_driver        -> stratum_asm, stratum_asm_parser, stratum_asm_sema, stratum_asm_targets, stratum_elf, stratum_oir
+stratum_dwarf             -> stratum_oir, stratum_diagnostics
+stratum_codeview          -> stratum_oir, stratum_diagnostics
+stratum_pdb               -> stratum_oir, stratum_diagnostics
+stratum_elf | stratum_macho | stratum_pe | stratum_wasm -> stratum_oir
+stratum_object_driver     -> stratum_oir, stratum_elf, stratum_macho, stratum_pe, stratum_wasm
+stratum_emu               -> stratum_oir
+stratum_emu_<isa>         -> stratum_emu
+stratum_emu_external      -> stratum_oir
 ```
 
 ## Adding another language frontend
 
-The architecture leaves room for new `stratum-<lang>-*` crates. New frontends provide their
-own lexer/parser/AST crates, depend only on `stratum-diagnostics` (for spans) and
-`stratum-hir` (for the bridge target), and implement `HirBridge`. It would share none of
+The architecture leaves room for new `stratum_<lang>_*` crates. New frontends provide their
+own lexer/parser/AST crates, depend only on `stratum_diagnostics` (for spans) and
+`stratum_hir` (for the bridge target), and implement `HirBridge`. It would share none of
 its AST with other languages, and the entire existing middle/back-end would consume its HIR
 without modification.
+
+## GNU Assembler (GAS) compatibility frontend
+
+A second, additive assembly frontend under `fe/gas/*` targets **byte-identical** output versus
+GNU `as`. It reuses the neutral `stratum_asm::AsmModule` IR, so it joins the same
+`AsmModule → OIR → object` chain as the canonical assembly surface. The pipeline is
+`source → lexer → macros → conditionals → directives → layout → emit`, with per-ISA instruction
+encoding plugged in through an `InstructionEncoder` hook, and a drop-in `stratum-gas-as` CLI.
+Byte-identity is verified against checked-in golden fixtures captured offline from the black-box
+assembler oracle (CI runs no assembler). See [`gas-compatibility.md`](gas-compatibility.md) for the crate map,
+the currently byte-identical surface, and the roadmap.
+
+## Execution verification and emulation
+
+Every one of the 83 ISA families in [`targets/isa-support.toml`](../targets/isa-support.toml)
+is assigned an execution tier in [`emulator-policy.md`](emulator-policy.md): 16 compact
+architectures have clean-room `#![no_std]` Rust emulators under `emu/<isa>`, while complex and
+modern ISAs use independent black-box external runners (`qemu-user`, `qemu-system`, `wasmtime`,
+`simh`, or GNU GDB `sim`) via `stratum_emu_external`.

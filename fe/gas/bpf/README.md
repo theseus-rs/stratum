@@ -1,0 +1,16 @@
+# `stratum_gas_bpf`
+
+GAS-facing BPF instruction adapter for Stratum.
+
+This crate parses a seeded core of GNU `as` BPF operand syntax and delegates instruction encoding
+to the existing `stratum_asm_bpf` backend. The committed fixture in `fixtures/gas/bpf/insn/core.txt`
+is captured offline from `bpf-unknown-none-as` as a black-box byte oracle and checked by the shared
+GAS golden integration test.
+
+## Compatibility
+
+This crate is `#![no_std]` (with `alloc`) and plugs into the `stratum_gas` assembler pipeline.
+
+## License
+
+Licensed under either of [Apache License, Version 2.0](https://github.com/theseus-rs/stratum/blob/main/LICENSE-APACHE) or [MIT license](https://github.com/theseus-rs/stratum/blob/main/LICENSE-MIT) at your option.

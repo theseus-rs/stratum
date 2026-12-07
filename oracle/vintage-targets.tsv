@@ -1,0 +1,11 @@
+# Non-binutils vintage black-box oracle targets (built in oracle/Dockerfile and oracle/emulator/Dockerfile).
+# Aligned with families in targets/isa-support.toml whose binutils_target is empty and that use
+# standalone compiled open-source assemblers/simulators instead of GNU Binutils 2.47.
+# family	assembler	cpu	simulator	extra_tools
+m6800	asl	6800	ucsim_m6800	p2bin
+m6805	asl	6805	ucsim_m68hc08	p2bin
+m6809	asl	6809	ucsim_m6809	p2bin,lwasm
+mos6502	asl	6502	sim65	p2bin,ca65,ld65,ucsim_mos6502
+mcs51	asl	8051	s51	p2bin
+mcs48	asl	8048	ucsim_i8048	p2bin
+i8085	asl	8085	ucsim_i8085	p2bin

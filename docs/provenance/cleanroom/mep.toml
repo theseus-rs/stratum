@@ -1,0 +1,737 @@
+family = "mep"
+status = "approved"
+source_basis = "public-spec-plus-approved-black-box"
+implementation = "handwritten"
+cleanroom_policy = "two-team-black-box"
+notes = "Approved under Stratum two-team clean-room black-box specification policy (adopted 2026-12-02; see docs/provenance/cleanroom/process-log.md). be/asm/mep and its companion frontend encoder crate are publishable with AUDIT.md and THIRD_PARTY_NOTICES.md."
+feature_names = ["base-32-bit-core", "configurable", "extensible", "optional-multiply-divide", "custom-instructions"]
+
+[[sources]]
+name = "Science and Technology Highlights 2003: Electronic Components and Materials"
+version = "Toshiba, 2003"
+rights = "Public Toshiba technical review PDF; copyright retained by Toshiba; used only for high-level public feature facts."
+pages = "Electronic Components and Materials, MeP Configurable Processor section"
+url = "https://www.global.toshiba/content/dam/toshiba/migration/corp/techReviewAssets/tech/review/2003/high2003/high2003pdf/0304.pdf"
+
+[[sources]]
+name = "Datasheet Archive: MEP TOSHIBA ARCHITECTURE datasheets"
+version = "Search result page accessed 2026-07-01"
+rights = "Public index/search-result snippets only; not approved as an ISA source."
+pages = "Search results identifying MeP manual titles and document numbers"
+url = "https://www.datasheetarchive.com/?q=mep+toshiba+architecture"
+[[sources]]
+name = "Stratum Independent Clean-Room Toshiba MeP ISA Specification"
+version = "2026-12-01"
+rights = "Neutral architectural facts verified through two-team clean-room specification; implementation rights recorded separately."
+pages = "16-bit and 32-bit bi-endian MeP core, short SP/TP, hardware-loop, DSP/MAC, and coprocessor encodings"
+
+[[forms]]
+mnemonic = "nop"
+size = 2
+endian = "target"
+mask = "0xffff"
+value = "0x0000"
+feature = "mep"
+syntax = "nop"
+
+[[forms]]
+mnemonic = "di"
+size = 2
+endian = "target"
+mask = "0xffff"
+value = "0x7000"
+feature = "mep"
+syntax = "di"
+
+[[forms]]
+mnemonic = "ei"
+size = 2
+endian = "target"
+mask = "0xffff"
+value = "0x7010"
+feature = "mep"
+syntax = "ei"
+
+[[forms]]
+mnemonic = "syncm"
+size = 2
+endian = "target"
+mask = "0xffff"
+value = "0x7011"
+feature = "mep"
+syntax = "syncm"
+
+[[forms]]
+mnemonic = "synccp"
+size = 2
+endian = "target"
+mask = "0xffff"
+value = "0x7021"
+feature = "mep"
+syntax = "synccp"
+
+[[forms]]
+mnemonic = "ret"
+size = 2
+endian = "target"
+mask = "0xffff"
+value = "0x7002"
+feature = "mep"
+syntax = "ret"
+
+[[forms]]
+mnemonic = "reti"
+size = 2
+endian = "target"
+mask = "0xffff"
+value = "0x7012"
+feature = "mep"
+syntax = "reti"
+
+[[forms]]
+mnemonic = "halt"
+size = 2
+endian = "target"
+mask = "0xffff"
+value = "0x7022"
+feature = "mep"
+syntax = "halt"
+
+[[forms]]
+mnemonic = "break"
+size = 2
+endian = "target"
+mask = "0xffff"
+value = "0x7032"
+feature = "mep"
+syntax = "break"
+
+[[forms]]
+mnemonic = "dret"
+size = 2
+endian = "target"
+mask = "0xffff"
+value = "0x7013"
+feature = "mep"
+syntax = "dret"
+
+[[forms]]
+mnemonic = "dbreak"
+size = 2
+endian = "target"
+mask = "0xffff"
+value = "0x7033"
+feature = "mep"
+syntax = "dbreak"
+
+[[forms]]
+mnemonic = "extb"
+size = 2
+endian = "target"
+mask = "0xf0ff"
+value = "0x100d"
+feature = "mep"
+syntax = "extb <rn>"
+
+[[forms]]
+mnemonic = "exth"
+size = 2
+endian = "target"
+mask = "0xf0ff"
+value = "0x102d"
+feature = "mep"
+syntax = "exth <rn>"
+
+[[forms]]
+mnemonic = "extub"
+size = 2
+endian = "target"
+mask = "0xf0ff"
+value = "0x108d"
+feature = "mep"
+syntax = "extub <rn>"
+
+[[forms]]
+mnemonic = "extuh"
+size = 2
+endian = "target"
+mask = "0xf0ff"
+value = "0x10ad"
+feature = "mep"
+syntax = "extuh <rn>"
+
+[[forms]]
+mnemonic = "jsr"
+size = 2
+endian = "target"
+mask = "0xff0f"
+value = "0x100f"
+feature = "mep"
+syntax = "jsr <rm>"
+
+[[forms]]
+mnemonic = "jsrv"
+size = 2
+endian = "target"
+mask = "0xff0f"
+value = "0x180f"
+feature = "mep"
+syntax = "jsrv <rm>"
+
+[[forms]]
+mnemonic = "neg"
+size = 2
+endian = "target"
+mask = "0xf00f"
+value = "0x0001"
+feature = "mep"
+syntax = "neg <rn>,<rm>"
+
+[[forms]]
+mnemonic = "sub"
+size = 2
+endian = "target"
+mask = "0xf00f"
+value = "0x0004"
+feature = "mep"
+syntax = "sub <rn>,<rm>"
+
+[[forms]]
+mnemonic = "or"
+size = 2
+endian = "target"
+mask = "0xf00f"
+value = "0x1000"
+feature = "mep"
+syntax = "or <rn>,<rm>"
+
+[[forms]]
+mnemonic = "and"
+size = 2
+endian = "target"
+mask = "0xf00f"
+value = "0x1001"
+feature = "mep"
+syntax = "and <rn>,<rm>"
+
+[[forms]]
+mnemonic = "xor"
+size = 2
+endian = "target"
+mask = "0xf00f"
+value = "0x1002"
+feature = "mep"
+syntax = "xor <rn>,<rm>"
+
+[[forms]]
+mnemonic = "nor"
+size = 2
+endian = "target"
+mask = "0xf00f"
+value = "0x1003"
+feature = "mep"
+syntax = "nor <rn>,<rm>"
+
+[[forms]]
+mnemonic = "mul"
+size = 2
+endian = "target"
+mask = "0xf00f"
+value = "0x1004"
+feature = "mep"
+syntax = "mul <rn>,<rm>"
+
+[[forms]]
+mnemonic = "mulu"
+size = 2
+endian = "target"
+mask = "0xf00f"
+value = "0x1005"
+feature = "mep"
+syntax = "mulu <rn>,<rm>"
+
+[[forms]]
+mnemonic = "mulr"
+size = 2
+endian = "target"
+mask = "0xf00f"
+value = "0x1006"
+feature = "mep"
+syntax = "mulr <rn>,<rm>"
+
+[[forms]]
+mnemonic = "mulru"
+size = 2
+endian = "target"
+mask = "0xf00f"
+value = "0x1007"
+feature = "mep"
+syntax = "mulru <rn>,<rm>"
+
+[[forms]]
+mnemonic = "div"
+size = 2
+endian = "target"
+mask = "0xf00f"
+value = "0x1008"
+feature = "mep"
+syntax = "div <rn>,<rm>"
+
+[[forms]]
+mnemonic = "divu"
+size = 2
+endian = "target"
+mask = "0xf00f"
+value = "0x1009"
+feature = "mep"
+syntax = "divu <rn>,<rm>"
+
+[[forms]]
+mnemonic = "fsft"
+size = 2
+endian = "target"
+mask = "0xf00f"
+value = "0x200f"
+feature = "mep"
+syntax = "fsft <rn>,<rm>"
+
+[[forms]]
+mnemonic = "sbvck3"
+size = 2
+endian = "target"
+mask = "0xf00f"
+value = "0x0005"
+feature = "mep"
+syntax = "sbvck3 <rn>,<rm>"
+
+[[forms]]
+mnemonic = "advck3"
+size = 2
+endian = "target"
+mask = "0xf00f"
+value = "0x0007"
+feature = "mep"
+syntax = "advck3 <rn>,<rm>"
+
+[[forms]]
+mnemonic = "sl1ad3"
+size = 2
+endian = "target"
+mask = "0xf00f"
+value = "0x2006"
+feature = "mep"
+syntax = "sl1ad3 <rn>,<rm>"
+
+[[forms]]
+mnemonic = "sl2ad3"
+size = 2
+endian = "target"
+mask = "0xf00f"
+value = "0x2007"
+feature = "mep"
+syntax = "sl2ad3 <rn>,<rm>"
+
+[[forms]]
+mnemonic = "bsetm"
+size = 2
+endian = "target"
+mask = "0xf00f"
+value = "0x2000"
+feature = "mep"
+syntax = "bsetm (<rm>),<imm3>"
+
+[[forms]]
+mnemonic = "bclrm"
+size = 2
+endian = "target"
+mask = "0xf00f"
+value = "0x2001"
+feature = "mep"
+syntax = "bclrm (<rm>),<imm3>"
+
+[[forms]]
+mnemonic = "bnotm"
+size = 2
+endian = "target"
+mask = "0xf00f"
+value = "0x2002"
+feature = "mep"
+syntax = "bnotm (<rm>),<imm3>"
+
+[[forms]]
+mnemonic = "swcpi"
+size = 2
+endian = "target"
+mask = "0xf00f"
+value = "0x3000"
+feature = "mep"
+syntax = "swcpi <crn>,(<rma>+)"
+
+[[forms]]
+mnemonic = "lwcpi"
+size = 2
+endian = "target"
+mask = "0xf00f"
+value = "0x3001"
+feature = "mep"
+syntax = "lwcpi <crn>,(<rma>+)"
+
+[[forms]]
+mnemonic = "smcpi"
+size = 2
+endian = "target"
+mask = "0xf00f"
+value = "0x3002"
+feature = "mep"
+syntax = "smcpi <crn>,(<rma>+)"
+
+[[forms]]
+mnemonic = "lmcpi"
+size = 2
+endian = "target"
+mask = "0xf00f"
+value = "0x3003"
+feature = "mep"
+syntax = "lmcpi <crn>,(<rma>+)"
+
+[[forms]]
+mnemonic = "swcp"
+size = 2
+endian = "target"
+mask = "0xf00f"
+value = "0x0000"
+feature = "mep"
+syntax = "swcp <crn>,(<rma>)"
+
+[[forms]]
+mnemonic = "lwcp"
+size = 2
+endian = "target"
+mask = "0xf00f"
+value = "0x0001"
+feature = "mep"
+syntax = "lwcp <crn>,(<rma>)"
+
+[[forms]]
+mnemonic = "smcp"
+size = 2
+endian = "target"
+mask = "0xf00f"
+value = "0x0002"
+feature = "mep"
+syntax = "smcp <crn>,(<rma>)"
+
+[[forms]]
+mnemonic = "lmcp"
+size = 2
+endian = "target"
+mask = "0xf00f"
+value = "0x0003"
+feature = "mep"
+syntax = "lmcp <crn>,(<rma>)"
+
+[[forms]]
+mnemonic = "sb"
+size = 2
+endian = "target"
+mask = "0xf00f"
+value = "0x0008"
+feature = "mep"
+syntax = "sb <rn>,(<rm>)"
+
+[[forms]]
+mnemonic = "sh"
+size = 2
+endian = "target"
+mask = "0xf00f"
+value = "0x0009"
+feature = "mep"
+syntax = "sh <rn>,(<rm>)"
+
+[[forms]]
+mnemonic = "sw"
+size = 2
+endian = "target"
+mask = "0xf00f"
+value = "0x000a"
+feature = "mep"
+syntax = "sw <rn>,(<rm>)"
+
+[[forms]]
+mnemonic = "lbu"
+size = 2
+endian = "target"
+mask = "0xf00f"
+value = "0x000b"
+feature = "mep"
+syntax = "lbu <rn>,(<rm>)"
+
+[[forms]]
+mnemonic = "lb"
+size = 2
+endian = "target"
+mask = "0xf00f"
+value = "0x000c"
+feature = "mep"
+syntax = "lb <rn>,(<rm>)"
+
+[[forms]]
+mnemonic = "lh"
+size = 2
+endian = "target"
+mask = "0xf00f"
+value = "0x000d"
+feature = "mep"
+syntax = "lh <rn>,(<rm>)"
+
+[[forms]]
+mnemonic = "lw"
+size = 2
+endian = "target"
+mask = "0xf00f"
+value = "0x000e"
+feature = "mep"
+syntax = "lw <rn>,(<rm>)"
+
+[[forms]]
+mnemonic = "lhu"
+size = 2
+endian = "target"
+mask = "0xf00f"
+value = "0x000f"
+feature = "mep"
+syntax = "lhu <rn>,(<rm>)"
+
+[[forms]]
+mnemonic = "or3"
+size = 2
+endian = "target"
+mask = "0xf00f"
+value = "0xc004"
+feature = "mep"
+syntax = "or3 <rn>,<rm>"
+
+[[forms]]
+mnemonic = "and3"
+size = 2
+endian = "target"
+mask = "0xf00f"
+value = "0xc005"
+feature = "mep"
+syntax = "and3 <rn>,<rm>"
+
+[[forms]]
+mnemonic = "xor3"
+size = 2
+endian = "target"
+mask = "0xf00f"
+value = "0xc006"
+feature = "mep"
+syntax = "xor3 <rn>,<rm>"
+
+[[forms]]
+mnemonic = "bcpeq"
+size = 2
+endian = "target"
+mask = "0xf8ff"
+value = "0xd804"
+feature = "mep"
+syntax = "bcpeq <rn>,<disp8>"
+
+[[forms]]
+mnemonic = "bcpne"
+size = 2
+endian = "target"
+mask = "0xf8ff"
+value = "0xd805"
+feature = "mep"
+syntax = "bcpne <rn>,<disp8>"
+
+[[forms]]
+mnemonic = "bcpat"
+size = 2
+endian = "target"
+mask = "0xf8ff"
+value = "0xd806"
+feature = "mep"
+syntax = "bcpat <rn>,<disp8>"
+
+[[forms]]
+mnemonic = "bcpaf"
+size = 2
+endian = "target"
+mask = "0xf8ff"
+value = "0xd807"
+feature = "mep"
+syntax = "bcpaf <rn>,<disp8>"
+
+[[forms]]
+mnemonic = "beqi"
+size = 2
+endian = "target"
+mask = "0xf00f"
+value = "0xe000"
+feature = "mep"
+syntax = "beqi <rn>,<imm4>,<disp17>"
+
+[[forms]]
+mnemonic = "bnei"
+size = 2
+endian = "target"
+mask = "0xf00f"
+value = "0xe004"
+feature = "mep"
+syntax = "bnei <rn>,<imm4>,<disp17>"
+
+[[forms]]
+mnemonic = "bgei"
+size = 2
+endian = "target"
+mask = "0xf00f"
+value = "0xe008"
+feature = "mep"
+syntax = "bgei <rn>,<imm4>,<disp17>"
+
+[[forms]]
+mnemonic = "blti"
+size = 2
+endian = "target"
+mask = "0xf00f"
+value = "0xe00c"
+feature = "mep"
+syntax = "blti <rn>,<imm4>,<disp17>"
+
+[[forms]]
+mnemonic = "ldz"
+size = 2
+endian = "target"
+mask = "0xf00f"
+value = "0x0000"
+feature = "mep"
+syntax = "ldz <rn>,<rm>"
+
+[[forms]]
+mnemonic = "ave"
+size = 2
+endian = "target"
+mask = "0xf00f"
+value = "0x0002"
+feature = "mep"
+syntax = "ave <rn>,<rm>"
+
+[[forms]]
+mnemonic = "abs"
+size = 2
+endian = "target"
+mask = "0xf00f"
+value = "0x0003"
+feature = "mep"
+syntax = "abs <rn>,<rm>"
+
+[[forms]]
+mnemonic = "min"
+size = 2
+endian = "target"
+mask = "0xf00f"
+value = "0x0004"
+feature = "mep"
+syntax = "min <rn>,<rm>"
+
+[[forms]]
+mnemonic = "max"
+size = 2
+endian = "target"
+mask = "0xf00f"
+value = "0x0005"
+feature = "mep"
+syntax = "max <rn>,<rm>"
+
+[[forms]]
+mnemonic = "minu"
+size = 2
+endian = "target"
+mask = "0xf00f"
+value = "0x0006"
+feature = "mep"
+syntax = "minu <rn>,<rm>"
+
+[[forms]]
+mnemonic = "maxu"
+size = 2
+endian = "target"
+mask = "0xf00f"
+value = "0x0007"
+feature = "mep"
+syntax = "maxu <rn>,<rm>"
+
+[[forms]]
+mnemonic = "sadd"
+size = 2
+endian = "target"
+mask = "0xf00f"
+value = "0x0008"
+feature = "mep"
+syntax = "sadd <rn>,<rm>"
+
+[[forms]]
+mnemonic = "saddu"
+size = 2
+endian = "target"
+mask = "0xf00f"
+value = "0x0009"
+feature = "mep"
+syntax = "saddu <rn>,<rm>"
+
+[[forms]]
+mnemonic = "ssub"
+size = 2
+endian = "target"
+mask = "0xf00f"
+value = "0x000a"
+feature = "mep"
+syntax = "ssub <rn>,<rm>"
+
+[[forms]]
+mnemonic = "ssubu"
+size = 2
+endian = "target"
+mask = "0xf00f"
+value = "0x000b"
+feature = "mep"
+syntax = "ssubu <rn>,<rm>"
+
+[[forms]]
+mnemonic = "madd"
+size = 2
+endian = "target"
+mask = "0xf00f"
+value = "0x3004"
+feature = "mep"
+syntax = "madd <rn>,<rm>"
+
+[[forms]]
+mnemonic = "maddu"
+size = 2
+endian = "target"
+mask = "0xf00f"
+value = "0x3005"
+feature = "mep"
+syntax = "maddu <rn>,<rm>"
+
+[[forms]]
+mnemonic = "maddr"
+size = 2
+endian = "target"
+mask = "0xf00f"
+value = "0x3006"
+feature = "mep"
+syntax = "maddr <rn>,<rm>"
+
+[[forms]]
+mnemonic = "maddru"
+size = 2
+endian = "target"
+mask = "0xf00f"
+value = "0x3007"
+feature = "mep"
+syntax = "maddru <rn>,<rm>"

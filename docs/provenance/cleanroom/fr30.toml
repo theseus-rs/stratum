@@ -1,0 +1,930 @@
+family = "fr30"
+status = "approved"
+source_basis = "approved-black-box"
+implementation = "handwritten"
+cleanroom_policy = "two-team-black-box"
+notes = "Approved under Stratum two-team clean-room black-box specification policy (adopted 2026-12-02; see docs/provenance/cleanroom/process-log.md). be/asm/fr30 and its companion frontend encoder crate are publishable with AUDIT.md and THIRD_PARTY_NOTICES.md."
+
+[[sources]]
+name = "Stratum Independent Two-Team Clean-Room Fujitsu FR30 Specification"
+version = "2026-12-01"
+rights = "Neutral architectural facts verified through Stratum two-team clean-room specification (publishable with AUDIT.md and THIRD_PARTY_NOTICES.md); implementation rights recorded separately."
+pages = "FR30 16/32/48-bit ALU, memory, branch, system, and immediate instruction encodings"
+
+[[forms]]
+mnemonic = "div3"
+size = 2
+endian = "big"
+mask = "0xffff"
+value = "0x9f60"
+feature = "fr30"
+syntax = "div3"
+
+[[forms]]
+mnemonic = "div4s"
+size = 2
+endian = "big"
+mask = "0xffff"
+value = "0x9f70"
+feature = "fr30"
+syntax = "div4s"
+
+[[forms]]
+mnemonic = "ret"
+size = 2
+endian = "big"
+mask = "0xffff"
+value = "0x9720"
+feature = "fr30"
+syntax = "ret"
+
+[[forms]]
+mnemonic = "ret:d"
+size = 2
+endian = "big"
+mask = "0xffff"
+value = "0x9f20"
+feature = "fr30"
+syntax = "ret:d"
+
+[[forms]]
+mnemonic = "reti"
+size = 2
+endian = "big"
+mask = "0xffff"
+value = "0x9730"
+feature = "fr30"
+syntax = "reti"
+
+[[forms]]
+mnemonic = "inte"
+size = 2
+endian = "big"
+mask = "0xffff"
+value = "0x9f30"
+feature = "fr30"
+syntax = "inte"
+
+[[forms]]
+mnemonic = "nop"
+size = 2
+endian = "big"
+mask = "0xffff"
+value = "0x9fa0"
+feature = "fr30"
+syntax = "nop"
+
+[[forms]]
+mnemonic = "leave"
+size = 2
+endian = "big"
+mask = "0xffff"
+value = "0x9f90"
+feature = "fr30"
+syntax = "leave"
+
+[[forms]]
+mnemonic = "add"
+size = 2
+endian = "big"
+mask = "0xff00"
+value = "0xa600"
+feature = "fr30"
+syntax = "add <rs>,<rd>"
+
+[[forms]]
+mnemonic = "addc"
+size = 2
+endian = "big"
+mask = "0xff00"
+value = "0xa700"
+feature = "fr30"
+syntax = "addc <rs>,<rd>"
+
+[[forms]]
+mnemonic = "addn"
+size = 2
+endian = "big"
+mask = "0xff00"
+value = "0xa200"
+feature = "fr30"
+syntax = "addn <rs>,<rd>"
+
+[[forms]]
+mnemonic = "sub"
+size = 2
+endian = "big"
+mask = "0xff00"
+value = "0xac00"
+feature = "fr30"
+syntax = "sub <rs>,<rd>"
+
+[[forms]]
+mnemonic = "subc"
+size = 2
+endian = "big"
+mask = "0xff00"
+value = "0xad00"
+feature = "fr30"
+syntax = "subc <rs>,<rd>"
+
+[[forms]]
+mnemonic = "subn"
+size = 2
+endian = "big"
+mask = "0xff00"
+value = "0xae00"
+feature = "fr30"
+syntax = "subn <rs>,<rd>"
+
+[[forms]]
+mnemonic = "cmp"
+size = 2
+endian = "big"
+mask = "0xff00"
+value = "0xaa00"
+feature = "fr30"
+syntax = "cmp <rs>,<rd>"
+
+[[forms]]
+mnemonic = "and"
+size = 2
+endian = "big"
+mask = "0xff00"
+value = "0x8200"
+feature = "fr30"
+syntax = "and <rs>,<rd>"
+
+[[forms]]
+mnemonic = "or"
+size = 2
+endian = "big"
+mask = "0xff00"
+value = "0x9200"
+feature = "fr30"
+syntax = "or <rs>,<rd>"
+
+[[forms]]
+mnemonic = "eor"
+size = 2
+endian = "big"
+mask = "0xff00"
+value = "0x9a00"
+feature = "fr30"
+syntax = "eor <rs>,<rd>"
+
+[[forms]]
+mnemonic = "mul"
+size = 2
+endian = "big"
+mask = "0xff00"
+value = "0xaf00"
+feature = "fr30"
+syntax = "mul <rs>,<rd>"
+
+[[forms]]
+mnemonic = "mulu"
+size = 2
+endian = "big"
+mask = "0xff00"
+value = "0xab00"
+feature = "fr30"
+syntax = "mulu <rs>,<rd>"
+
+[[forms]]
+mnemonic = "mulh"
+size = 2
+endian = "big"
+mask = "0xff00"
+value = "0xbf00"
+feature = "fr30"
+syntax = "mulh <rs>,<rd>"
+
+[[forms]]
+mnemonic = "muluh"
+size = 2
+endian = "big"
+mask = "0xff00"
+value = "0xbb00"
+feature = "fr30"
+syntax = "muluh <rs>,<rd>"
+
+[[forms]]
+mnemonic = "lsl"
+size = 2
+endian = "big"
+mask = "0xff00"
+value = "0xb600"
+feature = "fr30"
+syntax = "lsl <rs>,<rd>"
+
+[[forms]]
+mnemonic = "lsr"
+size = 2
+endian = "big"
+mask = "0xff00"
+value = "0xb200"
+feature = "fr30"
+syntax = "lsr <rs>,<rd>"
+
+[[forms]]
+mnemonic = "asr"
+size = 2
+endian = "big"
+mask = "0xff00"
+value = "0xba00"
+feature = "fr30"
+syntax = "asr <rs>,<rd>"
+
+[[forms]]
+mnemonic = "add"
+size = 2
+endian = "big"
+mask = "0xff00"
+value = "0xa400"
+feature = "fr30"
+syntax = "add #<u4>,<rd>"
+
+[[forms]]
+mnemonic = "addn"
+size = 2
+endian = "big"
+mask = "0xff00"
+value = "0xa000"
+feature = "fr30"
+syntax = "addn #<u4>,<rd>"
+
+[[forms]]
+mnemonic = "cmp"
+size = 2
+endian = "big"
+mask = "0xff00"
+value = "0xa800"
+feature = "fr30"
+syntax = "cmp #<u4>,<rd>"
+
+[[forms]]
+mnemonic = "lsl"
+size = 2
+endian = "big"
+mask = "0xff00"
+value = "0xb400"
+feature = "fr30"
+syntax = "lsl #<u4>,<rd>"
+
+[[forms]]
+mnemonic = "lsr"
+size = 2
+endian = "big"
+mask = "0xff00"
+value = "0xb000"
+feature = "fr30"
+syntax = "lsr #<u4>,<rd>"
+
+[[forms]]
+mnemonic = "asr"
+size = 2
+endian = "big"
+mask = "0xff00"
+value = "0xb800"
+feature = "fr30"
+syntax = "asr #<u4>,<rd>"
+
+[[forms]]
+mnemonic = "lsl2"
+size = 2
+endian = "big"
+mask = "0xff00"
+value = "0xb500"
+feature = "fr30"
+syntax = "lsl2 #<u4>,<rd>"
+
+[[forms]]
+mnemonic = "lsr2"
+size = 2
+endian = "big"
+mask = "0xff00"
+value = "0xb100"
+feature = "fr30"
+syntax = "lsr2 #<u4>,<rd>"
+
+[[forms]]
+mnemonic = "asr2"
+size = 2
+endian = "big"
+mask = "0xff00"
+value = "0xb900"
+feature = "fr30"
+syntax = "asr2 #<u4>,<rd>"
+
+[[forms]]
+mnemonic = "add2"
+size = 2
+endian = "big"
+mask = "0xff00"
+value = "0xa500"
+feature = "fr30"
+syntax = "add2 #<m4>,<rd>"
+
+[[forms]]
+mnemonic = "addn2"
+size = 2
+endian = "big"
+mask = "0xff00"
+value = "0xa100"
+feature = "fr30"
+syntax = "addn2 #<m4>,<rd>"
+
+[[forms]]
+mnemonic = "cmp2"
+size = 2
+endian = "big"
+mask = "0xff00"
+value = "0xa900"
+feature = "fr30"
+syntax = "cmp2 #<m4>,<rd>"
+
+[[forms]]
+mnemonic = "and"
+size = 2
+endian = "big"
+mask = "0xff00"
+value = "0x8400"
+feature = "fr30"
+syntax = "and <rs>,@<rd>"
+
+[[forms]]
+mnemonic = "andh"
+size = 2
+endian = "big"
+mask = "0xff00"
+value = "0x8500"
+feature = "fr30"
+syntax = "andh <rs>,@<rd>"
+
+[[forms]]
+mnemonic = "andb"
+size = 2
+endian = "big"
+mask = "0xff00"
+value = "0x8600"
+feature = "fr30"
+syntax = "andb <rs>,@<rd>"
+
+[[forms]]
+mnemonic = "or"
+size = 2
+endian = "big"
+mask = "0xff00"
+value = "0x9400"
+feature = "fr30"
+syntax = "or <rs>,@<rd>"
+
+[[forms]]
+mnemonic = "orh"
+size = 2
+endian = "big"
+mask = "0xff00"
+value = "0x9500"
+feature = "fr30"
+syntax = "orh <rs>,@<rd>"
+
+[[forms]]
+mnemonic = "orb"
+size = 2
+endian = "big"
+mask = "0xff00"
+value = "0x9600"
+feature = "fr30"
+syntax = "orb <rs>,@<rd>"
+
+[[forms]]
+mnemonic = "eor"
+size = 2
+endian = "big"
+mask = "0xff00"
+value = "0x9c00"
+feature = "fr30"
+syntax = "eor <rs>,@<rd>"
+
+[[forms]]
+mnemonic = "eorh"
+size = 2
+endian = "big"
+mask = "0xff00"
+value = "0x9d00"
+feature = "fr30"
+syntax = "eorh <rs>,@<rd>"
+
+[[forms]]
+mnemonic = "eorb"
+size = 2
+endian = "big"
+mask = "0xff00"
+value = "0x9e00"
+feature = "fr30"
+syntax = "eorb <rs>,@<rd>"
+
+[[forms]]
+mnemonic = "bandl"
+size = 2
+endian = "big"
+mask = "0xff00"
+value = "0x8000"
+feature = "fr30"
+syntax = "bandl #<u4>,@<rd>"
+
+[[forms]]
+mnemonic = "bandh"
+size = 2
+endian = "big"
+mask = "0xff00"
+value = "0x8100"
+feature = "fr30"
+syntax = "bandh #<u4>,@<rd>"
+
+[[forms]]
+mnemonic = "borl"
+size = 2
+endian = "big"
+mask = "0xff00"
+value = "0x9000"
+feature = "fr30"
+syntax = "borl #<u4>,@<rd>"
+
+[[forms]]
+mnemonic = "borh"
+size = 2
+endian = "big"
+mask = "0xff00"
+value = "0x9100"
+feature = "fr30"
+syntax = "borh #<u4>,@<rd>"
+
+[[forms]]
+mnemonic = "beorl"
+size = 2
+endian = "big"
+mask = "0xff00"
+value = "0x9800"
+feature = "fr30"
+syntax = "beorl #<u4>,@<rd>"
+
+[[forms]]
+mnemonic = "beorh"
+size = 2
+endian = "big"
+mask = "0xff00"
+value = "0x9900"
+feature = "fr30"
+syntax = "beorh #<u4>,@<rd>"
+
+[[forms]]
+mnemonic = "btstl"
+size = 2
+endian = "big"
+mask = "0xff00"
+value = "0x8800"
+feature = "fr30"
+syntax = "btstl #<u4>,@<rd>"
+
+[[forms]]
+mnemonic = "btsth"
+size = 2
+endian = "big"
+mask = "0xff00"
+value = "0x8900"
+feature = "fr30"
+syntax = "btsth #<u4>,@<rd>"
+
+[[forms]]
+mnemonic = "div0s"
+size = 2
+endian = "big"
+mask = "0xfff0"
+value = "0x9740"
+feature = "fr30"
+syntax = "div0s <rn>"
+
+[[forms]]
+mnemonic = "div0u"
+size = 2
+endian = "big"
+mask = "0xfff0"
+value = "0x9750"
+feature = "fr30"
+syntax = "div0u <rn>"
+
+[[forms]]
+mnemonic = "div1"
+size = 2
+endian = "big"
+mask = "0xfff0"
+value = "0x9760"
+feature = "fr30"
+syntax = "div1 <rn>"
+
+[[forms]]
+mnemonic = "div2"
+size = 2
+endian = "big"
+mask = "0xfff0"
+value = "0x9770"
+feature = "fr30"
+syntax = "div2 <rn>"
+
+[[forms]]
+mnemonic = "extsb"
+size = 2
+endian = "big"
+mask = "0xfff0"
+value = "0x9780"
+feature = "fr30"
+syntax = "extsb <rn>"
+
+[[forms]]
+mnemonic = "extub"
+size = 2
+endian = "big"
+mask = "0xfff0"
+value = "0x9790"
+feature = "fr30"
+syntax = "extub <rn>"
+
+[[forms]]
+mnemonic = "extsh"
+size = 2
+endian = "big"
+mask = "0xfff0"
+value = "0x97a0"
+feature = "fr30"
+syntax = "extsh <rn>"
+
+[[forms]]
+mnemonic = "extuh"
+size = 2
+endian = "big"
+mask = "0xfff0"
+value = "0x97b0"
+feature = "fr30"
+syntax = "extuh <rn>"
+
+[[forms]]
+mnemonic = "int"
+size = 2
+endian = "big"
+mask = "0xff00"
+value = "0x1f00"
+feature = "fr30"
+syntax = "int #<u8>"
+
+[[forms]]
+mnemonic = "andccr"
+size = 2
+endian = "big"
+mask = "0xff00"
+value = "0x8300"
+feature = "fr30"
+syntax = "andccr #<u8>"
+
+[[forms]]
+mnemonic = "stilm"
+size = 2
+endian = "big"
+mask = "0xff00"
+value = "0x8700"
+feature = "fr30"
+syntax = "stilm #<u8>"
+
+[[forms]]
+mnemonic = "orccr"
+size = 2
+endian = "big"
+mask = "0xff00"
+value = "0x9300"
+feature = "fr30"
+syntax = "orccr #<u8>"
+
+[[forms]]
+mnemonic = "ldm0"
+size = 2
+endian = "big"
+mask = "0xff00"
+value = "0x8c00"
+feature = "fr30"
+syntax = "ldm0 #<u8>"
+
+[[forms]]
+mnemonic = "ldm1"
+size = 2
+endian = "big"
+mask = "0xff00"
+value = "0x8d00"
+feature = "fr30"
+syntax = "ldm1 #<u8>"
+
+[[forms]]
+mnemonic = "stm0"
+size = 2
+endian = "big"
+mask = "0xff00"
+value = "0x8e00"
+feature = "fr30"
+syntax = "stm0 #<u8>"
+
+[[forms]]
+mnemonic = "stm1"
+size = 2
+endian = "big"
+mask = "0xff00"
+value = "0x8f00"
+feature = "fr30"
+syntax = "stm1 #<u8>"
+
+[[forms]]
+mnemonic = "bra"
+size = 2
+endian = "big"
+mask = "0xff00"
+value = "0xe000"
+feature = "fr30"
+syntax = "bra <disp9>"
+
+[[forms]]
+mnemonic = "bra:d"
+size = 2
+endian = "big"
+mask = "0xff00"
+value = "0xf000"
+feature = "fr30"
+syntax = "bra:d <disp9>"
+
+[[forms]]
+mnemonic = "bno"
+size = 2
+endian = "big"
+mask = "0xff00"
+value = "0xe100"
+feature = "fr30"
+syntax = "bno <disp9>"
+
+[[forms]]
+mnemonic = "bno:d"
+size = 2
+endian = "big"
+mask = "0xff00"
+value = "0xf100"
+feature = "fr30"
+syntax = "bno:d <disp9>"
+
+[[forms]]
+mnemonic = "beq"
+size = 2
+endian = "big"
+mask = "0xff00"
+value = "0xe200"
+feature = "fr30"
+syntax = "beq <disp9>"
+
+[[forms]]
+mnemonic = "beq:d"
+size = 2
+endian = "big"
+mask = "0xff00"
+value = "0xf200"
+feature = "fr30"
+syntax = "beq:d <disp9>"
+
+[[forms]]
+mnemonic = "bne"
+size = 2
+endian = "big"
+mask = "0xff00"
+value = "0xe300"
+feature = "fr30"
+syntax = "bne <disp9>"
+
+[[forms]]
+mnemonic = "bne:d"
+size = 2
+endian = "big"
+mask = "0xff00"
+value = "0xf300"
+feature = "fr30"
+syntax = "bne:d <disp9>"
+
+[[forms]]
+mnemonic = "bc"
+size = 2
+endian = "big"
+mask = "0xff00"
+value = "0xe400"
+feature = "fr30"
+syntax = "bc <disp9>"
+
+[[forms]]
+mnemonic = "bc:d"
+size = 2
+endian = "big"
+mask = "0xff00"
+value = "0xf400"
+feature = "fr30"
+syntax = "bc:d <disp9>"
+
+[[forms]]
+mnemonic = "bnc"
+size = 2
+endian = "big"
+mask = "0xff00"
+value = "0xe500"
+feature = "fr30"
+syntax = "bnc <disp9>"
+
+[[forms]]
+mnemonic = "bnc:d"
+size = 2
+endian = "big"
+mask = "0xff00"
+value = "0xf500"
+feature = "fr30"
+syntax = "bnc:d <disp9>"
+
+[[forms]]
+mnemonic = "bn"
+size = 2
+endian = "big"
+mask = "0xff00"
+value = "0xe600"
+feature = "fr30"
+syntax = "bn <disp9>"
+
+[[forms]]
+mnemonic = "bn:d"
+size = 2
+endian = "big"
+mask = "0xff00"
+value = "0xf600"
+feature = "fr30"
+syntax = "bn:d <disp9>"
+
+[[forms]]
+mnemonic = "bp"
+size = 2
+endian = "big"
+mask = "0xff00"
+value = "0xe700"
+feature = "fr30"
+syntax = "bp <disp9>"
+
+[[forms]]
+mnemonic = "bp:d"
+size = 2
+endian = "big"
+mask = "0xff00"
+value = "0xf700"
+feature = "fr30"
+syntax = "bp:d <disp9>"
+
+[[forms]]
+mnemonic = "bv"
+size = 2
+endian = "big"
+mask = "0xff00"
+value = "0xe800"
+feature = "fr30"
+syntax = "bv <disp9>"
+
+[[forms]]
+mnemonic = "bv:d"
+size = 2
+endian = "big"
+mask = "0xff00"
+value = "0xf800"
+feature = "fr30"
+syntax = "bv:d <disp9>"
+
+[[forms]]
+mnemonic = "bnv"
+size = 2
+endian = "big"
+mask = "0xff00"
+value = "0xe900"
+feature = "fr30"
+syntax = "bnv <disp9>"
+
+[[forms]]
+mnemonic = "bnv:d"
+size = 2
+endian = "big"
+mask = "0xff00"
+value = "0xf900"
+feature = "fr30"
+syntax = "bnv:d <disp9>"
+
+[[forms]]
+mnemonic = "blt"
+size = 2
+endian = "big"
+mask = "0xff00"
+value = "0xea00"
+feature = "fr30"
+syntax = "blt <disp9>"
+
+[[forms]]
+mnemonic = "blt:d"
+size = 2
+endian = "big"
+mask = "0xff00"
+value = "0xfa00"
+feature = "fr30"
+syntax = "blt:d <disp9>"
+
+[[forms]]
+mnemonic = "bge"
+size = 2
+endian = "big"
+mask = "0xff00"
+value = "0xeb00"
+feature = "fr30"
+syntax = "bge <disp9>"
+
+[[forms]]
+mnemonic = "bge:d"
+size = 2
+endian = "big"
+mask = "0xff00"
+value = "0xfb00"
+feature = "fr30"
+syntax = "bge:d <disp9>"
+
+[[forms]]
+mnemonic = "ble"
+size = 2
+endian = "big"
+mask = "0xff00"
+value = "0xec00"
+feature = "fr30"
+syntax = "ble <disp9>"
+
+[[forms]]
+mnemonic = "ble:d"
+size = 2
+endian = "big"
+mask = "0xff00"
+value = "0xfc00"
+feature = "fr30"
+syntax = "ble:d <disp9>"
+
+[[forms]]
+mnemonic = "bgt"
+size = 2
+endian = "big"
+mask = "0xff00"
+value = "0xed00"
+feature = "fr30"
+syntax = "bgt <disp9>"
+
+[[forms]]
+mnemonic = "bgt:d"
+size = 2
+endian = "big"
+mask = "0xff00"
+value = "0xfd00"
+feature = "fr30"
+syntax = "bgt:d <disp9>"
+
+[[forms]]
+mnemonic = "bls"
+size = 2
+endian = "big"
+mask = "0xff00"
+value = "0xee00"
+feature = "fr30"
+syntax = "bls <disp9>"
+
+[[forms]]
+mnemonic = "bls:d"
+size = 2
+endian = "big"
+mask = "0xff00"
+value = "0xfe00"
+feature = "fr30"
+syntax = "bls:d <disp9>"
+
+[[forms]]
+mnemonic = "bhi"
+size = 2
+endian = "big"
+mask = "0xff00"
+value = "0xef00"
+feature = "fr30"
+syntax = "bhi <disp9>"
+
+[[forms]]
+mnemonic = "bhi:d"
+size = 2
+endian = "big"
+mask = "0xff00"
+value = "0xff00"
+feature = "fr30"
+syntax = "bhi:d <disp9>"

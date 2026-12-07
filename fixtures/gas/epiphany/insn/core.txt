@@ -1,0 +1,61 @@
+# Stratum first-party Epiphany GAS instruction fixture
+# Independently authored Stratum test vectors; bytes captured offline from epiphany-elf-as as a black-box oracle.
+# Format: hex bytes<TAB>GAS syntax
+a201	nop
+4f190204	rts
+d201	rti
+b201	idle
+9201	gie
+9203	gid
+0f000f00	unimpl
+9a29	add r1, r2, r3
+1b280100	add r1, r2, 8
+ba29	sub r1, r2, r3
+3b2a0000	sub r1, r2, 4
+da29	and r1, r2, r3
+fa29	orr r1, r2, r3
+8a29	eor r1, r2, r3
+ea29	asr r1, r2, r3
+4e28	asr r1, r2, 2
+ca29	lsr r1, r2, r3
+6628	lsr r1, r2, 3
+aa29	lsl r1, r2, r3
+9628	lsl r1, r2, 4
+1e28	bitr r1, r2
+0302	mov r0, 0x10
+e228	mov r1, r2
+0b040200	mov r0, %low(0x00100020)
+0b020210	movt r0, %high(0x00100020)
+0228	moveq r1, r2
+1228	movne r1, r2
+1221	movfs r1, config
+0221	movts config, r1
+8729	fadd r1, r2, r3
+9729	fsub r1, r2, r3
+a729	fmul r1, r2, r3
+b729	fmadd r1, r2, r3
+c729	fmsub r1, r2, r3
+5728	float r1, r2
+6728	fix r1, r2
+7f280700	fabs r1, r2
+442a	ldr r1, [r2, 4]
+4c2a0001	ldr r1, [r2, -4]
+c129	ldr r1, [r2, r3]
+2429	ldrh r1, [r2, 2]
+8428	ldrb r1, [r2, 1]
+6c500100	ldrd r2, [r4, 8]
+542a	str r1, [r2, 4]
+5c2a0001	str r1, [r2, -4]
+d129	str r1, [r2, r3]
+3429	strh r1, [r2, 2]
+9428	strb r1, [r2, 1]
+7c500100	strd r2, [r4, 8]
+4205	jr r1
+5209	jalr r2
+e000	b .
+0002	beq.s .+4
+1002	bne.s .+4
+e8040000	b.l .+8
+f8040000	bl.l .+8
+e207	trap 1
+c201	bkpt

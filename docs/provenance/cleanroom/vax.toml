@@ -1,0 +1,81 @@
+family = "vax"
+status = "approved"
+source_basis = "approved-black-box"
+implementation = "handwritten"
+cleanroom_policy = "two-team-black-box"
+notes = "Approved under Stratum two-team clean-room black-box specification policy (see docs/provenance/cleanroom/process-log.md). be/asm/vax and its companion frontend encoder crate are publishable with AUDIT.md and THIRD_PARTY_NOTICES.md."
+
+[[sources]]
+name = "Stratum Independent Two-Team Clean-Room DEC VAX Specification"
+version = "2026-12-04"
+rights = "Neutral architectural facts verified through Stratum two-team clean-room specification (publishable with AUDIT.md and THIRD_PARTY_NOTICES.md); implementation rights recorded separately."
+pages = "VAX variable-length little-endian instruction encodings covering core byte-length instruction codes, register/literal/immediate/deferred/displacement operand specifiers, and branch displacements"
+
+[[sources]]
+name = "Compiled External vax-netbsdelf-as Black-Box Oracle"
+version = "2.47.20260726"
+rights = "External compiled black-box assembler oracle used solely via deliberate machine-code output probing across the clean-room boundary; zero oracle source code read or incorporated."
+pages = "Black-box byte-emission probing of vax instruction encodings, widths, endianness, and operand field masks via vax-netbsdelf-as"
+
+[[forms]]
+mnemonic = "nop"
+size = 1
+endian = "little"
+mask = "0xff"
+value = "0x01"
+feature = "base"
+syntax = "nop"
+
+[[forms]]
+mnemonic = "rsb"
+size = 1
+endian = "little"
+mask = "0xff"
+value = "0x05"
+feature = "base"
+syntax = "rsb"
+
+[[forms]]
+mnemonic = "halt"
+size = 1
+endian = "little"
+mask = "0xff"
+value = "0x00"
+feature = "base"
+syntax = "halt"
+
+[[forms]]
+mnemonic = "clrl"
+size = 2
+endian = "little"
+mask = "0xf0ff"
+value = "0x50d4"
+feature = "base"
+syntax = "clrl <dst>"
+
+[[forms]]
+mnemonic = "movl"
+size = 3
+endian = "little"
+mask = "0xf0f0ff"
+value = "0x5050d0"
+feature = "base"
+syntax = "movl <src>,<dst>"
+
+[[forms]]
+mnemonic = "addl2"
+size = 3
+endian = "little"
+mask = "0xf0f0ff"
+value = "0x5050c0"
+feature = "base"
+syntax = "addl2 <addend>,<sum>"
+
+[[forms]]
+mnemonic = "addl3"
+size = 4
+endian = "little"
+mask = "0xf0f0f0ff"
+value = "0x505050c1"
+feature = "base"
+syntax = "addl3 <add1>,<add2>,<sum>"

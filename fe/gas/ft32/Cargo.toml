@@ -1,0 +1,21 @@
+[package]
+name = "stratum_gas_ft32"
+description = "GNU Assembler (GAS) compatible FT32 instruction adapter for Stratum"
+authors.workspace = true
+categories = ["compilers", "parsing", "no-std"]
+edition.workspace = true
+keywords = ["gas", "assembler", "assembly", "ft32", "stratum"]
+license.workspace = true
+repository.workspace = true
+rust-version.workspace = true
+version.workspace = true
+readme = "README.md"
+documentation = "https://docs.rs/stratum_gas_ft32"
+
+[dependencies]
+stratum_asm.workspace = true
+stratum_asm_ft32.workspace = true
+stratum_oir.workspace = true
+
+[lints]
+workspace = true

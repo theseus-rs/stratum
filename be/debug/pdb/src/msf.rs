@@ -60,7 +60,17 @@ fn write_at(image: &mut Vec<u8>, offset: usize, data: &[u8]) -> Result<()> {
 }
 
 fn read_blocks(bytes: &[u8], blocks: &[u32], size: usize, block_size: u32) -> Result<Vec<u8>> {
-    let mut out = Vec::with_capacity(size);
+    if size > bytes.len() {
+        return Err(Error::UnexpectedEof {
+            offset: bytes.len(),
+            needed: size,
+            len: bytes.len(),
+        });
+    }
+    let mut out = Vec::new();
+    out.try_reserve_exact(size)
+        .ok()
+        .ok_or(Error::ValueOutOfRange("MSF stream size"))?;
     let block_size_usize = usize_from_u32(block_size, "MSF block size")?;
     for block in blocks {
         let offset = checked_offset(*block, block_size)?;
@@ -93,6 +103,10 @@ fn read_blocks(bytes: &[u8], blocks: &[u32], size: usize, block_size: u32) -> Re
 }
 
 impl MsfFile {
+    #[expect(
+        clippy::too_many_lines,
+        reason = "the MSF reader keeps all count-to-buffer validation adjacent to the parsed fields"
+    )]
     pub(crate) fn read(bytes: &[u8]) -> Result<Self> {
         let mut r = ByteReader::new(bytes, Endianness::Little);
         if r.read_bytes(MSF_MAGIC.len())? != MSF_MAGIC {
@@ -120,6 +134,9 @@ impl MsfFile {
         }
 
         let dir_size = usize_from_u32(directory_bytes, "MSF directory size")?;
+        if dir_size > expected_len {
+            return Err(Error::Malformed("MSF directory exceeds file size"));
+        }
         let dir_block_count = block_count(dir_size, usize_from_u32(block_size, "MSF block size")?);
         let map_offset = checked_offset(block_map_addr, block_size)?;
         let mut map_reader = ByteReader::new(
@@ -130,18 +147,50 @@ impl MsfFile {
             })?,
             Endianness::Little,
         );
-        let mut dir_blocks = Vec::with_capacity(dir_block_count);
+        let dir_block_bytes = dir_block_count
+            .checked_mul(4)
+            .ok_or(Error::ValueOutOfRange("MSF directory block count"))?;
+        if dir_block_bytes > map_reader.remaining() {
+            return Err(Error::UnexpectedEof {
+                offset: map_reader.position(),
+                needed: dir_block_bytes,
+                len: map_reader.position().saturating_add(map_reader.remaining()),
+            });
+        }
+        let mut dir_blocks = Vec::new();
+        dir_blocks
+            .try_reserve_exact(dir_block_count)
+            .ok()
+            .ok_or(Error::ValueOutOfRange("MSF directory block count"))?;
         for _ in 0..dir_block_count {
             dir_blocks.push(map_reader.read_u32()?);
         }
         let directory = read_blocks(bytes, &dir_blocks, dir_size, block_size)?;
         let mut d = ByteReader::new(&directory, Endianness::Little);
         let stream_count = usize_from_u32(d.read_u32()?, "MSF stream count")?;
-        let mut sizes = Vec::with_capacity(stream_count);
+        let size_table_bytes = stream_count
+            .checked_mul(4)
+            .ok_or(Error::ValueOutOfRange("MSF stream count"))?;
+        if size_table_bytes > d.remaining() {
+            return Err(Error::UnexpectedEof {
+                offset: d.position(),
+                needed: size_table_bytes,
+                len: directory.len(),
+            });
+        }
+        let mut sizes = Vec::new();
+        sizes
+            .try_reserve_exact(stream_count)
+            .ok()
+            .ok_or(Error::ValueOutOfRange("MSF stream count"))?;
         for _ in 0..stream_count {
             sizes.push(d.read_u32()?);
         }
-        let mut streams = Vec::with_capacity(stream_count);
+        let mut streams = Vec::new();
+        streams
+            .try_reserve_exact(stream_count)
+            .ok()
+            .ok_or(Error::ValueOutOfRange("MSF stream count"))?;
         let block_size_usize = usize_from_u32(block_size, "MSF block size")?;
         for size in sizes {
             if size == u32::MAX {
@@ -149,8 +198,25 @@ impl MsfFile {
                 continue;
             }
             let size_usize = usize_from_u32(size, "MSF stream size")?;
+            if size_usize > expected_len {
+                return Err(Error::Malformed("MSF stream exceeds file size"));
+            }
             let count = block_count(size_usize, block_size_usize);
-            let mut blocks = Vec::with_capacity(count);
+            let block_bytes = count
+                .checked_mul(4)
+                .ok_or(Error::ValueOutOfRange("MSF stream block count"))?;
+            if block_bytes > d.remaining() {
+                return Err(Error::UnexpectedEof {
+                    offset: d.position(),
+                    needed: block_bytes,
+                    len: directory.len(),
+                });
+            }
+            let mut blocks = Vec::new();
+            blocks
+                .try_reserve_exact(count)
+                .ok()
+                .ok_or(Error::ValueOutOfRange("MSF stream block count"))?;
             for _ in 0..count {
                 blocks.push(d.read_u32()?);
             }
@@ -315,6 +381,43 @@ mod tests {
 
         assert!(read_blocks(&truncated, &[1], 1, DEFAULT_BLOCK_SIZE).is_err());
         assert!(read_blocks(&truncated, &[], 1, DEFAULT_BLOCK_SIZE).is_err());
+        assert!(read_blocks(&truncated, &[], usize::MAX, DEFAULT_BLOCK_SIZE).is_err());
+
+        let mut oversized_directory =
+            alloc::vec![0u8; usize::try_from(DEFAULT_BLOCK_SIZE).unwrap()];
+        write_superblock(&mut oversized_directory, DEFAULT_BLOCK_SIZE, 1, u32::MAX, 0).unwrap();
+        assert!(MsfFile::read(&oversized_directory).is_err());
+    }
+
+    #[test]
+    fn rejects_huge_stream_count_before_reserving() {
+        let mut directory = ByteWriter::new(Endianness::Little);
+        directory.write_u32(u32::MAX);
+        let directory = directory.finish().unwrap();
+        let mut image = alloc::vec![0u8; usize::try_from(DEFAULT_BLOCK_SIZE * 4).unwrap()];
+        let directory_offset = usize::try_from(DEFAULT_BLOCK_SIZE).unwrap();
+        image
+            .get_mut(directory_offset..directory_offset + directory.len())
+            .unwrap()
+            .copy_from_slice(&directory);
+        let map_offset = usize::try_from(DEFAULT_BLOCK_SIZE * 2).unwrap();
+        image
+            .get_mut(map_offset..map_offset + 4)
+            .unwrap()
+            .copy_from_slice(&1_u32.to_le_bytes());
+        write_superblock(
+            &mut image,
+            DEFAULT_BLOCK_SIZE,
+            4,
+            u32::try_from(directory.len()).unwrap(),
+            2,
+        )
+        .unwrap();
+
+        assert!(matches!(
+            MsfFile::read(&image),
+            Err(stratum_oir::Error::UnexpectedEof { .. })
+        ));
     }
 
     #[test]
@@ -364,5 +467,52 @@ mod tests {
         let blocks = alloc::vec![Vec::new()];
         let streams = alloc::vec![alloc::vec![0u8; 4]];
         assert!(build_directory(&streams, &blocks).is_ok());
+    }
+
+    #[test]
+    fn directory_and_stream_block_tables_are_bounded() {
+        let magic_len = MSF_MAGIC.len();
+        let block_size = usize::try_from(DEFAULT_BLOCK_SIZE).unwrap();
+
+        let mut bad_map = MsfFile::write(&[Vec::new()]).unwrap();
+        let blocks = u32::from_le_bytes(
+            bad_map
+                .get(magic_len + 8..magic_len + 12)
+                .unwrap()
+                .try_into()
+                .unwrap(),
+        );
+        bad_map
+            .get_mut(magic_len + 20..magic_len + 24)
+            .unwrap()
+            .copy_from_slice(&blocks.to_le_bytes());
+        assert!(MsfFile::read(&bad_map).is_err());
+
+        let patch_stream_size = |size: u32| {
+            let mut image = MsfFile::write(&[Vec::new()]).unwrap();
+            let map_block = u32::from_le_bytes(
+                image
+                    .get(magic_len + 20..magic_len + 24)
+                    .unwrap()
+                    .try_into()
+                    .unwrap(),
+            );
+            let map_offset = usize::try_from(map_block).unwrap() * block_size;
+            let directory_block = u32::from_le_bytes(
+                image
+                    .get(map_offset..map_offset + 4)
+                    .unwrap()
+                    .try_into()
+                    .unwrap(),
+            );
+            let directory_offset = usize::try_from(directory_block).unwrap() * block_size;
+            image
+                .get_mut(directory_offset + 4..directory_offset + 8)
+                .unwrap()
+                .copy_from_slice(&size.to_le_bytes());
+            image
+        };
+        assert!(MsfFile::read(&patch_stream_size(u32::MAX - 1)).is_err());
+        assert!(MsfFile::read(&patch_stream_size(1)).is_err());
     }
 }

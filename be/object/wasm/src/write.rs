@@ -8,8 +8,8 @@ use crate::consts::{
     WASI_MODULE, WASM_MAGIC, WASM_VERSION,
 };
 use stratum_oir::{
-    Architecture, BinaryFormat, ByteReader, ByteWriter, Endianness, Error, ObjectModule, Result,
-    Section, SectionKind, WasmFacts,
+    BinaryFormat, ByteReader, ByteWriter, Endianness, Error, ObjectKind, ObjectModule, Result,
+    SymbolBinding, SymbolFlags, SymbolKind, TargetSpec, WasmFacts, WasmSection,
 };
 
 extern crate alloc;
@@ -76,29 +76,41 @@ pub(crate) fn raw_section_id(name: &str) -> Option<u8> {
 }
 
 fn write_raw_sections(module: &ObjectModule) -> Result<Option<Vec<u8>>> {
-    let mut w = writer();
-    w.write_bytes(&WASM_MAGIC);
-    w.write_bytes(&WASM_VERSION);
-    let mut saw_raw = false;
+    let mut sections = Vec::new();
     let mut saw_non_raw = false;
     for (_, section) in module.sections() {
         let name = module.resolve(section.name)?;
         if let Some(id) = raw_section_id(name) {
-            emit_section(&mut w, id, &section.data)?;
-            saw_raw = true;
+            sections.push(WasmSection {
+                id,
+                name: section.name,
+                payload: section.data.clone(),
+            });
         } else {
             saw_non_raw = true;
         }
     }
-    if saw_raw && saw_non_raw {
+    if !sections.is_empty() && saw_non_raw {
         return Err(Error::Unsupported(
             "Wasm writer cannot mix raw Wasm sections with semantic sections",
         ));
     }
-    if saw_raw {
-        return Ok(Some(finish(w)?));
+    if sections.is_empty() {
+        return Ok(None);
     }
-    Ok(None)
+
+    let mut facts = WasmFacts {
+        sections,
+        entry: None,
+    };
+    facts.entry = fact_entry(&facts)?;
+    validate_wasm_facts(module, &facts)?;
+
+    let bytes = write_fact_sections(&facts)?;
+    // Raw sections must still form a valid module. This catches payload and cross-section errors
+    // which the lossless generic-projection checks deliberately do not duplicate.
+    let _ = crate::read(&bytes)?;
+    Ok(Some(bytes))
 }
 
 fn write_fact_sections(facts: &WasmFacts) -> Result<Vec<u8>> {
@@ -112,13 +124,96 @@ fn write_fact_sections(facts: &WasmFacts) -> Result<Vec<u8>> {
 }
 
 fn validate_wasm_facts(module: &ObjectModule, facts: &WasmFacts) -> Result<()> {
-    if facts.entry != module.entry() {
+    validate_unrepresented_projection(module)?;
+    validate_section_projection(module, facts)?;
+    let projected_entry = fact_entry(facts)?;
+    if facts.entry != projected_entry || module.entry() != projected_entry {
         return Err(Error::Unsupported(
             "Wasm facts and generic entry point disagree",
         ));
     }
     validate_import_projection(module, facts)?;
-    validate_export_projection(module, facts)
+    validate_export_projection(module, facts)?;
+    validate_symbol_projection(module, facts)
+}
+
+fn validate_unrepresented_projection(module: &ObjectModule) -> Result<()> {
+    if !module.segments().is_empty()
+        || module.relocation_count() != 0
+        || module.tls_template().is_some()
+        || !module.debug().is_empty()
+    {
+        return Err(Error::Unsupported(
+            "Wasm facts cannot represent generic segment, relocation, TLS, or debug state",
+        ));
+    }
+    Ok(())
+}
+
+fn fact_entry(facts: &WasmFacts) -> Result<Option<u64>> {
+    let mut entry = None;
+    for section in &facts.sections {
+        let mut r = ByteReader::new(&section.payload, Endianness::Little);
+        match section.id {
+            SECTION_EXPORT => {
+                let count = r.read_uleb128()?;
+                for _ in 0..count {
+                    let name = read_name(&mut r)?;
+                    let desc = r.read_u8()?;
+                    let value = r.read_uleb128()?;
+                    match desc {
+                        DESC_FUNC if name == EXPORT_START => entry = Some(value),
+                        DESC_FUNC | DESC_TABLE | DESC_MEMORY | DESC_GLOBAL => {}
+                        _ => return Err(Error::Malformed("bad export descriptor")),
+                    }
+                }
+                ensure_empty(&r)?;
+            }
+            SECTION_START => {
+                entry = Some(r.read_uleb128()?);
+                ensure_empty(&r)?;
+            }
+            _ => {}
+        }
+    }
+    Ok(entry)
+}
+
+fn validate_section_projection(module: &ObjectModule, facts: &WasmFacts) -> Result<()> {
+    if facts.sections.len() != module.section_count() {
+        return Err(Error::Unsupported(
+            "Wasm facts and generic sections disagree",
+        ));
+    }
+
+    let mut last_rank = 0;
+    for (fact, (_, section)) in facts.sections.iter().zip(module.sections()) {
+        let rank = crate::read::section_rank(fact.id);
+        if fact.id != SECTION_CUSTOM && rank <= last_rank {
+            return Err(Error::Malformed("Wasm fact sections out of order"));
+        }
+        if fact.id != SECTION_CUSTOM {
+            last_rank = rank;
+        }
+
+        let expected_name = crate::read::section_name(fact.id, &fact.payload)?;
+        let expected_kind = crate::read::section_kind(fact.id, expected_name);
+        let expected_size = usize_to_u64(fact.payload.len());
+        if module.resolve(fact.name)? != expected_name
+            || module.resolve(section.name)? != expected_name
+            || section.kind != expected_kind
+            || section.flags != crate::read::section_flags(expected_kind)
+            || section.align != 1
+            || section.address != 0
+            || section.size != expected_size
+            || section.data != fact.payload
+        {
+            return Err(Error::Unsupported(
+                "Wasm facts and generic sections disagree",
+            ));
+        }
+    }
+    Ok(())
 }
 
 fn validate_import_projection(module: &ObjectModule, facts: &WasmFacts) -> Result<()> {
@@ -129,7 +224,11 @@ fn validate_import_projection(module: &ObjectModule, facts: &WasmFacts) -> Resul
         ));
     }
     for ((library, name), import) in fact_imports.iter().zip(module.imports()) {
-        if module.resolve(import.library)? != library || module.resolve(import.name)? != name {
+        if module.resolve(import.library)? != library
+            || module.resolve(import.name)? != name
+            || import.ordinal.is_some()
+            || import.hint.is_some()
+        {
             return Err(Error::Unsupported(
                 "Wasm facts and generic imports disagree",
             ));
@@ -146,13 +245,87 @@ fn validate_export_projection(module: &ObjectModule, facts: &WasmFacts) -> Resul
         ));
     }
     for ((name, address), export) in fact_exports.iter().zip(module.exports()) {
-        if module.resolve(export.name)? != name || export.address != *address {
+        if module.resolve(export.name)? != name
+            || export.address != *address
+            || export.ordinal.is_some()
+        {
             return Err(Error::Unsupported(
                 "Wasm facts and generic exports disagree",
             ));
         }
     }
     Ok(())
+}
+
+#[derive(Debug, PartialEq, Eq)]
+struct ProjectedSymbol {
+    name: String,
+    value: u64,
+}
+
+fn validate_symbol_projection(module: &ObjectModule, facts: &WasmFacts) -> Result<()> {
+    let projected = fact_symbols(facts)?;
+    if projected.len() != module.symbol_count() {
+        return Err(Error::Unsupported(
+            "Wasm facts and generic symbols disagree",
+        ));
+    }
+    for (expected, (_, actual)) in projected.iter().zip(module.symbols()) {
+        if module.resolve(actual.name)? != expected.name
+            || actual.value != expected.value
+            || actual.size != 0
+            || actual.section.is_some()
+            || actual.kind != SymbolKind::Function
+            || actual.binding != SymbolBinding::Global
+            || actual.flags != SymbolFlags::none()
+        {
+            return Err(Error::Unsupported(
+                "Wasm facts and generic symbols disagree",
+            ));
+        }
+    }
+    Ok(())
+}
+
+fn fact_symbols(facts: &WasmFacts) -> Result<Vec<ProjectedSymbol>> {
+    let mut symbols = Vec::new();
+    let mut imported_functions = 0_u64;
+    for section in &facts.sections {
+        let mut r = ByteReader::new(&section.payload, Endianness::Little);
+        match section.id {
+            SECTION_IMPORT => {
+                let count = r.read_uleb128()?;
+                for _ in 0..count {
+                    let _ = read_name(&mut r)?;
+                    let name = read_name(&mut r)?;
+                    if skip_import_desc(&mut r)? == DESC_FUNC {
+                        symbols.push(ProjectedSymbol {
+                            name,
+                            value: imported_functions,
+                        });
+                        imported_functions += 1;
+                    }
+                }
+                ensure_empty(&r)?;
+            }
+            SECTION_EXPORT => {
+                let count = r.read_uleb128()?;
+                for _ in 0..count {
+                    let name = read_name(&mut r)?;
+                    let desc = r.read_u8()?;
+                    let value = r.read_uleb128()?;
+                    match desc {
+                        DESC_FUNC => symbols.push(ProjectedSymbol { name, value }),
+                        DESC_TABLE | DESC_MEMORY | DESC_GLOBAL => {}
+                        _ => return Err(Error::Malformed("bad export descriptor")),
+                    }
+                }
+                ensure_empty(&r)?;
+            }
+            _ => {}
+        }
+    }
+    Ok(symbols)
 }
 
 fn fact_imports(facts: &WasmFacts) -> Result<Vec<(String, String)>> {
@@ -200,35 +373,41 @@ fn read_name(r: &mut ByteReader<'_>) -> Result<String> {
     let len = r.read_uleb128()?;
     let len = usize::try_from(len).or(Err(Error::ValueOutOfRange("name length")))?;
     let bytes = r.read_bytes(len)?;
-    let value = core::str::from_utf8(bytes).map_err(|_| Error::Malformed("invalid UTF-8 name"))?;
+    let value = core::str::from_utf8(bytes)
+        .ok()
+        .ok_or(Error::Malformed("invalid UTF-8 name"))?;
     Ok(value.to_string())
 }
 
-fn skip_import_desc(r: &mut ByteReader<'_>) -> Result<()> {
-    match r.read_u8()? {
+fn skip_import_desc(r: &mut ByteReader<'_>) -> Result<u8> {
+    let desc = r.read_u8()?;
+    match desc {
         DESC_FUNC => {
             let _ = r.read_uleb128()?;
         }
         DESC_TABLE => {
             let _ = r.read_u8()?;
-            skip_limits(r)?;
+            skip_limits(r, false)?;
         }
-        DESC_MEMORY => skip_limits(r)?,
+        DESC_MEMORY => skip_limits(r, true)?,
         DESC_GLOBAL => {
             let _ = r.read_u8()?;
             let _ = r.read_u8()?;
         }
         _ => return Err(Error::Malformed("bad import descriptor")),
     }
-    Ok(())
+    Ok(desc)
 }
 
-fn skip_limits(r: &mut ByteReader<'_>) -> Result<()> {
+fn skip_limits(r: &mut ByteReader<'_>, allow_shared: bool) -> Result<()> {
     match r.read_u8()? {
         0x00 => {
             let _ = r.read_uleb128()?;
         }
-        0x01 => {
+        flags @ (0x01 | 0x03) => {
+            if flags == 0x03 && !allow_shared {
+                return Err(Error::Malformed("bad limits flags"));
+            }
             let _ = r.read_uleb128()?;
             let _ = r.read_uleb128()?;
         }
@@ -245,58 +424,52 @@ fn ensure_empty(r: &ByteReader<'_>) -> Result<()> {
     }
 }
 
-fn section_by_kind(module: &ObjectModule, kind: SectionKind) -> Result<&Section> {
-    let mut found = None;
-    for (_, section) in module.sections() {
-        if section.kind == kind {
-            if found.is_some() {
-                return Err(Error::Unsupported(
-                    "Wasm writer expects one section per kind",
-                ));
-            }
-            found = Some(section);
-        }
-    }
-    found.ok_or(Error::Malformed("missing required section"))
-}
-
-/// Serializes `module` to a WebAssembly module.
+/// Serializes `module` to a `wasm32` binary module.
+///
+/// When `module` carries preserved Wasm format facts, those standard and custom section payloads
+/// are emitted directly after verifying consistency with generic OIR imports, exports, and entry
+/// metadata. Legacy OIR modules without Wasm facts are laid out as a canonical `wasm32-wasi`
+/// command module. Pair with [`crate::read()`] or [`crate::Wasm`] for round-trips.
 ///
 /// # Errors
 ///
-/// Returns an error if the target is not `wasm32`, the module lacks required legacy sections,
-/// or a length does not fit its encoding.
+/// Returns an error if the target is not `wasm32`, the module is not a Wasm executable, the module
+/// lacks a lossless raw/fact projection, or a length does not fit its encoding.
 pub fn write(module: &ObjectModule) -> Result<Vec<u8>> {
-    if module.target().arch != Architecture::Wasm32 {
+    if module.target() != TargetSpec::wasm32() {
         return Err(Error::Unsupported("Wasm writer supports wasm32 only"));
     }
     if module.format() != BinaryFormat::Wasm {
         return Err(Error::Unsupported("Wasm writer requires Wasm modules"));
     }
+    if module.kind() != ObjectKind::Executable {
+        return Err(Error::Unsupported(
+            "Wasm writer supports executable modules only",
+        ));
+    }
+    if module.symbols().any(|(_, symbol)| {
+        matches!(
+            symbol.kind,
+            SymbolKind::IndirectFunction | SymbolKind::Common | SymbolKind::File
+        ) || symbol.binding == SymbolBinding::Unique
+    }) {
+        return Err(Error::Unsupported("Wasm ELF-specific symbol semantics"));
+    }
     if let Some(facts) = module.wasm() {
         validate_wasm_facts(module, facts)?;
-        return write_fact_sections(facts);
+        let bytes = write_fact_sections(facts)?;
+        // A matching generic projection does not prove that the native section payloads form a
+        // valid Wasm module. Keep the fact path subject to the same full validation as raw-section
+        // output so this writer never emits bytes that its own reader rejects.
+        let _ = crate::read(&bytes)?;
+        return Ok(bytes);
     }
     if let Some(bytes) = write_raw_sections(module)? {
         return Ok(bytes);
     }
-
-    let code_body = &section_by_kind(module, SectionKind::Text)?.data;
-    let data_bytes = &section_by_kind(module, SectionKind::Data)?.data;
-
-    let mut w = writer();
-    w.write_bytes(&WASM_MAGIC);
-    w.write_bytes(&WASM_VERSION);
-
-    emit_section(&mut w, SECTION_TYPE, &build_type_section()?)?;
-    emit_section(&mut w, SECTION_IMPORT, &build_import_section()?)?;
-    emit_section(&mut w, SECTION_FUNCTION, &build_function_section(1)?)?;
-    emit_section(&mut w, SECTION_MEMORY, &build_memory_section()?)?;
-    emit_section(&mut w, SECTION_EXPORT, &build_export_section(false)?)?;
-    emit_section(&mut w, SECTION_CODE, &build_code_section(&[code_body])?)?;
-    emit_section(&mut w, SECTION_DATA, &build_data_section(data_bytes)?)?;
-
-    finish(w)
+    Err(Error::Unsupported(
+        "Wasm writer requires lossless format facts or raw sections",
+    ))
 }
 
 pub(crate) fn build_type_section() -> Result<Vec<u8>> {
@@ -480,11 +653,39 @@ pub fn empty_body() -> Vec<u8> {
 mod tests {
     use super::*;
     use stratum_oir::{
-        BinaryFormat, Export, FormatFacts, Import, SectionFlags, TargetSpec, WasmFacts, WasmSection,
+        BinaryFormat, Export, FormatFacts, Import, Section, SectionFlags, SectionKind, SymbolEntry,
+        TargetSpec, TlsTemplate, WasmFacts, WasmSection,
     };
 
     fn module(target: TargetSpec) -> ObjectModule {
         ObjectModule::new(BinaryFormat::Wasm, target)
+    }
+
+    #[test]
+    fn rejects_elf_specific_symbol_semantics() {
+        for (kind, binding) in [
+            (SymbolKind::IndirectFunction, SymbolBinding::Global),
+            (SymbolKind::Object, SymbolBinding::Unique),
+            (SymbolKind::File, SymbolBinding::Local),
+        ] {
+            let mut module = module(TargetSpec::wasm32());
+            let name = module.intern("special").unwrap();
+            module
+                .add_symbol(SymbolEntry {
+                    name,
+                    value: 0,
+                    size: 0,
+                    section: None,
+                    kind,
+                    binding,
+                    flags: SymbolFlags::none(),
+                })
+                .unwrap();
+            assert!(matches!(
+                write(&module),
+                Err(Error::Unsupported("Wasm ELF-specific symbol semantics"))
+            ));
+        }
     }
 
     fn add_section(module: &mut ObjectModule, name: &str, kind: SectionKind, data: &[u8]) {
@@ -595,30 +796,28 @@ mod tests {
     }
 
     #[test]
-    fn section_by_kind_reports_missing_and_duplicates() {
-        let empty = module(TargetSpec::wasm32());
-        assert!(section_by_kind(&empty, SectionKind::Text).is_err());
-
-        let mut duplicate = module(TargetSpec::wasm32());
-        add_section(&mut duplicate, ".text.one", SectionKind::Text, &[0]);
-        add_section(&mut duplicate, ".text.two", SectionKind::Text, &[0]);
-        assert!(section_by_kind(&duplicate, SectionKind::Text).is_err());
-    }
-
-    #[test]
-    fn write_rejects_non_wasm_and_supports_legacy_sections() {
+    fn write_rejects_non_wasm_and_lossy_legacy_sections() {
         let non_wasm = module(TargetSpec::x86_64());
         assert!(write(&non_wasm).is_err());
 
         let wrong_format = ObjectModule::new(BinaryFormat::Elf, TargetSpec::wasm32());
         assert!(write(&wrong_format).is_err());
 
+        for kind in [
+            ObjectKind::Relocatable,
+            ObjectKind::Shared,
+            ObjectKind::Core,
+        ] {
+            let mut unsupported = module(TargetSpec::wasm32());
+            unsupported.set_kind(kind);
+            assert!(write(&unsupported).is_err());
+        }
+
         let mut legacy = module(TargetSpec::wasm32());
         let body = empty_body();
         add_section(&mut legacy, ".text", SectionKind::Text, &body);
         add_section(&mut legacy, ".data", SectionKind::Data, &[1, 2, 3]);
-        let bytes = write(&legacy).unwrap();
-        assert_eq!(bytes.get(..4), Some(WASM_MAGIC.as_slice()));
+        assert!(write(&legacy).is_err());
     }
 
     #[test]
@@ -664,7 +863,107 @@ mod tests {
     }
 
     #[test]
+    fn projection_validators_reject_order_count_and_value_mismatches() {
+        let mut order_module = module(TargetSpec::wasm32());
+        add_section(&mut order_module, "wasm.data", SectionKind::Data, &[]);
+        add_section(&mut order_module, "wasm.type", SectionKind::Other, &[]);
+        let order_facts = WasmFacts {
+            sections: alloc::vec![
+                wasm_section(&mut order_module, SECTION_DATA, "wasm.data", Vec::new()),
+                wasm_section(&mut order_module, SECTION_TYPE, "wasm.type", Vec::new()),
+            ],
+            entry: None,
+        };
+        assert!(matches!(
+            validate_section_projection(&order_module, &order_facts),
+            Err(Error::Malformed("Wasm fact sections out of order"))
+        ));
+
+        let mut projection_module = module(TargetSpec::wasm32());
+        add_section(&mut projection_module, "wasm.type", SectionKind::Other, &[]);
+        let projection_facts = WasmFacts {
+            sections: alloc::vec![wasm_section(
+                &mut projection_module,
+                SECTION_TYPE,
+                "wasm.type",
+                alloc::vec![1],
+            )],
+            entry: None,
+        };
+        assert!(validate_section_projection(&projection_module, &projection_facts).is_err());
+
+        let mut import_module = module(TargetSpec::wasm32());
+        let descriptor = [DESC_FUNC, 0];
+        let import_facts = WasmFacts {
+            sections: alloc::vec![wasm_section(
+                &mut import_module,
+                SECTION_IMPORT,
+                "wasm.import",
+                import_payload(&[("env", "func", descriptor.as_slice())]),
+            )],
+            entry: None,
+        };
+        assert!(validate_import_projection(&import_module, &import_facts).is_err());
+        let library = import_module.intern("env").unwrap();
+        let wrong_name = import_module.intern("wrong").unwrap();
+        import_module.add_import(Import {
+            library,
+            name: wrong_name,
+            ordinal: None,
+            hint: None,
+        });
+        assert!(validate_import_projection(&import_module, &import_facts).is_err());
+
+        let mut symbol_module = module(TargetSpec::wasm32());
+        assert!(validate_symbol_projection(&symbol_module, &import_facts).is_err());
+        let symbol_name = symbol_module.intern("func").unwrap();
+        let _ = symbol_module
+            .add_symbol(SymbolEntry {
+                name: symbol_name,
+                value: 1,
+                size: 0,
+                section: None,
+                kind: SymbolKind::Function,
+                binding: SymbolBinding::Global,
+                flags: SymbolFlags::none(),
+            })
+            .unwrap();
+        assert!(validate_symbol_projection(&symbol_module, &import_facts).is_err());
+
+        let mut export_module = module(TargetSpec::wasm32());
+        let export_facts = WasmFacts {
+            sections: alloc::vec![wasm_section(
+                &mut export_module,
+                SECTION_EXPORT,
+                "wasm.export",
+                export_payload(&[("value", DESC_FUNC, 0)]),
+            )],
+            entry: None,
+        };
+        assert!(validate_export_projection(&export_module, &export_facts).is_err());
+
+        let mut unrepresented = module(TargetSpec::wasm32());
+        unrepresented.set_tls_template(TlsTemplate {
+            address: 0,
+            file_size: 0,
+            memory_size: 0,
+            align: 1,
+        });
+        assert!(validate_unrepresented_projection(&unrepresented).is_err());
+        let wrong_name = export_module.intern("wrong").unwrap();
+        export_module.add_export(Export {
+            name: wrong_name,
+            address: 0,
+            ordinal: None,
+        });
+        assert!(validate_export_projection(&export_module, &export_facts).is_err());
+    }
+
+    #[test]
     fn fact_writer_validates_import_projection_and_descriptor_edges() {
+        let mut shared_table_limits = ByteReader::new(&[0x03, 0, 0], Endianness::Little);
+        assert!(skip_limits(&mut shared_table_limits, false).is_err());
+
         let mut import_mismatch = module(TargetSpec::wasm32());
         let payload = build_import_section().unwrap();
         let sections = alloc::vec![wasm_section(
@@ -709,6 +1008,7 @@ mod tests {
             entry: None,
         };
         assert_eq!(fact_imports(&facts).unwrap().len(), 4);
+        assert_eq!(fact_symbols(&facts).unwrap().len(), 1);
 
         let bad_desc = [0xff];
         let bad_desc = import_payload(&[("env", "bad", bad_desc.as_slice())]);
@@ -765,5 +1065,13 @@ mod tests {
         };
 
         assert!(fact_exports(&facts).is_err());
+        assert!(fact_symbols(&facts).is_err());
+        assert!(fact_entry(&facts).is_err());
+
+        let mut bad_utf8 = ByteReader::new(&[1, 0xff], Endianness::Little);
+        assert!(matches!(
+            read_name(&mut bad_utf8),
+            Err(Error::Malformed("invalid UTF-8 name"))
+        ));
     }
 }

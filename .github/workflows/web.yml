@@ -1,5 +1,12 @@
 # Workflow to build your docs with oranda (and mdbook)
 # and deploy them to Github Pages
+#
+# Derived from the axodotdev/oranda starter workflow:
+# Copyright (c) 2023-2024 axodotdev
+# SPDX-License-Identifier: MIT OR Apache-2.0
+# Modified by Stratum contributors (Apache-2.0 §4(b)): added `cargo deny check` and
+# `RELEASE_ISA_PROVENANCE=1 bash scripts/audit-licenses.sh` provenance/license gates,
+# and copied LICENSE-APACHE, LICENSE-MIT, and THIRD_PARTY_NOTICES.md into `public/`.
 name: Web
 
 # We're going to push to the gh-pages branch, so we need that permission
@@ -54,11 +61,22 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       # Setup
-      - uses: actions/checkout@v6
+      - uses: actions/checkout@v7
         with:
           fetch-depth: 0
       - uses: dtolnay/rust-toolchain@stable
       - uses: swatinem/rust-cache@v2
+
+      - name: Install cargo deny
+        uses: taiki-e/install-action@v2
+        with:
+          tool: cargo-deny
+      - name: Check dependency license policy
+        run: cargo deny check
+      - name: Run license and provenance audit
+        run: |
+          sudo apt-get update && sudo apt-get install -y --no-install-recommends jq ripgrep
+          RELEASE_ISA_PROVENANCE=1 bash scripts/audit-licenses.sh
 
       # If you use any mdbook plugins, here's the place to install them!
 
@@ -68,6 +86,7 @@ jobs:
         run: |
           curl --proto '=https' --tlsv1.2 -LsSf https://github.com/axodotdev/oranda/releases/download/v0.6.1/oranda-installer.sh | sh
           oranda build
+          cp LICENSE-APACHE LICENSE-MIT THIRD_PARTY_NOTICES.md public/
 
       # Deploy to our gh-pages branch (creating it if it doesn't exist)
       # the "public" dir that oranda made above will become the root dir
@@ -77,7 +96,7 @@ jobs:
       # go into repo's settings > pages and set "deploy from branch: gh-pages"
       # the other defaults work fine.
       - name: Deploy to Github Pages
-        uses: JamesIves/github-pages-deploy-action@v4.4.1
+        uses: JamesIves/github-pages-deploy-action@v4
         # ONLY if we're on main (so no PRs or feature branches allowed!)
         if: ${{ github.ref == 'refs/heads/main' }}
         with:

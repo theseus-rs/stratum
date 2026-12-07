@@ -1,0 +1,23 @@
+[package]
+name = "stratum_emu_mcs48"
+description = "Intel MCS-48 (8048) microcontroller emulator for Stratum"
+authors.workspace = true
+categories = ["emulators", "no-std"]
+edition.workspace = true
+keywords = ["emulator", "cpu", "mcs48", "no-std", "stratum"]
+license.workspace = true
+repository.workspace = true
+rust-version.workspace = true
+version.workspace = true
+readme = "README.md"
+documentation = "https://docs.rs/stratum_emu_mcs48"
+
+[dependencies]
+stratum_emu.workspace = true
+
+[dev-dependencies]
+stratum_asm.workspace = true
+stratum_asm_mcs48.workspace = true
+
+[lints]
+workspace = true

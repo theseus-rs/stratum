@@ -1,0 +1,21 @@
+[package]
+name = "stratum_gas_microblaze"
+description = "GNU Assembler (GAS) Xilinx MicroBlaze operand and instruction adapter for Stratum"
+version.workspace = true
+authors.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+rust-version.workspace = true
+categories = ["compilers", "parsing", "no-std"]
+keywords = ["gas", "assembler", "assembly", "microblaze", "stratum"]
+readme = "README.md"
+documentation = "https://docs.rs/stratum_gas_microblaze"
+
+[dependencies]
+stratum_asm.workspace = true
+stratum_asm_microblaze.workspace = true
+stratum_oir.workspace = true
+
+[lints]
+workspace = true

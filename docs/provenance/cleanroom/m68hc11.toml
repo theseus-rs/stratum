@@ -1,0 +1,4479 @@
+family = "m68hc11"
+status = "approved"
+source_basis = "public-spec"
+implementation = "handwritten"
+notes = "Clean-room extraction from the official NXP/Freescale M68HC11 Reference Manual for be/asm/m68hc11. Appendix A instruction forms through PDF page 601 have been transcribed with source-page annotations, including source-listed alias forms such as LSL/LSLD and branch aliases. The companion M68HC11 assembly frontend crate additionally encodes HCS12 (S12CPUV2) and HCS12X (S12XCPUV2) forms from the official NXP S12XCPUV2 Reference Manual SHA-256 pinned in docs/provenance/spec-sources/m68hc11.toml and docs/provenance/backends/families.json (both crates publishable under Apache-2.0 OR MIT)."
+
+[[sources]]
+name = "M68HC11 Reference Manual"
+version = "Rev. 6.1"
+rights = "Public NXP/Freescale reference manual"
+url = "https://www.nxp.com/docs/en/reference-manual/M68HC11RM.pdf"
+artifact_sha256 = "37fa698066de1928c1eca5af7397516103eafe9ed0566530c8db021bffbb1218"
+pages = "Section 6.4 addressing modes; Section 6.5 instruction set overview; Appendix A instruction set details, especially PDF pages 491-601"
+
+[[forms]]
+mnemonic = "aba"
+size = 1
+endian = "big"
+mask = "0xff"
+value = "0x1b"
+feature = "base"
+syntax = "aba"
+source_pages = "Appendix A, ABA, PDF page 492"
+
+[[forms]]
+mnemonic = "abx"
+size = 1
+endian = "big"
+mask = "0xff"
+value = "0x3a"
+feature = "base"
+syntax = "abx"
+source_pages = "Appendix A, ABX, PDF page 493"
+
+[[forms]]
+mnemonic = "adca"
+size = 2
+endian = "big"
+mask = "0xff"
+value = "0x89"
+feature = "base"
+syntax = "adca #<imm8>"
+source_pages = "Appendix A, ADC, PDF page 495"
+
+[[forms.operands]]
+name = "imm8"
+kind = "immediate"
+bits = "ii"
+
+[[forms]]
+mnemonic = "adca"
+size = 2
+endian = "big"
+mask = "0xff"
+value = "0x99"
+feature = "base"
+syntax = "adca <direct8>"
+source_pages = "Appendix A, ADC, PDF page 495"
+
+[[forms.operands]]
+name = "direct8"
+kind = "memory"
+bits = "dd"
+
+[[forms]]
+mnemonic = "adda"
+size = 2
+endian = "big"
+mask = "0xff"
+value = "0x8b"
+feature = "base"
+syntax = "adda #<imm8>"
+source_pages = "Appendix A, ADD, PDF page 496"
+
+[[forms.operands]]
+name = "imm8"
+kind = "immediate"
+bits = "ii"
+
+[[forms]]
+mnemonic = "adda"
+size = 3
+endian = "big"
+mask = "0xff"
+value = "0xbb"
+feature = "base"
+syntax = "adda <extended16>"
+source_pages = "Appendix A, ADD, PDF page 496"
+
+[[forms.operands]]
+name = "extended16"
+kind = "memory"
+bits = "hh:ll"
+
+[[forms]]
+mnemonic = "aby"
+size = 2
+endian = "big"
+mask = "0xffff"
+value = "0x183a"
+feature = "base"
+syntax = "aby"
+source_pages = "Appendix A, ABY, PDF page 494"
+
+[[forms]]
+mnemonic = "adca"
+size = 3
+endian = "big"
+mask = "0xff"
+value = "0xb9"
+feature = "base"
+syntax = "adca <extended16>"
+source_pages = "Appendix A, ADC, PDF page 495"
+
+[[forms.operands]]
+name = "extended16"
+kind = "memory"
+bits = "hh:ll"
+
+[[forms]]
+mnemonic = "adca"
+size = 2
+endian = "big"
+mask = "0xff"
+value = "0xa9"
+feature = "base"
+syntax = "adca <offset8>,x"
+source_pages = "Appendix A, ADC, PDF page 495"
+
+[[forms.operands]]
+name = "offset8"
+kind = "memory"
+bits = "ff"
+
+[[forms]]
+mnemonic = "adca"
+size = 3
+endian = "big"
+mask = "0xffff"
+value = "0x18a9"
+feature = "base"
+syntax = "adca <offset8>,y"
+source_pages = "Appendix A, ADC, PDF page 495"
+
+[[forms.operands]]
+name = "offset8"
+kind = "memory"
+bits = "ff"
+
+[[forms]]
+mnemonic = "psha"
+size = 1
+endian = "big"
+mask = "0xff"
+value = "0x36"
+feature = "base"
+syntax = "psha"
+source_pages = "Appendix A, PSH, PDF page 564"
+
+[[forms]]
+mnemonic = "pshb"
+size = 1
+endian = "big"
+mask = "0xff"
+value = "0x37"
+feature = "base"
+syntax = "pshb"
+source_pages = "Appendix A, PSH, PDF page 564"
+
+[[forms]]
+mnemonic = "pshx"
+size = 1
+endian = "big"
+mask = "0xff"
+value = "0x3c"
+feature = "base"
+syntax = "pshx"
+source_pages = "Appendix A, PSHX, PDF page 565"
+
+[[forms]]
+mnemonic = "pshy"
+size = 2
+endian = "big"
+mask = "0xffff"
+value = "0x183c"
+feature = "base"
+syntax = "pshy"
+source_pages = "Appendix A, PSHY, PDF page 566"
+
+[[forms]]
+mnemonic = "pula"
+size = 1
+endian = "big"
+mask = "0xff"
+value = "0x32"
+feature = "base"
+syntax = "pula"
+source_pages = "Appendix A, PUL, PDF page 567"
+
+[[forms]]
+mnemonic = "pulb"
+size = 1
+endian = "big"
+mask = "0xff"
+value = "0x33"
+feature = "base"
+syntax = "pulb"
+source_pages = "Appendix A, PUL, PDF page 567"
+
+[[forms]]
+mnemonic = "pulx"
+size = 1
+endian = "big"
+mask = "0xff"
+value = "0x38"
+feature = "base"
+syntax = "pulx"
+source_pages = "Appendix A, PULX, PDF page 568"
+
+[[forms]]
+mnemonic = "puly"
+size = 2
+endian = "big"
+mask = "0xffff"
+value = "0x1838"
+feature = "base"
+syntax = "puly"
+source_pages = "Appendix A, PULY, PDF page 569"
+
+[[forms]]
+mnemonic = "rola"
+size = 1
+endian = "big"
+mask = "0xff"
+value = "0x49"
+feature = "base"
+syntax = "rola"
+source_pages = "Appendix A, ROL, PDF page 570"
+
+[[forms]]
+mnemonic = "rolb"
+size = 1
+endian = "big"
+mask = "0xff"
+value = "0x59"
+feature = "base"
+syntax = "rolb"
+source_pages = "Appendix A, ROL, PDF page 570"
+
+[[forms]]
+mnemonic = "rol"
+size = 3
+endian = "big"
+mask = "0xff"
+value = "0x79"
+feature = "base"
+syntax = "rol <extended16>"
+source_pages = "Appendix A, ROL, PDF page 570"
+
+[[forms.operands]]
+name = "extended16"
+kind = "memory"
+bits = "hh:ll"
+
+[[forms]]
+mnemonic = "rol"
+size = 2
+endian = "big"
+mask = "0xff"
+value = "0x69"
+feature = "base"
+syntax = "rol <offset8>,x"
+source_pages = "Appendix A, ROL, PDF page 570"
+
+[[forms.operands]]
+name = "offset8"
+kind = "memory"
+bits = "ff"
+
+[[forms]]
+mnemonic = "rol"
+size = 3
+endian = "big"
+mask = "0xffff"
+value = "0x1869"
+feature = "base"
+syntax = "rol <offset8>,y"
+source_pages = "Appendix A, ROL, PDF page 570"
+
+[[forms.operands]]
+name = "offset8"
+kind = "memory"
+bits = "ff"
+
+[[forms]]
+mnemonic = "rora"
+size = 1
+endian = "big"
+mask = "0xff"
+value = "0x46"
+feature = "base"
+syntax = "rora"
+source_pages = "Appendix A, ROR, PDF page 571"
+
+[[forms]]
+mnemonic = "rorb"
+size = 1
+endian = "big"
+mask = "0xff"
+value = "0x56"
+feature = "base"
+syntax = "rorb"
+source_pages = "Appendix A, ROR, PDF page 571"
+
+[[forms]]
+mnemonic = "ror"
+size = 3
+endian = "big"
+mask = "0xff"
+value = "0x76"
+feature = "base"
+syntax = "ror <extended16>"
+source_pages = "Appendix A, ROR, PDF page 571"
+
+[[forms.operands]]
+name = "extended16"
+kind = "memory"
+bits = "hh:ll"
+
+[[forms]]
+mnemonic = "ror"
+size = 2
+endian = "big"
+mask = "0xff"
+value = "0x66"
+feature = "base"
+syntax = "ror <offset8>,x"
+source_pages = "Appendix A, ROR, PDF page 571"
+
+[[forms.operands]]
+name = "offset8"
+kind = "memory"
+bits = "ff"
+
+[[forms]]
+mnemonic = "ror"
+size = 3
+endian = "big"
+mask = "0xffff"
+value = "0x1866"
+feature = "base"
+syntax = "ror <offset8>,y"
+source_pages = "Appendix A, ROR, PDF page 571"
+
+[[forms.operands]]
+name = "offset8"
+kind = "memory"
+bits = "ff"
+
+[[forms]]
+mnemonic = "rti"
+size = 1
+endian = "big"
+mask = "0xff"
+value = "0x3b"
+feature = "base"
+syntax = "rti"
+source_pages = "Appendix A, RTI, PDF page 572"
+
+[[forms]]
+mnemonic = "rts"
+size = 1
+endian = "big"
+mask = "0xff"
+value = "0x39"
+feature = "base"
+syntax = "rts"
+source_pages = "Appendix A, RTS, PDF page 573"
+
+[[forms]]
+mnemonic = "sba"
+size = 1
+endian = "big"
+mask = "0xff"
+value = "0x10"
+feature = "base"
+syntax = "sba"
+source_pages = "Appendix A, SBA, PDF page 574"
+
+[[forms]]
+mnemonic = "sbca"
+size = 2
+endian = "big"
+mask = "0xff"
+value = "0x82"
+feature = "base"
+syntax = "sbca #<imm8>"
+source_pages = "Appendix A, SBC, PDF page 575"
+
+[[forms.operands]]
+name = "imm8"
+kind = "immediate"
+bits = "ii"
+
+[[forms]]
+mnemonic = "sbca"
+size = 2
+endian = "big"
+mask = "0xff"
+value = "0x92"
+feature = "base"
+syntax = "sbca <direct8>"
+source_pages = "Appendix A, SBC, PDF page 575"
+
+[[forms.operands]]
+name = "direct8"
+kind = "memory"
+bits = "dd"
+
+[[forms]]
+mnemonic = "sbca"
+size = 3
+endian = "big"
+mask = "0xff"
+value = "0xb2"
+feature = "base"
+syntax = "sbca <extended16>"
+source_pages = "Appendix A, SBC, PDF page 575"
+
+[[forms.operands]]
+name = "extended16"
+kind = "memory"
+bits = "hh:ll"
+
+[[forms]]
+mnemonic = "sbca"
+size = 2
+endian = "big"
+mask = "0xff"
+value = "0xa2"
+feature = "base"
+syntax = "sbca <offset8>,x"
+source_pages = "Appendix A, SBC, PDF page 575"
+
+[[forms.operands]]
+name = "offset8"
+kind = "memory"
+bits = "ff"
+
+[[forms]]
+mnemonic = "sbca"
+size = 3
+endian = "big"
+mask = "0xffff"
+value = "0x18a2"
+feature = "base"
+syntax = "sbca <offset8>,y"
+source_pages = "Appendix A, SBC, PDF page 575"
+
+[[forms.operands]]
+name = "offset8"
+kind = "memory"
+bits = "ff"
+
+[[forms]]
+mnemonic = "sbcb"
+size = 2
+endian = "big"
+mask = "0xff"
+value = "0xc2"
+feature = "base"
+syntax = "sbcb #<imm8>"
+source_pages = "Appendix A, SBC, PDF page 575"
+
+[[forms.operands]]
+name = "imm8"
+kind = "immediate"
+bits = "ii"
+
+[[forms]]
+mnemonic = "sbcb"
+size = 2
+endian = "big"
+mask = "0xff"
+value = "0xd2"
+feature = "base"
+syntax = "sbcb <direct8>"
+source_pages = "Appendix A, SBC, PDF page 575"
+
+[[forms.operands]]
+name = "direct8"
+kind = "memory"
+bits = "dd"
+
+[[forms]]
+mnemonic = "sbcb"
+size = 3
+endian = "big"
+mask = "0xff"
+value = "0xf2"
+feature = "base"
+syntax = "sbcb <extended16>"
+source_pages = "Appendix A, SBC, PDF page 575"
+
+[[forms.operands]]
+name = "extended16"
+kind = "memory"
+bits = "hh:ll"
+
+[[forms]]
+mnemonic = "sbcb"
+size = 2
+endian = "big"
+mask = "0xff"
+value = "0xe2"
+feature = "base"
+syntax = "sbcb <offset8>,x"
+source_pages = "Appendix A, SBC, PDF page 575"
+
+[[forms.operands]]
+name = "offset8"
+kind = "memory"
+bits = "ff"
+
+[[forms]]
+mnemonic = "sbcb"
+size = 3
+endian = "big"
+mask = "0xffff"
+value = "0x18e2"
+feature = "base"
+syntax = "sbcb <offset8>,y"
+source_pages = "Appendix A, SBC, PDF page 575"
+
+[[forms.operands]]
+name = "offset8"
+kind = "memory"
+bits = "ff"
+
+[[forms]]
+mnemonic = "sec"
+size = 1
+endian = "big"
+mask = "0xff"
+value = "0x0d"
+feature = "base"
+syntax = "sec"
+source_pages = "Appendix A, SEC, PDF page 576"
+
+[[forms]]
+mnemonic = "sei"
+size = 1
+endian = "big"
+mask = "0xff"
+value = "0x0f"
+feature = "base"
+syntax = "sei"
+source_pages = "Appendix A, SEI, PDF page 577"
+
+[[forms]]
+mnemonic = "sev"
+size = 1
+endian = "big"
+mask = "0xff"
+value = "0x0b"
+feature = "base"
+syntax = "sev"
+source_pages = "Appendix A, SEV, PDF page 578"
+
+[[forms]]
+mnemonic = "swi"
+size = 1
+endian = "big"
+mask = "0xff"
+value = "0x3f"
+feature = "base"
+syntax = "swi"
+source_pages = "Appendix A, SWI, PDF page 587"
+
+[[forms]]
+mnemonic = "tab"
+size = 1
+endian = "big"
+mask = "0xff"
+value = "0x16"
+feature = "base"
+syntax = "tab"
+source_pages = "Appendix A, TAB, PDF page 588"
+
+[[forms]]
+mnemonic = "tap"
+size = 1
+endian = "big"
+mask = "0xff"
+value = "0x06"
+feature = "base"
+syntax = "tap"
+source_pages = "Appendix A, TAP, PDF page 589"
+
+[[forms]]
+mnemonic = "tba"
+size = 1
+endian = "big"
+mask = "0xff"
+value = "0x17"
+feature = "base"
+syntax = "tba"
+source_pages = "Appendix A, TBA, PDF page 590"
+
+[[forms]]
+mnemonic = "test"
+size = 1
+endian = "big"
+mask = "0xff"
+value = "0x00"
+feature = "test-mode"
+syntax = "test"
+source_pages = "Appendix A, TEST, PDF page 591"
+
+[[forms]]
+mnemonic = "tpa"
+size = 1
+endian = "big"
+mask = "0xff"
+value = "0x07"
+feature = "base"
+syntax = "tpa"
+source_pages = "Appendix A, TPA, PDF page 592"
+
+[[forms]]
+mnemonic = "tsta"
+size = 1
+endian = "big"
+mask = "0xff"
+value = "0x4d"
+feature = "base"
+syntax = "tsta"
+source_pages = "Appendix A, TST, PDF page 593"
+
+[[forms]]
+mnemonic = "tstb"
+size = 1
+endian = "big"
+mask = "0xff"
+value = "0x5d"
+feature = "base"
+syntax = "tstb"
+source_pages = "Appendix A, TST, PDF page 593"
+
+[[forms]]
+mnemonic = "tst"
+size = 3
+endian = "big"
+mask = "0xff"
+value = "0x7d"
+feature = "base"
+syntax = "tst <extended16>"
+source_pages = "Appendix A, TST, PDF page 593"
+
+[[forms.operands]]
+name = "extended16"
+kind = "memory"
+bits = "hh:ll"
+
+[[forms]]
+mnemonic = "tst"
+size = 2
+endian = "big"
+mask = "0xff"
+value = "0x6d"
+feature = "base"
+syntax = "tst <offset8>,x"
+source_pages = "Appendix A, TST, PDF page 593"
+
+[[forms.operands]]
+name = "offset8"
+kind = "memory"
+bits = "ff"
+
+[[forms]]
+mnemonic = "tst"
+size = 3
+endian = "big"
+mask = "0xffff"
+value = "0x186d"
+feature = "base"
+syntax = "tst <offset8>,y"
+source_pages = "Appendix A, TST, PDF page 593"
+
+[[forms.operands]]
+name = "offset8"
+kind = "memory"
+bits = "ff"
+
+[[forms]]
+mnemonic = "tsx"
+size = 1
+endian = "big"
+mask = "0xff"
+value = "0x30"
+feature = "base"
+syntax = "tsx"
+source_pages = "Appendix A, TSX, PDF page 594"
+
+[[forms]]
+mnemonic = "tsy"
+size = 2
+endian = "big"
+mask = "0xffff"
+value = "0x1830"
+feature = "base"
+syntax = "tsy"
+source_pages = "Appendix A, TSY, PDF page 595"
+
+[[forms]]
+mnemonic = "txs"
+size = 1
+endian = "big"
+mask = "0xff"
+value = "0x35"
+feature = "base"
+syntax = "txs"
+source_pages = "Appendix A, TXS, PDF page 596"
+
+[[forms]]
+mnemonic = "tys"
+size = 2
+endian = "big"
+mask = "0xffff"
+value = "0x1835"
+feature = "base"
+syntax = "tys"
+source_pages = "Appendix A, TYS, PDF page 597"
+
+[[forms]]
+mnemonic = "wai"
+size = 1
+endian = "big"
+mask = "0xff"
+value = "0x3e"
+feature = "base"
+syntax = "wai"
+source_pages = "Appendix A, WAI, PDF page 598-599"
+
+[[forms]]
+mnemonic = "xgdx"
+size = 1
+endian = "big"
+mask = "0xff"
+value = "0x8f"
+feature = "base"
+syntax = "xgdx"
+source_pages = "Appendix A, XGDX, PDF page 600"
+
+[[forms]]
+mnemonic = "xgdy"
+size = 2
+endian = "big"
+mask = "0xffff"
+value = "0x188f"
+feature = "base"
+syntax = "xgdy"
+source_pages = "Appendix A, XGDY, PDF page 601"
+
+[[forms]]
+mnemonic = "ldd"
+size = 3
+endian = "big"
+mask = "0xff"
+value = "0xcc"
+feature = "base"
+syntax = "ldd #<imm16>"
+source_pages = "Appendix A, LDD, PDF page 552"
+
+[[forms.operands]]
+name = "imm16"
+kind = "immediate"
+bits = "jj:kk"
+
+[[forms]]
+mnemonic = "ldd"
+size = 2
+endian = "big"
+mask = "0xff"
+value = "0xdc"
+feature = "base"
+syntax = "ldd <direct8>"
+source_pages = "Appendix A, LDD, PDF page 552"
+
+[[forms.operands]]
+name = "direct8"
+kind = "memory"
+bits = "dd"
+
+[[forms]]
+mnemonic = "ldd"
+size = 3
+endian = "big"
+mask = "0xff"
+value = "0xfc"
+feature = "base"
+syntax = "ldd <extended16>"
+source_pages = "Appendix A, LDD, PDF page 552"
+
+[[forms.operands]]
+name = "extended16"
+kind = "memory"
+bits = "hh:ll"
+
+[[forms]]
+mnemonic = "ldd"
+size = 2
+endian = "big"
+mask = "0xff"
+value = "0xec"
+feature = "base"
+syntax = "ldd <offset8>,x"
+source_pages = "Appendix A, LDD, PDF page 552"
+
+[[forms.operands]]
+name = "offset8"
+kind = "memory"
+bits = "ff"
+
+[[forms]]
+mnemonic = "ldd"
+size = 3
+endian = "big"
+mask = "0xffff"
+value = "0x18ec"
+feature = "base"
+syntax = "ldd <offset8>,y"
+source_pages = "Appendix A, LDD, PDF page 552"
+
+[[forms.operands]]
+name = "offset8"
+kind = "memory"
+bits = "ff"
+
+[[forms]]
+mnemonic = "lds"
+size = 3
+endian = "big"
+mask = "0xff"
+value = "0x8e"
+feature = "base"
+syntax = "lds #<imm16>"
+source_pages = "Appendix A, LDS, PDF page 553"
+
+[[forms.operands]]
+name = "imm16"
+kind = "immediate"
+bits = "jj:kk"
+
+[[forms]]
+mnemonic = "lds"
+size = 2
+endian = "big"
+mask = "0xff"
+value = "0x9e"
+feature = "base"
+syntax = "lds <direct8>"
+source_pages = "Appendix A, LDS, PDF page 553"
+
+[[forms.operands]]
+name = "direct8"
+kind = "memory"
+bits = "dd"
+
+[[forms]]
+mnemonic = "lds"
+size = 3
+endian = "big"
+mask = "0xff"
+value = "0xbe"
+feature = "base"
+syntax = "lds <extended16>"
+source_pages = "Appendix A, LDS, PDF page 553"
+
+[[forms.operands]]
+name = "extended16"
+kind = "memory"
+bits = "hh:ll"
+
+[[forms]]
+mnemonic = "lds"
+size = 2
+endian = "big"
+mask = "0xff"
+value = "0xae"
+feature = "base"
+syntax = "lds <offset8>,x"
+source_pages = "Appendix A, LDS, PDF page 553"
+
+[[forms.operands]]
+name = "offset8"
+kind = "memory"
+bits = "ff"
+
+[[forms]]
+mnemonic = "lds"
+size = 3
+endian = "big"
+mask = "0xffff"
+value = "0x18ae"
+feature = "base"
+syntax = "lds <offset8>,y"
+source_pages = "Appendix A, LDS, PDF page 553"
+
+[[forms.operands]]
+name = "offset8"
+kind = "memory"
+bits = "ff"
+
+[[forms]]
+mnemonic = "ldx"
+size = 3
+endian = "big"
+mask = "0xff"
+value = "0xce"
+feature = "base"
+syntax = "ldx #<imm16>"
+source_pages = "Appendix A, LDX, PDF page 554"
+
+[[forms.operands]]
+name = "imm16"
+kind = "immediate"
+bits = "jj:kk"
+
+[[forms]]
+mnemonic = "ldx"
+size = 2
+endian = "big"
+mask = "0xff"
+value = "0xde"
+feature = "base"
+syntax = "ldx <direct8>"
+source_pages = "Appendix A, LDX, PDF page 554"
+
+[[forms.operands]]
+name = "direct8"
+kind = "memory"
+bits = "dd"
+
+[[forms]]
+mnemonic = "ldx"
+size = 3
+endian = "big"
+mask = "0xff"
+value = "0xfe"
+feature = "base"
+syntax = "ldx <extended16>"
+source_pages = "Appendix A, LDX, PDF page 554"
+
+[[forms.operands]]
+name = "extended16"
+kind = "memory"
+bits = "hh:ll"
+
+[[forms]]
+mnemonic = "ldx"
+size = 2
+endian = "big"
+mask = "0xff"
+value = "0xee"
+feature = "base"
+syntax = "ldx <offset8>,x"
+source_pages = "Appendix A, LDX, PDF page 554"
+
+[[forms.operands]]
+name = "offset8"
+kind = "memory"
+bits = "ff"
+
+[[forms]]
+mnemonic = "ldx"
+size = 3
+endian = "big"
+mask = "0xffff"
+value = "0xcdee"
+feature = "base"
+syntax = "ldx <offset8>,y"
+source_pages = "Appendix A, LDX, PDF page 554"
+
+[[forms.operands]]
+name = "offset8"
+kind = "memory"
+bits = "ff"
+
+[[forms]]
+mnemonic = "ldy"
+size = 4
+endian = "big"
+mask = "0xffff"
+value = "0x18ce"
+feature = "base"
+syntax = "ldy #<imm16>"
+source_pages = "Appendix A, LDY, PDF page 555"
+
+[[forms.operands]]
+name = "imm16"
+kind = "immediate"
+bits = "jj:kk"
+
+[[forms]]
+mnemonic = "ldy"
+size = 3
+endian = "big"
+mask = "0xffff"
+value = "0x18de"
+feature = "base"
+syntax = "ldy <direct8>"
+source_pages = "Appendix A, LDY, PDF page 555"
+
+[[forms.operands]]
+name = "direct8"
+kind = "memory"
+bits = "dd"
+
+[[forms]]
+mnemonic = "ldy"
+size = 4
+endian = "big"
+mask = "0xffff"
+value = "0x18fe"
+feature = "base"
+syntax = "ldy <extended16>"
+source_pages = "Appendix A, LDY, PDF page 555"
+
+[[forms.operands]]
+name = "extended16"
+kind = "memory"
+bits = "hh:ll"
+
+[[forms]]
+mnemonic = "ldy"
+size = 3
+endian = "big"
+mask = "0xffff"
+value = "0x1aee"
+feature = "base"
+syntax = "ldy <offset8>,x"
+source_pages = "Appendix A, LDY, PDF page 555"
+
+[[forms.operands]]
+name = "offset8"
+kind = "memory"
+bits = "ff"
+
+[[forms]]
+mnemonic = "ldy"
+size = 3
+endian = "big"
+mask = "0xffff"
+value = "0x18ee"
+feature = "base"
+syntax = "ldy <offset8>,y"
+source_pages = "Appendix A, LDY, PDF page 555"
+
+[[forms.operands]]
+name = "offset8"
+kind = "memory"
+bits = "ff"
+
+[[forms]]
+mnemonic = "lsla"
+size = 1
+endian = "big"
+mask = "0xff"
+value = "0x48"
+feature = "base"
+syntax = "lsla"
+source_pages = "Appendix A, LSL, PDF page 556"
+
+[[forms]]
+mnemonic = "lslb"
+size = 1
+endian = "big"
+mask = "0xff"
+value = "0x58"
+feature = "base"
+syntax = "lslb"
+source_pages = "Appendix A, LSL, PDF page 556"
+
+[[forms]]
+mnemonic = "lsl"
+size = 3
+endian = "big"
+mask = "0xff"
+value = "0x78"
+feature = "base"
+syntax = "lsl <extended16>"
+source_pages = "Appendix A, LSL, PDF page 556"
+
+[[forms.operands]]
+name = "extended16"
+kind = "memory"
+bits = "hh:ll"
+
+[[forms]]
+mnemonic = "lsl"
+size = 2
+endian = "big"
+mask = "0xff"
+value = "0x68"
+feature = "base"
+syntax = "lsl <offset8>,x"
+source_pages = "Appendix A, LSL, PDF page 556"
+
+[[forms.operands]]
+name = "offset8"
+kind = "memory"
+bits = "ff"
+
+[[forms]]
+mnemonic = "lsl"
+size = 3
+endian = "big"
+mask = "0xffff"
+value = "0x1868"
+feature = "base"
+syntax = "lsl <offset8>,y"
+source_pages = "Appendix A, LSL, PDF page 556"
+
+[[forms.operands]]
+name = "offset8"
+kind = "memory"
+bits = "ff"
+
+[[forms]]
+mnemonic = "lsld"
+size = 1
+endian = "big"
+mask = "0xff"
+value = "0x05"
+feature = "base"
+syntax = "lsld"
+source_pages = "Appendix A, LSLD, PDF page 557"
+
+[[forms]]
+mnemonic = "lsra"
+size = 1
+endian = "big"
+mask = "0xff"
+value = "0x44"
+feature = "base"
+syntax = "lsra"
+source_pages = "Appendix A, LSR, PDF page 558"
+
+[[forms]]
+mnemonic = "lsrb"
+size = 1
+endian = "big"
+mask = "0xff"
+value = "0x54"
+feature = "base"
+syntax = "lsrb"
+source_pages = "Appendix A, LSR, PDF page 558"
+
+[[forms]]
+mnemonic = "lsr"
+size = 3
+endian = "big"
+mask = "0xff"
+value = "0x74"
+feature = "base"
+syntax = "lsr <extended16>"
+source_pages = "Appendix A, LSR, PDF page 558"
+
+[[forms.operands]]
+name = "extended16"
+kind = "memory"
+bits = "hh:ll"
+
+[[forms]]
+mnemonic = "lsr"
+size = 2
+endian = "big"
+mask = "0xff"
+value = "0x64"
+feature = "base"
+syntax = "lsr <offset8>,x"
+source_pages = "Appendix A, LSR, PDF page 558"
+
+[[forms.operands]]
+name = "offset8"
+kind = "memory"
+bits = "ff"
+
+[[forms]]
+mnemonic = "lsr"
+size = 3
+endian = "big"
+mask = "0xffff"
+value = "0x1864"
+feature = "base"
+syntax = "lsr <offset8>,y"
+source_pages = "Appendix A, LSR, PDF page 558"
+
+[[forms.operands]]
+name = "offset8"
+kind = "memory"
+bits = "ff"
+
+[[forms]]
+mnemonic = "lsrd"
+size = 1
+endian = "big"
+mask = "0xff"
+value = "0x04"
+feature = "base"
+syntax = "lsrd"
+source_pages = "Appendix A, LSRD, PDF page 559"
+
+[[forms]]
+mnemonic = "mul"
+size = 1
+endian = "big"
+mask = "0xff"
+value = "0x3d"
+feature = "base"
+syntax = "mul"
+source_pages = "Appendix A, MUL, PDF page 560"
+
+[[forms]]
+mnemonic = "nega"
+size = 1
+endian = "big"
+mask = "0xff"
+value = "0x40"
+feature = "base"
+syntax = "nega"
+source_pages = "Appendix A, NEG, PDF page 561"
+
+[[forms]]
+mnemonic = "negb"
+size = 1
+endian = "big"
+mask = "0xff"
+value = "0x50"
+feature = "base"
+syntax = "negb"
+source_pages = "Appendix A, NEG, PDF page 561"
+
+[[forms]]
+mnemonic = "neg"
+size = 3
+endian = "big"
+mask = "0xff"
+value = "0x70"
+feature = "base"
+syntax = "neg <extended16>"
+source_pages = "Appendix A, NEG, PDF page 561"
+
+[[forms.operands]]
+name = "extended16"
+kind = "memory"
+bits = "hh:ll"
+
+[[forms]]
+mnemonic = "neg"
+size = 2
+endian = "big"
+mask = "0xff"
+value = "0x60"
+feature = "base"
+syntax = "neg <offset8>,x"
+source_pages = "Appendix A, NEG, PDF page 561"
+
+[[forms.operands]]
+name = "offset8"
+kind = "memory"
+bits = "ff"
+
+[[forms]]
+mnemonic = "neg"
+size = 3
+endian = "big"
+mask = "0xffff"
+value = "0x1860"
+feature = "base"
+syntax = "neg <offset8>,y"
+source_pages = "Appendix A, NEG, PDF page 561"
+
+[[forms.operands]]
+name = "offset8"
+kind = "memory"
+bits = "ff"
+
+[[forms]]
+mnemonic = "nop"
+size = 1
+endian = "big"
+mask = "0xff"
+value = "0x01"
+feature = "base"
+syntax = "nop"
+source_pages = "Appendix A, NOP, PDF page 562"
+
+[[forms]]
+mnemonic = "oraa"
+size = 2
+endian = "big"
+mask = "0xff"
+value = "0x8a"
+feature = "base"
+syntax = "oraa #<imm8>"
+source_pages = "Appendix A, ORA, PDF page 563"
+
+[[forms.operands]]
+name = "imm8"
+kind = "immediate"
+bits = "ii"
+
+[[forms]]
+mnemonic = "oraa"
+size = 2
+endian = "big"
+mask = "0xff"
+value = "0x9a"
+feature = "base"
+syntax = "oraa <direct8>"
+source_pages = "Appendix A, ORA, PDF page 563"
+
+[[forms.operands]]
+name = "direct8"
+kind = "memory"
+bits = "dd"
+
+[[forms]]
+mnemonic = "oraa"
+size = 3
+endian = "big"
+mask = "0xff"
+value = "0xba"
+feature = "base"
+syntax = "oraa <extended16>"
+source_pages = "Appendix A, ORA, PDF page 563"
+
+[[forms.operands]]
+name = "extended16"
+kind = "memory"
+bits = "hh:ll"
+
+[[forms]]
+mnemonic = "oraa"
+size = 2
+endian = "big"
+mask = "0xff"
+value = "0xaa"
+feature = "base"
+syntax = "oraa <offset8>,x"
+source_pages = "Appendix A, ORA, PDF page 563"
+
+[[forms.operands]]
+name = "offset8"
+kind = "memory"
+bits = "ff"
+
+[[forms]]
+mnemonic = "oraa"
+size = 3
+endian = "big"
+mask = "0xffff"
+value = "0x18aa"
+feature = "base"
+syntax = "oraa <offset8>,y"
+source_pages = "Appendix A, ORA, PDF page 563"
+
+[[forms.operands]]
+name = "offset8"
+kind = "memory"
+bits = "ff"
+
+[[forms]]
+mnemonic = "orab"
+size = 2
+endian = "big"
+mask = "0xff"
+value = "0xca"
+feature = "base"
+syntax = "orab #<imm8>"
+source_pages = "Appendix A, ORA, PDF page 563"
+
+[[forms.operands]]
+name = "imm8"
+kind = "immediate"
+bits = "ii"
+
+[[forms]]
+mnemonic = "orab"
+size = 2
+endian = "big"
+mask = "0xff"
+value = "0xda"
+feature = "base"
+syntax = "orab <direct8>"
+source_pages = "Appendix A, ORA, PDF page 563"
+
+[[forms.operands]]
+name = "direct8"
+kind = "memory"
+bits = "dd"
+
+[[forms]]
+mnemonic = "orab"
+size = 3
+endian = "big"
+mask = "0xff"
+value = "0xfa"
+feature = "base"
+syntax = "orab <extended16>"
+source_pages = "Appendix A, ORA, PDF page 563"
+
+[[forms.operands]]
+name = "extended16"
+kind = "memory"
+bits = "hh:ll"
+
+[[forms]]
+mnemonic = "orab"
+size = 2
+endian = "big"
+mask = "0xff"
+value = "0xea"
+feature = "base"
+syntax = "orab <offset8>,x"
+source_pages = "Appendix A, ORA, PDF page 563"
+
+[[forms.operands]]
+name = "offset8"
+kind = "memory"
+bits = "ff"
+
+[[forms]]
+mnemonic = "orab"
+size = 3
+endian = "big"
+mask = "0xffff"
+value = "0x18ea"
+feature = "base"
+syntax = "orab <offset8>,y"
+source_pages = "Appendix A, ORA, PDF page 563"
+
+[[forms.operands]]
+name = "offset8"
+kind = "memory"
+bits = "ff"
+
+[[forms]]
+mnemonic = "adcb"
+size = 2
+endian = "big"
+mask = "0xff"
+value = "0xc9"
+feature = "base"
+syntax = "adcb #<imm8>"
+source_pages = "Appendix A, ADC, PDF page 495"
+
+[[forms.operands]]
+name = "imm8"
+kind = "immediate"
+bits = "ii"
+
+[[forms]]
+mnemonic = "adcb"
+size = 2
+endian = "big"
+mask = "0xff"
+value = "0xd9"
+feature = "base"
+syntax = "adcb <direct8>"
+source_pages = "Appendix A, ADC, PDF page 495"
+
+[[forms.operands]]
+name = "direct8"
+kind = "memory"
+bits = "dd"
+
+[[forms]]
+mnemonic = "adcb"
+size = 3
+endian = "big"
+mask = "0xff"
+value = "0xf9"
+feature = "base"
+syntax = "adcb <extended16>"
+source_pages = "Appendix A, ADC, PDF page 495"
+
+[[forms.operands]]
+name = "extended16"
+kind = "memory"
+bits = "hh:ll"
+
+[[forms]]
+mnemonic = "adcb"
+size = 2
+endian = "big"
+mask = "0xff"
+value = "0xe9"
+feature = "base"
+syntax = "adcb <offset8>,x"
+source_pages = "Appendix A, ADC, PDF page 495"
+
+[[forms.operands]]
+name = "offset8"
+kind = "memory"
+bits = "ff"
+
+[[forms]]
+mnemonic = "adcb"
+size = 3
+endian = "big"
+mask = "0xffff"
+value = "0x18e9"
+feature = "base"
+syntax = "adcb <offset8>,y"
+source_pages = "Appendix A, ADC, PDF page 495"
+
+[[forms.operands]]
+name = "offset8"
+kind = "memory"
+bits = "ff"
+
+[[forms]]
+mnemonic = "adda"
+size = 2
+endian = "big"
+mask = "0xff"
+value = "0x9b"
+feature = "base"
+syntax = "adda <direct8>"
+source_pages = "Appendix A, ADD, PDF page 496"
+
+[[forms.operands]]
+name = "direct8"
+kind = "memory"
+bits = "dd"
+
+[[forms]]
+mnemonic = "adda"
+size = 2
+endian = "big"
+mask = "0xff"
+value = "0xab"
+feature = "base"
+syntax = "adda <offset8>,x"
+source_pages = "Appendix A, ADD, PDF page 496"
+
+[[forms.operands]]
+name = "offset8"
+kind = "memory"
+bits = "ff"
+
+[[forms]]
+mnemonic = "adda"
+size = 3
+endian = "big"
+mask = "0xffff"
+value = "0x18ab"
+feature = "base"
+syntax = "adda <offset8>,y"
+source_pages = "Appendix A, ADD, PDF page 496"
+
+[[forms.operands]]
+name = "offset8"
+kind = "memory"
+bits = "ff"
+
+[[forms]]
+mnemonic = "addb"
+size = 2
+endian = "big"
+mask = "0xff"
+value = "0xcb"
+feature = "base"
+syntax = "addb #<imm8>"
+source_pages = "Appendix A, ADD, PDF page 496"
+
+[[forms.operands]]
+name = "imm8"
+kind = "immediate"
+bits = "ii"
+
+[[forms]]
+mnemonic = "addb"
+size = 2
+endian = "big"
+mask = "0xff"
+value = "0xdb"
+feature = "base"
+syntax = "addb <direct8>"
+source_pages = "Appendix A, ADD, PDF page 496"
+
+[[forms.operands]]
+name = "direct8"
+kind = "memory"
+bits = "dd"
+
+[[forms]]
+mnemonic = "addb"
+size = 3
+endian = "big"
+mask = "0xff"
+value = "0xfb"
+feature = "base"
+syntax = "addb <extended16>"
+source_pages = "Appendix A, ADD, PDF page 496"
+
+[[forms.operands]]
+name = "extended16"
+kind = "memory"
+bits = "hh:ll"
+
+[[forms]]
+mnemonic = "addb"
+size = 2
+endian = "big"
+mask = "0xff"
+value = "0xeb"
+feature = "base"
+syntax = "addb <offset8>,x"
+source_pages = "Appendix A, ADD, PDF page 496"
+
+[[forms.operands]]
+name = "offset8"
+kind = "memory"
+bits = "ff"
+
+[[forms]]
+mnemonic = "addb"
+size = 3
+endian = "big"
+mask = "0xffff"
+value = "0x18eb"
+feature = "base"
+syntax = "addb <offset8>,y"
+source_pages = "Appendix A, ADD, PDF page 496"
+
+[[forms.operands]]
+name = "offset8"
+kind = "memory"
+bits = "ff"
+
+[[forms]]
+mnemonic = "addd"
+size = 2
+endian = "big"
+mask = "0xff"
+value = "0xd3"
+feature = "base"
+syntax = "addd <direct8>"
+source_pages = "Appendix A, ADDD, PDF page 497"
+
+[[forms.operands]]
+name = "direct8"
+kind = "memory"
+bits = "dd"
+
+[[forms]]
+mnemonic = "addd"
+size = 3
+endian = "big"
+mask = "0xff"
+value = "0xf3"
+feature = "base"
+syntax = "addd <extended16>"
+source_pages = "Appendix A, ADDD, PDF page 497"
+
+[[forms.operands]]
+name = "extended16"
+kind = "memory"
+bits = "hh:ll"
+
+[[forms]]
+mnemonic = "addd"
+size = 2
+endian = "big"
+mask = "0xff"
+value = "0xe3"
+feature = "base"
+syntax = "addd <offset8>,x"
+source_pages = "Appendix A, ADDD, PDF page 497"
+
+[[forms.operands]]
+name = "offset8"
+kind = "memory"
+bits = "ff"
+
+[[forms]]
+mnemonic = "addd"
+size = 3
+endian = "big"
+mask = "0xffff"
+value = "0x18e3"
+feature = "base"
+syntax = "addd <offset8>,y"
+source_pages = "Appendix A, ADDD, PDF page 497"
+
+[[forms.operands]]
+name = "offset8"
+kind = "memory"
+bits = "ff"
+
+[[forms]]
+mnemonic = "anda"
+size = 2
+endian = "big"
+mask = "0xff"
+value = "0x84"
+feature = "base"
+syntax = "anda #<imm8>"
+source_pages = "Appendix A, AND, PDF page 498"
+
+[[forms.operands]]
+name = "imm8"
+kind = "immediate"
+bits = "ii"
+
+[[forms]]
+mnemonic = "anda"
+size = 2
+endian = "big"
+mask = "0xff"
+value = "0x94"
+feature = "base"
+syntax = "anda <direct8>"
+source_pages = "Appendix A, AND, PDF page 498"
+
+[[forms.operands]]
+name = "direct8"
+kind = "memory"
+bits = "dd"
+
+[[forms]]
+mnemonic = "anda"
+size = 3
+endian = "big"
+mask = "0xff"
+value = "0xb4"
+feature = "base"
+syntax = "anda <extended16>"
+source_pages = "Appendix A, AND, PDF page 498"
+
+[[forms.operands]]
+name = "extended16"
+kind = "memory"
+bits = "hh:ll"
+
+[[forms]]
+mnemonic = "anda"
+size = 2
+endian = "big"
+mask = "0xff"
+value = "0xa4"
+feature = "base"
+syntax = "anda <offset8>,x"
+source_pages = "Appendix A, AND, PDF page 498"
+
+[[forms.operands]]
+name = "offset8"
+kind = "memory"
+bits = "ff"
+
+[[forms]]
+mnemonic = "anda"
+size = 3
+endian = "big"
+mask = "0xffff"
+value = "0x18a4"
+feature = "base"
+syntax = "anda <offset8>,y"
+source_pages = "Appendix A, AND, PDF page 498"
+
+[[forms.operands]]
+name = "offset8"
+kind = "memory"
+bits = "ff"
+
+[[forms]]
+mnemonic = "andb"
+size = 2
+endian = "big"
+mask = "0xff"
+value = "0xc4"
+feature = "base"
+syntax = "andb #<imm8>"
+source_pages = "Appendix A, AND, PDF page 498"
+
+[[forms.operands]]
+name = "imm8"
+kind = "immediate"
+bits = "ii"
+
+[[forms]]
+mnemonic = "andb"
+size = 2
+endian = "big"
+mask = "0xff"
+value = "0xd4"
+feature = "base"
+syntax = "andb <direct8>"
+source_pages = "Appendix A, AND, PDF page 498"
+
+[[forms.operands]]
+name = "direct8"
+kind = "memory"
+bits = "dd"
+
+[[forms]]
+mnemonic = "andb"
+size = 3
+endian = "big"
+mask = "0xff"
+value = "0xf4"
+feature = "base"
+syntax = "andb <extended16>"
+source_pages = "Appendix A, AND, PDF page 498"
+
+[[forms.operands]]
+name = "extended16"
+kind = "memory"
+bits = "hh:ll"
+
+[[forms]]
+mnemonic = "andb"
+size = 2
+endian = "big"
+mask = "0xff"
+value = "0xe4"
+feature = "base"
+syntax = "andb <offset8>,x"
+source_pages = "Appendix A, AND, PDF page 498"
+
+[[forms.operands]]
+name = "offset8"
+kind = "memory"
+bits = "ff"
+
+[[forms]]
+mnemonic = "andb"
+size = 3
+endian = "big"
+mask = "0xffff"
+value = "0x18e4"
+feature = "base"
+syntax = "andb <offset8>,y"
+source_pages = "Appendix A, AND, PDF page 498"
+
+[[forms.operands]]
+name = "offset8"
+kind = "memory"
+bits = "ff"
+
+[[forms]]
+mnemonic = "asla"
+size = 1
+endian = "big"
+mask = "0xff"
+value = "0x48"
+feature = "base"
+syntax = "asla"
+source_pages = "Appendix A, ASL, PDF page 499"
+
+[[forms]]
+mnemonic = "aslb"
+size = 1
+endian = "big"
+mask = "0xff"
+value = "0x58"
+feature = "base"
+syntax = "aslb"
+source_pages = "Appendix A, ASL, PDF page 499"
+
+[[forms]]
+mnemonic = "asl"
+size = 3
+endian = "big"
+mask = "0xff"
+value = "0x78"
+feature = "base"
+syntax = "asl <extended16>"
+source_pages = "Appendix A, ASL, PDF page 499"
+
+[[forms.operands]]
+name = "extended16"
+kind = "memory"
+bits = "hh:ll"
+
+[[forms]]
+mnemonic = "asl"
+size = 2
+endian = "big"
+mask = "0xff"
+value = "0x68"
+feature = "base"
+syntax = "asl <offset8>,x"
+source_pages = "Appendix A, ASL, PDF page 499"
+
+[[forms.operands]]
+name = "offset8"
+kind = "memory"
+bits = "ff"
+
+[[forms]]
+mnemonic = "asl"
+size = 3
+endian = "big"
+mask = "0xffff"
+value = "0x1868"
+feature = "base"
+syntax = "asl <offset8>,y"
+source_pages = "Appendix A, ASL, PDF page 499"
+
+[[forms.operands]]
+name = "offset8"
+kind = "memory"
+bits = "ff"
+
+[[forms]]
+mnemonic = "asld"
+size = 1
+endian = "big"
+mask = "0xff"
+value = "0x05"
+feature = "base"
+syntax = "asld"
+source_pages = "Appendix A, ASLD, PDF page 500"
+
+[[forms]]
+mnemonic = "ldaa"
+size = 2
+endian = "big"
+mask = "0xff"
+value = "0xa6"
+feature = "base"
+syntax = "ldaa <offset8>,x"
+source_pages = "Appendix A, LDA, PDF page 551"
+
+[[forms.operands]]
+name = "offset8"
+kind = "memory"
+bits = "ff"
+
+[[forms]]
+mnemonic = "ldaa"
+size = 3
+endian = "big"
+mask = "0xffff"
+value = "0x18a6"
+feature = "base"
+syntax = "ldaa <offset8>,y"
+source_pages = "Appendix A, LDA, PDF page 551"
+
+[[forms.operands]]
+name = "offset8"
+kind = "memory"
+bits = "ff"
+
+[[forms]]
+mnemonic = "ldab"
+size = 2
+endian = "big"
+mask = "0xff"
+value = "0xc6"
+feature = "base"
+syntax = "ldab #<imm8>"
+source_pages = "Appendix A, LDA, PDF page 551"
+
+[[forms.operands]]
+name = "imm8"
+kind = "immediate"
+bits = "ii"
+
+[[forms]]
+mnemonic = "ldab"
+size = 2
+endian = "big"
+mask = "0xff"
+value = "0xd6"
+feature = "base"
+syntax = "ldab <direct8>"
+source_pages = "Appendix A, LDA, PDF page 551"
+
+[[forms.operands]]
+name = "direct8"
+kind = "memory"
+bits = "dd"
+
+[[forms]]
+mnemonic = "ldab"
+size = 3
+endian = "big"
+mask = "0xff"
+value = "0xf6"
+feature = "base"
+syntax = "ldab <extended16>"
+source_pages = "Appendix A, LDA, PDF page 551"
+
+[[forms.operands]]
+name = "extended16"
+kind = "memory"
+bits = "hh:ll"
+
+[[forms]]
+mnemonic = "ldab"
+size = 2
+endian = "big"
+mask = "0xff"
+value = "0xe6"
+feature = "base"
+syntax = "ldab <offset8>,x"
+source_pages = "Appendix A, LDA, PDF page 551"
+
+[[forms.operands]]
+name = "offset8"
+kind = "memory"
+bits = "ff"
+
+[[forms]]
+mnemonic = "ldab"
+size = 3
+endian = "big"
+mask = "0xffff"
+value = "0x18e6"
+feature = "base"
+syntax = "ldab <offset8>,y"
+source_pages = "Appendix A, LDA, PDF page 551"
+
+[[forms.operands]]
+name = "offset8"
+kind = "memory"
+bits = "ff"
+
+[[forms]]
+mnemonic = "staa"
+size = 2
+endian = "big"
+mask = "0xff"
+value = "0x97"
+feature = "base"
+syntax = "staa <direct8>"
+source_pages = "Appendix A, STA, PDF page 579"
+
+[[forms.operands]]
+name = "direct8"
+kind = "memory"
+bits = "dd"
+
+[[forms]]
+mnemonic = "staa"
+size = 3
+endian = "big"
+mask = "0xff"
+value = "0xb7"
+feature = "base"
+syntax = "staa <extended16>"
+source_pages = "Appendix A, STA, PDF page 579"
+
+[[forms.operands]]
+name = "extended16"
+kind = "memory"
+bits = "hh:ll"
+
+[[forms]]
+mnemonic = "staa"
+size = 2
+endian = "big"
+mask = "0xff"
+value = "0xa7"
+feature = "base"
+syntax = "staa <offset8>,x"
+source_pages = "Appendix A, STA, PDF page 579"
+
+[[forms.operands]]
+name = "offset8"
+kind = "memory"
+bits = "ff"
+
+[[forms]]
+mnemonic = "staa"
+size = 3
+endian = "big"
+mask = "0xffff"
+value = "0x18a7"
+feature = "base"
+syntax = "staa <offset8>,y"
+source_pages = "Appendix A, STA, PDF page 579"
+
+[[forms.operands]]
+name = "offset8"
+kind = "memory"
+bits = "ff"
+
+[[forms]]
+mnemonic = "stab"
+size = 2
+endian = "big"
+mask = "0xff"
+value = "0xd7"
+feature = "base"
+syntax = "stab <direct8>"
+source_pages = "Appendix A, STA, PDF page 579"
+
+[[forms.operands]]
+name = "direct8"
+kind = "memory"
+bits = "dd"
+
+[[forms]]
+mnemonic = "stab"
+size = 3
+endian = "big"
+mask = "0xff"
+value = "0xf7"
+feature = "base"
+syntax = "stab <extended16>"
+source_pages = "Appendix A, STA, PDF page 579"
+
+[[forms.operands]]
+name = "extended16"
+kind = "memory"
+bits = "hh:ll"
+
+[[forms]]
+mnemonic = "stab"
+size = 2
+endian = "big"
+mask = "0xff"
+value = "0xe7"
+feature = "base"
+syntax = "stab <offset8>,x"
+source_pages = "Appendix A, STA, PDF page 579"
+
+[[forms.operands]]
+name = "offset8"
+kind = "memory"
+bits = "ff"
+
+[[forms]]
+mnemonic = "stab"
+size = 3
+endian = "big"
+mask = "0xffff"
+value = "0x18e7"
+feature = "base"
+syntax = "stab <offset8>,y"
+source_pages = "Appendix A, STA, PDF page 579"
+
+[[forms.operands]]
+name = "offset8"
+kind = "memory"
+bits = "ff"
+
+[[forms]]
+mnemonic = "std"
+size = 2
+endian = "big"
+mask = "0xff"
+value = "0xdd"
+feature = "base"
+syntax = "std <direct8>"
+source_pages = "Appendix A, STD, PDF page 580"
+
+[[forms.operands]]
+name = "direct8"
+kind = "memory"
+bits = "dd"
+
+[[forms]]
+mnemonic = "std"
+size = 3
+endian = "big"
+mask = "0xff"
+value = "0xfd"
+feature = "base"
+syntax = "std <extended16>"
+source_pages = "Appendix A, STD, PDF page 580"
+
+[[forms.operands]]
+name = "extended16"
+kind = "memory"
+bits = "hh:ll"
+
+[[forms]]
+mnemonic = "std"
+size = 2
+endian = "big"
+mask = "0xff"
+value = "0xed"
+feature = "base"
+syntax = "std <offset8>,x"
+source_pages = "Appendix A, STD, PDF page 580"
+
+[[forms.operands]]
+name = "offset8"
+kind = "memory"
+bits = "ff"
+
+[[forms]]
+mnemonic = "std"
+size = 3
+endian = "big"
+mask = "0xffff"
+value = "0x18ed"
+feature = "base"
+syntax = "std <offset8>,y"
+source_pages = "Appendix A, STD, PDF page 580"
+
+[[forms.operands]]
+name = "offset8"
+kind = "memory"
+bits = "ff"
+
+[[forms]]
+mnemonic = "stop"
+size = 1
+endian = "big"
+mask = "0xff"
+value = "0xcf"
+feature = "base"
+syntax = "stop"
+source_pages = "Appendix A, STOP, PDF page 581"
+
+[[forms]]
+mnemonic = "sts"
+size = 2
+endian = "big"
+mask = "0xff"
+value = "0x9f"
+feature = "base"
+syntax = "sts <direct8>"
+source_pages = "Appendix A, STS, PDF page 582"
+
+[[forms.operands]]
+name = "direct8"
+kind = "memory"
+bits = "dd"
+
+[[forms]]
+mnemonic = "sts"
+size = 3
+endian = "big"
+mask = "0xff"
+value = "0xbf"
+feature = "base"
+syntax = "sts <extended16>"
+source_pages = "Appendix A, STS, PDF page 582"
+
+[[forms.operands]]
+name = "extended16"
+kind = "memory"
+bits = "hh:ll"
+
+[[forms]]
+mnemonic = "sts"
+size = 2
+endian = "big"
+mask = "0xff"
+value = "0xaf"
+feature = "base"
+syntax = "sts <offset8>,x"
+source_pages = "Appendix A, STS, PDF page 582"
+
+[[forms.operands]]
+name = "offset8"
+kind = "memory"
+bits = "ff"
+
+[[forms]]
+mnemonic = "sts"
+size = 3
+endian = "big"
+mask = "0xffff"
+value = "0x18af"
+feature = "base"
+syntax = "sts <offset8>,y"
+source_pages = "Appendix A, STS, PDF page 582"
+
+[[forms.operands]]
+name = "offset8"
+kind = "memory"
+bits = "ff"
+
+[[forms]]
+mnemonic = "stx"
+size = 2
+endian = "big"
+mask = "0xff"
+value = "0xdf"
+feature = "base"
+syntax = "stx <direct8>"
+source_pages = "Appendix A, STX, PDF page 583"
+
+[[forms.operands]]
+name = "direct8"
+kind = "memory"
+bits = "dd"
+
+[[forms]]
+mnemonic = "stx"
+size = 3
+endian = "big"
+mask = "0xff"
+value = "0xff"
+feature = "base"
+syntax = "stx <extended16>"
+source_pages = "Appendix A, STX, PDF page 583"
+
+[[forms.operands]]
+name = "extended16"
+kind = "memory"
+bits = "hh:ll"
+
+[[forms]]
+mnemonic = "stx"
+size = 2
+endian = "big"
+mask = "0xff"
+value = "0xef"
+feature = "base"
+syntax = "stx <offset8>,x"
+source_pages = "Appendix A, STX, PDF page 583"
+
+[[forms.operands]]
+name = "offset8"
+kind = "memory"
+bits = "ff"
+
+[[forms]]
+mnemonic = "stx"
+size = 3
+endian = "big"
+mask = "0xffff"
+value = "0xcdef"
+feature = "base"
+syntax = "stx <offset8>,y"
+source_pages = "Appendix A, STX, PDF page 583"
+
+[[forms.operands]]
+name = "offset8"
+kind = "memory"
+bits = "ff"
+
+[[forms]]
+mnemonic = "sty"
+size = 3
+endian = "big"
+mask = "0xffff"
+value = "0x18df"
+feature = "base"
+syntax = "sty <direct8>"
+source_pages = "Appendix A, STY, PDF page 584"
+
+[[forms.operands]]
+name = "direct8"
+kind = "memory"
+bits = "dd"
+
+[[forms]]
+mnemonic = "sty"
+size = 4
+endian = "big"
+mask = "0xffff"
+value = "0x18ff"
+feature = "base"
+syntax = "sty <extended16>"
+source_pages = "Appendix A, STY, PDF page 584"
+
+[[forms.operands]]
+name = "extended16"
+kind = "memory"
+bits = "hh:ll"
+
+[[forms]]
+mnemonic = "sty"
+size = 3
+endian = "big"
+mask = "0xffff"
+value = "0x1aef"
+feature = "base"
+syntax = "sty <offset8>,x"
+source_pages = "Appendix A, STY, PDF page 584"
+
+[[forms.operands]]
+name = "offset8"
+kind = "memory"
+bits = "ff"
+
+[[forms]]
+mnemonic = "sty"
+size = 3
+endian = "big"
+mask = "0xffff"
+value = "0x18ef"
+feature = "base"
+syntax = "sty <offset8>,y"
+source_pages = "Appendix A, STY, PDF page 584"
+
+[[forms.operands]]
+name = "offset8"
+kind = "memory"
+bits = "ff"
+
+[[forms]]
+mnemonic = "suba"
+size = 2
+endian = "big"
+mask = "0xff"
+value = "0x80"
+feature = "base"
+syntax = "suba #<imm8>"
+source_pages = "Appendix A, SUB, PDF page 585"
+
+[[forms.operands]]
+name = "imm8"
+kind = "immediate"
+bits = "ii"
+
+[[forms]]
+mnemonic = "suba"
+size = 2
+endian = "big"
+mask = "0xff"
+value = "0x90"
+feature = "base"
+syntax = "suba <direct8>"
+source_pages = "Appendix A, SUB, PDF page 585"
+
+[[forms.operands]]
+name = "direct8"
+kind = "memory"
+bits = "dd"
+
+[[forms]]
+mnemonic = "suba"
+size = 3
+endian = "big"
+mask = "0xff"
+value = "0xb0"
+feature = "base"
+syntax = "suba <extended16>"
+source_pages = "Appendix A, SUB, PDF page 585"
+
+[[forms.operands]]
+name = "extended16"
+kind = "memory"
+bits = "hh:ll"
+
+[[forms]]
+mnemonic = "suba"
+size = 2
+endian = "big"
+mask = "0xff"
+value = "0xa0"
+feature = "base"
+syntax = "suba <offset8>,x"
+source_pages = "Appendix A, SUB, PDF page 585"
+
+[[forms.operands]]
+name = "offset8"
+kind = "memory"
+bits = "ff"
+
+[[forms]]
+mnemonic = "suba"
+size = 3
+endian = "big"
+mask = "0xffff"
+value = "0x18a0"
+feature = "base"
+syntax = "suba <offset8>,y"
+source_pages = "Appendix A, SUB, PDF page 585"
+
+[[forms.operands]]
+name = "offset8"
+kind = "memory"
+bits = "ff"
+
+[[forms]]
+mnemonic = "subb"
+size = 2
+endian = "big"
+mask = "0xff"
+value = "0xc0"
+feature = "base"
+syntax = "subb #<imm8>"
+source_pages = "Appendix A, SUB, PDF page 585"
+
+[[forms.operands]]
+name = "imm8"
+kind = "immediate"
+bits = "ii"
+
+[[forms]]
+mnemonic = "subb"
+size = 2
+endian = "big"
+mask = "0xff"
+value = "0xd0"
+feature = "base"
+syntax = "subb <direct8>"
+source_pages = "Appendix A, SUB, PDF page 585"
+
+[[forms.operands]]
+name = "direct8"
+kind = "memory"
+bits = "dd"
+
+[[forms]]
+mnemonic = "subb"
+size = 3
+endian = "big"
+mask = "0xff"
+value = "0xf0"
+feature = "base"
+syntax = "subb <extended16>"
+source_pages = "Appendix A, SUB, PDF page 585"
+
+[[forms.operands]]
+name = "extended16"
+kind = "memory"
+bits = "hh:ll"
+
+[[forms]]
+mnemonic = "subb"
+size = 2
+endian = "big"
+mask = "0xff"
+value = "0xe0"
+feature = "base"
+syntax = "subb <offset8>,x"
+source_pages = "Appendix A, SUB, PDF page 585"
+
+[[forms.operands]]
+name = "offset8"
+kind = "memory"
+bits = "ff"
+
+[[forms]]
+mnemonic = "subb"
+size = 3
+endian = "big"
+mask = "0xffff"
+value = "0x18e0"
+feature = "base"
+syntax = "subb <offset8>,y"
+source_pages = "Appendix A, SUB, PDF page 585"
+
+[[forms.operands]]
+name = "offset8"
+kind = "memory"
+bits = "ff"
+
+[[forms]]
+mnemonic = "subd"
+size = 3
+endian = "big"
+mask = "0xff"
+value = "0x83"
+feature = "base"
+syntax = "subd #<imm16>"
+source_pages = "Appendix A, SUBD, PDF page 586"
+
+[[forms.operands]]
+name = "imm16"
+kind = "immediate"
+bits = "jj:kk"
+
+[[forms]]
+mnemonic = "subd"
+size = 2
+endian = "big"
+mask = "0xff"
+value = "0x93"
+feature = "base"
+syntax = "subd <direct8>"
+source_pages = "Appendix A, SUBD, PDF page 586"
+
+[[forms.operands]]
+name = "direct8"
+kind = "memory"
+bits = "dd"
+
+[[forms]]
+mnemonic = "subd"
+size = 3
+endian = "big"
+mask = "0xff"
+value = "0xb3"
+feature = "base"
+syntax = "subd <extended16>"
+source_pages = "Appendix A, SUBD, PDF page 586"
+
+[[forms.operands]]
+name = "extended16"
+kind = "memory"
+bits = "hh:ll"
+
+[[forms]]
+mnemonic = "subd"
+size = 2
+endian = "big"
+mask = "0xff"
+value = "0xa3"
+feature = "base"
+syntax = "subd <offset8>,x"
+source_pages = "Appendix A, SUBD, PDF page 586"
+
+[[forms.operands]]
+name = "offset8"
+kind = "memory"
+bits = "ff"
+
+[[forms]]
+mnemonic = "subd"
+size = 3
+endian = "big"
+mask = "0xffff"
+value = "0x18a3"
+feature = "base"
+syntax = "subd <offset8>,y"
+source_pages = "Appendix A, SUBD, PDF page 586"
+
+[[forms.operands]]
+name = "offset8"
+kind = "memory"
+bits = "ff"
+
+[[forms]]
+mnemonic = "addd"
+size = 3
+endian = "big"
+mask = "0xff"
+value = "0xc3"
+feature = "base"
+syntax = "addd #<imm16>"
+source_pages = "Appendix A, ADDD, PDF page 497"
+
+[[forms.operands]]
+name = "imm16"
+kind = "immediate"
+bits = "jj:kk"
+
+[[forms]]
+mnemonic = "bra"
+size = 2
+endian = "big"
+mask = "0xff"
+value = "0x20"
+feature = "base"
+syntax = "bra <rel8>"
+source_pages = "Appendix A, BRA, PDF page 518"
+
+[[forms.operands]]
+name = "rel8"
+kind = "branch"
+bits = "rr"
+
+[[forms]]
+mnemonic = "bsr"
+size = 2
+endian = "big"
+mask = "0xff"
+value = "0x8d"
+feature = "base"
+syntax = "bsr <rel8>"
+source_pages = "Appendix A, BSR, PDF page 523"
+
+[[forms.operands]]
+name = "rel8"
+kind = "branch"
+bits = "rr"
+
+[[forms]]
+mnemonic = "jmp"
+size = 3
+endian = "big"
+mask = "0xff"
+value = "0x7e"
+feature = "base"
+syntax = "jmp <extended16>"
+source_pages = "Appendix A, JMP, PDF page 549"
+
+[[forms.operands]]
+name = "extended16"
+kind = "branch"
+bits = "hh:ll"
+
+[[forms]]
+mnemonic = "jmp"
+size = 2
+endian = "big"
+mask = "0xff"
+value = "0x6e"
+feature = "base"
+syntax = "jmp <offset8>,x"
+source_pages = "Appendix A, JMP, PDF page 549"
+
+[[forms.operands]]
+name = "offset8"
+kind = "memory"
+bits = "ff"
+
+[[forms]]
+mnemonic = "jsr"
+size = 2
+endian = "big"
+mask = "0xff"
+value = "0x9d"
+feature = "base"
+syntax = "jsr <direct8>"
+source_pages = "Appendix A, JSR, PDF page 550"
+
+[[forms.operands]]
+name = "direct8"
+kind = "branch"
+bits = "dd"
+
+[[forms]]
+mnemonic = "ldaa"
+size = 2
+endian = "big"
+mask = "0xff"
+value = "0x86"
+feature = "base"
+syntax = "ldaa #<imm8>"
+source_pages = "Appendix A, LDA, PDF page 551"
+
+[[forms.operands]]
+name = "imm8"
+kind = "immediate"
+bits = "ii"
+
+[[forms]]
+mnemonic = "ldaa"
+size = 2
+endian = "big"
+mask = "0xff"
+value = "0x96"
+feature = "base"
+syntax = "ldaa <direct8>"
+source_pages = "Appendix A, LDA, PDF page 551"
+
+[[forms.operands]]
+name = "direct8"
+kind = "memory"
+bits = "dd"
+
+[[forms]]
+mnemonic = "ldaa"
+size = 3
+endian = "big"
+mask = "0xff"
+value = "0xb6"
+feature = "base"
+syntax = "ldaa <extended16>"
+source_pages = "Appendix A, LDA, PDF page 551"
+
+[[forms.operands]]
+name = "extended16"
+kind = "memory"
+bits = "hh:ll"
+# Appendix A transcription batch: PDF pages 501-550.
+
+[[forms]]
+mnemonic = "asra"
+size = 1
+endian = "big"
+mask = "0xff"
+value = "0x47"
+feature = "base"
+syntax = "asra"
+source_pages = "Appendix A, ASR, PDF page 501"
+
+[[forms]]
+mnemonic = "asrb"
+size = 1
+endian = "big"
+mask = "0xff"
+value = "0x57"
+feature = "base"
+syntax = "asrb"
+source_pages = "Appendix A, ASR, PDF page 501"
+
+[[forms]]
+mnemonic = "asr"
+size = 3
+endian = "big"
+mask = "0xff"
+value = "0x77"
+feature = "base"
+syntax = "asr <extended16>"
+source_pages = "Appendix A, ASR, PDF page 501"
+
+[[forms.operands]]
+name = "extended16"
+kind = "memory"
+bits = "hh:ll"
+
+[[forms]]
+mnemonic = "asr"
+size = 2
+endian = "big"
+mask = "0xff"
+value = "0x67"
+feature = "base"
+syntax = "asr <offset8>,x"
+source_pages = "Appendix A, ASR, PDF page 501"
+
+[[forms.operands]]
+name = "offset8"
+kind = "memory"
+bits = "ff"
+
+[[forms]]
+mnemonic = "asr"
+size = 3
+endian = "big"
+mask = "0xffff"
+value = "0x1867"
+feature = "base"
+syntax = "asr <offset8>,y"
+source_pages = "Appendix A, ASR, PDF page 501"
+
+[[forms.operands]]
+name = "offset8"
+kind = "memory"
+bits = "ff"
+
+[[forms]]
+mnemonic = "bcc"
+size = 2
+endian = "big"
+mask = "0xff"
+value = "0x24"
+feature = "base"
+syntax = "bcc <rel8>"
+source_pages = "Appendix A, BCC, PDF page 502"
+
+[[forms.operands]]
+name = "rel8"
+kind = "branch"
+bits = "rr"
+
+[[forms]]
+mnemonic = "bcs"
+size = 2
+endian = "big"
+mask = "0xff"
+value = "0x25"
+feature = "base"
+syntax = "bcs <rel8>"
+source_pages = "Appendix A, BCS, PDF page 504"
+
+[[forms.operands]]
+name = "rel8"
+kind = "branch"
+bits = "rr"
+
+[[forms]]
+mnemonic = "beq"
+size = 2
+endian = "big"
+mask = "0xff"
+value = "0x27"
+feature = "base"
+syntax = "beq <rel8>"
+source_pages = "Appendix A, BEQ, PDF page 505"
+
+[[forms.operands]]
+name = "rel8"
+kind = "branch"
+bits = "rr"
+
+[[forms]]
+mnemonic = "bge"
+size = 2
+endian = "big"
+mask = "0xff"
+value = "0x2c"
+feature = "base"
+syntax = "bge <rel8>"
+source_pages = "Appendix A, BGE, PDF page 506"
+
+[[forms.operands]]
+name = "rel8"
+kind = "branch"
+bits = "rr"
+
+[[forms]]
+mnemonic = "bgt"
+size = 2
+endian = "big"
+mask = "0xff"
+value = "0x2e"
+feature = "base"
+syntax = "bgt <rel8>"
+source_pages = "Appendix A, BGT, PDF page 507"
+
+[[forms.operands]]
+name = "rel8"
+kind = "branch"
+bits = "rr"
+
+[[forms]]
+mnemonic = "bhi"
+size = 2
+endian = "big"
+mask = "0xff"
+value = "0x22"
+feature = "base"
+syntax = "bhi <rel8>"
+source_pages = "Appendix A, BHI, PDF page 508"
+
+[[forms.operands]]
+name = "rel8"
+kind = "branch"
+bits = "rr"
+
+[[forms]]
+mnemonic = "bhs"
+size = 2
+endian = "big"
+mask = "0xff"
+value = "0x24"
+feature = "base"
+syntax = "bhs <rel8>"
+source_pages = "Appendix A, BHS, PDF page 509"
+
+[[forms.operands]]
+name = "rel8"
+kind = "branch"
+bits = "rr"
+
+[[forms]]
+mnemonic = "ble"
+size = 2
+endian = "big"
+mask = "0xff"
+value = "0x2f"
+feature = "base"
+syntax = "ble <rel8>"
+source_pages = "Appendix A, BLE, PDF page 511"
+
+[[forms.operands]]
+name = "rel8"
+kind = "branch"
+bits = "rr"
+
+[[forms]]
+mnemonic = "blo"
+size = 2
+endian = "big"
+mask = "0xff"
+value = "0x25"
+feature = "base"
+syntax = "blo <rel8>"
+source_pages = "Appendix A, BLO, PDF page 512"
+
+[[forms.operands]]
+name = "rel8"
+kind = "branch"
+bits = "rr"
+
+[[forms]]
+mnemonic = "bls"
+size = 2
+endian = "big"
+mask = "0xff"
+value = "0x23"
+feature = "base"
+syntax = "bls <rel8>"
+source_pages = "Appendix A, BLS, PDF page 513"
+
+[[forms.operands]]
+name = "rel8"
+kind = "branch"
+bits = "rr"
+
+[[forms]]
+mnemonic = "blt"
+size = 2
+endian = "big"
+mask = "0xff"
+value = "0x2d"
+feature = "base"
+syntax = "blt <rel8>"
+source_pages = "Appendix A, BLT, PDF page 514"
+
+[[forms.operands]]
+name = "rel8"
+kind = "branch"
+bits = "rr"
+
+[[forms]]
+mnemonic = "bmi"
+size = 2
+endian = "big"
+mask = "0xff"
+value = "0x2b"
+feature = "base"
+syntax = "bmi <rel8>"
+source_pages = "Appendix A, BMI, PDF page 515"
+
+[[forms.operands]]
+name = "rel8"
+kind = "branch"
+bits = "rr"
+
+[[forms]]
+mnemonic = "bne"
+size = 2
+endian = "big"
+mask = "0xff"
+value = "0x26"
+feature = "base"
+syntax = "bne <rel8>"
+source_pages = "Appendix A, BNE, PDF page 516"
+
+[[forms.operands]]
+name = "rel8"
+kind = "branch"
+bits = "rr"
+
+[[forms]]
+mnemonic = "bpl"
+size = 2
+endian = "big"
+mask = "0xff"
+value = "0x2a"
+feature = "base"
+syntax = "bpl <rel8>"
+source_pages = "Appendix A, BPL, PDF page 517"
+
+[[forms.operands]]
+name = "rel8"
+kind = "branch"
+bits = "rr"
+
+[[forms]]
+mnemonic = "brn"
+size = 2
+endian = "big"
+mask = "0xff"
+value = "0x21"
+feature = "base"
+syntax = "brn <rel8>"
+source_pages = "Appendix A, BRN, PDF page 520"
+
+[[forms.operands]]
+name = "rel8"
+kind = "branch"
+bits = "rr"
+
+[[forms]]
+mnemonic = "bvc"
+size = 2
+endian = "big"
+mask = "0xff"
+value = "0x28"
+feature = "base"
+syntax = "bvc <rel8>"
+source_pages = "Appendix A, BVC, PDF page 524"
+
+[[forms.operands]]
+name = "rel8"
+kind = "branch"
+bits = "rr"
+
+[[forms]]
+mnemonic = "bvs"
+size = 2
+endian = "big"
+mask = "0xff"
+value = "0x29"
+feature = "base"
+syntax = "bvs <rel8>"
+source_pages = "Appendix A, BVS, PDF page 525"
+
+[[forms.operands]]
+name = "rel8"
+kind = "branch"
+bits = "rr"
+
+[[forms]]
+mnemonic = "bclr"
+size = 3
+endian = "big"
+mask = "0xff"
+value = "0x15"
+feature = "base"
+syntax = "bclr <direct8>,#<mask8>"
+source_pages = "Appendix A, BCLR, PDF page 503"
+
+[[forms.operands]]
+name = "direct8"
+kind = "memory"
+bits = "dd"
+
+[[forms.operands]]
+name = "mask8"
+kind = "immediate"
+bits = "mm"
+
+[[forms]]
+mnemonic = "bclr"
+size = 3
+endian = "big"
+mask = "0xff"
+value = "0x1d"
+feature = "base"
+syntax = "bclr <offset8>,x,#<mask8>"
+source_pages = "Appendix A, BCLR, PDF page 503"
+
+[[forms.operands]]
+name = "offset8"
+kind = "memory"
+bits = "ff"
+
+[[forms.operands]]
+name = "mask8"
+kind = "immediate"
+bits = "mm"
+
+[[forms]]
+mnemonic = "bclr"
+size = 4
+endian = "big"
+mask = "0xffff"
+value = "0x181d"
+feature = "base"
+syntax = "bclr <offset8>,y,#<mask8>"
+source_pages = "Appendix A, BCLR, PDF page 503"
+
+[[forms.operands]]
+name = "offset8"
+kind = "memory"
+bits = "ff"
+
+[[forms.operands]]
+name = "mask8"
+kind = "immediate"
+bits = "mm"
+
+[[forms]]
+mnemonic = "brclr"
+size = 4
+endian = "big"
+mask = "0xff"
+value = "0x13"
+feature = "base"
+syntax = "brclr <direct8>,#<mask8>,<rel8>"
+source_pages = "Appendix A, BRCLR, PDF page 519"
+
+[[forms.operands]]
+name = "direct8"
+kind = "memory"
+bits = "dd"
+
+[[forms.operands]]
+name = "mask8"
+kind = "immediate"
+bits = "mm"
+
+[[forms.operands]]
+name = "rel8"
+kind = "branch"
+bits = "rr"
+
+[[forms]]
+mnemonic = "brclr"
+size = 4
+endian = "big"
+mask = "0xff"
+value = "0x1f"
+feature = "base"
+syntax = "brclr <offset8>,x,#<mask8>,<rel8>"
+source_pages = "Appendix A, BRCLR, PDF page 519"
+
+[[forms.operands]]
+name = "offset8"
+kind = "memory"
+bits = "ff"
+
+[[forms.operands]]
+name = "mask8"
+kind = "immediate"
+bits = "mm"
+
+[[forms.operands]]
+name = "rel8"
+kind = "branch"
+bits = "rr"
+
+[[forms]]
+mnemonic = "brclr"
+size = 5
+endian = "big"
+mask = "0xffff"
+value = "0x181f"
+feature = "base"
+syntax = "brclr <offset8>,y,#<mask8>,<rel8>"
+source_pages = "Appendix A, BRCLR, PDF page 519"
+
+[[forms.operands]]
+name = "offset8"
+kind = "memory"
+bits = "ff"
+
+[[forms.operands]]
+name = "mask8"
+kind = "immediate"
+bits = "mm"
+
+[[forms.operands]]
+name = "rel8"
+kind = "branch"
+bits = "rr"
+
+[[forms]]
+mnemonic = "brset"
+size = 4
+endian = "big"
+mask = "0xff"
+value = "0x12"
+feature = "base"
+syntax = "brset <direct8>,#<mask8>,<rel8>"
+source_pages = "Appendix A, BRSET, PDF page 521"
+
+[[forms.operands]]
+name = "direct8"
+kind = "memory"
+bits = "dd"
+
+[[forms.operands]]
+name = "mask8"
+kind = "immediate"
+bits = "mm"
+
+[[forms.operands]]
+name = "rel8"
+kind = "branch"
+bits = "rr"
+
+[[forms]]
+mnemonic = "brset"
+size = 4
+endian = "big"
+mask = "0xff"
+value = "0x1e"
+feature = "base"
+syntax = "brset <offset8>,x,#<mask8>,<rel8>"
+source_pages = "Appendix A, BRSET, PDF page 521"
+
+[[forms.operands]]
+name = "offset8"
+kind = "memory"
+bits = "ff"
+
+[[forms.operands]]
+name = "mask8"
+kind = "immediate"
+bits = "mm"
+
+[[forms.operands]]
+name = "rel8"
+kind = "branch"
+bits = "rr"
+
+[[forms]]
+mnemonic = "brset"
+size = 5
+endian = "big"
+mask = "0xffff"
+value = "0x181e"
+feature = "base"
+syntax = "brset <offset8>,y,#<mask8>,<rel8>"
+source_pages = "Appendix A, BRSET, PDF page 521"
+
+[[forms.operands]]
+name = "offset8"
+kind = "memory"
+bits = "ff"
+
+[[forms.operands]]
+name = "mask8"
+kind = "immediate"
+bits = "mm"
+
+[[forms.operands]]
+name = "rel8"
+kind = "branch"
+bits = "rr"
+
+[[forms]]
+mnemonic = "bset"
+size = 3
+endian = "big"
+mask = "0xff"
+value = "0x14"
+feature = "base"
+syntax = "bset <direct8>,#<mask8>"
+source_pages = "Appendix A, BSET, PDF page 522"
+
+[[forms.operands]]
+name = "direct8"
+kind = "memory"
+bits = "dd"
+
+[[forms.operands]]
+name = "mask8"
+kind = "immediate"
+bits = "mm"
+
+[[forms]]
+mnemonic = "bset"
+size = 3
+endian = "big"
+mask = "0xff"
+value = "0x1c"
+feature = "base"
+syntax = "bset <offset8>,x,#<mask8>"
+source_pages = "Appendix A, BSET, PDF page 522"
+
+[[forms.operands]]
+name = "offset8"
+kind = "memory"
+bits = "ff"
+
+[[forms.operands]]
+name = "mask8"
+kind = "immediate"
+bits = "mm"
+
+[[forms]]
+mnemonic = "bset"
+size = 4
+endian = "big"
+mask = "0xffff"
+value = "0x181c"
+feature = "base"
+syntax = "bset <offset8>,y,#<mask8>"
+source_pages = "Appendix A, BSET, PDF page 522"
+
+[[forms.operands]]
+name = "offset8"
+kind = "memory"
+bits = "ff"
+
+[[forms.operands]]
+name = "mask8"
+kind = "immediate"
+bits = "mm"
+
+[[forms]]
+mnemonic = "bita"
+size = 2
+endian = "big"
+mask = "0xff"
+value = "0x85"
+feature = "base"
+syntax = "bita #<imm8>"
+source_pages = "Appendix A, BIT, PDF page 510"
+
+[[forms.operands]]
+name = "imm8"
+kind = "immediate"
+bits = "ii"
+
+[[forms]]
+mnemonic = "bita"
+size = 2
+endian = "big"
+mask = "0xff"
+value = "0x95"
+feature = "base"
+syntax = "bita <direct8>"
+source_pages = "Appendix A, BIT, PDF page 510"
+
+[[forms.operands]]
+name = "direct8"
+kind = "memory"
+bits = "dd"
+
+[[forms]]
+mnemonic = "bita"
+size = 3
+endian = "big"
+mask = "0xff"
+value = "0xb5"
+feature = "base"
+syntax = "bita <extended16>"
+source_pages = "Appendix A, BIT, PDF page 510"
+
+[[forms.operands]]
+name = "extended16"
+kind = "memory"
+bits = "hh:ll"
+
+[[forms]]
+mnemonic = "bita"
+size = 2
+endian = "big"
+mask = "0xff"
+value = "0xa5"
+feature = "base"
+syntax = "bita <offset8>,x"
+source_pages = "Appendix A, BIT, PDF page 510"
+
+[[forms.operands]]
+name = "offset8"
+kind = "memory"
+bits = "ff"
+
+[[forms]]
+mnemonic = "bita"
+size = 3
+endian = "big"
+mask = "0xffff"
+value = "0x18a5"
+feature = "base"
+syntax = "bita <offset8>,y"
+source_pages = "Appendix A, BIT, PDF page 510"
+
+[[forms.operands]]
+name = "offset8"
+kind = "memory"
+bits = "ff"
+
+[[forms]]
+mnemonic = "bitb"
+size = 2
+endian = "big"
+mask = "0xff"
+value = "0xc5"
+feature = "base"
+syntax = "bitb #<imm8>"
+source_pages = "Appendix A, BIT, PDF page 510"
+
+[[forms.operands]]
+name = "imm8"
+kind = "immediate"
+bits = "ii"
+
+[[forms]]
+mnemonic = "bitb"
+size = 2
+endian = "big"
+mask = "0xff"
+value = "0xd5"
+feature = "base"
+syntax = "bitb <direct8>"
+source_pages = "Appendix A, BIT, PDF page 510"
+
+[[forms.operands]]
+name = "direct8"
+kind = "memory"
+bits = "dd"
+
+[[forms]]
+mnemonic = "bitb"
+size = 3
+endian = "big"
+mask = "0xff"
+value = "0xf5"
+feature = "base"
+syntax = "bitb <extended16>"
+source_pages = "Appendix A, BIT, PDF page 510"
+
+[[forms.operands]]
+name = "extended16"
+kind = "memory"
+bits = "hh:ll"
+
+[[forms]]
+mnemonic = "bitb"
+size = 2
+endian = "big"
+mask = "0xff"
+value = "0xe5"
+feature = "base"
+syntax = "bitb <offset8>,x"
+source_pages = "Appendix A, BIT, PDF page 510"
+
+[[forms.operands]]
+name = "offset8"
+kind = "memory"
+bits = "ff"
+
+[[forms]]
+mnemonic = "bitb"
+size = 3
+endian = "big"
+mask = "0xffff"
+value = "0x18e5"
+feature = "base"
+syntax = "bitb <offset8>,y"
+source_pages = "Appendix A, BIT, PDF page 510"
+
+[[forms.operands]]
+name = "offset8"
+kind = "memory"
+bits = "ff"
+
+[[forms]]
+mnemonic = "cba"
+size = 1
+endian = "big"
+mask = "0xff"
+value = "0x11"
+feature = "base"
+syntax = "cba"
+source_pages = "Appendix A, CBA, PDF page 526"
+
+[[forms]]
+mnemonic = "clc"
+size = 1
+endian = "big"
+mask = "0xff"
+value = "0x0c"
+feature = "base"
+syntax = "clc"
+source_pages = "Appendix A, CLC, PDF page 527"
+
+[[forms]]
+mnemonic = "cli"
+size = 1
+endian = "big"
+mask = "0xff"
+value = "0x0e"
+feature = "base"
+syntax = "cli"
+source_pages = "Appendix A, CLI, PDF page 528"
+
+[[forms]]
+mnemonic = "clra"
+size = 1
+endian = "big"
+mask = "0xff"
+value = "0x4f"
+feature = "base"
+syntax = "clra"
+source_pages = "Appendix A, CLRA, PDF page 529"
+
+[[forms]]
+mnemonic = "clrb"
+size = 1
+endian = "big"
+mask = "0xff"
+value = "0x5f"
+feature = "base"
+syntax = "clrb"
+source_pages = "Appendix A, CLRB, PDF page 529"
+
+[[forms]]
+mnemonic = "clv"
+size = 1
+endian = "big"
+mask = "0xff"
+value = "0x0a"
+feature = "base"
+syntax = "clv"
+source_pages = "Appendix A, CLV, PDF page 530"
+
+[[forms]]
+mnemonic = "clr"
+size = 3
+endian = "big"
+mask = "0xff"
+value = "0x7f"
+feature = "base"
+syntax = "clr <extended16>"
+source_pages = "Appendix A, CLR, PDF page 529"
+
+[[forms.operands]]
+name = "extended16"
+kind = "memory"
+bits = "hh:ll"
+
+[[forms]]
+mnemonic = "clr"
+size = 2
+endian = "big"
+mask = "0xff"
+value = "0x6f"
+feature = "base"
+syntax = "clr <offset8>,x"
+source_pages = "Appendix A, CLR, PDF page 529"
+
+[[forms.operands]]
+name = "offset8"
+kind = "memory"
+bits = "ff"
+
+[[forms]]
+mnemonic = "clr"
+size = 3
+endian = "big"
+mask = "0xffff"
+value = "0x186f"
+feature = "base"
+syntax = "clr <offset8>,y"
+source_pages = "Appendix A, CLR, PDF page 529"
+
+[[forms.operands]]
+name = "offset8"
+kind = "memory"
+bits = "ff"
+
+[[forms]]
+mnemonic = "cmpa"
+size = 2
+endian = "big"
+mask = "0xff"
+value = "0x81"
+feature = "base"
+syntax = "cmpa #<imm8>"
+source_pages = "Appendix A, CMP, PDF page 531"
+
+[[forms.operands]]
+name = "imm8"
+kind = "immediate"
+bits = "ii"
+
+[[forms]]
+mnemonic = "cmpa"
+size = 2
+endian = "big"
+mask = "0xff"
+value = "0x91"
+feature = "base"
+syntax = "cmpa <direct8>"
+source_pages = "Appendix A, CMP, PDF page 531"
+
+[[forms.operands]]
+name = "direct8"
+kind = "memory"
+bits = "dd"
+
+[[forms]]
+mnemonic = "cmpa"
+size = 3
+endian = "big"
+mask = "0xff"
+value = "0xb1"
+feature = "base"
+syntax = "cmpa <extended16>"
+source_pages = "Appendix A, CMP, PDF page 531"
+
+[[forms.operands]]
+name = "extended16"
+kind = "memory"
+bits = "hh:ll"
+
+[[forms]]
+mnemonic = "cmpa"
+size = 2
+endian = "big"
+mask = "0xff"
+value = "0xa1"
+feature = "base"
+syntax = "cmpa <offset8>,x"
+source_pages = "Appendix A, CMP, PDF page 531"
+
+[[forms.operands]]
+name = "offset8"
+kind = "memory"
+bits = "ff"
+
+[[forms]]
+mnemonic = "cmpa"
+size = 3
+endian = "big"
+mask = "0xffff"
+value = "0x18a1"
+feature = "base"
+syntax = "cmpa <offset8>,y"
+source_pages = "Appendix A, CMP, PDF page 531"
+
+[[forms.operands]]
+name = "offset8"
+kind = "memory"
+bits = "ff"
+
+[[forms]]
+mnemonic = "cmpb"
+size = 2
+endian = "big"
+mask = "0xff"
+value = "0xc1"
+feature = "base"
+syntax = "cmpb #<imm8>"
+source_pages = "Appendix A, CMP, PDF page 531"
+
+[[forms.operands]]
+name = "imm8"
+kind = "immediate"
+bits = "ii"
+
+[[forms]]
+mnemonic = "cmpb"
+size = 2
+endian = "big"
+mask = "0xff"
+value = "0xd1"
+feature = "base"
+syntax = "cmpb <direct8>"
+source_pages = "Appendix A, CMP, PDF page 531"
+
+[[forms.operands]]
+name = "direct8"
+kind = "memory"
+bits = "dd"
+
+[[forms]]
+mnemonic = "cmpb"
+size = 3
+endian = "big"
+mask = "0xff"
+value = "0xf1"
+feature = "base"
+syntax = "cmpb <extended16>"
+source_pages = "Appendix A, CMP, PDF page 531"
+
+[[forms.operands]]
+name = "extended16"
+kind = "memory"
+bits = "hh:ll"
+
+[[forms]]
+mnemonic = "cmpb"
+size = 2
+endian = "big"
+mask = "0xff"
+value = "0xe1"
+feature = "base"
+syntax = "cmpb <offset8>,x"
+source_pages = "Appendix A, CMP, PDF page 531"
+
+[[forms.operands]]
+name = "offset8"
+kind = "memory"
+bits = "ff"
+
+[[forms]]
+mnemonic = "cmpb"
+size = 3
+endian = "big"
+mask = "0xffff"
+value = "0x18e1"
+feature = "base"
+syntax = "cmpb <offset8>,y"
+source_pages = "Appendix A, CMP, PDF page 531"
+
+[[forms.operands]]
+name = "offset8"
+kind = "memory"
+bits = "ff"
+
+[[forms]]
+mnemonic = "coma"
+size = 1
+endian = "big"
+mask = "0xff"
+value = "0x43"
+feature = "base"
+syntax = "coma"
+source_pages = "Appendix A, COM, PDF page 532"
+
+[[forms]]
+mnemonic = "comb"
+size = 1
+endian = "big"
+mask = "0xff"
+value = "0x53"
+feature = "base"
+syntax = "comb"
+source_pages = "Appendix A, COM, PDF page 532"
+
+[[forms]]
+mnemonic = "com"
+size = 3
+endian = "big"
+mask = "0xff"
+value = "0x73"
+feature = "base"
+syntax = "com <extended16>"
+source_pages = "Appendix A, COM, PDF page 532"
+
+[[forms.operands]]
+name = "extended16"
+kind = "memory"
+bits = "hh:ll"
+
+[[forms]]
+mnemonic = "com"
+size = 2
+endian = "big"
+mask = "0xff"
+value = "0x63"
+feature = "base"
+syntax = "com <offset8>,x"
+source_pages = "Appendix A, COM, PDF page 532"
+
+[[forms.operands]]
+name = "offset8"
+kind = "memory"
+bits = "ff"
+
+[[forms]]
+mnemonic = "com"
+size = 3
+endian = "big"
+mask = "0xffff"
+value = "0x1863"
+feature = "base"
+syntax = "com <offset8>,y"
+source_pages = "Appendix A, COM, PDF page 532"
+
+[[forms.operands]]
+name = "offset8"
+kind = "memory"
+bits = "ff"
+
+[[forms]]
+mnemonic = "cpd"
+size = 4
+endian = "big"
+mask = "0xffff"
+value = "0x1a83"
+feature = "base"
+syntax = "cpd #<imm16>"
+source_pages = "Appendix A, CPD, PDF page 533"
+
+[[forms.operands]]
+name = "imm16"
+kind = "immediate"
+bits = "jj:kk"
+
+[[forms]]
+mnemonic = "cpd"
+size = 3
+endian = "big"
+mask = "0xffff"
+value = "0x1a93"
+feature = "base"
+syntax = "cpd <direct8>"
+source_pages = "Appendix A, CPD, PDF page 533"
+
+[[forms.operands]]
+name = "direct8"
+kind = "memory"
+bits = "dd"
+
+[[forms]]
+mnemonic = "cpd"
+size = 4
+endian = "big"
+mask = "0xffff"
+value = "0x1ab3"
+feature = "base"
+syntax = "cpd <extended16>"
+source_pages = "Appendix A, CPD, PDF page 533"
+
+[[forms.operands]]
+name = "extended16"
+kind = "memory"
+bits = "hh:ll"
+
+[[forms]]
+mnemonic = "cpd"
+size = 3
+endian = "big"
+mask = "0xffff"
+value = "0x1aa3"
+feature = "base"
+syntax = "cpd <offset8>,x"
+source_pages = "Appendix A, CPD, PDF page 533"
+
+[[forms.operands]]
+name = "offset8"
+kind = "memory"
+bits = "ff"
+
+[[forms]]
+mnemonic = "cpd"
+size = 3
+endian = "big"
+mask = "0xffff"
+value = "0xcda3"
+feature = "base"
+syntax = "cpd <offset8>,y"
+source_pages = "Appendix A, CPD, PDF page 533"
+
+[[forms.operands]]
+name = "offset8"
+kind = "memory"
+bits = "ff"
+
+[[forms]]
+mnemonic = "cpx"
+size = 3
+endian = "big"
+mask = "0xff"
+value = "0x8c"
+feature = "base"
+syntax = "cpx #<imm16>"
+source_pages = "Appendix A, CPX, PDF page 534"
+
+[[forms.operands]]
+name = "imm16"
+kind = "immediate"
+bits = "jj:kk"
+
+[[forms]]
+mnemonic = "cpx"
+size = 2
+endian = "big"
+mask = "0xff"
+value = "0x9c"
+feature = "base"
+syntax = "cpx <direct8>"
+source_pages = "Appendix A, CPX, PDF page 534"
+
+[[forms.operands]]
+name = "direct8"
+kind = "memory"
+bits = "dd"
+
+[[forms]]
+mnemonic = "cpx"
+size = 3
+endian = "big"
+mask = "0xff"
+value = "0xbc"
+feature = "base"
+syntax = "cpx <extended16>"
+source_pages = "Appendix A, CPX, PDF page 534"
+
+[[forms.operands]]
+name = "extended16"
+kind = "memory"
+bits = "hh:ll"
+
+[[forms]]
+mnemonic = "cpx"
+size = 2
+endian = "big"
+mask = "0xff"
+value = "0xac"
+feature = "base"
+syntax = "cpx <offset8>,x"
+source_pages = "Appendix A, CPX, PDF page 534"
+
+[[forms.operands]]
+name = "offset8"
+kind = "memory"
+bits = "ff"
+
+[[forms]]
+mnemonic = "cpx"
+size = 3
+endian = "big"
+mask = "0xffff"
+value = "0xcdac"
+feature = "base"
+syntax = "cpx <offset8>,y"
+source_pages = "Appendix A, CPX, PDF page 534"
+
+[[forms.operands]]
+name = "offset8"
+kind = "memory"
+bits = "ff"
+
+[[forms]]
+mnemonic = "cpy"
+size = 4
+endian = "big"
+mask = "0xffff"
+value = "0x188c"
+feature = "base"
+syntax = "cpy #<imm16>"
+source_pages = "Appendix A, CPY, PDF page 535"
+
+[[forms.operands]]
+name = "imm16"
+kind = "immediate"
+bits = "jj:kk"
+
+[[forms]]
+mnemonic = "cpy"
+size = 3
+endian = "big"
+mask = "0xffff"
+value = "0x189c"
+feature = "base"
+syntax = "cpy <direct8>"
+source_pages = "Appendix A, CPY, PDF page 535"
+
+[[forms.operands]]
+name = "direct8"
+kind = "memory"
+bits = "dd"
+
+[[forms]]
+mnemonic = "cpy"
+size = 4
+endian = "big"
+mask = "0xffff"
+value = "0x18bc"
+feature = "base"
+syntax = "cpy <extended16>"
+source_pages = "Appendix A, CPY, PDF page 535"
+
+[[forms.operands]]
+name = "extended16"
+kind = "memory"
+bits = "hh:ll"
+
+[[forms]]
+mnemonic = "cpy"
+size = 3
+endian = "big"
+mask = "0xffff"
+value = "0x1aac"
+feature = "base"
+syntax = "cpy <offset8>,x"
+source_pages = "Appendix A, CPY, PDF page 535"
+
+[[forms.operands]]
+name = "offset8"
+kind = "memory"
+bits = "ff"
+
+[[forms]]
+mnemonic = "cpy"
+size = 3
+endian = "big"
+mask = "0xffff"
+value = "0x18ac"
+feature = "base"
+syntax = "cpy <offset8>,y"
+source_pages = "Appendix A, CPY, PDF page 535"
+
+[[forms.operands]]
+name = "offset8"
+kind = "memory"
+bits = "ff"
+
+[[forms]]
+mnemonic = "daa"
+size = 1
+endian = "big"
+mask = "0xff"
+value = "0x19"
+feature = "base"
+syntax = "daa"
+source_pages = "Appendix A, DAA, PDF page 537"
+
+[[forms]]
+mnemonic = "des"
+size = 1
+endian = "big"
+mask = "0xff"
+value = "0x34"
+feature = "base"
+syntax = "des"
+source_pages = "Appendix A, DES, PDF page 539"
+
+[[forms]]
+mnemonic = "dex"
+size = 1
+endian = "big"
+mask = "0xff"
+value = "0x09"
+feature = "base"
+syntax = "dex"
+source_pages = "Appendix A, DEX, PDF page 540"
+
+[[forms]]
+mnemonic = "dey"
+size = 2
+endian = "big"
+mask = "0xffff"
+value = "0x1809"
+feature = "base"
+syntax = "dey"
+source_pages = "Appendix A, DEY, PDF page 541"
+
+[[forms]]
+mnemonic = "fdiv"
+size = 1
+endian = "big"
+mask = "0xff"
+value = "0x03"
+feature = "base"
+syntax = "fdiv"
+source_pages = "Appendix A, FDIV, PDF page 543"
+
+[[forms]]
+mnemonic = "idiv"
+size = 1
+endian = "big"
+mask = "0xff"
+value = "0x02"
+feature = "base"
+syntax = "idiv"
+source_pages = "Appendix A, IDIV, PDF page 544"
+
+[[forms]]
+mnemonic = "ins"
+size = 1
+endian = "big"
+mask = "0xff"
+value = "0x31"
+feature = "base"
+syntax = "ins"
+source_pages = "Appendix A, INS, PDF page 546"
+
+[[forms]]
+mnemonic = "inx"
+size = 1
+endian = "big"
+mask = "0xff"
+value = "0x08"
+feature = "base"
+syntax = "inx"
+source_pages = "Appendix A, INX, PDF page 547"
+
+[[forms]]
+mnemonic = "iny"
+size = 2
+endian = "big"
+mask = "0xffff"
+value = "0x1808"
+feature = "base"
+syntax = "iny"
+source_pages = "Appendix A, INY, PDF page 548"
+
+[[forms]]
+mnemonic = "deca"
+size = 1
+endian = "big"
+mask = "0xff"
+value = "0x4a"
+feature = "base"
+syntax = "deca"
+source_pages = "Appendix A, DECA, PDF page 538"
+
+[[forms]]
+mnemonic = "decb"
+size = 1
+endian = "big"
+mask = "0xff"
+value = "0x5a"
+feature = "base"
+syntax = "decb"
+source_pages = "Appendix A, DECB, PDF page 538"
+
+[[forms]]
+mnemonic = "inca"
+size = 1
+endian = "big"
+mask = "0xff"
+value = "0x4c"
+feature = "base"
+syntax = "inca"
+source_pages = "Appendix A, INCA, PDF page 545"
+
+[[forms]]
+mnemonic = "incb"
+size = 1
+endian = "big"
+mask = "0xff"
+value = "0x5c"
+feature = "base"
+syntax = "incb"
+source_pages = "Appendix A, INCB, PDF page 545"
+
+[[forms]]
+mnemonic = "dec"
+size = 3
+endian = "big"
+mask = "0xff"
+value = "0x7a"
+feature = "base"
+syntax = "dec <extended16>"
+source_pages = "Appendix A, DEC, PDF page 538"
+
+[[forms.operands]]
+name = "extended16"
+kind = "memory"
+bits = "hh:ll"
+
+[[forms]]
+mnemonic = "dec"
+size = 2
+endian = "big"
+mask = "0xff"
+value = "0x6a"
+feature = "base"
+syntax = "dec <offset8>,x"
+source_pages = "Appendix A, DEC, PDF page 538"
+
+[[forms.operands]]
+name = "offset8"
+kind = "memory"
+bits = "ff"
+
+[[forms]]
+mnemonic = "dec"
+size = 3
+endian = "big"
+mask = "0xffff"
+value = "0x186a"
+feature = "base"
+syntax = "dec <offset8>,y"
+source_pages = "Appendix A, DEC, PDF page 538"
+
+[[forms.operands]]
+name = "offset8"
+kind = "memory"
+bits = "ff"
+
+[[forms]]
+mnemonic = "inc"
+size = 3
+endian = "big"
+mask = "0xff"
+value = "0x7c"
+feature = "base"
+syntax = "inc <extended16>"
+source_pages = "Appendix A, INC, PDF page 545"
+
+[[forms.operands]]
+name = "extended16"
+kind = "memory"
+bits = "hh:ll"
+
+[[forms]]
+mnemonic = "inc"
+size = 2
+endian = "big"
+mask = "0xff"
+value = "0x6c"
+feature = "base"
+syntax = "inc <offset8>,x"
+source_pages = "Appendix A, INC, PDF page 545"
+
+[[forms.operands]]
+name = "offset8"
+kind = "memory"
+bits = "ff"
+
+[[forms]]
+mnemonic = "inc"
+size = 3
+endian = "big"
+mask = "0xffff"
+value = "0x186c"
+feature = "base"
+syntax = "inc <offset8>,y"
+source_pages = "Appendix A, INC, PDF page 545"
+
+[[forms.operands]]
+name = "offset8"
+kind = "memory"
+bits = "ff"
+
+[[forms]]
+mnemonic = "eora"
+size = 2
+endian = "big"
+mask = "0xff"
+value = "0x88"
+feature = "base"
+syntax = "eora #<imm8>"
+source_pages = "Appendix A, EOR, PDF page 542"
+
+[[forms.operands]]
+name = "imm8"
+kind = "immediate"
+bits = "ii"
+
+[[forms]]
+mnemonic = "eora"
+size = 2
+endian = "big"
+mask = "0xff"
+value = "0x98"
+feature = "base"
+syntax = "eora <direct8>"
+source_pages = "Appendix A, EOR, PDF page 542"
+
+[[forms.operands]]
+name = "direct8"
+kind = "memory"
+bits = "dd"
+
+[[forms]]
+mnemonic = "eora"
+size = 3
+endian = "big"
+mask = "0xff"
+value = "0xb8"
+feature = "base"
+syntax = "eora <extended16>"
+source_pages = "Appendix A, EOR, PDF page 542"
+
+[[forms.operands]]
+name = "extended16"
+kind = "memory"
+bits = "hh:ll"
+
+[[forms]]
+mnemonic = "eora"
+size = 2
+endian = "big"
+mask = "0xff"
+value = "0xa8"
+feature = "base"
+syntax = "eora <offset8>,x"
+source_pages = "Appendix A, EOR, PDF page 542"
+
+[[forms.operands]]
+name = "offset8"
+kind = "memory"
+bits = "ff"
+
+[[forms]]
+mnemonic = "eora"
+size = 3
+endian = "big"
+mask = "0xffff"
+value = "0x18a8"
+feature = "base"
+syntax = "eora <offset8>,y"
+source_pages = "Appendix A, EOR, PDF page 542"
+
+[[forms.operands]]
+name = "offset8"
+kind = "memory"
+bits = "ff"
+
+[[forms]]
+mnemonic = "eorb"
+size = 2
+endian = "big"
+mask = "0xff"
+value = "0xc8"
+feature = "base"
+syntax = "eorb #<imm8>"
+source_pages = "Appendix A, EOR, PDF page 542"
+
+[[forms.operands]]
+name = "imm8"
+kind = "immediate"
+bits = "ii"
+
+[[forms]]
+mnemonic = "eorb"
+size = 2
+endian = "big"
+mask = "0xff"
+value = "0xd8"
+feature = "base"
+syntax = "eorb <direct8>"
+source_pages = "Appendix A, EOR, PDF page 542"
+
+[[forms.operands]]
+name = "direct8"
+kind = "memory"
+bits = "dd"
+
+[[forms]]
+mnemonic = "eorb"
+size = 3
+endian = "big"
+mask = "0xff"
+value = "0xf8"
+feature = "base"
+syntax = "eorb <extended16>"
+source_pages = "Appendix A, EOR, PDF page 542"
+
+[[forms.operands]]
+name = "extended16"
+kind = "memory"
+bits = "hh:ll"
+
+[[forms]]
+mnemonic = "eorb"
+size = 2
+endian = "big"
+mask = "0xff"
+value = "0xe8"
+feature = "base"
+syntax = "eorb <offset8>,x"
+source_pages = "Appendix A, EOR, PDF page 542"
+
+[[forms.operands]]
+name = "offset8"
+kind = "memory"
+bits = "ff"
+
+[[forms]]
+mnemonic = "eorb"
+size = 3
+endian = "big"
+mask = "0xffff"
+value = "0x18e8"
+feature = "base"
+syntax = "eorb <offset8>,y"
+source_pages = "Appendix A, EOR, PDF page 542"
+
+[[forms.operands]]
+name = "offset8"
+kind = "memory"
+bits = "ff"
+
+[[forms]]
+mnemonic = "jmp"
+size = 3
+endian = "big"
+mask = "0xffff"
+value = "0x186e"
+feature = "base"
+syntax = "jmp <offset8>,y"
+source_pages = "Appendix A, JMP, PDF page 549"
+
+[[forms.operands]]
+name = "offset8"
+kind = "memory"
+bits = "ff"
+
+[[forms]]
+mnemonic = "jsr"
+size = 3
+endian = "big"
+mask = "0xff"
+value = "0xbd"
+feature = "base"
+syntax = "jsr <extended16>"
+source_pages = "Appendix A, JSR, PDF page 550"
+
+[[forms.operands]]
+name = "extended16"
+kind = "memory"
+bits = "hh:ll"
+
+[[forms]]
+mnemonic = "jsr"
+size = 2
+endian = "big"
+mask = "0xff"
+value = "0xad"
+feature = "base"
+syntax = "jsr <offset8>,x"
+source_pages = "Appendix A, JSR, PDF page 550"
+
+[[forms.operands]]
+name = "offset8"
+kind = "memory"
+bits = "ff"
+
+[[forms]]
+mnemonic = "jsr"
+size = 3
+endian = "big"
+mask = "0xffff"
+value = "0x18ad"
+feature = "base"
+syntax = "jsr <offset8>,y"
+source_pages = "Appendix A, JSR, PDF page 550"
+
+[[forms.operands]]
+name = "offset8"
+kind = "memory"
+bits = "ff"

@@ -9,7 +9,7 @@ use stratum_c_lexer::lex;
 use stratum_c_parser::{finalize, parse};
 use stratum_diagnostics::SourceMap;
 
-type TestResult<T = ()> = Result<T, Box<dyn std::error::Error>>;
+type TestResult<T = ()> = Result<T, Box<dyn core::error::Error>>;
 
 /// Parses `src` into a `CAst`, returning the AST.
 fn build(src: &str) -> TestResult<CAst> {
@@ -22,18 +22,12 @@ fn build(src: &str) -> TestResult<CAst> {
     Ok(parsed.ast)
 }
 
-fn interned(ast: &CAst, name: &str) -> TestResult<Symbol> {
-    ast.interner()
-        .get(name)
-        .ok_or_else(|| std::io::Error::other(format!("{name} was not interned")).into())
+fn interned(ast: &CAst, name: &str) -> Symbol {
+    ast.interner().get(name).unwrap()
 }
 
-fn symbol_kind(sema: &SemaResult, sym: Symbol) -> TestResult<SymbolKind> {
-    Ok(sema
-        .symbols
-        .lookup(sym)
-        .ok_or_else(|| std::io::Error::other("symbol was not defined"))?
-        .kind)
+fn symbol_kind(sema: &SemaResult, sym: Symbol) -> SymbolKind {
+    sema.symbols.lookup(sym).unwrap().kind
 }
 
 #[test]
@@ -41,8 +35,8 @@ fn collects_global_variable() {
     let ast = build("int x;").unwrap();
     let sema = analyze(&ast);
     assert!(!sema.has_errors());
-    let sym = interned(&ast, "x").unwrap();
-    assert_eq!(symbol_kind(&sema, sym).unwrap(), SymbolKind::Variable);
+    let sym = interned(&ast, "x");
+    assert_eq!(symbol_kind(&sema, sym), SymbolKind::Variable);
 }
 
 #[test]
@@ -50,8 +44,8 @@ fn collects_typedef() {
     let ast = build("typedef int myint;").unwrap();
     let sema = analyze(&ast);
     assert!(!sema.has_errors());
-    let sym = interned(&ast, "myint").unwrap();
-    assert_eq!(symbol_kind(&sema, sym).unwrap(), SymbolKind::Typedef);
+    let sym = interned(&ast, "myint");
+    assert_eq!(symbol_kind(&sema, sym), SymbolKind::Typedef);
 }
 
 #[test]
@@ -59,16 +53,16 @@ fn collects_function() {
     let ast = build("int main(void) { return 0; }").unwrap();
     let sema = analyze(&ast);
     assert!(!sema.has_errors());
-    let sym = interned(&ast, "main").unwrap();
-    assert_eq!(symbol_kind(&sema, sym).unwrap(), SymbolKind::Function);
+    let sym = interned(&ast, "main");
+    assert_eq!(symbol_kind(&sema, sym), SymbolKind::Function);
 }
 
 #[test]
 fn function_prototype_is_function() {
     let ast = build("int f(int a);").unwrap();
     let sema = analyze(&ast);
-    let sym = interned(&ast, "f").unwrap();
-    assert_eq!(symbol_kind(&sema, sym).unwrap(), SymbolKind::Function);
+    let sym = interned(&ast, "f");
+    assert_eq!(symbol_kind(&sema, sym), SymbolKind::Function);
 }
 
 #[test]
@@ -77,7 +71,7 @@ fn parameters_are_scoped_to_body() {
     let sema = analyze(&ast);
     assert!(!sema.has_errors());
     // After analysis the function scope is popped, so the parameter is not visible globally.
-    let sym = interned(&ast, "a").unwrap();
+    let sym = interned(&ast, "a");
     assert!(sema.symbols.lookup(sym).is_none());
 }
 
@@ -87,11 +81,8 @@ fn enum_constants_get_sequential_values() {
     let sema = analyze(&ast);
     assert!(!sema.has_errors());
     for (name, expected) in [("Red", 0), ("Green", 1), ("Blue", 2)] {
-        let sym = interned(&ast, name).unwrap();
-        assert_eq!(
-            symbol_kind(&sema, sym).unwrap(),
-            SymbolKind::EnumConstant(expected)
-        );
+        let sym = interned(&ast, name);
+        assert_eq!(symbol_kind(&sema, sym), SymbolKind::EnumConstant(expected));
     }
 }
 
@@ -100,11 +91,8 @@ fn enum_explicit_value_resets_sequence() {
     let ast = build("enum E { A = 5, B, C = 10, D };").unwrap();
     let sema = analyze(&ast);
     for (name, expected) in [("A", 5), ("B", 6), ("C", 10), ("D", 11)] {
-        let sym = interned(&ast, name).unwrap();
-        assert_eq!(
-            symbol_kind(&sema, sym).unwrap(),
-            SymbolKind::EnumConstant(expected)
-        );
+        let sym = interned(&ast, name);
+        assert_eq!(symbol_kind(&sema, sym), SymbolKind::EnumConstant(expected));
     }
 }
 
@@ -112,10 +100,10 @@ fn enum_explicit_value_resets_sequence() {
 fn enum_non_literal_value_uses_sequence_fallback() {
     let ast = build("enum E { A = 1 + 2, B };").unwrap();
     let sema = analyze(&ast);
-    let a = interned(&ast, "A").unwrap();
-    let b = interned(&ast, "B").unwrap();
-    assert_eq!(symbol_kind(&sema, a).unwrap(), SymbolKind::EnumConstant(0));
-    assert_eq!(symbol_kind(&sema, b).unwrap(), SymbolKind::EnumConstant(1));
+    let a = interned(&ast, "A");
+    let b = interned(&ast, "B");
+    assert_eq!(symbol_kind(&sema, a), SymbolKind::EnumConstant(0));
+    assert_eq!(symbol_kind(&sema, b), SymbolKind::EnumConstant(1));
 }
 
 #[test]

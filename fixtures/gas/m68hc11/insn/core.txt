@@ -1,0 +1,107 @@
+# Stratum first-party M68HC11/12 GAS instruction fixture
+# Independently authored Stratum test vectors; bytes captured offline from m68hc11-elf-as as a black-box oracle.
+# Format: hex bytes<TAB>GAS syntax
+a7	nop
+3d	rts
+0b	rti
+3f	swi
+3e	wai
+183e	stop
+1806	aba
+1ae5	abx
+19ed	aby
+1816	sba
+1817	cba
+180e	tab
+180f	tba
+b702	tap
+b720	tpa
+10fe	clc
+1401	sec
+10ef	cli
+1410	sei
+10fd	clv
+1402	sev
+87	clra
+c7	clrb
+41	coma
+51	comb
+40	nega
+50	negb
+42	inca
+52	incb
+43	deca
+53	decb
+08	inx
+09	dex
+02	iny
+03	dey
+1b81	ins
+1b9f	des
+97	tsta
+d7	tstb
+48	asla
+58	aslb
+59	asld
+47	asra
+57	asrb
+44	lsra
+54	lsrb
+49	lsrd
+45	rola
+55	rolb
+46	rora
+56	rorb
+12	mul
+1810	idiv
+1811	fdiv
+1807	daa
+36	psha
+37	pshb
+32	pula
+33	pulb
+34	pshx
+30	pulx
+35	pshy
+31	puly
+b7c5	xgdx
+b7c6	xgdy
+862a	ldaa #0x2a
+9610	ldaa *0x10
+b61000	ldaa 0x1000
+a604	ldaa 4,x
+c614	ldab #0x14
+cc1234	ldd #0x1234
+ce2000	ldx #0x2000
+cd3000	ldy #0x3000
+cf01ff	lds #0x01ff
+5a10	staa *0x10
+7a1000	staa 0x1000
+6a04	staa 4,x
+5b12	stab *0x12
+5c14	std *0x14
+5e16	stx *0x16
+5d18	sty *0x18
+8b04	adda #4
+9b10	adda *0x10
+ab04	adda 4,x
+cb08	addb #8
+c30010	addd #0x0010
+8901	adca #1
+8002	suba #2
+c003	subb #3
+830008	subd #0x0008
+8201	sbca #1
+840f	anda #0x0f
+c43f	andb #0x3f
+8a10	oraa #0x10
+ca20	orab #0x20
+8855	eora #0x55
+c8aa	eorb #0xaa
+8105	cmpa #5
+c106	cmpb #6
+8c0100	cpd #0x0100
+8e0200	cpx #0x0200
+8d0300	cpy #0x0300
+8501	bita #0x01
+c502	bitb #0x02

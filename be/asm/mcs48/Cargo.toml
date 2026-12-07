@@ -1,0 +1,20 @@
+[package]
+name = "stratum_asm_mcs48"
+description = "Intel MCS-48 / 8039 assembly target backend for Stratum"
+authors.workspace = true
+categories = ["compilers", "encoding", "no-std"]
+edition.workspace = true
+keywords = ["assembly", "isa", "encoder", "mcs48", "stratum"]
+license.workspace = true
+repository.workspace = true
+rust-version.workspace = true
+version.workspace = true
+readme = "README.md"
+documentation = "https://docs.rs/stratum_asm_mcs48"
+exclude = ["spec/", "cleanroom/", "tests/*.tsv", "*.py"]
+
+[dependencies]
+stratum_asm.workspace = true
+
+[lints]
+workspace = true

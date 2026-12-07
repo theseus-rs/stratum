@@ -1,0 +1,4548 @@
+family = "alpha"
+status = "approved"
+source_basis = "approved-black-box"
+implementation = "handwritten"
+cleanroom_policy = "two-team-black-box"
+notes = "Approved under Stratum two-team clean-room black-box specification policy (Tier 2). Neutral Alpha common-architecture instruction encodings, function-code selectors, register classes, and both byte orders were verified against the compiled external black-box target assembler (`alpha-linux-gnu-as`)."
+
+[[sources]]
+name = "Stratum Independent Two-Team Clean-Room DEC Alpha Specification"
+version = "2026-12-04"
+rights = "Neutral architectural facts verified through Stratum two-team clean-room black-box oracle observation (publishable with AUDIT.md and THIRD_PARTY_NOTICES.md); implementation rights recorded separately."
+pages = "Alpha common-architecture 32-bit fixed-width instruction space: 503 checked neutral numeric opcode/function assignments across memory, branch, operate, floating-point, jump, and CALL_PAL formats plus nop alias and raw 32-bit preservation form"
+
+[[forms]]
+mnemonic = "call_pal"
+size = 4
+endian = "target"
+mask = "0xfc000000"
+value = "0x00000000"
+feature = "base"
+syntax = "call_pal <func26>"
+
+[[forms]]
+mnemonic = "nop"
+size = 4
+endian = "target"
+mask = "0xffffffff"
+value = "0x47ff041f"
+feature = "base"
+syntax = "nop"
+
+[[forms]]
+mnemonic = "lda"
+size = 4
+endian = "target"
+mask = "0xfc000000"
+value = "0x20000000"
+feature = "base"
+syntax = "lda <ra>,<disp16>(<rb>)"
+
+[[forms]]
+mnemonic = "ldah"
+size = 4
+endian = "target"
+mask = "0xfc000000"
+value = "0x24000000"
+feature = "base"
+syntax = "ldah <ra>,<disp16>(<rb>)"
+
+[[forms]]
+mnemonic = "ldbu"
+size = 4
+endian = "target"
+mask = "0xfc000000"
+value = "0x28000000"
+feature = "base"
+syntax = "ldbu <ra>,<disp16>(<rb>)"
+
+[[forms]]
+mnemonic = "ldq_u"
+size = 4
+endian = "target"
+mask = "0xfc000000"
+value = "0x2c000000"
+feature = "base"
+syntax = "ldq_u <ra>,<disp16>(<rb>)"
+
+[[forms]]
+mnemonic = "ldwu"
+size = 4
+endian = "target"
+mask = "0xfc000000"
+value = "0x30000000"
+feature = "base"
+syntax = "ldwu <ra>,<disp16>(<rb>)"
+
+[[forms]]
+mnemonic = "stw"
+size = 4
+endian = "target"
+mask = "0xfc000000"
+value = "0x34000000"
+feature = "base"
+syntax = "stw <ra>,<disp16>(<rb>)"
+
+[[forms]]
+mnemonic = "stb"
+size = 4
+endian = "target"
+mask = "0xfc000000"
+value = "0x38000000"
+feature = "base"
+syntax = "stb <ra>,<disp16>(<rb>)"
+
+[[forms]]
+mnemonic = "stq_u"
+size = 4
+endian = "target"
+mask = "0xfc000000"
+value = "0x3c000000"
+feature = "base"
+syntax = "stq_u <ra>,<disp16>(<rb>)"
+
+[[forms]]
+mnemonic = "ldf"
+size = 4
+endian = "target"
+mask = "0xfc000000"
+value = "0x80000000"
+feature = "base"
+syntax = "ldf <fa>,<disp16>(<rb>)"
+
+[[forms]]
+mnemonic = "ldg"
+size = 4
+endian = "target"
+mask = "0xfc000000"
+value = "0x84000000"
+feature = "base"
+syntax = "ldg <fa>,<disp16>(<rb>)"
+
+[[forms]]
+mnemonic = "lds"
+size = 4
+endian = "target"
+mask = "0xfc000000"
+value = "0x88000000"
+feature = "base"
+syntax = "lds <fa>,<disp16>(<rb>)"
+
+[[forms]]
+mnemonic = "ldt"
+size = 4
+endian = "target"
+mask = "0xfc000000"
+value = "0x8c000000"
+feature = "base"
+syntax = "ldt <fa>,<disp16>(<rb>)"
+
+[[forms]]
+mnemonic = "stf"
+size = 4
+endian = "target"
+mask = "0xfc000000"
+value = "0x90000000"
+feature = "base"
+syntax = "stf <fa>,<disp16>(<rb>)"
+
+[[forms]]
+mnemonic = "stg"
+size = 4
+endian = "target"
+mask = "0xfc000000"
+value = "0x94000000"
+feature = "base"
+syntax = "stg <fa>,<disp16>(<rb>)"
+
+[[forms]]
+mnemonic = "sts"
+size = 4
+endian = "target"
+mask = "0xfc000000"
+value = "0x98000000"
+feature = "base"
+syntax = "sts <fa>,<disp16>(<rb>)"
+
+[[forms]]
+mnemonic = "stt"
+size = 4
+endian = "target"
+mask = "0xfc000000"
+value = "0x9c000000"
+feature = "base"
+syntax = "stt <fa>,<disp16>(<rb>)"
+
+[[forms]]
+mnemonic = "ldl"
+size = 4
+endian = "target"
+mask = "0xfc000000"
+value = "0xa0000000"
+feature = "base"
+syntax = "ldl <ra>,<disp16>(<rb>)"
+
+[[forms]]
+mnemonic = "ldq"
+size = 4
+endian = "target"
+mask = "0xfc000000"
+value = "0xa4000000"
+feature = "base"
+syntax = "ldq <ra>,<disp16>(<rb>)"
+
+[[forms]]
+mnemonic = "ldl_l"
+size = 4
+endian = "target"
+mask = "0xfc000000"
+value = "0xa8000000"
+feature = "base"
+syntax = "ldl_l <ra>,<disp16>(<rb>)"
+
+[[forms]]
+mnemonic = "ldq_l"
+size = 4
+endian = "target"
+mask = "0xfc000000"
+value = "0xac000000"
+feature = "base"
+syntax = "ldq_l <ra>,<disp16>(<rb>)"
+
+[[forms]]
+mnemonic = "stl"
+size = 4
+endian = "target"
+mask = "0xfc000000"
+value = "0xb0000000"
+feature = "base"
+syntax = "stl <ra>,<disp16>(<rb>)"
+
+[[forms]]
+mnemonic = "stq"
+size = 4
+endian = "target"
+mask = "0xfc000000"
+value = "0xb4000000"
+feature = "base"
+syntax = "stq <ra>,<disp16>(<rb>)"
+
+[[forms]]
+mnemonic = "stl_c"
+size = 4
+endian = "target"
+mask = "0xfc000000"
+value = "0xb8000000"
+feature = "base"
+syntax = "stl_c <ra>,<disp16>(<rb>)"
+
+[[forms]]
+mnemonic = "stq_c"
+size = 4
+endian = "target"
+mask = "0xfc000000"
+value = "0xbc000000"
+feature = "base"
+syntax = "stq_c <ra>,<disp16>(<rb>)"
+
+[[forms]]
+mnemonic = "br"
+size = 4
+endian = "target"
+mask = "0xfc000000"
+value = "0xc0000000"
+feature = "base"
+syntax = "br <ra>,<disp21>"
+
+[[forms]]
+mnemonic = "fbeq"
+size = 4
+endian = "target"
+mask = "0xfc000000"
+value = "0xc4000000"
+feature = "base"
+syntax = "fbeq <fa>,<disp21>"
+
+[[forms]]
+mnemonic = "fblt"
+size = 4
+endian = "target"
+mask = "0xfc000000"
+value = "0xc8000000"
+feature = "base"
+syntax = "fblt <fa>,<disp21>"
+
+[[forms]]
+mnemonic = "fble"
+size = 4
+endian = "target"
+mask = "0xfc000000"
+value = "0xcc000000"
+feature = "base"
+syntax = "fble <fa>,<disp21>"
+
+[[forms]]
+mnemonic = "bsr"
+size = 4
+endian = "target"
+mask = "0xfc000000"
+value = "0xd0000000"
+feature = "base"
+syntax = "bsr <ra>,<disp21>"
+
+[[forms]]
+mnemonic = "fbne"
+size = 4
+endian = "target"
+mask = "0xfc000000"
+value = "0xd4000000"
+feature = "base"
+syntax = "fbne <fa>,<disp21>"
+
+[[forms]]
+mnemonic = "fbge"
+size = 4
+endian = "target"
+mask = "0xfc000000"
+value = "0xd8000000"
+feature = "base"
+syntax = "fbge <fa>,<disp21>"
+
+[[forms]]
+mnemonic = "fbgt"
+size = 4
+endian = "target"
+mask = "0xfc000000"
+value = "0xdc000000"
+feature = "base"
+syntax = "fbgt <fa>,<disp21>"
+
+[[forms]]
+mnemonic = "blbc"
+size = 4
+endian = "target"
+mask = "0xfc000000"
+value = "0xe0000000"
+feature = "base"
+syntax = "blbc <ra>,<disp21>"
+
+[[forms]]
+mnemonic = "beq"
+size = 4
+endian = "target"
+mask = "0xfc000000"
+value = "0xe4000000"
+feature = "base"
+syntax = "beq <ra>,<disp21>"
+
+[[forms]]
+mnemonic = "blt"
+size = 4
+endian = "target"
+mask = "0xfc000000"
+value = "0xe8000000"
+feature = "base"
+syntax = "blt <ra>,<disp21>"
+
+[[forms]]
+mnemonic = "ble"
+size = 4
+endian = "target"
+mask = "0xfc000000"
+value = "0xec000000"
+feature = "base"
+syntax = "ble <ra>,<disp21>"
+
+[[forms]]
+mnemonic = "blbs"
+size = 4
+endian = "target"
+mask = "0xfc000000"
+value = "0xf0000000"
+feature = "base"
+syntax = "blbs <ra>,<disp21>"
+
+[[forms]]
+mnemonic = "bne"
+size = 4
+endian = "target"
+mask = "0xfc000000"
+value = "0xf4000000"
+feature = "base"
+syntax = "bne <ra>,<disp21>"
+
+[[forms]]
+mnemonic = "bge"
+size = 4
+endian = "target"
+mask = "0xfc000000"
+value = "0xf8000000"
+feature = "base"
+syntax = "bge <ra>,<disp21>"
+
+[[forms]]
+mnemonic = "bgt"
+size = 4
+endian = "target"
+mask = "0xfc000000"
+value = "0xfc000000"
+feature = "base"
+syntax = "bgt <ra>,<disp21>"
+
+[[forms]]
+mnemonic = "cmovne"
+size = 4
+endian = "target"
+mask = "0xfc000fe0"
+value = "0x440004c0"
+feature = "operate"
+syntax = "cmovne <ra>,<rb_or_lit8>,<rc>"
+
+[[forms]]
+mnemonic = "ornot"
+size = 4
+endian = "target"
+mask = "0xfc000fe0"
+value = "0x44000500"
+feature = "operate"
+syntax = "ornot <ra>,<rb_or_lit8>,<rc>"
+
+[[forms]]
+mnemonic = "xor"
+size = 4
+endian = "target"
+mask = "0xfc000fe0"
+value = "0x44000800"
+feature = "operate"
+syntax = "xor <ra>,<rb_or_lit8>,<rc>"
+
+[[forms]]
+mnemonic = "cmovlt"
+size = 4
+endian = "target"
+mask = "0xfc000fe0"
+value = "0x44000880"
+feature = "operate"
+syntax = "cmovlt <ra>,<rb_or_lit8>,<rc>"
+
+[[forms]]
+mnemonic = "cmovge"
+size = 4
+endian = "target"
+mask = "0xfc000fe0"
+value = "0x440008c0"
+feature = "operate"
+syntax = "cmovge <ra>,<rb_or_lit8>,<rc>"
+
+[[forms]]
+mnemonic = "eqv"
+size = 4
+endian = "target"
+mask = "0xfc000fe0"
+value = "0x44000900"
+feature = "operate"
+syntax = "eqv <ra>,<rb_or_lit8>,<rc>"
+
+[[forms]]
+mnemonic = "amask"
+size = 4
+endian = "target"
+mask = "0xffe00fe0"
+value = "0x47e00c20"
+feature = "operate"
+syntax = "amask <rb_or_lit8>,<rc>"
+
+[[forms]]
+mnemonic = "cmovle"
+size = 4
+endian = "target"
+mask = "0xfc000fe0"
+value = "0x44000c80"
+feature = "operate"
+syntax = "cmovle <ra>,<rb_or_lit8>,<rc>"
+
+[[forms]]
+mnemonic = "cmovgt"
+size = 4
+endian = "target"
+mask = "0xfc000fe0"
+value = "0x44000cc0"
+feature = "operate"
+syntax = "cmovgt <ra>,<rb_or_lit8>,<rc>"
+
+[[forms]]
+mnemonic = "implver"
+size = 4
+endian = "target"
+mask = "0xffffffe0"
+value = "0x47e03d80"
+feature = "operate"
+syntax = "implver <rc>"
+
+[[forms]]
+mnemonic = "mskbl"
+size = 4
+endian = "target"
+mask = "0xfc000fe0"
+value = "0x48000040"
+feature = "operate"
+syntax = "mskbl <ra>,<rb_or_lit8>,<rc>"
+
+[[forms]]
+mnemonic = "extbl"
+size = 4
+endian = "target"
+mask = "0xfc000fe0"
+value = "0x480000c0"
+feature = "operate"
+syntax = "extbl <ra>,<rb_or_lit8>,<rc>"
+
+[[forms]]
+mnemonic = "insbl"
+size = 4
+endian = "target"
+mask = "0xfc000fe0"
+value = "0x48000160"
+feature = "operate"
+syntax = "insbl <ra>,<rb_or_lit8>,<rc>"
+
+[[forms]]
+mnemonic = "mskwl"
+size = 4
+endian = "target"
+mask = "0xfc000fe0"
+value = "0x48000240"
+feature = "operate"
+syntax = "mskwl <ra>,<rb_or_lit8>,<rc>"
+
+[[forms]]
+mnemonic = "extwl"
+size = 4
+endian = "target"
+mask = "0xfc000fe0"
+value = "0x480002c0"
+feature = "operate"
+syntax = "extwl <ra>,<rb_or_lit8>,<rc>"
+
+[[forms]]
+mnemonic = "inswl"
+size = 4
+endian = "target"
+mask = "0xfc000fe0"
+value = "0x48000360"
+feature = "operate"
+syntax = "inswl <ra>,<rb_or_lit8>,<rc>"
+
+[[forms]]
+mnemonic = "addl"
+size = 4
+endian = "target"
+mask = "0xfc000fe0"
+value = "0x40000000"
+feature = "operate"
+syntax = "addl <ra>,<rb_or_lit8>,<rc>"
+
+[[forms]]
+mnemonic = "mskll"
+size = 4
+endian = "target"
+mask = "0xfc000fe0"
+value = "0x48000440"
+feature = "operate"
+syntax = "mskll <ra>,<rb_or_lit8>,<rc>"
+
+[[forms]]
+mnemonic = "s4addl"
+size = 4
+endian = "target"
+mask = "0xfc000fe0"
+value = "0x40000040"
+feature = "operate"
+syntax = "s4addl <ra>,<rb_or_lit8>,<rc>"
+
+[[forms]]
+mnemonic = "extll"
+size = 4
+endian = "target"
+mask = "0xfc000fe0"
+value = "0x480004c0"
+feature = "operate"
+syntax = "extll <ra>,<rb_or_lit8>,<rc>"
+
+[[forms]]
+mnemonic = "subl"
+size = 4
+endian = "target"
+mask = "0xfc000fe0"
+value = "0x40000120"
+feature = "operate"
+syntax = "subl <ra>,<rb_or_lit8>,<rc>"
+
+[[forms]]
+mnemonic = "insll"
+size = 4
+endian = "target"
+mask = "0xfc000fe0"
+value = "0x48000560"
+feature = "operate"
+syntax = "insll <ra>,<rb_or_lit8>,<rc>"
+
+[[forms]]
+mnemonic = "s4subl"
+size = 4
+endian = "target"
+mask = "0xfc000fe0"
+value = "0x40000160"
+feature = "operate"
+syntax = "s4subl <ra>,<rb_or_lit8>,<rc>"
+
+[[forms]]
+mnemonic = "zap"
+size = 4
+endian = "target"
+mask = "0xfc000fe0"
+value = "0x48000600"
+feature = "operate"
+syntax = "zap <ra>,<rb_or_lit8>,<rc>"
+
+[[forms]]
+mnemonic = "cmpbge"
+size = 4
+endian = "target"
+mask = "0xfc000fe0"
+value = "0x400001e0"
+feature = "operate"
+syntax = "cmpbge <ra>,<rb_or_lit8>,<rc>"
+
+[[forms]]
+mnemonic = "zapnot"
+size = 4
+endian = "target"
+mask = "0xfc000fe0"
+value = "0x48000620"
+feature = "operate"
+syntax = "zapnot <ra>,<rb_or_lit8>,<rc>"
+
+[[forms]]
+mnemonic = "s8addl"
+size = 4
+endian = "target"
+mask = "0xfc000fe0"
+value = "0x40000240"
+feature = "operate"
+syntax = "s8addl <ra>,<rb_or_lit8>,<rc>"
+
+[[forms]]
+mnemonic = "mskql"
+size = 4
+endian = "target"
+mask = "0xfc000fe0"
+value = "0x48000640"
+feature = "operate"
+syntax = "mskql <ra>,<rb_or_lit8>,<rc>"
+
+[[forms]]
+mnemonic = "s8subl"
+size = 4
+endian = "target"
+mask = "0xfc000fe0"
+value = "0x40000360"
+feature = "operate"
+syntax = "s8subl <ra>,<rb_or_lit8>,<rc>"
+
+[[forms]]
+mnemonic = "srl"
+size = 4
+endian = "target"
+mask = "0xfc000fe0"
+value = "0x48000680"
+feature = "operate"
+syntax = "srl <ra>,<rb_or_lit8>,<rc>"
+
+[[forms]]
+mnemonic = "cmpult"
+size = 4
+endian = "target"
+mask = "0xfc000fe0"
+value = "0x400003a0"
+feature = "operate"
+syntax = "cmpult <ra>,<rb_or_lit8>,<rc>"
+
+[[forms]]
+mnemonic = "extql"
+size = 4
+endian = "target"
+mask = "0xfc000fe0"
+value = "0x480006c0"
+feature = "operate"
+syntax = "extql <ra>,<rb_or_lit8>,<rc>"
+
+[[forms]]
+mnemonic = "addq"
+size = 4
+endian = "target"
+mask = "0xfc000fe0"
+value = "0x40000400"
+feature = "operate"
+syntax = "addq <ra>,<rb_or_lit8>,<rc>"
+
+[[forms]]
+mnemonic = "sll"
+size = 4
+endian = "target"
+mask = "0xfc000fe0"
+value = "0x48000720"
+feature = "operate"
+syntax = "sll <ra>,<rb_or_lit8>,<rc>"
+
+[[forms]]
+mnemonic = "s4addq"
+size = 4
+endian = "target"
+mask = "0xfc000fe0"
+value = "0x40000440"
+feature = "operate"
+syntax = "s4addq <ra>,<rb_or_lit8>,<rc>"
+
+[[forms]]
+mnemonic = "insql"
+size = 4
+endian = "target"
+mask = "0xfc000fe0"
+value = "0x48000760"
+feature = "operate"
+syntax = "insql <ra>,<rb_or_lit8>,<rc>"
+
+[[forms]]
+mnemonic = "subq"
+size = 4
+endian = "target"
+mask = "0xfc000fe0"
+value = "0x40000520"
+feature = "operate"
+syntax = "subq <ra>,<rb_or_lit8>,<rc>"
+
+[[forms]]
+mnemonic = "sra"
+size = 4
+endian = "target"
+mask = "0xfc000fe0"
+value = "0x48000780"
+feature = "operate"
+syntax = "sra <ra>,<rb_or_lit8>,<rc>"
+
+[[forms]]
+mnemonic = "s4subq"
+size = 4
+endian = "target"
+mask = "0xfc000fe0"
+value = "0x40000560"
+feature = "operate"
+syntax = "s4subq <ra>,<rb_or_lit8>,<rc>"
+
+[[forms]]
+mnemonic = "mskwh"
+size = 4
+endian = "target"
+mask = "0xfc000fe0"
+value = "0x48000a40"
+feature = "operate"
+syntax = "mskwh <ra>,<rb_or_lit8>,<rc>"
+
+[[forms]]
+mnemonic = "cmpeq"
+size = 4
+endian = "target"
+mask = "0xfc000fe0"
+value = "0x400005a0"
+feature = "operate"
+syntax = "cmpeq <ra>,<rb_or_lit8>,<rc>"
+
+[[forms]]
+mnemonic = "inswh"
+size = 4
+endian = "target"
+mask = "0xfc000fe0"
+value = "0x48000ae0"
+feature = "operate"
+syntax = "inswh <ra>,<rb_or_lit8>,<rc>"
+
+[[forms]]
+mnemonic = "s8addq"
+size = 4
+endian = "target"
+mask = "0xfc000fe0"
+value = "0x40000640"
+feature = "operate"
+syntax = "s8addq <ra>,<rb_or_lit8>,<rc>"
+
+[[forms]]
+mnemonic = "extwh"
+size = 4
+endian = "target"
+mask = "0xfc000fe0"
+value = "0x48000b40"
+feature = "operate"
+syntax = "extwh <ra>,<rb_or_lit8>,<rc>"
+
+[[forms]]
+mnemonic = "s8subq"
+size = 4
+endian = "target"
+mask = "0xfc000fe0"
+value = "0x40000760"
+feature = "operate"
+syntax = "s8subq <ra>,<rb_or_lit8>,<rc>"
+
+[[forms]]
+mnemonic = "msklh"
+size = 4
+endian = "target"
+mask = "0xfc000fe0"
+value = "0x48000c40"
+feature = "operate"
+syntax = "msklh <ra>,<rb_or_lit8>,<rc>"
+
+[[forms]]
+mnemonic = "cmpule"
+size = 4
+endian = "target"
+mask = "0xfc000fe0"
+value = "0x400007a0"
+feature = "operate"
+syntax = "cmpule <ra>,<rb_or_lit8>,<rc>"
+
+[[forms]]
+mnemonic = "inslh"
+size = 4
+endian = "target"
+mask = "0xfc000fe0"
+value = "0x48000ce0"
+feature = "operate"
+syntax = "inslh <ra>,<rb_or_lit8>,<rc>"
+
+[[forms]]
+mnemonic = "addl/v"
+size = 4
+endian = "target"
+mask = "0xfc000fe0"
+value = "0x40000800"
+feature = "operate"
+syntax = "addl/v <ra>,<rb_or_lit8>,<rc>"
+
+[[forms]]
+mnemonic = "extlh"
+size = 4
+endian = "target"
+mask = "0xfc000fe0"
+value = "0x48000d40"
+feature = "operate"
+syntax = "extlh <ra>,<rb_or_lit8>,<rc>"
+
+[[forms]]
+mnemonic = "subl/v"
+size = 4
+endian = "target"
+mask = "0xfc000fe0"
+value = "0x40000920"
+feature = "operate"
+syntax = "subl/v <ra>,<rb_or_lit8>,<rc>"
+
+[[forms]]
+mnemonic = "mskqh"
+size = 4
+endian = "target"
+mask = "0xfc000fe0"
+value = "0x48000e40"
+feature = "operate"
+syntax = "mskqh <ra>,<rb_or_lit8>,<rc>"
+
+[[forms]]
+mnemonic = "cmplt"
+size = 4
+endian = "target"
+mask = "0xfc000fe0"
+value = "0x400009a0"
+feature = "operate"
+syntax = "cmplt <ra>,<rb_or_lit8>,<rc>"
+
+[[forms]]
+mnemonic = "insqh"
+size = 4
+endian = "target"
+mask = "0xfc000fe0"
+value = "0x48000ee0"
+feature = "operate"
+syntax = "insqh <ra>,<rb_or_lit8>,<rc>"
+
+[[forms]]
+mnemonic = "addq/v"
+size = 4
+endian = "target"
+mask = "0xfc000fe0"
+value = "0x40000c00"
+feature = "operate"
+syntax = "addq/v <ra>,<rb_or_lit8>,<rc>"
+
+[[forms]]
+mnemonic = "extqh"
+size = 4
+endian = "target"
+mask = "0xfc000fe0"
+value = "0x48000f40"
+feature = "operate"
+syntax = "extqh <ra>,<rb_or_lit8>,<rc>"
+
+[[forms]]
+mnemonic = "subq/v"
+size = 4
+endian = "target"
+mask = "0xfc000fe0"
+value = "0x40000d20"
+feature = "operate"
+syntax = "subq/v <ra>,<rb_or_lit8>,<rc>"
+
+[[forms]]
+mnemonic = "mull"
+size = 4
+endian = "target"
+mask = "0xfc000fe0"
+value = "0x4c000000"
+feature = "operate"
+syntax = "mull <ra>,<rb_or_lit8>,<rc>"
+
+[[forms]]
+mnemonic = "cmple"
+size = 4
+endian = "target"
+mask = "0xfc000fe0"
+value = "0x40000da0"
+feature = "operate"
+syntax = "cmple <ra>,<rb_or_lit8>,<rc>"
+
+[[forms]]
+mnemonic = "mulq"
+size = 4
+endian = "target"
+mask = "0xfc000fe0"
+value = "0x4c000400"
+feature = "operate"
+syntax = "mulq <ra>,<rb_or_lit8>,<rc>"
+
+[[forms]]
+mnemonic = "and"
+size = 4
+endian = "target"
+mask = "0xfc000fe0"
+value = "0x44000000"
+feature = "operate"
+syntax = "and <ra>,<rb_or_lit8>,<rc>"
+
+[[forms]]
+mnemonic = "umulh"
+size = 4
+endian = "target"
+mask = "0xfc000fe0"
+value = "0x4c000600"
+feature = "operate"
+syntax = "umulh <ra>,<rb_or_lit8>,<rc>"
+
+[[forms]]
+mnemonic = "bic"
+size = 4
+endian = "target"
+mask = "0xfc000fe0"
+value = "0x44000100"
+feature = "operate"
+syntax = "bic <ra>,<rb_or_lit8>,<rc>"
+
+[[forms]]
+mnemonic = "mull/v"
+size = 4
+endian = "target"
+mask = "0xfc000fe0"
+value = "0x4c000800"
+feature = "operate"
+syntax = "mull/v <ra>,<rb_or_lit8>,<rc>"
+
+[[forms]]
+mnemonic = "cmovlbs"
+size = 4
+endian = "target"
+mask = "0xfc000fe0"
+value = "0x44000280"
+feature = "operate"
+syntax = "cmovlbs <ra>,<rb_or_lit8>,<rc>"
+
+[[forms]]
+mnemonic = "mulq/v"
+size = 4
+endian = "target"
+mask = "0xfc000fe0"
+value = "0x4c000c00"
+feature = "operate"
+syntax = "mulq/v <ra>,<rb_or_lit8>,<rc>"
+
+[[forms]]
+mnemonic = "cmovlbc"
+size = 4
+endian = "target"
+mask = "0xfc000fe0"
+value = "0x440002c0"
+feature = "operate"
+syntax = "cmovlbc <ra>,<rb_or_lit8>,<rc>"
+
+[[forms]]
+mnemonic = "bis"
+size = 4
+endian = "target"
+mask = "0xfc000fe0"
+value = "0x44000400"
+feature = "operate"
+syntax = "bis <ra>,<rb_or_lit8>,<rc>"
+
+[[forms]]
+mnemonic = "cmoveq"
+size = 4
+endian = "target"
+mask = "0xfc000fe0"
+value = "0x44000480"
+feature = "operate"
+syntax = "cmoveq <ra>,<rb_or_lit8>,<rc>"
+
+[[forms]]
+mnemonic = "sextb"
+size = 4
+endian = "target"
+mask = "0xffe00fe0"
+value = "0x73e00000"
+feature = "operate"
+syntax = "sextb <rb_or_lit8>,<rc>"
+
+[[forms]]
+mnemonic = "sextw"
+size = 4
+endian = "target"
+mask = "0xffe00fe0"
+value = "0x73e00020"
+feature = "operate"
+syntax = "sextw <rb_or_lit8>,<rc>"
+
+[[forms]]
+mnemonic = "ctpop"
+size = 4
+endian = "target"
+mask = "0xffe00fe0"
+value = "0x73e00600"
+feature = "operate"
+syntax = "ctpop <rb_or_lit8>,<rc>"
+
+[[forms]]
+mnemonic = "perr"
+size = 4
+endian = "target"
+mask = "0xfc000fe0"
+value = "0x70000620"
+feature = "operate"
+syntax = "perr <ra>,<rb_or_lit8>,<rc>"
+
+[[forms]]
+mnemonic = "ctlz"
+size = 4
+endian = "target"
+mask = "0xffe00fe0"
+value = "0x73e00640"
+feature = "operate"
+syntax = "ctlz <rb_or_lit8>,<rc>"
+
+[[forms]]
+mnemonic = "cttz"
+size = 4
+endian = "target"
+mask = "0xffe00fe0"
+value = "0x73e00660"
+feature = "operate"
+syntax = "cttz <rb_or_lit8>,<rc>"
+
+[[forms]]
+mnemonic = "unpkbw"
+size = 4
+endian = "target"
+mask = "0xffe00fe0"
+value = "0x73e00680"
+feature = "operate"
+syntax = "unpkbw <rb_or_lit8>,<rc>"
+
+[[forms]]
+mnemonic = "unpkbl"
+size = 4
+endian = "target"
+mask = "0xffe00fe0"
+value = "0x73e006a0"
+feature = "operate"
+syntax = "unpkbl <rb_or_lit8>,<rc>"
+
+[[forms]]
+mnemonic = "pkwb"
+size = 4
+endian = "target"
+mask = "0xffe00fe0"
+value = "0x73e006c0"
+feature = "operate"
+syntax = "pkwb <rb_or_lit8>,<rc>"
+
+[[forms]]
+mnemonic = "pklb"
+size = 4
+endian = "target"
+mask = "0xffe00fe0"
+value = "0x73e006e0"
+feature = "operate"
+syntax = "pklb <rb_or_lit8>,<rc>"
+
+[[forms]]
+mnemonic = "minsb8"
+size = 4
+endian = "target"
+mask = "0xfc000fe0"
+value = "0x70000700"
+feature = "operate"
+syntax = "minsb8 <ra>,<rb_or_lit8>,<rc>"
+
+[[forms]]
+mnemonic = "minsw4"
+size = 4
+endian = "target"
+mask = "0xfc000fe0"
+value = "0x70000720"
+feature = "operate"
+syntax = "minsw4 <ra>,<rb_or_lit8>,<rc>"
+
+[[forms]]
+mnemonic = "minub8"
+size = 4
+endian = "target"
+mask = "0xfc000fe0"
+value = "0x70000740"
+feature = "operate"
+syntax = "minub8 <ra>,<rb_or_lit8>,<rc>"
+
+[[forms]]
+mnemonic = "minuw4"
+size = 4
+endian = "target"
+mask = "0xfc000fe0"
+value = "0x70000760"
+feature = "operate"
+syntax = "minuw4 <ra>,<rb_or_lit8>,<rc>"
+
+[[forms]]
+mnemonic = "maxub8"
+size = 4
+endian = "target"
+mask = "0xfc000fe0"
+value = "0x70000780"
+feature = "operate"
+syntax = "maxub8 <ra>,<rb_or_lit8>,<rc>"
+
+[[forms]]
+mnemonic = "maxuw4"
+size = 4
+endian = "target"
+mask = "0xfc000fe0"
+value = "0x700007a0"
+feature = "operate"
+syntax = "maxuw4 <ra>,<rb_or_lit8>,<rc>"
+
+[[forms]]
+mnemonic = "maxsb8"
+size = 4
+endian = "target"
+mask = "0xfc000fe0"
+value = "0x700007c0"
+feature = "operate"
+syntax = "maxsb8 <ra>,<rb_or_lit8>,<rc>"
+
+[[forms]]
+mnemonic = "maxsw4"
+size = 4
+endian = "target"
+mask = "0xfc000fe0"
+value = "0x700007e0"
+feature = "operate"
+syntax = "maxsw4 <ra>,<rb_or_lit8>,<rc>"
+
+[[forms]]
+mnemonic = "itoff"
+size = 4
+endian = "target"
+mask = "0xfc1fffe0"
+value = "0x501f0280"
+feature = "fp"
+syntax = "itoff <ra>,<fc>"
+
+[[forms]]
+mnemonic = "itoft"
+size = 4
+endian = "target"
+mask = "0xfc1fffe0"
+value = "0x501f0480"
+feature = "fp"
+syntax = "itoft <ra>,<fc>"
+
+[[forms]]
+mnemonic = "sqrtg/c"
+size = 4
+endian = "target"
+mask = "0xffe0ffe0"
+value = "0x53e00540"
+feature = "fp"
+syntax = "sqrtg/c <fb>,<fc>"
+
+[[forms]]
+mnemonic = "sqrtt/c"
+size = 4
+endian = "target"
+mask = "0xffe0ffe0"
+value = "0x53e00560"
+feature = "fp"
+syntax = "sqrtt/c <fb>,<fc>"
+
+[[forms]]
+mnemonic = "sqrts/m"
+size = 4
+endian = "target"
+mask = "0xffe0ffe0"
+value = "0x53e00960"
+feature = "fp"
+syntax = "sqrts/m <fb>,<fc>"
+
+[[forms]]
+mnemonic = "sqrtt/m"
+size = 4
+endian = "target"
+mask = "0xffe0ffe0"
+value = "0x53e00d60"
+feature = "fp"
+syntax = "sqrtt/m <fb>,<fc>"
+
+[[forms]]
+mnemonic = "sqrtf"
+size = 4
+endian = "target"
+mask = "0xffe0ffe0"
+value = "0x53e01140"
+feature = "fp"
+syntax = "sqrtf <fb>,<fc>"
+
+[[forms]]
+mnemonic = "sqrts"
+size = 4
+endian = "target"
+mask = "0xffe0ffe0"
+value = "0x53e01160"
+feature = "fp"
+syntax = "sqrts <fb>,<fc>"
+
+[[forms]]
+mnemonic = "sqrtg"
+size = 4
+endian = "target"
+mask = "0xffe0ffe0"
+value = "0x53e01540"
+feature = "fp"
+syntax = "sqrtg <fb>,<fc>"
+
+[[forms]]
+mnemonic = "sqrtt"
+size = 4
+endian = "target"
+mask = "0xffe0ffe0"
+value = "0x53e01560"
+feature = "fp"
+syntax = "sqrtt <fb>,<fc>"
+
+[[forms]]
+mnemonic = "sqrts/d"
+size = 4
+endian = "target"
+mask = "0xffe0ffe0"
+value = "0x53e01960"
+feature = "fp"
+syntax = "sqrts/d <fb>,<fc>"
+
+[[forms]]
+mnemonic = "sqrtt/d"
+size = 4
+endian = "target"
+mask = "0xffe0ffe0"
+value = "0x53e01d60"
+feature = "fp"
+syntax = "sqrtt/d <fb>,<fc>"
+
+[[forms]]
+mnemonic = "sqrtf/uc"
+size = 4
+endian = "target"
+mask = "0xffe0ffe0"
+value = "0x53e02140"
+feature = "fp"
+syntax = "sqrtf/uc <fb>,<fc>"
+
+[[forms]]
+mnemonic = "sqrts/uc"
+size = 4
+endian = "target"
+mask = "0xffe0ffe0"
+value = "0x53e02160"
+feature = "fp"
+syntax = "sqrts/uc <fb>,<fc>"
+
+[[forms]]
+mnemonic = "sqrtg/uc"
+size = 4
+endian = "target"
+mask = "0xffe0ffe0"
+value = "0x53e02540"
+feature = "fp"
+syntax = "sqrtg/uc <fb>,<fc>"
+
+[[forms]]
+mnemonic = "sqrtt/uc"
+size = 4
+endian = "target"
+mask = "0xffe0ffe0"
+value = "0x53e02560"
+feature = "fp"
+syntax = "sqrtt/uc <fb>,<fc>"
+
+[[forms]]
+mnemonic = "sqrts/um"
+size = 4
+endian = "target"
+mask = "0xffe0ffe0"
+value = "0x53e02960"
+feature = "fp"
+syntax = "sqrts/um <fb>,<fc>"
+
+[[forms]]
+mnemonic = "sqrtt/um"
+size = 4
+endian = "target"
+mask = "0xffe0ffe0"
+value = "0x53e02d60"
+feature = "fp"
+syntax = "sqrtt/um <fb>,<fc>"
+
+[[forms]]
+mnemonic = "sqrtf/u"
+size = 4
+endian = "target"
+mask = "0xffe0ffe0"
+value = "0x53e03140"
+feature = "fp"
+syntax = "sqrtf/u <fb>,<fc>"
+
+[[forms]]
+mnemonic = "sqrts/u"
+size = 4
+endian = "target"
+mask = "0xffe0ffe0"
+value = "0x53e03160"
+feature = "fp"
+syntax = "sqrts/u <fb>,<fc>"
+
+[[forms]]
+mnemonic = "sqrtg/u"
+size = 4
+endian = "target"
+mask = "0xffe0ffe0"
+value = "0x53e03540"
+feature = "fp"
+syntax = "sqrtg/u <fb>,<fc>"
+
+[[forms]]
+mnemonic = "sqrtt/u"
+size = 4
+endian = "target"
+mask = "0xffe0ffe0"
+value = "0x53e03560"
+feature = "fp"
+syntax = "sqrtt/u <fb>,<fc>"
+
+[[forms]]
+mnemonic = "sqrts/ud"
+size = 4
+endian = "target"
+mask = "0xffe0ffe0"
+value = "0x53e03960"
+feature = "fp"
+syntax = "sqrts/ud <fb>,<fc>"
+
+[[forms]]
+mnemonic = "sqrtt/ud"
+size = 4
+endian = "target"
+mask = "0xffe0ffe0"
+value = "0x53e03d60"
+feature = "fp"
+syntax = "sqrtt/ud <fb>,<fc>"
+
+[[forms]]
+mnemonic = "sqrtf/sc"
+size = 4
+endian = "target"
+mask = "0xffe0ffe0"
+value = "0x53e08140"
+feature = "fp"
+syntax = "sqrtf/sc <fb>,<fc>"
+
+[[forms]]
+mnemonic = "sqrtg/sc"
+size = 4
+endian = "target"
+mask = "0xffe0ffe0"
+value = "0x53e08540"
+feature = "fp"
+syntax = "sqrtg/sc <fb>,<fc>"
+
+[[forms]]
+mnemonic = "sqrtf/s"
+size = 4
+endian = "target"
+mask = "0xffe0ffe0"
+value = "0x53e09140"
+feature = "fp"
+syntax = "sqrtf/s <fb>,<fc>"
+
+[[forms]]
+mnemonic = "sqrtg/s"
+size = 4
+endian = "target"
+mask = "0xffe0ffe0"
+value = "0x53e09540"
+feature = "fp"
+syntax = "sqrtg/s <fb>,<fc>"
+
+[[forms]]
+mnemonic = "sqrtf/suc"
+size = 4
+endian = "target"
+mask = "0xffe0ffe0"
+value = "0x53e0a140"
+feature = "fp"
+syntax = "sqrtf/suc <fb>,<fc>"
+
+[[forms]]
+mnemonic = "sqrts/suc"
+size = 4
+endian = "target"
+mask = "0xffe0ffe0"
+value = "0x53e0a160"
+feature = "fp"
+syntax = "sqrts/suc <fb>,<fc>"
+
+[[forms]]
+mnemonic = "sqrtg/suc"
+size = 4
+endian = "target"
+mask = "0xffe0ffe0"
+value = "0x53e0a540"
+feature = "fp"
+syntax = "sqrtg/suc <fb>,<fc>"
+
+[[forms]]
+mnemonic = "sqrtt/suc"
+size = 4
+endian = "target"
+mask = "0xffe0ffe0"
+value = "0x53e0a560"
+feature = "fp"
+syntax = "sqrtt/suc <fb>,<fc>"
+
+[[forms]]
+mnemonic = "sqrts/sum"
+size = 4
+endian = "target"
+mask = "0xffe0ffe0"
+value = "0x53e0a960"
+feature = "fp"
+syntax = "sqrts/sum <fb>,<fc>"
+
+[[forms]]
+mnemonic = "sqrtt/sum"
+size = 4
+endian = "target"
+mask = "0xffe0ffe0"
+value = "0x53e0ad60"
+feature = "fp"
+syntax = "sqrtt/sum <fb>,<fc>"
+
+[[forms]]
+mnemonic = "sqrtf/su"
+size = 4
+endian = "target"
+mask = "0xffe0ffe0"
+value = "0x53e0b140"
+feature = "fp"
+syntax = "sqrtf/su <fb>,<fc>"
+
+[[forms]]
+mnemonic = "sqrts/su"
+size = 4
+endian = "target"
+mask = "0xffe0ffe0"
+value = "0x53e0b160"
+feature = "fp"
+syntax = "sqrts/su <fb>,<fc>"
+
+[[forms]]
+mnemonic = "sqrtg/su"
+size = 4
+endian = "target"
+mask = "0xffe0ffe0"
+value = "0x53e0b540"
+feature = "fp"
+syntax = "sqrtg/su <fb>,<fc>"
+
+[[forms]]
+mnemonic = "sqrtt/su"
+size = 4
+endian = "target"
+mask = "0xffe0ffe0"
+value = "0x53e0b560"
+feature = "fp"
+syntax = "sqrtt/su <fb>,<fc>"
+
+[[forms]]
+mnemonic = "sqrts/sud"
+size = 4
+endian = "target"
+mask = "0xffe0ffe0"
+value = "0x53e0b960"
+feature = "fp"
+syntax = "sqrts/sud <fb>,<fc>"
+
+[[forms]]
+mnemonic = "sqrtt/sud"
+size = 4
+endian = "target"
+mask = "0xffe0ffe0"
+value = "0x53e0bd60"
+feature = "fp"
+syntax = "sqrtt/sud <fb>,<fc>"
+
+[[forms]]
+mnemonic = "sqrts/suic"
+size = 4
+endian = "target"
+mask = "0xffe0ffe0"
+value = "0x53e0e160"
+feature = "fp"
+syntax = "sqrts/suic <fb>,<fc>"
+
+[[forms]]
+mnemonic = "itofs"
+size = 4
+endian = "target"
+mask = "0xfc1fffe0"
+value = "0x501f0080"
+feature = "fp"
+syntax = "itofs <ra>,<fc>"
+
+[[forms]]
+mnemonic = "sqrtt/suic"
+size = 4
+endian = "target"
+mask = "0xffe0ffe0"
+value = "0x53e0e560"
+feature = "fp"
+syntax = "sqrtt/suic <fb>,<fc>"
+
+[[forms]]
+mnemonic = "sqrtf/c"
+size = 4
+endian = "target"
+mask = "0xffe0ffe0"
+value = "0x53e00140"
+feature = "fp"
+syntax = "sqrtf/c <fb>,<fc>"
+
+[[forms]]
+mnemonic = "sqrts/suim"
+size = 4
+endian = "target"
+mask = "0xffe0ffe0"
+value = "0x53e0e960"
+feature = "fp"
+syntax = "sqrts/suim <fb>,<fc>"
+
+[[forms]]
+mnemonic = "sqrts/c"
+size = 4
+endian = "target"
+mask = "0xffe0ffe0"
+value = "0x53e00160"
+feature = "fp"
+syntax = "sqrts/c <fb>,<fc>"
+
+[[forms]]
+mnemonic = "sqrtt/suim"
+size = 4
+endian = "target"
+mask = "0xffe0ffe0"
+value = "0x53e0ed60"
+feature = "fp"
+syntax = "sqrtt/suim <fb>,<fc>"
+
+[[forms]]
+mnemonic = "sqrts/sui"
+size = 4
+endian = "target"
+mask = "0xffe0ffe0"
+value = "0x53e0f160"
+feature = "fp"
+syntax = "sqrts/sui <fb>,<fc>"
+
+[[forms]]
+mnemonic = "cvtgq/vc"
+size = 4
+endian = "target"
+mask = "0xffe0ffe0"
+value = "0x57e025e0"
+feature = "fp"
+syntax = "cvtgq/vc <fb>,<fc>"
+
+[[forms]]
+mnemonic = "subg/suc"
+size = 4
+endian = "target"
+mask = "0xfc00ffe0"
+value = "0x5400a420"
+feature = "fp"
+syntax = "subg/suc <fa>,<fb>,<fc>"
+
+[[forms]]
+mnemonic = "sqrtt/sui"
+size = 4
+endian = "target"
+mask = "0xffe0ffe0"
+value = "0x53e0f560"
+feature = "fp"
+syntax = "sqrtt/sui <fb>,<fc>"
+
+[[forms]]
+mnemonic = "addf/u"
+size = 4
+endian = "target"
+mask = "0xfc00ffe0"
+value = "0x54003000"
+feature = "fp"
+syntax = "addf/u <fa>,<fb>,<fc>"
+
+[[forms]]
+mnemonic = "mulg/suc"
+size = 4
+endian = "target"
+mask = "0xfc00ffe0"
+value = "0x5400a440"
+feature = "fp"
+syntax = "mulg/suc <fa>,<fb>,<fc>"
+
+[[forms]]
+mnemonic = "sqrts/suid"
+size = 4
+endian = "target"
+mask = "0xffe0ffe0"
+value = "0x53e0f960"
+feature = "fp"
+syntax = "sqrts/suid <fb>,<fc>"
+
+[[forms]]
+mnemonic = "subf/u"
+size = 4
+endian = "target"
+mask = "0xfc00ffe0"
+value = "0x54003020"
+feature = "fp"
+syntax = "subf/u <fa>,<fb>,<fc>"
+
+[[forms]]
+mnemonic = "divg/suc"
+size = 4
+endian = "target"
+mask = "0xfc00ffe0"
+value = "0x5400a460"
+feature = "fp"
+syntax = "divg/suc <fa>,<fb>,<fc>"
+
+[[forms]]
+mnemonic = "sqrtt/suid"
+size = 4
+endian = "target"
+mask = "0xffe0ffe0"
+value = "0x53e0fd60"
+feature = "fp"
+syntax = "sqrtt/suid <fb>,<fc>"
+
+[[forms]]
+mnemonic = "mulf/u"
+size = 4
+endian = "target"
+mask = "0xfc00ffe0"
+value = "0x54003040"
+feature = "fp"
+syntax = "mulf/u <fa>,<fb>,<fc>"
+
+[[forms]]
+mnemonic = "cvtgf/suc"
+size = 4
+endian = "target"
+mask = "0xffe0ffe0"
+value = "0x57e0a580"
+feature = "fp"
+syntax = "cvtgf/suc <fb>,<fc>"
+
+[[forms]]
+mnemonic = "addf/c"
+size = 4
+endian = "target"
+mask = "0xfc00ffe0"
+value = "0x54000000"
+feature = "fp"
+syntax = "addf/c <fa>,<fb>,<fc>"
+
+[[forms]]
+mnemonic = "divf/u"
+size = 4
+endian = "target"
+mask = "0xfc00ffe0"
+value = "0x54003060"
+feature = "fp"
+syntax = "divf/u <fa>,<fb>,<fc>"
+
+[[forms]]
+mnemonic = "cvtgd/suc"
+size = 4
+endian = "target"
+mask = "0xffe0ffe0"
+value = "0x57e0a5a0"
+feature = "fp"
+syntax = "cvtgd/suc <fb>,<fc>"
+
+[[forms]]
+mnemonic = "subf/c"
+size = 4
+endian = "target"
+mask = "0xfc00ffe0"
+value = "0x54000020"
+feature = "fp"
+syntax = "subf/c <fa>,<fb>,<fc>"
+
+[[forms]]
+mnemonic = "cvtdg/u"
+size = 4
+endian = "target"
+mask = "0xffe0ffe0"
+value = "0x57e033c0"
+feature = "fp"
+syntax = "cvtdg/u <fb>,<fc>"
+
+[[forms]]
+mnemonic = "cvtgq/svc"
+size = 4
+endian = "target"
+mask = "0xffe0ffe0"
+value = "0x57e0a5e0"
+feature = "fp"
+syntax = "cvtgq/svc <fb>,<fc>"
+
+[[forms]]
+mnemonic = "mulf/c"
+size = 4
+endian = "target"
+mask = "0xfc00ffe0"
+value = "0x54000040"
+feature = "fp"
+syntax = "mulf/c <fa>,<fb>,<fc>"
+
+[[forms]]
+mnemonic = "addg/u"
+size = 4
+endian = "target"
+mask = "0xfc00ffe0"
+value = "0x54003400"
+feature = "fp"
+syntax = "addg/u <fa>,<fb>,<fc>"
+
+[[forms]]
+mnemonic = "addf/su"
+size = 4
+endian = "target"
+mask = "0xfc00ffe0"
+value = "0x5400b000"
+feature = "fp"
+syntax = "addf/su <fa>,<fb>,<fc>"
+
+[[forms]]
+mnemonic = "divf/c"
+size = 4
+endian = "target"
+mask = "0xfc00ffe0"
+value = "0x54000060"
+feature = "fp"
+syntax = "divf/c <fa>,<fb>,<fc>"
+
+[[forms]]
+mnemonic = "subg/u"
+size = 4
+endian = "target"
+mask = "0xfc00ffe0"
+value = "0x54003420"
+feature = "fp"
+syntax = "subg/u <fa>,<fb>,<fc>"
+
+[[forms]]
+mnemonic = "subf/su"
+size = 4
+endian = "target"
+mask = "0xfc00ffe0"
+value = "0x5400b020"
+feature = "fp"
+syntax = "subf/su <fa>,<fb>,<fc>"
+
+[[forms]]
+mnemonic = "cvtdg/c"
+size = 4
+endian = "target"
+mask = "0xffe0ffe0"
+value = "0x57e003c0"
+feature = "fp"
+syntax = "cvtdg/c <fb>,<fc>"
+
+[[forms]]
+mnemonic = "mulg/u"
+size = 4
+endian = "target"
+mask = "0xfc00ffe0"
+value = "0x54003440"
+feature = "fp"
+syntax = "mulg/u <fa>,<fb>,<fc>"
+
+[[forms]]
+mnemonic = "mulf/su"
+size = 4
+endian = "target"
+mask = "0xfc00ffe0"
+value = "0x5400b040"
+feature = "fp"
+syntax = "mulf/su <fa>,<fb>,<fc>"
+
+[[forms]]
+mnemonic = "addg/c"
+size = 4
+endian = "target"
+mask = "0xfc00ffe0"
+value = "0x54000400"
+feature = "fp"
+syntax = "addg/c <fa>,<fb>,<fc>"
+
+[[forms]]
+mnemonic = "divg/u"
+size = 4
+endian = "target"
+mask = "0xfc00ffe0"
+value = "0x54003460"
+feature = "fp"
+syntax = "divg/u <fa>,<fb>,<fc>"
+
+[[forms]]
+mnemonic = "divf/su"
+size = 4
+endian = "target"
+mask = "0xfc00ffe0"
+value = "0x5400b060"
+feature = "fp"
+syntax = "divf/su <fa>,<fb>,<fc>"
+
+[[forms]]
+mnemonic = "subg/c"
+size = 4
+endian = "target"
+mask = "0xfc00ffe0"
+value = "0x54000420"
+feature = "fp"
+syntax = "subg/c <fa>,<fb>,<fc>"
+
+[[forms]]
+mnemonic = "cvtgf/u"
+size = 4
+endian = "target"
+mask = "0xffe0ffe0"
+value = "0x57e03580"
+feature = "fp"
+syntax = "cvtgf/u <fb>,<fc>"
+
+[[forms]]
+mnemonic = "cvtdg/su"
+size = 4
+endian = "target"
+mask = "0xffe0ffe0"
+value = "0x57e0b3c0"
+feature = "fp"
+syntax = "cvtdg/su <fb>,<fc>"
+
+[[forms]]
+mnemonic = "mulg/c"
+size = 4
+endian = "target"
+mask = "0xfc00ffe0"
+value = "0x54000440"
+feature = "fp"
+syntax = "mulg/c <fa>,<fb>,<fc>"
+
+[[forms]]
+mnemonic = "cvtgd/u"
+size = 4
+endian = "target"
+mask = "0xffe0ffe0"
+value = "0x57e035a0"
+feature = "fp"
+syntax = "cvtgd/u <fb>,<fc>"
+
+[[forms]]
+mnemonic = "addg/su"
+size = 4
+endian = "target"
+mask = "0xfc00ffe0"
+value = "0x5400b400"
+feature = "fp"
+syntax = "addg/su <fa>,<fb>,<fc>"
+
+[[forms]]
+mnemonic = "divg/c"
+size = 4
+endian = "target"
+mask = "0xfc00ffe0"
+value = "0x54000460"
+feature = "fp"
+syntax = "divg/c <fa>,<fb>,<fc>"
+
+[[forms]]
+mnemonic = "cvtgq/v"
+size = 4
+endian = "target"
+mask = "0xffe0ffe0"
+value = "0x57e035e0"
+feature = "fp"
+syntax = "cvtgq/v <fb>,<fc>"
+
+[[forms]]
+mnemonic = "subg/su"
+size = 4
+endian = "target"
+mask = "0xfc00ffe0"
+value = "0x5400b420"
+feature = "fp"
+syntax = "subg/su <fa>,<fb>,<fc>"
+
+[[forms]]
+mnemonic = "cvtgf/c"
+size = 4
+endian = "target"
+mask = "0xffe0ffe0"
+value = "0x57e00580"
+feature = "fp"
+syntax = "cvtgf/c <fb>,<fc>"
+
+[[forms]]
+mnemonic = "addf/sc"
+size = 4
+endian = "target"
+mask = "0xfc00ffe0"
+value = "0x54008000"
+feature = "fp"
+syntax = "addf/sc <fa>,<fb>,<fc>"
+
+[[forms]]
+mnemonic = "mulg/su"
+size = 4
+endian = "target"
+mask = "0xfc00ffe0"
+value = "0x5400b440"
+feature = "fp"
+syntax = "mulg/su <fa>,<fb>,<fc>"
+
+[[forms]]
+mnemonic = "cvtgd/c"
+size = 4
+endian = "target"
+mask = "0xffe0ffe0"
+value = "0x57e005a0"
+feature = "fp"
+syntax = "cvtgd/c <fb>,<fc>"
+
+[[forms]]
+mnemonic = "subf/sc"
+size = 4
+endian = "target"
+mask = "0xfc00ffe0"
+value = "0x54008020"
+feature = "fp"
+syntax = "subf/sc <fa>,<fb>,<fc>"
+
+[[forms]]
+mnemonic = "divg/su"
+size = 4
+endian = "target"
+mask = "0xfc00ffe0"
+value = "0x5400b460"
+feature = "fp"
+syntax = "divg/su <fa>,<fb>,<fc>"
+
+[[forms]]
+mnemonic = "cvtgq/c"
+size = 4
+endian = "target"
+mask = "0xffe0ffe0"
+value = "0x57e005e0"
+feature = "fp"
+syntax = "cvtgq/c <fb>,<fc>"
+
+[[forms]]
+mnemonic = "mulf/sc"
+size = 4
+endian = "target"
+mask = "0xfc00ffe0"
+value = "0x54008040"
+feature = "fp"
+syntax = "mulf/sc <fa>,<fb>,<fc>"
+
+[[forms]]
+mnemonic = "cvtgf/su"
+size = 4
+endian = "target"
+mask = "0xffe0ffe0"
+value = "0x57e0b580"
+feature = "fp"
+syntax = "cvtgf/su <fb>,<fc>"
+
+[[forms]]
+mnemonic = "cvtqf/c"
+size = 4
+endian = "target"
+mask = "0xffe0ffe0"
+value = "0x57e00780"
+feature = "fp"
+syntax = "cvtqf/c <fb>,<fc>"
+
+[[forms]]
+mnemonic = "divf/sc"
+size = 4
+endian = "target"
+mask = "0xfc00ffe0"
+value = "0x54008060"
+feature = "fp"
+syntax = "divf/sc <fa>,<fb>,<fc>"
+
+[[forms]]
+mnemonic = "cvtgd/su"
+size = 4
+endian = "target"
+mask = "0xffe0ffe0"
+value = "0x57e0b5a0"
+feature = "fp"
+syntax = "cvtgd/su <fb>,<fc>"
+
+[[forms]]
+mnemonic = "cvtqg/c"
+size = 4
+endian = "target"
+mask = "0xffe0ffe0"
+value = "0x57e007c0"
+feature = "fp"
+syntax = "cvtqg/c <fb>,<fc>"
+
+[[forms]]
+mnemonic = "cvtdg/sc"
+size = 4
+endian = "target"
+mask = "0xffe0ffe0"
+value = "0x57e083c0"
+feature = "fp"
+syntax = "cvtdg/sc <fb>,<fc>"
+
+[[forms]]
+mnemonic = "cvtgq/sv"
+size = 4
+endian = "target"
+mask = "0xffe0ffe0"
+value = "0x57e0b5e0"
+feature = "fp"
+syntax = "cvtgq/sv <fb>,<fc>"
+
+[[forms]]
+mnemonic = "addf"
+size = 4
+endian = "target"
+mask = "0xfc00ffe0"
+value = "0x54001000"
+feature = "fp"
+syntax = "addf <fa>,<fb>,<fc>"
+
+[[forms]]
+mnemonic = "addg/sc"
+size = 4
+endian = "target"
+mask = "0xfc00ffe0"
+value = "0x54008400"
+feature = "fp"
+syntax = "addg/sc <fa>,<fb>,<fc>"
+
+[[forms]]
+mnemonic = "adds/c"
+size = 4
+endian = "target"
+mask = "0xfc00ffe0"
+value = "0x58000000"
+feature = "fp"
+syntax = "adds/c <fa>,<fb>,<fc>"
+
+[[forms]]
+mnemonic = "subf"
+size = 4
+endian = "target"
+mask = "0xfc00ffe0"
+value = "0x54001020"
+feature = "fp"
+syntax = "subf <fa>,<fb>,<fc>"
+
+[[forms]]
+mnemonic = "subg/sc"
+size = 4
+endian = "target"
+mask = "0xfc00ffe0"
+value = "0x54008420"
+feature = "fp"
+syntax = "subg/sc <fa>,<fb>,<fc>"
+
+[[forms]]
+mnemonic = "subs/c"
+size = 4
+endian = "target"
+mask = "0xfc00ffe0"
+value = "0x58000020"
+feature = "fp"
+syntax = "subs/c <fa>,<fb>,<fc>"
+
+[[forms]]
+mnemonic = "mulf"
+size = 4
+endian = "target"
+mask = "0xfc00ffe0"
+value = "0x54001040"
+feature = "fp"
+syntax = "mulf <fa>,<fb>,<fc>"
+
+[[forms]]
+mnemonic = "mulg/sc"
+size = 4
+endian = "target"
+mask = "0xfc00ffe0"
+value = "0x54008440"
+feature = "fp"
+syntax = "mulg/sc <fa>,<fb>,<fc>"
+
+[[forms]]
+mnemonic = "muls/c"
+size = 4
+endian = "target"
+mask = "0xfc00ffe0"
+value = "0x58000040"
+feature = "fp"
+syntax = "muls/c <fa>,<fb>,<fc>"
+
+[[forms]]
+mnemonic = "divf"
+size = 4
+endian = "target"
+mask = "0xfc00ffe0"
+value = "0x54001060"
+feature = "fp"
+syntax = "divf <fa>,<fb>,<fc>"
+
+[[forms]]
+mnemonic = "divg/sc"
+size = 4
+endian = "target"
+mask = "0xfc00ffe0"
+value = "0x54008460"
+feature = "fp"
+syntax = "divg/sc <fa>,<fb>,<fc>"
+
+[[forms]]
+mnemonic = "divs/c"
+size = 4
+endian = "target"
+mask = "0xfc00ffe0"
+value = "0x58000060"
+feature = "fp"
+syntax = "divs/c <fa>,<fb>,<fc>"
+
+[[forms]]
+mnemonic = "cvtdg"
+size = 4
+endian = "target"
+mask = "0xffe0ffe0"
+value = "0x57e013c0"
+feature = "fp"
+syntax = "cvtdg <fb>,<fc>"
+
+[[forms]]
+mnemonic = "cvtgf/sc"
+size = 4
+endian = "target"
+mask = "0xffe0ffe0"
+value = "0x57e08580"
+feature = "fp"
+syntax = "cvtgf/sc <fb>,<fc>"
+
+[[forms]]
+mnemonic = "addt/c"
+size = 4
+endian = "target"
+mask = "0xfc00ffe0"
+value = "0x58000400"
+feature = "fp"
+syntax = "addt/c <fa>,<fb>,<fc>"
+
+[[forms]]
+mnemonic = "addg"
+size = 4
+endian = "target"
+mask = "0xfc00ffe0"
+value = "0x54001400"
+feature = "fp"
+syntax = "addg <fa>,<fb>,<fc>"
+
+[[forms]]
+mnemonic = "cvtgd/sc"
+size = 4
+endian = "target"
+mask = "0xffe0ffe0"
+value = "0x57e085a0"
+feature = "fp"
+syntax = "cvtgd/sc <fb>,<fc>"
+
+[[forms]]
+mnemonic = "subt/c"
+size = 4
+endian = "target"
+mask = "0xfc00ffe0"
+value = "0x58000420"
+feature = "fp"
+syntax = "subt/c <fa>,<fb>,<fc>"
+
+[[forms]]
+mnemonic = "subg"
+size = 4
+endian = "target"
+mask = "0xfc00ffe0"
+value = "0x54001420"
+feature = "fp"
+syntax = "subg <fa>,<fb>,<fc>"
+
+[[forms]]
+mnemonic = "cvtgq/sc"
+size = 4
+endian = "target"
+mask = "0xffe0ffe0"
+value = "0x57e085e0"
+feature = "fp"
+syntax = "cvtgq/sc <fb>,<fc>"
+
+[[forms]]
+mnemonic = "mult/c"
+size = 4
+endian = "target"
+mask = "0xfc00ffe0"
+value = "0x58000440"
+feature = "fp"
+syntax = "mult/c <fa>,<fb>,<fc>"
+
+[[forms]]
+mnemonic = "mulg"
+size = 4
+endian = "target"
+mask = "0xfc00ffe0"
+value = "0x54001440"
+feature = "fp"
+syntax = "mulg <fa>,<fb>,<fc>"
+
+[[forms]]
+mnemonic = "addf/s"
+size = 4
+endian = "target"
+mask = "0xfc00ffe0"
+value = "0x54009000"
+feature = "fp"
+syntax = "addf/s <fa>,<fb>,<fc>"
+
+[[forms]]
+mnemonic = "divt/c"
+size = 4
+endian = "target"
+mask = "0xfc00ffe0"
+value = "0x58000460"
+feature = "fp"
+syntax = "divt/c <fa>,<fb>,<fc>"
+
+[[forms]]
+mnemonic = "divg"
+size = 4
+endian = "target"
+mask = "0xfc00ffe0"
+value = "0x54001460"
+feature = "fp"
+syntax = "divg <fa>,<fb>,<fc>"
+
+[[forms]]
+mnemonic = "subf/s"
+size = 4
+endian = "target"
+mask = "0xfc00ffe0"
+value = "0x54009020"
+feature = "fp"
+syntax = "subf/s <fa>,<fb>,<fc>"
+
+[[forms]]
+mnemonic = "cvtts/c"
+size = 4
+endian = "target"
+mask = "0xffe0ffe0"
+value = "0x5be00580"
+feature = "fp"
+syntax = "cvtts/c <fb>,<fc>"
+
+[[forms]]
+mnemonic = "cmpgeq"
+size = 4
+endian = "target"
+mask = "0xfc00ffe0"
+value = "0x540014a0"
+feature = "fp"
+syntax = "cmpgeq <fa>,<fb>,<fc>"
+
+[[forms]]
+mnemonic = "mulf/s"
+size = 4
+endian = "target"
+mask = "0xfc00ffe0"
+value = "0x54009040"
+feature = "fp"
+syntax = "mulf/s <fa>,<fb>,<fc>"
+
+[[forms]]
+mnemonic = "cvttq/c"
+size = 4
+endian = "target"
+mask = "0xffe0ffe0"
+value = "0x5be005e0"
+feature = "fp"
+syntax = "cvttq/c <fb>,<fc>"
+
+[[forms]]
+mnemonic = "cmpglt"
+size = 4
+endian = "target"
+mask = "0xfc00ffe0"
+value = "0x540014c0"
+feature = "fp"
+syntax = "cmpglt <fa>,<fb>,<fc>"
+
+[[forms]]
+mnemonic = "divf/s"
+size = 4
+endian = "target"
+mask = "0xfc00ffe0"
+value = "0x54009060"
+feature = "fp"
+syntax = "divf/s <fa>,<fb>,<fc>"
+
+[[forms]]
+mnemonic = "cvtqs/c"
+size = 4
+endian = "target"
+mask = "0xffe0ffe0"
+value = "0x5be00780"
+feature = "fp"
+syntax = "cvtqs/c <fb>,<fc>"
+
+[[forms]]
+mnemonic = "cmpgle"
+size = 4
+endian = "target"
+mask = "0xfc00ffe0"
+value = "0x540014e0"
+feature = "fp"
+syntax = "cmpgle <fa>,<fb>,<fc>"
+
+[[forms]]
+mnemonic = "cvtdg/s"
+size = 4
+endian = "target"
+mask = "0xffe0ffe0"
+value = "0x57e093c0"
+feature = "fp"
+syntax = "cvtdg/s <fb>,<fc>"
+
+[[forms]]
+mnemonic = "cvtqt/c"
+size = 4
+endian = "target"
+mask = "0xffe0ffe0"
+value = "0x5be007c0"
+feature = "fp"
+syntax = "cvtqt/c <fb>,<fc>"
+
+[[forms]]
+mnemonic = "cvtgf"
+size = 4
+endian = "target"
+mask = "0xffe0ffe0"
+value = "0x57e01580"
+feature = "fp"
+syntax = "cvtgf <fb>,<fc>"
+
+[[forms]]
+mnemonic = "addg/s"
+size = 4
+endian = "target"
+mask = "0xfc00ffe0"
+value = "0x54009400"
+feature = "fp"
+syntax = "addg/s <fa>,<fb>,<fc>"
+
+[[forms]]
+mnemonic = "adds/m"
+size = 4
+endian = "target"
+mask = "0xfc00ffe0"
+value = "0x58000800"
+feature = "fp"
+syntax = "adds/m <fa>,<fb>,<fc>"
+
+[[forms]]
+mnemonic = "cvtgd"
+size = 4
+endian = "target"
+mask = "0xffe0ffe0"
+value = "0x57e015a0"
+feature = "fp"
+syntax = "cvtgd <fb>,<fc>"
+
+[[forms]]
+mnemonic = "subg/s"
+size = 4
+endian = "target"
+mask = "0xfc00ffe0"
+value = "0x54009420"
+feature = "fp"
+syntax = "subg/s <fa>,<fb>,<fc>"
+
+[[forms]]
+mnemonic = "subs/m"
+size = 4
+endian = "target"
+mask = "0xfc00ffe0"
+value = "0x58000820"
+feature = "fp"
+syntax = "subs/m <fa>,<fb>,<fc>"
+
+[[forms]]
+mnemonic = "cvtgq"
+size = 4
+endian = "target"
+mask = "0xffe0ffe0"
+value = "0x57e015e0"
+feature = "fp"
+syntax = "cvtgq <fb>,<fc>"
+
+[[forms]]
+mnemonic = "mulg/s"
+size = 4
+endian = "target"
+mask = "0xfc00ffe0"
+value = "0x54009440"
+feature = "fp"
+syntax = "mulg/s <fa>,<fb>,<fc>"
+
+[[forms]]
+mnemonic = "muls/m"
+size = 4
+endian = "target"
+mask = "0xfc00ffe0"
+value = "0x58000840"
+feature = "fp"
+syntax = "muls/m <fa>,<fb>,<fc>"
+
+[[forms]]
+mnemonic = "cvtqf"
+size = 4
+endian = "target"
+mask = "0xffe0ffe0"
+value = "0x57e01780"
+feature = "fp"
+syntax = "cvtqf <fb>,<fc>"
+
+[[forms]]
+mnemonic = "divg/s"
+size = 4
+endian = "target"
+mask = "0xfc00ffe0"
+value = "0x54009460"
+feature = "fp"
+syntax = "divg/s <fa>,<fb>,<fc>"
+
+[[forms]]
+mnemonic = "divs/m"
+size = 4
+endian = "target"
+mask = "0xfc00ffe0"
+value = "0x58000860"
+feature = "fp"
+syntax = "divs/m <fa>,<fb>,<fc>"
+
+[[forms]]
+mnemonic = "cvtqg"
+size = 4
+endian = "target"
+mask = "0xffe0ffe0"
+value = "0x57e017c0"
+feature = "fp"
+syntax = "cvtqg <fb>,<fc>"
+
+[[forms]]
+mnemonic = "cmpgeq/s"
+size = 4
+endian = "target"
+mask = "0xfc00ffe0"
+value = "0x540094a0"
+feature = "fp"
+syntax = "cmpgeq/s <fa>,<fb>,<fc>"
+
+[[forms]]
+mnemonic = "addt/m"
+size = 4
+endian = "target"
+mask = "0xfc00ffe0"
+value = "0x58000c00"
+feature = "fp"
+syntax = "addt/m <fa>,<fb>,<fc>"
+
+[[forms]]
+mnemonic = "addf/uc"
+size = 4
+endian = "target"
+mask = "0xfc00ffe0"
+value = "0x54002000"
+feature = "fp"
+syntax = "addf/uc <fa>,<fb>,<fc>"
+
+[[forms]]
+mnemonic = "cmpglt/s"
+size = 4
+endian = "target"
+mask = "0xfc00ffe0"
+value = "0x540094c0"
+feature = "fp"
+syntax = "cmpglt/s <fa>,<fb>,<fc>"
+
+[[forms]]
+mnemonic = "subt/m"
+size = 4
+endian = "target"
+mask = "0xfc00ffe0"
+value = "0x58000c20"
+feature = "fp"
+syntax = "subt/m <fa>,<fb>,<fc>"
+
+[[forms]]
+mnemonic = "subf/uc"
+size = 4
+endian = "target"
+mask = "0xfc00ffe0"
+value = "0x54002020"
+feature = "fp"
+syntax = "subf/uc <fa>,<fb>,<fc>"
+
+[[forms]]
+mnemonic = "cmpgle/s"
+size = 4
+endian = "target"
+mask = "0xfc00ffe0"
+value = "0x540094e0"
+feature = "fp"
+syntax = "cmpgle/s <fa>,<fb>,<fc>"
+
+[[forms]]
+mnemonic = "mult/m"
+size = 4
+endian = "target"
+mask = "0xfc00ffe0"
+value = "0x58000c40"
+feature = "fp"
+syntax = "mult/m <fa>,<fb>,<fc>"
+
+[[forms]]
+mnemonic = "mulf/uc"
+size = 4
+endian = "target"
+mask = "0xfc00ffe0"
+value = "0x54002040"
+feature = "fp"
+syntax = "mulf/uc <fa>,<fb>,<fc>"
+
+[[forms]]
+mnemonic = "cvtgf/s"
+size = 4
+endian = "target"
+mask = "0xffe0ffe0"
+value = "0x57e09580"
+feature = "fp"
+syntax = "cvtgf/s <fb>,<fc>"
+
+[[forms]]
+mnemonic = "divt/m"
+size = 4
+endian = "target"
+mask = "0xfc00ffe0"
+value = "0x58000c60"
+feature = "fp"
+syntax = "divt/m <fa>,<fb>,<fc>"
+
+[[forms]]
+mnemonic = "divf/uc"
+size = 4
+endian = "target"
+mask = "0xfc00ffe0"
+value = "0x54002060"
+feature = "fp"
+syntax = "divf/uc <fa>,<fb>,<fc>"
+
+[[forms]]
+mnemonic = "cvtgd/s"
+size = 4
+endian = "target"
+mask = "0xffe0ffe0"
+value = "0x57e095a0"
+feature = "fp"
+syntax = "cvtgd/s <fb>,<fc>"
+
+[[forms]]
+mnemonic = "cvtts/m"
+size = 4
+endian = "target"
+mask = "0xffe0ffe0"
+value = "0x5be00d80"
+feature = "fp"
+syntax = "cvtts/m <fb>,<fc>"
+
+[[forms]]
+mnemonic = "cvtdg/uc"
+size = 4
+endian = "target"
+mask = "0xffe0ffe0"
+value = "0x57e023c0"
+feature = "fp"
+syntax = "cvtdg/uc <fb>,<fc>"
+
+[[forms]]
+mnemonic = "cvtgq/s"
+size = 4
+endian = "target"
+mask = "0xffe0ffe0"
+value = "0x57e095e0"
+feature = "fp"
+syntax = "cvtgq/s <fb>,<fc>"
+
+[[forms]]
+mnemonic = "cvttq/m"
+size = 4
+endian = "target"
+mask = "0xffe0ffe0"
+value = "0x5be00de0"
+feature = "fp"
+syntax = "cvttq/m <fb>,<fc>"
+
+[[forms]]
+mnemonic = "addg/uc"
+size = 4
+endian = "target"
+mask = "0xfc00ffe0"
+value = "0x54002400"
+feature = "fp"
+syntax = "addg/uc <fa>,<fb>,<fc>"
+
+[[forms]]
+mnemonic = "addf/suc"
+size = 4
+endian = "target"
+mask = "0xfc00ffe0"
+value = "0x5400a000"
+feature = "fp"
+syntax = "addf/suc <fa>,<fb>,<fc>"
+
+[[forms]]
+mnemonic = "cvtqs/m"
+size = 4
+endian = "target"
+mask = "0xffe0ffe0"
+value = "0x5be00f80"
+feature = "fp"
+syntax = "cvtqs/m <fb>,<fc>"
+
+[[forms]]
+mnemonic = "subg/uc"
+size = 4
+endian = "target"
+mask = "0xfc00ffe0"
+value = "0x54002420"
+feature = "fp"
+syntax = "subg/uc <fa>,<fb>,<fc>"
+
+[[forms]]
+mnemonic = "subf/suc"
+size = 4
+endian = "target"
+mask = "0xfc00ffe0"
+value = "0x5400a020"
+feature = "fp"
+syntax = "subf/suc <fa>,<fb>,<fc>"
+
+[[forms]]
+mnemonic = "cvtqt/m"
+size = 4
+endian = "target"
+mask = "0xffe0ffe0"
+value = "0x5be00fc0"
+feature = "fp"
+syntax = "cvtqt/m <fb>,<fc>"
+
+[[forms]]
+mnemonic = "mulg/uc"
+size = 4
+endian = "target"
+mask = "0xfc00ffe0"
+value = "0x54002440"
+feature = "fp"
+syntax = "mulg/uc <fa>,<fb>,<fc>"
+
+[[forms]]
+mnemonic = "mulf/suc"
+size = 4
+endian = "target"
+mask = "0xfc00ffe0"
+value = "0x5400a040"
+feature = "fp"
+syntax = "mulf/suc <fa>,<fb>,<fc>"
+
+[[forms]]
+mnemonic = "adds"
+size = 4
+endian = "target"
+mask = "0xfc00ffe0"
+value = "0x58001000"
+feature = "fp"
+syntax = "adds <fa>,<fb>,<fc>"
+
+[[forms]]
+mnemonic = "divg/uc"
+size = 4
+endian = "target"
+mask = "0xfc00ffe0"
+value = "0x54002460"
+feature = "fp"
+syntax = "divg/uc <fa>,<fb>,<fc>"
+
+[[forms]]
+mnemonic = "divf/suc"
+size = 4
+endian = "target"
+mask = "0xfc00ffe0"
+value = "0x5400a060"
+feature = "fp"
+syntax = "divf/suc <fa>,<fb>,<fc>"
+
+[[forms]]
+mnemonic = "subs"
+size = 4
+endian = "target"
+mask = "0xfc00ffe0"
+value = "0x58001020"
+feature = "fp"
+syntax = "subs <fa>,<fb>,<fc>"
+
+[[forms]]
+mnemonic = "cvtgf/uc"
+size = 4
+endian = "target"
+mask = "0xffe0ffe0"
+value = "0x57e02580"
+feature = "fp"
+syntax = "cvtgf/uc <fb>,<fc>"
+
+[[forms]]
+mnemonic = "cvtdg/suc"
+size = 4
+endian = "target"
+mask = "0xffe0ffe0"
+value = "0x57e0a3c0"
+feature = "fp"
+syntax = "cvtdg/suc <fb>,<fc>"
+
+[[forms]]
+mnemonic = "muls"
+size = 4
+endian = "target"
+mask = "0xfc00ffe0"
+value = "0x58001040"
+feature = "fp"
+syntax = "muls <fa>,<fb>,<fc>"
+
+[[forms]]
+mnemonic = "cvtgd/uc"
+size = 4
+endian = "target"
+mask = "0xffe0ffe0"
+value = "0x57e025a0"
+feature = "fp"
+syntax = "cvtgd/uc <fb>,<fc>"
+
+[[forms]]
+mnemonic = "addg/suc"
+size = 4
+endian = "target"
+mask = "0xfc00ffe0"
+value = "0x5400a400"
+feature = "fp"
+syntax = "addg/suc <fa>,<fb>,<fc>"
+
+[[forms]]
+mnemonic = "divs"
+size = 4
+endian = "target"
+mask = "0xfc00ffe0"
+value = "0x58001060"
+feature = "fp"
+syntax = "divs <fa>,<fb>,<fc>"
+
+[[forms]]
+mnemonic = "addt"
+size = 4
+endian = "target"
+mask = "0xfc00ffe0"
+value = "0x58001400"
+feature = "fp"
+syntax = "addt <fa>,<fb>,<fc>"
+
+[[forms]]
+mnemonic = "muls/u"
+size = 4
+endian = "target"
+mask = "0xfc00ffe0"
+value = "0x58003040"
+feature = "fp"
+syntax = "muls/u <fa>,<fb>,<fc>"
+
+[[forms]]
+mnemonic = "divt/su"
+size = 4
+endian = "target"
+mask = "0xfc00ffe0"
+value = "0x5800b460"
+feature = "fp"
+syntax = "divt/su <fa>,<fb>,<fc>"
+
+[[forms]]
+mnemonic = "subt"
+size = 4
+endian = "target"
+mask = "0xfc00ffe0"
+value = "0x58001420"
+feature = "fp"
+syntax = "subt <fa>,<fb>,<fc>"
+
+[[forms]]
+mnemonic = "divs/u"
+size = 4
+endian = "target"
+mask = "0xfc00ffe0"
+value = "0x58003060"
+feature = "fp"
+syntax = "divs/u <fa>,<fb>,<fc>"
+
+[[forms]]
+mnemonic = "cmptun/su"
+size = 4
+endian = "target"
+mask = "0xfc00ffe0"
+value = "0x5800b480"
+feature = "fp"
+syntax = "cmptun/su <fa>,<fb>,<fc>"
+
+[[forms]]
+mnemonic = "mult"
+size = 4
+endian = "target"
+mask = "0xfc00ffe0"
+value = "0x58001440"
+feature = "fp"
+syntax = "mult <fa>,<fb>,<fc>"
+
+[[forms]]
+mnemonic = "addt/u"
+size = 4
+endian = "target"
+mask = "0xfc00ffe0"
+value = "0x58003400"
+feature = "fp"
+syntax = "addt/u <fa>,<fb>,<fc>"
+
+[[forms]]
+mnemonic = "cmpteq/su"
+size = 4
+endian = "target"
+mask = "0xfc00ffe0"
+value = "0x5800b4a0"
+feature = "fp"
+syntax = "cmpteq/su <fa>,<fb>,<fc>"
+
+[[forms]]
+mnemonic = "divt"
+size = 4
+endian = "target"
+mask = "0xfc00ffe0"
+value = "0x58001460"
+feature = "fp"
+syntax = "divt <fa>,<fb>,<fc>"
+
+[[forms]]
+mnemonic = "subt/u"
+size = 4
+endian = "target"
+mask = "0xfc00ffe0"
+value = "0x58003420"
+feature = "fp"
+syntax = "subt/u <fa>,<fb>,<fc>"
+
+[[forms]]
+mnemonic = "cmptlt/su"
+size = 4
+endian = "target"
+mask = "0xfc00ffe0"
+value = "0x5800b4c0"
+feature = "fp"
+syntax = "cmptlt/su <fa>,<fb>,<fc>"
+
+[[forms]]
+mnemonic = "cmptun"
+size = 4
+endian = "target"
+mask = "0xfc00ffe0"
+value = "0x58001480"
+feature = "fp"
+syntax = "cmptun <fa>,<fb>,<fc>"
+
+[[forms]]
+mnemonic = "mult/u"
+size = 4
+endian = "target"
+mask = "0xfc00ffe0"
+value = "0x58003440"
+feature = "fp"
+syntax = "mult/u <fa>,<fb>,<fc>"
+
+[[forms]]
+mnemonic = "cmptle/su"
+size = 4
+endian = "target"
+mask = "0xfc00ffe0"
+value = "0x5800b4e0"
+feature = "fp"
+syntax = "cmptle/su <fa>,<fb>,<fc>"
+
+[[forms]]
+mnemonic = "cmpteq"
+size = 4
+endian = "target"
+mask = "0xfc00ffe0"
+value = "0x580014a0"
+feature = "fp"
+syntax = "cmpteq <fa>,<fb>,<fc>"
+
+[[forms]]
+mnemonic = "divt/u"
+size = 4
+endian = "target"
+mask = "0xfc00ffe0"
+value = "0x58003460"
+feature = "fp"
+syntax = "divt/u <fa>,<fb>,<fc>"
+
+[[forms]]
+mnemonic = "cvtts/su"
+size = 4
+endian = "target"
+mask = "0xffe0ffe0"
+value = "0x5be0b580"
+feature = "fp"
+syntax = "cvtts/su <fb>,<fc>"
+
+[[forms]]
+mnemonic = "cmptlt"
+size = 4
+endian = "target"
+mask = "0xfc00ffe0"
+value = "0x580014c0"
+feature = "fp"
+syntax = "cmptlt <fa>,<fb>,<fc>"
+
+[[forms]]
+mnemonic = "cvtts/u"
+size = 4
+endian = "target"
+mask = "0xffe0ffe0"
+value = "0x5be03580"
+feature = "fp"
+syntax = "cvtts/u <fb>,<fc>"
+
+[[forms]]
+mnemonic = "cvttq/sv"
+size = 4
+endian = "target"
+mask = "0xffe0ffe0"
+value = "0x5be0b5e0"
+feature = "fp"
+syntax = "cvttq/sv <fb>,<fc>"
+
+[[forms]]
+mnemonic = "cmptle"
+size = 4
+endian = "target"
+mask = "0xfc00ffe0"
+value = "0x580014e0"
+feature = "fp"
+syntax = "cmptle <fa>,<fb>,<fc>"
+
+[[forms]]
+mnemonic = "cvttq/v"
+size = 4
+endian = "target"
+mask = "0xffe0ffe0"
+value = "0x5be035e0"
+feature = "fp"
+syntax = "cvttq/v <fb>,<fc>"
+
+[[forms]]
+mnemonic = "adds/sud"
+size = 4
+endian = "target"
+mask = "0xfc00ffe0"
+value = "0x5800b800"
+feature = "fp"
+syntax = "adds/sud <fa>,<fb>,<fc>"
+
+[[forms]]
+mnemonic = "cvtts"
+size = 4
+endian = "target"
+mask = "0xffe0ffe0"
+value = "0x5be01580"
+feature = "fp"
+syntax = "cvtts <fb>,<fc>"
+
+[[forms]]
+mnemonic = "adds/ud"
+size = 4
+endian = "target"
+mask = "0xfc00ffe0"
+value = "0x58003800"
+feature = "fp"
+syntax = "adds/ud <fa>,<fb>,<fc>"
+
+[[forms]]
+mnemonic = "subs/sud"
+size = 4
+endian = "target"
+mask = "0xfc00ffe0"
+value = "0x5800b820"
+feature = "fp"
+syntax = "subs/sud <fa>,<fb>,<fc>"
+
+[[forms]]
+mnemonic = "cvttq"
+size = 4
+endian = "target"
+mask = "0xffe0ffe0"
+value = "0x5be015e0"
+feature = "fp"
+syntax = "cvttq <fb>,<fc>"
+
+[[forms]]
+mnemonic = "subs/ud"
+size = 4
+endian = "target"
+mask = "0xfc00ffe0"
+value = "0x58003820"
+feature = "fp"
+syntax = "subs/ud <fa>,<fb>,<fc>"
+
+[[forms]]
+mnemonic = "muls/sud"
+size = 4
+endian = "target"
+mask = "0xfc00ffe0"
+value = "0x5800b840"
+feature = "fp"
+syntax = "muls/sud <fa>,<fb>,<fc>"
+
+[[forms]]
+mnemonic = "cvtqs"
+size = 4
+endian = "target"
+mask = "0xffe0ffe0"
+value = "0x5be01780"
+feature = "fp"
+syntax = "cvtqs <fb>,<fc>"
+
+[[forms]]
+mnemonic = "muls/ud"
+size = 4
+endian = "target"
+mask = "0xfc00ffe0"
+value = "0x58003840"
+feature = "fp"
+syntax = "muls/ud <fa>,<fb>,<fc>"
+
+[[forms]]
+mnemonic = "divs/sud"
+size = 4
+endian = "target"
+mask = "0xfc00ffe0"
+value = "0x5800b860"
+feature = "fp"
+syntax = "divs/sud <fa>,<fb>,<fc>"
+
+[[forms]]
+mnemonic = "cvtqt"
+size = 4
+endian = "target"
+mask = "0xffe0ffe0"
+value = "0x5be017c0"
+feature = "fp"
+syntax = "cvtqt <fb>,<fc>"
+
+[[forms]]
+mnemonic = "divs/ud"
+size = 4
+endian = "target"
+mask = "0xfc00ffe0"
+value = "0x58003860"
+feature = "fp"
+syntax = "divs/ud <fa>,<fb>,<fc>"
+
+[[forms]]
+mnemonic = "addt/sud"
+size = 4
+endian = "target"
+mask = "0xfc00ffe0"
+value = "0x5800bc00"
+feature = "fp"
+syntax = "addt/sud <fa>,<fb>,<fc>"
+
+[[forms]]
+mnemonic = "adds/d"
+size = 4
+endian = "target"
+mask = "0xfc00ffe0"
+value = "0x58001800"
+feature = "fp"
+syntax = "adds/d <fa>,<fb>,<fc>"
+
+[[forms]]
+mnemonic = "addt/ud"
+size = 4
+endian = "target"
+mask = "0xfc00ffe0"
+value = "0x58003c00"
+feature = "fp"
+syntax = "addt/ud <fa>,<fb>,<fc>"
+
+[[forms]]
+mnemonic = "subt/sud"
+size = 4
+endian = "target"
+mask = "0xfc00ffe0"
+value = "0x5800bc20"
+feature = "fp"
+syntax = "subt/sud <fa>,<fb>,<fc>"
+
+[[forms]]
+mnemonic = "subs/d"
+size = 4
+endian = "target"
+mask = "0xfc00ffe0"
+value = "0x58001820"
+feature = "fp"
+syntax = "subs/d <fa>,<fb>,<fc>"
+
+[[forms]]
+mnemonic = "subt/ud"
+size = 4
+endian = "target"
+mask = "0xfc00ffe0"
+value = "0x58003c20"
+feature = "fp"
+syntax = "subt/ud <fa>,<fb>,<fc>"
+
+[[forms]]
+mnemonic = "mult/sud"
+size = 4
+endian = "target"
+mask = "0xfc00ffe0"
+value = "0x5800bc40"
+feature = "fp"
+syntax = "mult/sud <fa>,<fb>,<fc>"
+
+[[forms]]
+mnemonic = "muls/d"
+size = 4
+endian = "target"
+mask = "0xfc00ffe0"
+value = "0x58001840"
+feature = "fp"
+syntax = "muls/d <fa>,<fb>,<fc>"
+
+[[forms]]
+mnemonic = "mult/ud"
+size = 4
+endian = "target"
+mask = "0xfc00ffe0"
+value = "0x58003c40"
+feature = "fp"
+syntax = "mult/ud <fa>,<fb>,<fc>"
+
+[[forms]]
+mnemonic = "divt/sud"
+size = 4
+endian = "target"
+mask = "0xfc00ffe0"
+value = "0x5800bc60"
+feature = "fp"
+syntax = "divt/sud <fa>,<fb>,<fc>"
+
+[[forms]]
+mnemonic = "divs/d"
+size = 4
+endian = "target"
+mask = "0xfc00ffe0"
+value = "0x58001860"
+feature = "fp"
+syntax = "divs/d <fa>,<fb>,<fc>"
+
+[[forms]]
+mnemonic = "divt/ud"
+size = 4
+endian = "target"
+mask = "0xfc00ffe0"
+value = "0x58003c60"
+feature = "fp"
+syntax = "divt/ud <fa>,<fb>,<fc>"
+
+[[forms]]
+mnemonic = "cvtts/sud"
+size = 4
+endian = "target"
+mask = "0xffe0ffe0"
+value = "0x5be0bd80"
+feature = "fp"
+syntax = "cvtts/sud <fb>,<fc>"
+
+[[forms]]
+mnemonic = "addt/d"
+size = 4
+endian = "target"
+mask = "0xfc00ffe0"
+value = "0x58001c00"
+feature = "fp"
+syntax = "addt/d <fa>,<fb>,<fc>"
+
+[[forms]]
+mnemonic = "cvtts/ud"
+size = 4
+endian = "target"
+mask = "0xffe0ffe0"
+value = "0x5be03d80"
+feature = "fp"
+syntax = "cvtts/ud <fb>,<fc>"
+
+[[forms]]
+mnemonic = "cvttq/svd"
+size = 4
+endian = "target"
+mask = "0xffe0ffe0"
+value = "0x5be0bde0"
+feature = "fp"
+syntax = "cvttq/svd <fb>,<fc>"
+
+[[forms]]
+mnemonic = "subt/d"
+size = 4
+endian = "target"
+mask = "0xfc00ffe0"
+value = "0x58001c20"
+feature = "fp"
+syntax = "subt/d <fa>,<fb>,<fc>"
+
+[[forms]]
+mnemonic = "cvttq/vd"
+size = 4
+endian = "target"
+mask = "0xffe0ffe0"
+value = "0x5be03de0"
+feature = "fp"
+syntax = "cvttq/vd <fb>,<fc>"
+
+[[forms]]
+mnemonic = "cvtst/s"
+size = 4
+endian = "target"
+mask = "0xffe0ffe0"
+value = "0x5be0d580"
+feature = "fp"
+syntax = "cvtst/s <fb>,<fc>"
+
+[[forms]]
+mnemonic = "mult/d"
+size = 4
+endian = "target"
+mask = "0xfc00ffe0"
+value = "0x58001c40"
+feature = "fp"
+syntax = "mult/d <fa>,<fb>,<fc>"
+
+[[forms]]
+mnemonic = "cvtst"
+size = 4
+endian = "target"
+mask = "0xffe0ffe0"
+value = "0x5be05580"
+feature = "fp"
+syntax = "cvtst <fb>,<fc>"
+
+[[forms]]
+mnemonic = "adds/suic"
+size = 4
+endian = "target"
+mask = "0xfc00ffe0"
+value = "0x5800e000"
+feature = "fp"
+syntax = "adds/suic <fa>,<fb>,<fc>"
+
+[[forms]]
+mnemonic = "divt/d"
+size = 4
+endian = "target"
+mask = "0xfc00ffe0"
+value = "0x58001c60"
+feature = "fp"
+syntax = "divt/d <fa>,<fb>,<fc>"
+
+[[forms]]
+mnemonic = "adds/suc"
+size = 4
+endian = "target"
+mask = "0xfc00ffe0"
+value = "0x5800a000"
+feature = "fp"
+syntax = "adds/suc <fa>,<fb>,<fc>"
+
+[[forms]]
+mnemonic = "subs/suic"
+size = 4
+endian = "target"
+mask = "0xfc00ffe0"
+value = "0x5800e020"
+feature = "fp"
+syntax = "subs/suic <fa>,<fb>,<fc>"
+
+[[forms]]
+mnemonic = "cvtts/d"
+size = 4
+endian = "target"
+mask = "0xffe0ffe0"
+value = "0x5be01d80"
+feature = "fp"
+syntax = "cvtts/d <fb>,<fc>"
+
+[[forms]]
+mnemonic = "subs/suc"
+size = 4
+endian = "target"
+mask = "0xfc00ffe0"
+value = "0x5800a020"
+feature = "fp"
+syntax = "subs/suc <fa>,<fb>,<fc>"
+
+[[forms]]
+mnemonic = "muls/suic"
+size = 4
+endian = "target"
+mask = "0xfc00ffe0"
+value = "0x5800e040"
+feature = "fp"
+syntax = "muls/suic <fa>,<fb>,<fc>"
+
+[[forms]]
+mnemonic = "cvttq/d"
+size = 4
+endian = "target"
+mask = "0xffe0ffe0"
+value = "0x5be01de0"
+feature = "fp"
+syntax = "cvttq/d <fb>,<fc>"
+
+[[forms]]
+mnemonic = "muls/suc"
+size = 4
+endian = "target"
+mask = "0xfc00ffe0"
+value = "0x5800a040"
+feature = "fp"
+syntax = "muls/suc <fa>,<fb>,<fc>"
+
+[[forms]]
+mnemonic = "divs/suic"
+size = 4
+endian = "target"
+mask = "0xfc00ffe0"
+value = "0x5800e060"
+feature = "fp"
+syntax = "divs/suic <fa>,<fb>,<fc>"
+
+[[forms]]
+mnemonic = "cvtqs/d"
+size = 4
+endian = "target"
+mask = "0xffe0ffe0"
+value = "0x5be01f80"
+feature = "fp"
+syntax = "cvtqs/d <fb>,<fc>"
+
+[[forms]]
+mnemonic = "divs/suc"
+size = 4
+endian = "target"
+mask = "0xfc00ffe0"
+value = "0x5800a060"
+feature = "fp"
+syntax = "divs/suc <fa>,<fb>,<fc>"
+
+[[forms]]
+mnemonic = "addt/suic"
+size = 4
+endian = "target"
+mask = "0xfc00ffe0"
+value = "0x5800e400"
+feature = "fp"
+syntax = "addt/suic <fa>,<fb>,<fc>"
+
+[[forms]]
+mnemonic = "cvtqt/d"
+size = 4
+endian = "target"
+mask = "0xffe0ffe0"
+value = "0x5be01fc0"
+feature = "fp"
+syntax = "cvtqt/d <fb>,<fc>"
+
+[[forms]]
+mnemonic = "addt/suc"
+size = 4
+endian = "target"
+mask = "0xfc00ffe0"
+value = "0x5800a400"
+feature = "fp"
+syntax = "addt/suc <fa>,<fb>,<fc>"
+
+[[forms]]
+mnemonic = "subt/suic"
+size = 4
+endian = "target"
+mask = "0xfc00ffe0"
+value = "0x5800e420"
+feature = "fp"
+syntax = "subt/suic <fa>,<fb>,<fc>"
+
+[[forms]]
+mnemonic = "adds/uc"
+size = 4
+endian = "target"
+mask = "0xfc00ffe0"
+value = "0x58002000"
+feature = "fp"
+syntax = "adds/uc <fa>,<fb>,<fc>"
+
+[[forms]]
+mnemonic = "subt/suc"
+size = 4
+endian = "target"
+mask = "0xfc00ffe0"
+value = "0x5800a420"
+feature = "fp"
+syntax = "subt/suc <fa>,<fb>,<fc>"
+
+[[forms]]
+mnemonic = "mult/suic"
+size = 4
+endian = "target"
+mask = "0xfc00ffe0"
+value = "0x5800e440"
+feature = "fp"
+syntax = "mult/suic <fa>,<fb>,<fc>"
+
+[[forms]]
+mnemonic = "subs/uc"
+size = 4
+endian = "target"
+mask = "0xfc00ffe0"
+value = "0x58002020"
+feature = "fp"
+syntax = "subs/uc <fa>,<fb>,<fc>"
+
+[[forms]]
+mnemonic = "mult/suc"
+size = 4
+endian = "target"
+mask = "0xfc00ffe0"
+value = "0x5800a440"
+feature = "fp"
+syntax = "mult/suc <fa>,<fb>,<fc>"
+
+[[forms]]
+mnemonic = "divt/suic"
+size = 4
+endian = "target"
+mask = "0xfc00ffe0"
+value = "0x5800e460"
+feature = "fp"
+syntax = "divt/suic <fa>,<fb>,<fc>"
+
+[[forms]]
+mnemonic = "muls/uc"
+size = 4
+endian = "target"
+mask = "0xfc00ffe0"
+value = "0x58002040"
+feature = "fp"
+syntax = "muls/uc <fa>,<fb>,<fc>"
+
+[[forms]]
+mnemonic = "divt/suc"
+size = 4
+endian = "target"
+mask = "0xfc00ffe0"
+value = "0x5800a460"
+feature = "fp"
+syntax = "divt/suc <fa>,<fb>,<fc>"
+
+[[forms]]
+mnemonic = "cvtts/suic"
+size = 4
+endian = "target"
+mask = "0xffe0ffe0"
+value = "0x5be0e580"
+feature = "fp"
+syntax = "cvtts/suic <fb>,<fc>"
+
+[[forms]]
+mnemonic = "divs/uc"
+size = 4
+endian = "target"
+mask = "0xfc00ffe0"
+value = "0x58002060"
+feature = "fp"
+syntax = "divs/uc <fa>,<fb>,<fc>"
+
+[[forms]]
+mnemonic = "cvtts/suc"
+size = 4
+endian = "target"
+mask = "0xffe0ffe0"
+value = "0x5be0a580"
+feature = "fp"
+syntax = "cvtts/suc <fb>,<fc>"
+
+[[forms]]
+mnemonic = "cvttq/svic"
+size = 4
+endian = "target"
+mask = "0xffe0ffe0"
+value = "0x5be0e5e0"
+feature = "fp"
+syntax = "cvttq/svic <fb>,<fc>"
+
+[[forms]]
+mnemonic = "addt/uc"
+size = 4
+endian = "target"
+mask = "0xfc00ffe0"
+value = "0x58002400"
+feature = "fp"
+syntax = "addt/uc <fa>,<fb>,<fc>"
+
+[[forms]]
+mnemonic = "cvttq/svc"
+size = 4
+endian = "target"
+mask = "0xffe0ffe0"
+value = "0x5be0a5e0"
+feature = "fp"
+syntax = "cvttq/svc <fb>,<fc>"
+
+[[forms]]
+mnemonic = "cvtqs/suic"
+size = 4
+endian = "target"
+mask = "0xffe0ffe0"
+value = "0x5be0e780"
+feature = "fp"
+syntax = "cvtqs/suic <fb>,<fc>"
+
+[[forms]]
+mnemonic = "subt/uc"
+size = 4
+endian = "target"
+mask = "0xfc00ffe0"
+value = "0x58002420"
+feature = "fp"
+syntax = "subt/uc <fa>,<fb>,<fc>"
+
+[[forms]]
+mnemonic = "adds/sum"
+size = 4
+endian = "target"
+mask = "0xfc00ffe0"
+value = "0x5800a800"
+feature = "fp"
+syntax = "adds/sum <fa>,<fb>,<fc>"
+
+[[forms]]
+mnemonic = "cvtqt/suic"
+size = 4
+endian = "target"
+mask = "0xffe0ffe0"
+value = "0x5be0e7c0"
+feature = "fp"
+syntax = "cvtqt/suic <fb>,<fc>"
+
+[[forms]]
+mnemonic = "mult/uc"
+size = 4
+endian = "target"
+mask = "0xfc00ffe0"
+value = "0x58002440"
+feature = "fp"
+syntax = "mult/uc <fa>,<fb>,<fc>"
+
+[[forms]]
+mnemonic = "subs/sum"
+size = 4
+endian = "target"
+mask = "0xfc00ffe0"
+value = "0x5800a820"
+feature = "fp"
+syntax = "subs/sum <fa>,<fb>,<fc>"
+
+[[forms]]
+mnemonic = "adds/suim"
+size = 4
+endian = "target"
+mask = "0xfc00ffe0"
+value = "0x5800e800"
+feature = "fp"
+syntax = "adds/suim <fa>,<fb>,<fc>"
+
+[[forms]]
+mnemonic = "divt/uc"
+size = 4
+endian = "target"
+mask = "0xfc00ffe0"
+value = "0x58002460"
+feature = "fp"
+syntax = "divt/uc <fa>,<fb>,<fc>"
+
+[[forms]]
+mnemonic = "muls/sum"
+size = 4
+endian = "target"
+mask = "0xfc00ffe0"
+value = "0x5800a840"
+feature = "fp"
+syntax = "muls/sum <fa>,<fb>,<fc>"
+
+[[forms]]
+mnemonic = "subs/suim"
+size = 4
+endian = "target"
+mask = "0xfc00ffe0"
+value = "0x5800e820"
+feature = "fp"
+syntax = "subs/suim <fa>,<fb>,<fc>"
+
+[[forms]]
+mnemonic = "cvtts/uc"
+size = 4
+endian = "target"
+mask = "0xffe0ffe0"
+value = "0x5be02580"
+feature = "fp"
+syntax = "cvtts/uc <fb>,<fc>"
+
+[[forms]]
+mnemonic = "divs/sum"
+size = 4
+endian = "target"
+mask = "0xfc00ffe0"
+value = "0x5800a860"
+feature = "fp"
+syntax = "divs/sum <fa>,<fb>,<fc>"
+
+[[forms]]
+mnemonic = "muls/suim"
+size = 4
+endian = "target"
+mask = "0xfc00ffe0"
+value = "0x5800e840"
+feature = "fp"
+syntax = "muls/suim <fa>,<fb>,<fc>"
+
+[[forms]]
+mnemonic = "cvttq/vc"
+size = 4
+endian = "target"
+mask = "0xffe0ffe0"
+value = "0x5be025e0"
+feature = "fp"
+syntax = "cvttq/vc <fb>,<fc>"
+
+[[forms]]
+mnemonic = "addt/sum"
+size = 4
+endian = "target"
+mask = "0xfc00ffe0"
+value = "0x5800ac00"
+feature = "fp"
+syntax = "addt/sum <fa>,<fb>,<fc>"
+
+[[forms]]
+mnemonic = "divs/suim"
+size = 4
+endian = "target"
+mask = "0xfc00ffe0"
+value = "0x5800e860"
+feature = "fp"
+syntax = "divs/suim <fa>,<fb>,<fc>"
+
+[[forms]]
+mnemonic = "adds/um"
+size = 4
+endian = "target"
+mask = "0xfc00ffe0"
+value = "0x58002800"
+feature = "fp"
+syntax = "adds/um <fa>,<fb>,<fc>"
+
+[[forms]]
+mnemonic = "subt/sum"
+size = 4
+endian = "target"
+mask = "0xfc00ffe0"
+value = "0x5800ac20"
+feature = "fp"
+syntax = "subt/sum <fa>,<fb>,<fc>"
+
+[[forms]]
+mnemonic = "addt/suim"
+size = 4
+endian = "target"
+mask = "0xfc00ffe0"
+value = "0x5800ec00"
+feature = "fp"
+syntax = "addt/suim <fa>,<fb>,<fc>"
+
+[[forms]]
+mnemonic = "subs/um"
+size = 4
+endian = "target"
+mask = "0xfc00ffe0"
+value = "0x58002820"
+feature = "fp"
+syntax = "subs/um <fa>,<fb>,<fc>"
+
+[[forms]]
+mnemonic = "mult/sum"
+size = 4
+endian = "target"
+mask = "0xfc00ffe0"
+value = "0x5800ac40"
+feature = "fp"
+syntax = "mult/sum <fa>,<fb>,<fc>"
+
+[[forms]]
+mnemonic = "subt/suim"
+size = 4
+endian = "target"
+mask = "0xfc00ffe0"
+value = "0x5800ec20"
+feature = "fp"
+syntax = "subt/suim <fa>,<fb>,<fc>"
+
+[[forms]]
+mnemonic = "muls/um"
+size = 4
+endian = "target"
+mask = "0xfc00ffe0"
+value = "0x58002840"
+feature = "fp"
+syntax = "muls/um <fa>,<fb>,<fc>"
+
+[[forms]]
+mnemonic = "divt/sum"
+size = 4
+endian = "target"
+mask = "0xfc00ffe0"
+value = "0x5800ac60"
+feature = "fp"
+syntax = "divt/sum <fa>,<fb>,<fc>"
+
+[[forms]]
+mnemonic = "mult/suim"
+size = 4
+endian = "target"
+mask = "0xfc00ffe0"
+value = "0x5800ec40"
+feature = "fp"
+syntax = "mult/suim <fa>,<fb>,<fc>"
+
+[[forms]]
+mnemonic = "divs/um"
+size = 4
+endian = "target"
+mask = "0xfc00ffe0"
+value = "0x58002860"
+feature = "fp"
+syntax = "divs/um <fa>,<fb>,<fc>"
+
+[[forms]]
+mnemonic = "cvtts/sum"
+size = 4
+endian = "target"
+mask = "0xffe0ffe0"
+value = "0x5be0ad80"
+feature = "fp"
+syntax = "cvtts/sum <fb>,<fc>"
+
+[[forms]]
+mnemonic = "divt/suim"
+size = 4
+endian = "target"
+mask = "0xfc00ffe0"
+value = "0x5800ec60"
+feature = "fp"
+syntax = "divt/suim <fa>,<fb>,<fc>"
+
+[[forms]]
+mnemonic = "addt/um"
+size = 4
+endian = "target"
+mask = "0xfc00ffe0"
+value = "0x58002c00"
+feature = "fp"
+syntax = "addt/um <fa>,<fb>,<fc>"
+
+[[forms]]
+mnemonic = "cvttq/svm"
+size = 4
+endian = "target"
+mask = "0xffe0ffe0"
+value = "0x5be0ade0"
+feature = "fp"
+syntax = "cvttq/svm <fb>,<fc>"
+
+[[forms]]
+mnemonic = "cvtts/suim"
+size = 4
+endian = "target"
+mask = "0xffe0ffe0"
+value = "0x5be0ed80"
+feature = "fp"
+syntax = "cvtts/suim <fb>,<fc>"
+
+[[forms]]
+mnemonic = "subt/um"
+size = 4
+endian = "target"
+mask = "0xfc00ffe0"
+value = "0x58002c20"
+feature = "fp"
+syntax = "subt/um <fa>,<fb>,<fc>"
+
+[[forms]]
+mnemonic = "adds/su"
+size = 4
+endian = "target"
+mask = "0xfc00ffe0"
+value = "0x5800b000"
+feature = "fp"
+syntax = "adds/su <fa>,<fb>,<fc>"
+
+[[forms]]
+mnemonic = "cvttq/svim"
+size = 4
+endian = "target"
+mask = "0xffe0ffe0"
+value = "0x5be0ede0"
+feature = "fp"
+syntax = "cvttq/svim <fb>,<fc>"
+
+[[forms]]
+mnemonic = "mult/um"
+size = 4
+endian = "target"
+mask = "0xfc00ffe0"
+value = "0x58002c40"
+feature = "fp"
+syntax = "mult/um <fa>,<fb>,<fc>"
+
+[[forms]]
+mnemonic = "subs/su"
+size = 4
+endian = "target"
+mask = "0xfc00ffe0"
+value = "0x5800b020"
+feature = "fp"
+syntax = "subs/su <fa>,<fb>,<fc>"
+
+[[forms]]
+mnemonic = "cvtqs/suim"
+size = 4
+endian = "target"
+mask = "0xffe0ffe0"
+value = "0x5be0ef80"
+feature = "fp"
+syntax = "cvtqs/suim <fb>,<fc>"
+
+[[forms]]
+mnemonic = "divt/um"
+size = 4
+endian = "target"
+mask = "0xfc00ffe0"
+value = "0x58002c60"
+feature = "fp"
+syntax = "divt/um <fa>,<fb>,<fc>"
+
+[[forms]]
+mnemonic = "muls/su"
+size = 4
+endian = "target"
+mask = "0xfc00ffe0"
+value = "0x5800b040"
+feature = "fp"
+syntax = "muls/su <fa>,<fb>,<fc>"
+
+[[forms]]
+mnemonic = "cvtqt/suim"
+size = 4
+endian = "target"
+mask = "0xffe0ffe0"
+value = "0x5be0efc0"
+feature = "fp"
+syntax = "cvtqt/suim <fb>,<fc>"
+
+[[forms]]
+mnemonic = "cvtts/um"
+size = 4
+endian = "target"
+mask = "0xffe0ffe0"
+value = "0x5be02d80"
+feature = "fp"
+syntax = "cvtts/um <fb>,<fc>"
+
+[[forms]]
+mnemonic = "divs/su"
+size = 4
+endian = "target"
+mask = "0xfc00ffe0"
+value = "0x5800b060"
+feature = "fp"
+syntax = "divs/su <fa>,<fb>,<fc>"
+
+[[forms]]
+mnemonic = "adds/sui"
+size = 4
+endian = "target"
+mask = "0xfc00ffe0"
+value = "0x5800f000"
+feature = "fp"
+syntax = "adds/sui <fa>,<fb>,<fc>"
+
+[[forms]]
+mnemonic = "cvttq/vm"
+size = 4
+endian = "target"
+mask = "0xffe0ffe0"
+value = "0x5be02de0"
+feature = "fp"
+syntax = "cvttq/vm <fb>,<fc>"
+
+[[forms]]
+mnemonic = "addt/su"
+size = 4
+endian = "target"
+mask = "0xfc00ffe0"
+value = "0x5800b400"
+feature = "fp"
+syntax = "addt/su <fa>,<fb>,<fc>"
+
+[[forms]]
+mnemonic = "subs/sui"
+size = 4
+endian = "target"
+mask = "0xfc00ffe0"
+value = "0x5800f020"
+feature = "fp"
+syntax = "subs/sui <fa>,<fb>,<fc>"
+
+[[forms]]
+mnemonic = "adds/u"
+size = 4
+endian = "target"
+mask = "0xfc00ffe0"
+value = "0x58003000"
+feature = "fp"
+syntax = "adds/u <fa>,<fb>,<fc>"
+
+[[forms]]
+mnemonic = "subt/su"
+size = 4
+endian = "target"
+mask = "0xfc00ffe0"
+value = "0x5800b420"
+feature = "fp"
+syntax = "subt/su <fa>,<fb>,<fc>"
+
+[[forms]]
+mnemonic = "muls/sui"
+size = 4
+endian = "target"
+mask = "0xfc00ffe0"
+value = "0x5800f040"
+feature = "fp"
+syntax = "muls/sui <fa>,<fb>,<fc>"
+
+[[forms]]
+mnemonic = "subs/u"
+size = 4
+endian = "target"
+mask = "0xfc00ffe0"
+value = "0x58003020"
+feature = "fp"
+syntax = "subs/u <fa>,<fb>,<fc>"
+
+[[forms]]
+mnemonic = "mult/su"
+size = 4
+endian = "target"
+mask = "0xfc00ffe0"
+value = "0x5800b440"
+feature = "fp"
+syntax = "mult/su <fa>,<fb>,<fc>"
+
+[[forms]]
+mnemonic = "divs/sui"
+size = 4
+endian = "target"
+mask = "0xfc00ffe0"
+value = "0x5800f060"
+feature = "fp"
+syntax = "divs/sui <fa>,<fb>,<fc>"
+
+[[forms]]
+mnemonic = "addt/sui"
+size = 4
+endian = "target"
+mask = "0xfc00ffe0"
+value = "0x5800f400"
+feature = "fp"
+syntax = "addt/sui <fa>,<fb>,<fc>"
+
+[[forms]]
+mnemonic = "subt/sui"
+size = 4
+endian = "target"
+mask = "0xfc00ffe0"
+value = "0x5800f420"
+feature = "fp"
+syntax = "subt/sui <fa>,<fb>,<fc>"
+
+[[forms]]
+mnemonic = "mult/sui"
+size = 4
+endian = "target"
+mask = "0xfc00ffe0"
+value = "0x5800f440"
+feature = "fp"
+syntax = "mult/sui <fa>,<fb>,<fc>"
+
+[[forms]]
+mnemonic = "divt/sui"
+size = 4
+endian = "target"
+mask = "0xfc00ffe0"
+value = "0x5800f460"
+feature = "fp"
+syntax = "divt/sui <fa>,<fb>,<fc>"
+
+[[forms]]
+mnemonic = "cvtts/sui"
+size = 4
+endian = "target"
+mask = "0xffe0ffe0"
+value = "0x5be0f580"
+feature = "fp"
+syntax = "cvtts/sui <fb>,<fc>"
+
+[[forms]]
+mnemonic = "cvttq/svi"
+size = 4
+endian = "target"
+mask = "0xffe0ffe0"
+value = "0x5be0f5e0"
+feature = "fp"
+syntax = "cvttq/svi <fb>,<fc>"
+
+[[forms]]
+mnemonic = "cvtqs/sui"
+size = 4
+endian = "target"
+mask = "0xffe0ffe0"
+value = "0x5be0f780"
+feature = "fp"
+syntax = "cvtqs/sui <fb>,<fc>"
+
+[[forms]]
+mnemonic = "cvtqt/sui"
+size = 4
+endian = "target"
+mask = "0xffe0ffe0"
+value = "0x5be0f7c0"
+feature = "fp"
+syntax = "cvtqt/sui <fb>,<fc>"
+
+[[forms]]
+mnemonic = "adds/suid"
+size = 4
+endian = "target"
+mask = "0xfc00ffe0"
+value = "0x5800f800"
+feature = "fp"
+syntax = "adds/suid <fa>,<fb>,<fc>"
+
+[[forms]]
+mnemonic = "subs/suid"
+size = 4
+endian = "target"
+mask = "0xfc00ffe0"
+value = "0x5800f820"
+feature = "fp"
+syntax = "subs/suid <fa>,<fb>,<fc>"
+
+[[forms]]
+mnemonic = "muls/suid"
+size = 4
+endian = "target"
+mask = "0xfc00ffe0"
+value = "0x5800f840"
+feature = "fp"
+syntax = "muls/suid <fa>,<fb>,<fc>"
+
+[[forms]]
+mnemonic = "divs/suid"
+size = 4
+endian = "target"
+mask = "0xfc00ffe0"
+value = "0x5800f860"
+feature = "fp"
+syntax = "divs/suid <fa>,<fb>,<fc>"
+
+[[forms]]
+mnemonic = "addt/suid"
+size = 4
+endian = "target"
+mask = "0xfc00ffe0"
+value = "0x5800fc00"
+feature = "fp"
+syntax = "addt/suid <fa>,<fb>,<fc>"
+
+[[forms]]
+mnemonic = "subt/suid"
+size = 4
+endian = "target"
+mask = "0xfc00ffe0"
+value = "0x5800fc20"
+feature = "fp"
+syntax = "subt/suid <fa>,<fb>,<fc>"
+
+[[forms]]
+mnemonic = "mult/suid"
+size = 4
+endian = "target"
+mask = "0xfc00ffe0"
+value = "0x5800fc40"
+feature = "fp"
+syntax = "mult/suid <fa>,<fb>,<fc>"
+
+[[forms]]
+mnemonic = "divt/suid"
+size = 4
+endian = "target"
+mask = "0xfc00ffe0"
+value = "0x5800fc60"
+feature = "fp"
+syntax = "divt/suid <fa>,<fb>,<fc>"
+
+[[forms]]
+mnemonic = "cvtts/suid"
+size = 4
+endian = "target"
+mask = "0xffe0ffe0"
+value = "0x5be0fd80"
+feature = "fp"
+syntax = "cvtts/suid <fb>,<fc>"
+
+[[forms]]
+mnemonic = "cvttq/svid"
+size = 4
+endian = "target"
+mask = "0xffe0ffe0"
+value = "0x5be0fde0"
+feature = "fp"
+syntax = "cvttq/svid <fb>,<fc>"
+
+[[forms]]
+mnemonic = "cvtqs/suid"
+size = 4
+endian = "target"
+mask = "0xffe0ffe0"
+value = "0x5be0ff80"
+feature = "fp"
+syntax = "cvtqs/suid <fb>,<fc>"
+
+[[forms]]
+mnemonic = "cvtqt/suid"
+size = 4
+endian = "target"
+mask = "0xffe0ffe0"
+value = "0x5be0ffc0"
+feature = "fp"
+syntax = "cvtqt/suid <fb>,<fc>"
+
+[[forms]]
+mnemonic = "cvtlq"
+size = 4
+endian = "target"
+mask = "0xffe0ffe0"
+value = "0x5fe00200"
+feature = "fp"
+syntax = "cvtlq <fb>,<fc>"
+
+[[forms]]
+mnemonic = "cpys"
+size = 4
+endian = "target"
+mask = "0xfc00ffe0"
+value = "0x5c000400"
+feature = "fp"
+syntax = "cpys <fa>,<fb>,<fc>"
+
+[[forms]]
+mnemonic = "cpysn"
+size = 4
+endian = "target"
+mask = "0xfc00ffe0"
+value = "0x5c000420"
+feature = "fp"
+syntax = "cpysn <fa>,<fb>,<fc>"
+
+[[forms]]
+mnemonic = "cpyse"
+size = 4
+endian = "target"
+mask = "0xfc00ffe0"
+value = "0x5c000440"
+feature = "fp"
+syntax = "cpyse <fa>,<fb>,<fc>"
+
+[[forms]]
+mnemonic = "mt_fpcr"
+size = 4
+endian = "target"
+mask = "0xfc00ffe0"
+value = "0x5c000480"
+feature = "fp"
+syntax = "mt_fpcr <fa>"
+
+[[forms]]
+mnemonic = "mf_fpcr"
+size = 4
+endian = "target"
+mask = "0xfc00ffe0"
+value = "0x5c0004a0"
+feature = "fp"
+syntax = "mf_fpcr <fa>"
+
+[[forms]]
+mnemonic = "fcmoveq"
+size = 4
+endian = "target"
+mask = "0xfc00ffe0"
+value = "0x5c000540"
+feature = "fp"
+syntax = "fcmoveq <fa>,<fb>,<fc>"
+
+[[forms]]
+mnemonic = "fcmovne"
+size = 4
+endian = "target"
+mask = "0xfc00ffe0"
+value = "0x5c000560"
+feature = "fp"
+syntax = "fcmovne <fa>,<fb>,<fc>"
+
+[[forms]]
+mnemonic = "fcmovlt"
+size = 4
+endian = "target"
+mask = "0xfc00ffe0"
+value = "0x5c000580"
+feature = "fp"
+syntax = "fcmovlt <fa>,<fb>,<fc>"
+
+[[forms]]
+mnemonic = "fcmovge"
+size = 4
+endian = "target"
+mask = "0xfc00ffe0"
+value = "0x5c0005a0"
+feature = "fp"
+syntax = "fcmovge <fa>,<fb>,<fc>"
+
+[[forms]]
+mnemonic = "fcmovle"
+size = 4
+endian = "target"
+mask = "0xfc00ffe0"
+value = "0x5c0005c0"
+feature = "fp"
+syntax = "fcmovle <fa>,<fb>,<fc>"
+
+[[forms]]
+mnemonic = "fcmovgt"
+size = 4
+endian = "target"
+mask = "0xfc00ffe0"
+value = "0x5c0005e0"
+feature = "fp"
+syntax = "fcmovgt <fa>,<fb>,<fc>"
+
+[[forms]]
+mnemonic = "cvtql"
+size = 4
+endian = "target"
+mask = "0xffe0ffe0"
+value = "0x5fe00600"
+feature = "fp"
+syntax = "cvtql <fb>,<fc>"
+
+[[forms]]
+mnemonic = "cvtql/v"
+size = 4
+endian = "target"
+mask = "0xffe0ffe0"
+value = "0x5fe02600"
+feature = "fp"
+syntax = "cvtql/v <fb>,<fc>"
+
+[[forms]]
+mnemonic = "ftoit"
+size = 4
+endian = "target"
+mask = "0xfc1fffe0"
+value = "0x701f0e00"
+feature = "fp"
+syntax = "ftoit <fa>,<rc>"
+
+[[forms]]
+mnemonic = "cvtql/sv"
+size = 4
+endian = "target"
+mask = "0xffe0ffe0"
+value = "0x5fe0a600"
+feature = "fp"
+syntax = "cvtql/sv <fb>,<fc>"
+
+[[forms]]
+mnemonic = "ftois"
+size = 4
+endian = "target"
+mask = "0xfc1fffe0"
+value = "0x701f0f00"
+feature = "fp"
+syntax = "ftois <fa>,<rc>"
+
+[[forms]]
+mnemonic = "mb"
+size = 4
+endian = "target"
+mask = "0xffffffff"
+value = "0x60004000"
+feature = "misc"
+syntax = "mb"
+
+[[forms]]
+mnemonic = "wmb"
+size = 4
+endian = "target"
+mask = "0xffffffff"
+value = "0x60004400"
+feature = "misc"
+syntax = "wmb"
+
+[[forms]]
+mnemonic = "fetch"
+size = 4
+endian = "target"
+mask = "0xffe0ffff"
+value = "0x63e08000"
+feature = "misc"
+syntax = "fetch (<rb>)"
+
+[[forms]]
+mnemonic = "fetch_m"
+size = 4
+endian = "target"
+mask = "0xffe0ffff"
+value = "0x63e0a000"
+feature = "misc"
+syntax = "fetch_m (<rb>)"
+
+[[forms]]
+mnemonic = "rpcc"
+size = 4
+endian = "target"
+mask = "0xfc1fffff"
+value = "0x601fc000"
+feature = "misc"
+syntax = "rpcc <ra>"
+
+[[forms]]
+mnemonic = "rc"
+size = 4
+endian = "target"
+mask = "0xfc1fffff"
+value = "0x6000e000"
+feature = "misc"
+syntax = "rc <ra>"
+
+[[forms]]
+mnemonic = "ecb"
+size = 4
+endian = "target"
+mask = "0xffe0ffff"
+value = "0x63e0e800"
+feature = "misc"
+syntax = "ecb (<rb>)"
+
+[[forms]]
+mnemonic = "rs"
+size = 4
+endian = "target"
+mask = "0xfc1fffff"
+value = "0x6000f000"
+feature = "misc"
+syntax = "rs <ra>"
+
+[[forms]]
+mnemonic = "wh64"
+size = 4
+endian = "target"
+mask = "0xffe0ffff"
+value = "0x63e0f800"
+feature = "misc"
+syntax = "wh64 (<rb>)"
+
+[[forms]]
+mnemonic = "trapb"
+size = 4
+endian = "target"
+mask = "0xffffffff"
+value = "0x60000000"
+feature = "misc"
+syntax = "trapb"
+
+[[forms]]
+mnemonic = "excb"
+size = 4
+endian = "target"
+mask = "0xffffffff"
+value = "0x60000400"
+feature = "misc"
+syntax = "excb"
+
+[[forms]]
+mnemonic = "jmp"
+size = 4
+endian = "target"
+mask = "0xfc00c000"
+value = "0x68000000"
+feature = "branch"
+syntax = "jmp <ra>,(<rb>),<hint14>"
+
+[[forms]]
+mnemonic = "jsr"
+size = 4
+endian = "target"
+mask = "0xfc00c000"
+value = "0x68004000"
+feature = "branch"
+syntax = "jsr <ra>,(<rb>),<hint14>"
+
+[[forms]]
+mnemonic = "ret"
+size = 4
+endian = "target"
+mask = "0xfc00c000"
+value = "0x68008000"
+feature = "branch"
+syntax = "ret <ra>,(<rb>),<hint14>"
+
+[[forms]]
+mnemonic = "jsr_coroutine"
+size = 4
+endian = "target"
+mask = "0xfc00c000"
+value = "0x6800c000"
+feature = "branch"
+syntax = "jsr_coroutine <ra>,(<rb>),<hint14>"

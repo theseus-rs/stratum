@@ -21,7 +21,11 @@ pub use read::read;
 pub use sha256::sha256;
 pub use write::write;
 
-/// Zero-sized marker implementing [`OirBridge`] for the Mach-O format.
+/// Zero-sized marker implementing [`OirBridge`] for the Mach-O container format.
+///
+/// Delegates [`OirBridge::read`] to [`read()`] and [`OirBridge::write`] to [`write()`] to convert
+/// between little-endian 32-/64-bit Mach-O images and [`ObjectModule`]. See [`samples`] for
+/// self-contained executable fixtures and [`consts`] for on-disk format constants.
 #[derive(Debug, Clone, Copy, Default)]
 pub struct MachO;
 

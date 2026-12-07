@@ -1,0 +1,57 @@
+# tic30 instruction -> machine-code byte fixtures.
+# Generated offline from GNU as 2.47 (tic30-unknown-coff). Each line: HEXBYTES<TAB>INSTRUCTION.
+0c800000	nop
+06000000	idle
+06000001	idle2
+10800001	lopower
+10800000	maxspeed
+16000000	sigi
+66000000	swi
+78000000	reti
+78800000	rets
+08000000	ldi r0,r0
+08000007	ldi r7,r0
+08020001	ldi r1,r2
+02050003	addi r3,r5
+18030005	subi r5,r3
+02860004	and r4,r6
+10070002	or r2,r7
+1a810006	xor r6,r1
+21000000	addi3 r0,r0,r0
+21000007	addi3 r7,r0,r0
+21000700	addi3 r0,r7,r0
+21070000	addi3 r0,r0,r7
+21030201	addi3 r1,r2,r3
+27050403	subi3 r3,r4,r5
+21870502	and3 r2,r5,r7
+25860504	or3 r4,r5,r6
+28020106	xor3 r6,r1,r2
+01820001	addf r1,r2
+20830201	addf3 r1,r2,r3
+0a020001	mpyf r1,r2
+24830201	mpyf3 r1,r2,r3
+0a820001	mpyi r1,r2
+25030201	mpyi3 r1,r2,r3
+17820001	subf r1,r2
+26830201	subf3 r1,r2,r3
+00820001	absi r1,r2
+00020001	absf r1,r2
+0c020001	negi r1,r2
+0b820001	negf r1,r2
+0d820001	not r1,r2
+03820001	ash r1,r2
+09820001	lsh r1,r2
+05020001	fix r1,r2
+05820001	float r1,r2
+07020001	ldf r1,r2
+08620005	ldi 5,r2
+02620005	addi 5,r2
+18620005	subi 5,r2
+02e20005	and 5,r2
+10620005	or 5,r2
+1ae20005	xor 5,r2
+0842c000	ldi *ar0,r2
+08430102	ldi *+ar1(2),r3
+0742c000	ldf *ar0,r2
+15430102	sti r3,*+ar1(2)
+1442c000	stf r2,*ar0

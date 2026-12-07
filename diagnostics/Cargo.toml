@@ -2,13 +2,15 @@
 name = "stratum_diagnostics"
 description = "Source maps, spans with provenance, and compiler diagnostics for Stratum"
 authors.workspace = true
-categories.workspace = true
+categories = ["compilers", "development-tools", "no-std"]
 edition.workspace = true
-keywords.workspace = true
+keywords = ["diagnostics", "span", "source-map", "compiler", "stratum"]
 license.workspace = true
 repository.workspace = true
 rust-version.workspace = true
 version.workspace = true
+readme = "README.md"
+documentation = "https://docs.rs/stratum_diagnostics"
 
 [lints]
 workspace = true

@@ -21,9 +21,9 @@ impl Severity {
     #[must_use]
     pub const fn label(self) -> &'static str {
         match self {
-            Severity::Note => "note",
-            Severity::Warning => "warning",
-            Severity::Error => "error",
+            Self::Note => "note",
+            Self::Warning => "warning",
+            Self::Error => "error",
         }
     }
 }
@@ -53,7 +53,12 @@ impl Label {
     }
 }
 
-/// A single diagnostic: a severity, a primary message, and zero or more labels.
+/// A single compiler diagnostic: a [`Severity`], a primary message, and zero or more [`Label`]s.
+///
+/// Construct diagnostics with [`Diagnostic::error`], [`Diagnostic::warning`], or
+/// [`Diagnostic::note`], attach annotated source [`Span`]s via [`Diagnostic::with_label`] or
+/// [`Diagnostic::push_label`], and render them against a [`SourceMap`] using
+/// [`Diagnostic::render`].
 ///
 /// # Examples
 ///
@@ -159,6 +164,10 @@ struct LineSnippet<'a> {
     text: &'a str,
 }
 
+#[expect(
+    clippy::let_underscore_must_use,
+    reason = "fmt::Write for String is infallible"
+)]
 fn render_label(out: &mut String, sources: &SourceMap, label: &Label) {
     use core::fmt::Write as _;
 

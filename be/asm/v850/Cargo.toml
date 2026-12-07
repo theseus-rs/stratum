@@ -1,0 +1,21 @@
+[package]
+name = "stratum_asm_v850"
+description = "NEC/Renesas V850 assembly backend tables for Stratum"
+authors.workspace = true
+categories = ["compilers", "encoding", "no-std"]
+edition.workspace = true
+keywords = ["assembly", "isa", "encoder", "v850", "stratum"]
+license.workspace = true
+repository.workspace = true
+rust-version.workspace = true
+version.workspace = true
+readme = "README.md"
+documentation = "https://docs.rs/stratum_asm_v850"
+exclude = ["spec/", "cleanroom/", "tests/*.tsv", "*.py"]
+
+[dependencies]
+stratum_asm.workspace = true
+stratum_oir.workspace = true
+
+[lints]
+workspace = true

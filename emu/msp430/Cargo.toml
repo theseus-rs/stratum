@@ -1,0 +1,22 @@
+[package]
+name = "stratum_emu_msp430"
+description = "TI MSP430 16-bit CPU emulator for Stratum"
+authors.workspace = true
+categories = ["emulators", "no-std"]
+edition.workspace = true
+keywords = ["emulator", "cpu", "msp430", "no-std", "stratum"]
+license.workspace = true
+repository.workspace = true
+rust-version.workspace = true
+version.workspace = true
+readme = "README.md"
+documentation = "https://docs.rs/stratum_emu_msp430"
+
+[dependencies]
+stratum_emu.workspace = true
+
+[dev-dependencies]
+stratum_gas_msp430.workspace = true
+
+[lints]
+workspace = true

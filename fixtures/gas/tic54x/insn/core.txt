@@ -1,0 +1,92 @@
+# tic54x instruction -> machine-code byte fixtures.
+# Generated offline from GNU as 2.47 (tic54x-coff). Each line: HEXBYTES<TAB>INSTRUCTION.
+95f4	nop
+00fc	ret
+00fe	retd
+e0f7	reset
+ebf4	rete
+ebf6	reted
+9bf4	retf
+9bf6	retfd
+f0f4	estop
+83f4	sat a
+83f5	sat b
+8ef4	exp a
+91f4	rol a
+90f5	ror b
+94f4	sftc a
+86f4	max a
+86f5	max b
+87f4	min a
+87f5	min b
+8cf4	mpya a
+8cf5	mpya b
+85f4	abs a
+85f7	abs b
+85f5	abs a,b
+84f6	neg b,a
+93f6	cmpl b,a
+8ff5	norm a,b
+00f4	add a
+0ff6	add b,15,a
+30f7	sub b,-16
+81f1	and a,1,b
+a0f2	or b,a
+c0f1	xor a,b
+50f6	ld b,-16,a
+00e8	ld #0,a
+ffe9	ld #255,b
+20f10001	ld #256,b
+20f0ffff	ld #-1,a
+0fed	ld #15,ASM
+10ed	ld #-16,ASM
+a7f4	ld #7,ARP
+ffeb	ld #511,DP
+00ec	rpt #0
+ffec	rpt #255
+70f00001	rpt #256
+7fee	frame #127
+80ee	frame #-128
+dff7	intr #31
+c5f4	trap #5
+e1f5	idle #3
+bbf7	ssbx intm
+bbf6	rsbx intm
+b8f7	ssbx sxm
+b8f6	rsbx sxm
+b9f7	ssbx ovm
+b9f6	rsbx ovm
+b6f7	ssbx frct
+b6f6	rsbx frct
+b7f7	ssbx c16
+b7f6	rsbx c16
+b5f7	ssbx cmpt
+b5f6	rsbx cmpt
+1048	ldm ar0,a
+1149	ldm ar1,b
+10770000	stm #0,ar0
+1177ff00	stm #255,ar1
+104a	pshm ar0
+108a	popm ar0
+8010	ld *ar0,a
+8111	ld *ar1,b
+8000	add *ar0,a
+8109	sub *ar1,b
+8018	and *ar0,a
+811b	or *ar1,b
+821c	xor *ar2,a
+8080	stl a,*ar0
+8183	sth b,*ar1
+8012	ldu *ar0,a
+a8f4	cmpr 0,ar0
+a9f5	cmpr 1,ar1
+aaf6	cmpr 2,ar2
+abf7	cmpr 3,ar3
+906d	mar *ar0+
+896d	mar *ar1-
+2ff10100	ld #1,15,b
+00f00100	add #1,a
+10f30100	sub #1,b
+30f00100	and #1,a
+40f30100	or #1,b
+50f00100	xor #1,a

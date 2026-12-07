@@ -1,0 +1,21 @@
+[package]
+name = "stratum_gas_xtensa"
+description = "GNU Assembler (GAS) compatible Xtensa instruction adapter for Stratum"
+authors.workspace = true
+categories = ["compilers", "parsing", "no-std"]
+edition.workspace = true
+keywords = ["gas", "assembler", "assembly", "xtensa", "stratum"]
+license.workspace = true
+repository.workspace = true
+rust-version.workspace = true
+version.workspace = true
+readme = "README.md"
+documentation = "https://docs.rs/stratum_gas_xtensa"
+
+[dependencies]
+stratum_asm.workspace = true
+stratum_asm_xtensa.workspace = true
+stratum_oir.workspace = true
+
+[lints]
+workspace = true

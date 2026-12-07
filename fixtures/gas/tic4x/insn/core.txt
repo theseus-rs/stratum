@@ -1,0 +1,66 @@
+# tic4x instruction -> machine-code byte fixtures.
+# Generated offline from GNU as 2.47 (tic4x-coff). Each line: HEXBYTES<TAB>INSTRUCTION.
+0000800c	nop
+01000200	absf r1, r2
+03008400	absi r3, r4
+05000601	addc r5, r6
+01008201	addf r1, r2
+01000202	addi r1, r2
+03008402	and r3, r4
+05000603	andn r5, r6
+07008003	ash r7, r0
+02000304	cmpf r2, r3
+04008504	cmpi r4, r5
+06000705	fix r6, r7
+00008105	float r0, r1
+01000208	ldi r1, r2
+03008409	lsh r3, r4
+0500060a	mpyf r5, r6
+0700800a	mpyi r7, r0
+0100020b	negb r1, r2
+0300840b	negf r3, r4
+0500060c	negi r5, r6
+0700000d	norm r7, r0
+0100820d	not r1, r2
+03000410	or r3, r4
+05000611	rnd r5, r6
+07008016	subb r7, r0
+01000217	subc r1, r2
+03008417	subf r3, r4
+05000618	subi r5, r6
+0700001a	tstb r7, r0
+0100821a	xor r1, r2
+01028320	addf r1, r2, r3
+01020321	addi r1, r2, r3
+01028321	and r1, r2, r3
+01028325	or r1, r2, r3
+01020328	xor r1, r2, r3
+01020324	lsh r1, r2, r3
+01020325	mpyi r1, r2, r3
+01020327	subi r1, r2, r3
+01006202	addi 1, r2
+ffff6202	addi -1, r2
+ff00e202	and 0xff, r2
+ff006210	or 0xff, r2
+ff00e21a	xor 0xff, r2
+01006218	subi 1, r2
+0200e20a	mpyi 2, r2
+0100e209	lsh 1, r2
+0100e204	cmpi 1, r2
+00006008	ldi 0, r0
+ffff6208	ldi -1, r2
+34126150	ldiu 0x1234, r1
+00006107	ldf 1.0, r1
+10002108	ldi @16, r1
+10002115	sti r1, @16
+00c04108	ldi *ar0, r1
+00604108	ldi *ar0++(ir0), r1
+01184115	sti r1, *--ar0
+00c04107	ldf *ar0, r1
+00c04114	stf r1, *ar0
+1000a91e	lda @16, ar1
+00c0c91e	lda *ar0, ar1
+12007050	ldp 0x12
+1200701f	ldpk 0x12
+0000210f	push r1
+0000210e	pop r1

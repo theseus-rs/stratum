@@ -1,0 +1,75 @@
+# Stratum first-party Blackfin instruction fixtures.
+# Expected bytes verified offline against the black-box GNU as oracle (-mno-fdpic).
+# Format: HEXBYTES<TAB>INSTRUCTION
+0000	nop
+0130	r0 = r1
+04c40104	r2 = r0 + r1 (ns)
+04c40a26	r3 = r1 + r2 (s)
+0a53	r4 = r2 - r1
+04c41a4a	r5 = r3 - r2 (ns)
+1156	r0 = r1 | r2
+5a54	r1 = r2 & r3
+a358	r2 = r3 ^ r4
+c343	r3 = ~r0
+00e13412	r0.l = 0x1234
+40e11000	r0.h = 0x0010
+81e10000	r1 = 0 (z)
+8263	r2 = -16 (x)
+0068	p0 = 0 (x)
+4168	p1 = 8 (x)
+7e91	sp = [fp]
+4790	fp = [p0++]
+0891	r0 = [p1]
+1190	r1 = [p2++]
+9a90	r2 = [p3--]
+0395	r3 = w [p0] (z)
+4c95	r4 = w [p1] (x)
+1599	r5 = b [p2] (z)
+5e99	r6 = b [p3] (x)
+7893	[fp] = p0
+7192	[sp++] = p1
+0093	[p0] = r0
+0992	[p1++] = r1
+409f	w [i0] = r0.h
+299f	w [i1] = r1.l
+129b	b [p2] = r2
+5000	jump (p0)
+8100	jump (pc + p1)
+0020	jump (0)
+0020	jump.s (0)
+6000	call (p0)
+1000	rts
+1100	rti
+1200	rtx
+1300	rtn
+1400	rte
+0018	if cc jump (0)
+0010	if !cc jump (0)
+0808	cc = r0 == r1
+390c	cc = r1 == -1
+9a08	cc = r2 < r3
+130d	cc = r3 <= 2
+1802	cc = !cc
+0002	r0 = cc
+0902	cc = r1
+0045	p0 = p0 >> 1
+525a	p1 = p2 << 1
+204e	r0 >>= 4
+414f	r1 <<= 8
+82c62084	r2 = r0 << 4
+82c6c107	r3 = r1 >>> 8
+82c6e2c9	r4 = rot r2 by -4
+00e80400	link 16
+01e80000	unlink
+4001	[--sp] = r0
+3090	r0 = [sp++]
+e305	[--sp] = (r7:4, p5:3)
+a305	(r7:4, p5:3) = [sp++]
+4002	prefetch [p0]
+5102	flush [p1]
+6a02	flushinv [p2++]
+5b02	iflush [p3]
+2400	ssync
+2300	csync
+2000	idle
+2500	emuexcpt

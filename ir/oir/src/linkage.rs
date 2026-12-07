@@ -15,7 +15,8 @@ pub struct Import {
     ///
     /// [`by ordinal`]: Import::ordinal
     pub name: Symbol,
-    /// Import ordinal, when the symbol is imported by ordinal rather than name (PE).
+    /// Format-specific import ordinal. PE uses this for ordinal-only imports; Mach-O uses it to
+    /// preserve special library ordinals such as dynamic lookup and the main executable.
     pub ordinal: Option<u16>,
     /// Export-name-table hint, when present (PE).
     pub hint: Option<u16>,

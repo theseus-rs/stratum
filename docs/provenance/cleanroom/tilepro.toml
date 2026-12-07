@@ -1,0 +1,63 @@
+family = "tilepro"
+status = "approved"
+source_basis = "approved-black-box"
+implementation = "handwritten"
+cleanroom_policy = "two-team-black-box"
+notes = "Approved under Stratum two-team clean-room black-box specification policy (see docs/provenance/cleanroom/process-log.md). be/asm/tilepro and its companion frontend encoder crate are publishable with AUDIT.md and THIRD_PARTY_NOTICES.md."
+
+[[sources]]
+name = "Stratum Independent Two-Team Clean-Room Tilera TILEPro Specification"
+version = "2026-12-04"
+rights = "Neutral architectural facts verified through Stratum two-team clean-room specification (publishable with AUDIT.md and THIRD_PARTY_NOTICES.md); implementation rights recorded separately."
+pages = "TILEPro 64-bit VLIW bundle encodings covering X0/X1 register ALU, 8-/16-bit immediates, moves, loads/stores, and nop/fnop bundles"
+
+[[sources]]
+name = "Compiled External tilepro-linux-gnu-as Black-Box Oracle"
+version = "2.47.20260726"
+rights = "External compiled black-box assembler oracle used solely via deliberate machine-code output probing across the clean-room boundary; zero oracle source code read or incorporated."
+pages = "Black-box byte-emission probing of tilepro instruction encodings, widths, endianness, and operand field masks via tilepro-linux-gnu-as"
+
+[[forms]]
+mnemonic = "nop"
+size = 8
+endian = "little"
+mask = "0xffffffffffffffff"
+value = "0x400b880070165000"
+feature = "base"
+syntax = "nop"
+
+[[forms]]
+mnemonic = "fnop"
+size = 8
+endian = "little"
+mask = "0xffffffffffffffff"
+value = "0x400b280070165000"
+feature = "base"
+syntax = "fnop"
+
+[[forms]]
+mnemonic = "add"
+size = 8
+endian = "little"
+mask = "0xfffe00007fffffff"
+value = "0x0806000070165000"
+feature = "base"
+syntax = "{ add <rd>,<ra>,<rb> }"
+
+[[forms]]
+mnemonic = "sub"
+size = 8
+endian = "little"
+mask = "0xfffe00007fffffff"
+value = "0x087e000070165000"
+feature = "base"
+syntax = "{ sub <rd>,<ra>,<rb> }"
+
+[[forms]]
+mnemonic = "movei"
+size = 8
+endian = "little"
+mask = "0xfff807e07fffffff"
+value = "0x305807e070165000"
+feature = "base"
+syntax = "{ movei <rd>,<imm8> }"

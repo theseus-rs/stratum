@@ -1,0 +1,85 @@
+# RISC-V RV64I instruction -> machine-code byte fixtures.
+# Captured offline from riscv64-elf-as -march=rv64i -mabi=lp64 as a black-box byte oracle.
+# Each line: HEXBYTES<TAB>INSTRUCTION.
+13000000	nop
+67800000	ret
+3385c500	add a0, a1, a2
+b3003100	add x1, x2, x3
+3385c540	sub a0, a1, a2
+3395c500	sll a0, a1, a2
+33a5c500	slt a0, a1, a2
+33b5c500	sltu a0, a1, a2
+33c5c500	xor a0, a1, a2
+33d5c500	srl a0, a1, a2
+33d5c540	sra a0, a1, a2
+33e5c500	or a0, a1, a2
+33f5c500	and a0, a1, a2
+b3027300	add t0, t1, t2
+33842441	sub s0, s1, s2
+33eeee01	or t3, t4, t5
+b37fdf01	and x31, x30, x29
+13850500	addi a0, a1, 0
+13851500	addi a0, a1, 1
+1385f5ff	addi a0, a1, -1
+1385f57f	addi a0, a1, 2047
+13850580	addi a0, a1, -2048
+13a55500	slti a0, a1, 5
+13b55500	sltiu a0, a1, 5
+13c5f507	xori a0, a1, 0x7f
+13e5f507	ori a0, a1, 0x7f
+13f5f507	andi a0, a1, 0x7f
+13950500	slli a0, a1, 0
+13951500	slli a0, a1, 1
+1395f501	slli a0, a1, 31
+1395f503	slli a0, a1, 63
+13d51500	srli a0, a1, 1
+13d5f503	srli a0, a1, 63
+13d51540	srai a0, a1, 1
+13d5f543	srai a0, a1, 63
+37050000	lui a0, 0
+37150000	lui a0, 1
+37553412	lui a0, 0x12345
+b7ffffff	lui x31, 0xfffff
+17050000	auipc a0, 0
+17553412	auipc a0, 0x12345
+03050100	lb a0, 0(sp)
+03152100	lh a0, 2(sp)
+03254100	lw a0, 4(sp)
+03358100	ld a0, 8(sp)
+03451100	lbu a0, 1(sp)
+03552100	lhu a0, 2(sp)
+03654100	lwu a0, 4(sp)
+8325c4ff	lw a1, -4(s0)
+8332f37f	ld t0, 2047(t1)
+2300a100	sb a0, 0(sp)
+2311a100	sh a0, 2(sp)
+2322a100	sw a0, 4(sp)
+2334a100	sd a0, 8(sp)
+232eb4fe	sw a1, -4(s0)
+a33f537e	sd t0, 2047(t1)
+e7800200	jalr ra, 0(t0)
+67800000	jalr zero, 0(ra)
+6785c500	jalr a0, 12(a1)
+13850500	mv a0, a1
+93020300	mv t0, t1
+13050000	li a0, 0
+13051000	li a0, 1
+1305f0ff	li a0, -1
+1305f07f	li a0, 2047
+13050080	li a0, -2048
+6304b500	beq a0, a1, .+8
+e31eb5fe	bne a0, a1, .-4
+63000000	beq zero, zero, 0
+6310b500	bne a0, a1, 0
+ef008000	jal .+8
+6ff0dfff	jal zero, .-4
+ef000000	jal sym
+97000000e7800000	call sym
+371500001b050580	li a0, 2048
+372501001b055534	li a0, 0x12345
+375534121b058567	li a0, 0x12345678
+37f5ffff1b05f57f	li a0, -2049
+37050080	li a0, -2147483648
+370500801b05f5ff	li a0, 2147483647
+1b05100013150502	li a0, 0x100000000
+377524001b05d58a1315e5001305d5c41315c5001305755e1315d500130505ef	li a0, 0x123456789abcdef0

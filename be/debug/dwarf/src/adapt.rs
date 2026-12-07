@@ -8,8 +8,10 @@ use stratum_oir::{FunctionRecord, LineRecord, ObjectModule, Result};
 extern crate alloc;
 use alloc::string::ToString;
 
-/// Builds a [`DebugTable`] from the debug info attached to `module`, resolving function
-/// symbol names through the module's interner.
+/// Builds a [`DebugTable`] from the [`DebugInfo`](stratum_oir::DebugInfo) attached to `module`,
+/// resolving function symbol names through the module's interner.
+///
+/// Pair with [`apply_to_object`] to round-trip debug provenance back onto an [`ObjectModule`].
 ///
 /// # Errors
 ///
@@ -36,7 +38,10 @@ pub fn from_object(module: &ObjectModule) -> Result<DebugTable> {
     Ok(table)
 }
 
-/// Populates `module`'s debug info from `table`, interning function names into the module.
+/// Populates `module`'s [`DebugInfo`](stratum_oir::DebugInfo) from `table`, interning function
+/// names into the module.
+///
+/// Pair with [`from_object`] to extract a [`DebugTable`] from an [`ObjectModule`].
 ///
 /// # Errors
 ///

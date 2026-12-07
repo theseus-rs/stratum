@@ -1,0 +1,101 @@
+# rx instruction -> machine-code byte fixtures.
+# Generated offline from GNU as 2.47 (rx-elf). Each line: HEXBYTES<TAB>INSTRUCTION.
+03	nop
+ef00	mov r0, r0
+ef12	mov r1, r2
+eff0	mov r15, r0
+ef21	mov.l r2, r1
+4b12	add r1, r2
+4334	sub r3, r4
+4756	cmp r5, r6
+4f78	mul r7, r8
+539a	and r9, r10
+57bc	or r11, r12
+fc37de	xor r13, r14
+fc3301	tst r0, r1
+fc3b23	not r2, r3
+fc0745	neg r4, r5
+fc1367	max r6, r7
+fc1789	min r8, r9
+fd62ab	shll r10, r11
+fd60cd	shlr r12, r13
+fd61ef	shar r14, r15
+6600	mov #0, r0
+6651	mov #5, r1
+66ff	mov #15, r15
+6200	add #0, r0
+6212	add #1, r2
+62ff	add #15, r15
+6151	cmp #5, r1
+6451	and #5, r1
+6551	or #5, r1
+6c00	shll #0, r0
+6c12	shll #1, r2
+6cff	shll #15, r15
+6d00	shll #16, r0
+6dff	shll #31, r15
+6812	shlr #1, r2
+69ff	shlr #31, r15
+6a12	shar #1, r2
+6b00	shar #16, r0
+00	brk
+02	rts
+7f94	rtfi
+7f96	wait
+756005	int #5
+6e13	pushm r1-r3
+6f13	popm r1-r3
+cf12	mov.b r1, r2
+df12	mov.w r1, r2
+cc12	mov.b [r1], r2
+dc12	mov.w [r1], r2
+ec12	mov.l [r1], r2
+c312	mov.b r2, [r1]
+d312	mov.w r2, [r1]
+e312	mov.l r2, [r1]
+881a	mov.b 1[r1], r2
+981a	mov.w 2[r1], r2
+a81a	mov.l 4[r1], r2
+cd12ff	mov.b 255[r1], r2
+dd1220	mov.w 64[r1], r2
+ed1220	mov.l 128[r1], r2
+801a	mov.b r2, 1[r1]
+901a	mov.w r2, 2[r1]
+a01a	mov.l r2, 4[r1]
+c712ff	mov.b r2, 255[r1]
+d71220	mov.w r2, 64[r1]
+e71220	mov.l r2, 128[r1]
+fd2812	mov.b [r1+], r2
+fd2912	mov.w [r1+], r2
+fd2a12	mov.l [r1+], r2
+fd2412	mov.b r2, [-r1]
+fd2512	mov.w r2, [-r1]
+fd2612	mov.l r2, [-r1]
+754112	mov #0x12, r1
+fb1a3412	mov #0x1234, r1
+fb1278563412	mov #0x12345678, r1
+711112	add #0x12, r1
+72113412	add #0x1234, r1
+755112	cmp #0x12, r1
+76010001	cmp #256, r1
+752112	and #0x12, r1
+7621ff00	and #255, r1
+753112	or #0x12, r1
+7631ff00	or #255, r1
+fd74d112	xor #0x12, r1
+fd78d1ff00	xor #255, r1
+fd74c112	tst #0x12, r1
+fd78c1ff00	tst #255, r1
+fc0b12	adc r1, r2
+fc0334	sbb r3, r4
+fc2356	div r5, r6
+fc2778	divu r7, r8
+fc1b9a	emul r9, r10
+fc1fbc	emulu r11, r12
+fc0f12	abs r1, r2
+fd6734	revl r3, r4
+fd6556	revw r5, r6
+fd6678	rotl r7, r8
+fd649a	rotr r9, r10
+fd6e12	rotl #1, r2
+fd6dff	rotr #31, r15

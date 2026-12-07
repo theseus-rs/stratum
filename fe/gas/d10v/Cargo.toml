@@ -1,0 +1,21 @@
+[package]
+name = "stratum_gas_d10v"
+description = "GNU Assembler (GAS) Mitsubishi D10V operand and instruction adapter for Stratum"
+version.workspace = true
+authors.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+categories = ["compilers", "parsing", "no-std"]
+keywords = ["gas", "assembler", "assembly", "d10v", "stratum"]
+rust-version.workspace = true
+readme = "README.md"
+documentation = "https://docs.rs/stratum_gas_d10v"
+
+[dependencies]
+stratum_asm.workspace = true
+stratum_asm_d10v.workspace = true
+stratum_oir.workspace = true
+
+[lints]
+workspace = true

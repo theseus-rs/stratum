@@ -1,0 +1,104 @@
+family = "mn10300"
+status = "approval-required"
+implementation_usable = false
+retrieved = "2026-07-02"
+notes = "The best located opcode-level sources are third-party mirrors of a Matsushita/Panasonic MN1030/MN103S instruction manual. Datasheet indexes also name MN103S00 and MN103E00 instruction manuals that may matter for AM32/AM33 variants, but no official Panasonic/Nuvoton publisher URL was located. Mirror provenance and reproduction restrictions block implementation use without project source approval or an official replacement. Panasonic transferred its semiconductor business to Nuvoton in 2020 and discontinued posting semiconductor product materials on its own site as of 2022-09-30."
+
+[[sources]]
+title = "MN1030/MN103S Series Instruction Manual"
+publisher = "Matsushita Electric Industrial / Panasonic"
+version = "Pub.No.13250-040E"
+url = "https://www.scribd.com/document/94960744/MN103"
+access = "mirror"
+rights = "User-uploaded public mirror; original copyright retained by Matsushita/Panasonic; approval required before implementation use."
+opcode_level = true
+use_for_implementation = false
+notes = "Appears to contain instruction functions, formats, detailed instruction descriptions, PSW effects, usage notes, instruction charts, and instruction mappings for the AM32 core; mirror provenance blocks implementation use."
+
+[[sources]]
+title = "MN1030/MN103S Series Instruction Manual"
+publisher = "Matsushita Electric Industrial / Panasonic; mirrored by Manuals.plus"
+version = "Pub.No.13250-040E, January 2003 4th Edition"
+url = "https://manuals.plus/m/ac199b65d182011ecf2a90c54d3b4452b58fc545e897d9d4598a29cc44386f56"
+access = "mirror"
+rights = "Third-party manual mirror; original copyright retained by Matsushita/Panasonic."
+opcode_level = true
+use_for_implementation = false
+notes = "Additional public mirror of the same opcode-level manual. It may help identify the document but remains blocked for implementation because it is not an official publisher-hosted source or project-approved mirror."
+
+[[sources]]
+title = "MN103S Datasheet page"
+publisher = "Datasheet4U"
+version = "Updated 2017-04-05"
+url = "https://datasheet4u.com/datasheets/Panasonic/MN103S/1106561"
+access = "mirror"
+rights = "Public third-party datasheet page; trademarks and copyrights remain with their owners."
+opcode_level = false
+use_for_implementation = false
+notes = "Corroborates the manual identity and publication number but is not an approved opcode-level source."
+
+[[sources]]
+title = "Notice of Discontinuation of Posting of Semiconductor Products"
+publisher = "Panasonic Industry"
+version = "Effective 2022-09-30"
+url = "https://industrial.panasonic.com/ww/business-transfer-of-semiconductors"
+access = "official"
+rights = "Public Panasonic notice; copyright retained by publisher."
+opcode_level = false
+use_for_implementation = false
+notes = "Explains that Panasonic semiconductor products were removed from the company's website after transfer to Nuvoton-related channels. This supports the official-source blocker but provides no instruction facts."
+
+[[sources]]
+title = "Completion of the Acquisition of the Semiconductor Business from Panasonic Corporation"
+publisher = "Nuvoton Technology Corporation"
+version = "News release, 2020-09-01"
+url = "https://www.nuvoton.com/news/news/all/TSNuvotonNews-000385/"
+access = "official"
+rights = "Public Nuvoton news release; copyright retained by publisher."
+opcode_level = false
+use_for_implementation = false
+notes = "Publisher-context source confirming Nuvoton acquired Panasonic's semiconductor business. It provides no MN10300 instruction facts or manual downloads."
+
+[[sources]]
+title = "Microcontroller software/tool download page"
+publisher = "Nuvoton Technology Corporation Japan"
+version = "Accessed 2026-07-02"
+url = "https://www.nuvoton.co.jp/micom/softtool/download.html"
+access = "official"
+rights = "Public Nuvoton Japan web page; download-gateway context only."
+opcode_level = false
+use_for_implementation = false
+notes = "Mentions instruction-manual PDF installer downloads through the semiconductor support system, but does not provide a public MN10300 opcode manual."
+
+[[sources]]
+title = "Semiconductor support-system closure notice"
+publisher = "Nuvoton Technology Corporation Japan"
+version = "Support system ended 2026-03-31"
+url = "https://www.nuvoton.co.jp/semi-spt/?action=4ncg0y504TZj%2BmZhyXZDtJzsvbgCZWChikHWykudKX8QuiTgz%2FVEeRUGC24SZ9%2BdTgADsAWyLM8gXgbDtqHJpLp4dzRaMLrUgyl%2B8Q%2FrkvI%3D"
+access = "official"
+rights = "Public Nuvoton Japan support notice; context only."
+opcode_level = false
+use_for_implementation = false
+notes = "States the semiconductor support system ended on 2026-03-31 and redirects users to technical support. It explains why former gated manuals are not public implementation sources."
+
+[[sources]]
+title = "MN103S00 Series Instruction Manual index lead"
+publisher = "Matsushita Electric Industrial / Panasonic; indexed by Datasheet Archive / Supplyframe"
+version = "Pub.No.13250-032E index result"
+url = "https://www.datasheetarchive.com/?q=udf01"
+access = "snippet"
+rights = "Public index snippet of Panasonic copyrighted manual; approval required before use."
+opcode_level = true
+use_for_implementation = false
+notes = "Potential MN103S00 opcode-level lead. Only a third-party index snippet was located, so it is not implementation-usable."
+
+[[sources]]
+title = "MN103E00 Series Instruction Manual index lead"
+publisher = "Matsushita Electric Industrial / Panasonic; indexed by Datasheet Archive / Supplyframe"
+version = "Pub.No.13350-0092E, Version 0.92 tentative index result"
+url = "https://www.datasheetarchive.com/?q=MN103E00"
+access = "snippet"
+rights = "Public index snippet of Panasonic copyrighted manual; approval required before use."
+opcode_level = true
+use_for_implementation = false
+notes = "Potential AM33/MN103E opcode-level lead. Only a third-party index snippet was located, so it is not implementation-usable."

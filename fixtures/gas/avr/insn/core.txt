@@ -1,0 +1,86 @@
+# AVR instruction -> machine-code byte fixtures.
+# Captured offline from avr-as -mmcu=avr5 as a black-box byte oracle.
+# Each line: HEXBYTES<TAB>INSTRUCTION.
+0000	nop
+0994	ijmp
+0995	icall
+0895	ret
+1895	reti
+8895	sleep
+9895	break
+a895	wdr
+c895	lpm
+d895	elpm
+e895	spm
+0894	sec
+1894	sez
+2894	sen
+3894	sev
+4894	ses
+5894	seh
+6894	set
+7894	sei
+8894	clc
+9894	clz
+a894	cln
+b894	clv
+c894	cls
+d894	clh
+e894	clt
+f894	cli
+0095	com r16
+1195	neg r17
+2295	swap r18
+3395	inc r19
+4595	asr r20
+5695	lsr r21
+6795	ror r22
+7a95	dec r23
+8f93	push r24
+9f91	pop r25
+230f	add r18,r19
+451f	adc r20,r21
+671b	sub r22,r23
+890b	sbc r24,r25
+ab23	and r26,r27
+cd2b	or r28,r29
+ef27	eor r30,r31
+012f	mov r16,r17
+2317	cp r18,r19
+4507	cpc r20,r21
+6713	cpse r22,r23
+899f	mul r24,r25
+0ae2	ldi r16,42
+1a65	ori r17,0x5a
+257a	andi r18,0xa5
+3350	subi r19,3
+4440	sbci r20,4
+5530	cpi r21,5
+6fef	ser r22
+7727	clr r23
+8823	tst r24
+990f	lsl r25
+aa1f	rol r26
+cf96	adiw r24,63
+1197	sbiw r26,1
+5fb2	in r5,0x1f
+6fba	out 0x1f,r6
+ff98	cbi 0x1f,7
+f69a	sbi 0x1e,6
+ed99	sbic 0x1d,5
+e49b	sbis 0x1c,4
+73f8	bld r7,3
+82fa	bst r8,2
+91fc	sbrc r9,1
+a0fe	sbrs r10,0
+0102	muls r16,r17
+2303	mulsu r18,r19
+4d03	fmul r20,r21
+e703	fmuls r22,r23
+ab03	fmulsu r18,r19
+7894	bset 7
+8894	bclr 0
+80913412	lds r24,0x1234
+c0926745	sts 0x4567,r12
+0c941a09	jmp 0x1234
+0e941a09	call 0x1234

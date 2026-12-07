@@ -1,0 +1,213 @@
+# MIPS32 (big-endian, mips-linux-gnu) instruction -> machine-code byte fixtures.
+# Captured offline from mips-linux-gnu-as -EB with `.set noreorder`,
+# `.set nomacro`, and `.set noat` so each line is the RAW single-instruction
+# encoding (no delay-slot reordering, no macro expansion, no $at scratch use).
+# Each line: HEXBYTES<TAB>INSTRUCTION. HEXBYTES is the 32-bit instruction word in
+# big-endian byte order (the natural mips, not mipsel, layout).
+00000000	nop
+012a4020	add $t0, $t1, $t2
+00a62020	add $a0, $a1, $a2
+02328020	add $s0, $s1, $s2
+012a4021	addu $t0, $t1, $t2
+00a62021	addu $a0, $a1, $a2
+02328021	addu $s0, $s1, $s2
+012a4022	sub $t0, $t1, $t2
+00a62022	sub $a0, $a1, $a2
+02328022	sub $s0, $s1, $s2
+012a4023	subu $t0, $t1, $t2
+00a62023	subu $a0, $a1, $a2
+02328023	subu $s0, $s1, $s2
+012a4024	and $t0, $t1, $t2
+00a62024	and $a0, $a1, $a2
+02328024	and $s0, $s1, $s2
+012a4025	or $t0, $t1, $t2
+00a62025	or $a0, $a1, $a2
+02328025	or $s0, $s1, $s2
+012a4026	xor $t0, $t1, $t2
+00a62026	xor $a0, $a1, $a2
+02328026	xor $s0, $s1, $s2
+012a4027	nor $t0, $t1, $t2
+00a62027	nor $a0, $a1, $a2
+02328027	nor $s0, $s1, $s2
+012a402a	slt $t0, $t1, $t2
+00a6202a	slt $a0, $a1, $a2
+0232802a	slt $s0, $s1, $s2
+012a402b	sltu $t0, $t1, $t2
+00a6202b	sltu $a0, $a1, $a2
+0232802b	sltu $s0, $s1, $s2
+00430820	add $1, $2, $3
+00a62021	addu $4, $5, $6
+03bcf023	subu $30, $29, $28
+00094025	or $8, $0, $9
+035bf827	nor $31, $26, $27
+0337c02a	slt $24, $25, $23
+00094000	sll $t0, $t1, 0
+00094040	sll $t0, $t1, 1
+00094100	sll $t0, $t1, 4
+00094400	sll $t0, $t1, 16
+000947c0	sll $t0, $t1, 31
+00094002	srl $t0, $t1, 0
+00094042	srl $t0, $t1, 1
+00094102	srl $t0, $t1, 4
+00094402	srl $t0, $t1, 16
+000947c2	srl $t0, $t1, 31
+00094003	sra $t0, $t1, 0
+00094043	sra $t0, $t1, 1
+00094103	sra $t0, $t1, 4
+00094403	sra $t0, $t1, 16
+000947c3	sra $t0, $t1, 31
+00031200	sll $v0, $v1, 8
+001de082	srl $gp, $sp, 2
+001ff1c3	sra $fp, $ra, 7
+21280000	addi $t0, $t1, 0
+21280001	addi $t0, $t1, 1
+2128ffff	addi $t0, $t1, -1
+21280005	addi $t0, $t1, 5
+2128fffb	addi $t0, $t1, -5
+21287fff	addi $t0, $t1, 32767
+21288000	addi $t0, $t1, -32768
+2128ffff	addi $t0, $t1, 65535
+21281234	addi $t0, $t1, 4660
+25280000	addiu $t0, $t1, 0
+25280001	addiu $t0, $t1, 1
+2528ffff	addiu $t0, $t1, -1
+25280005	addiu $t0, $t1, 5
+2528fffb	addiu $t0, $t1, -5
+25287fff	addiu $t0, $t1, 32767
+25288000	addiu $t0, $t1, -32768
+2528ffff	addiu $t0, $t1, 65535
+25281234	addiu $t0, $t1, 4660
+29280000	slti $t0, $t1, 0
+29280001	slti $t0, $t1, 1
+2928ffff	slti $t0, $t1, -1
+29280005	slti $t0, $t1, 5
+2928fffb	slti $t0, $t1, -5
+29287fff	slti $t0, $t1, 32767
+29288000	slti $t0, $t1, -32768
+2928ffff	slti $t0, $t1, 65535
+29281234	slti $t0, $t1, 4660
+2d280000	sltiu $t0, $t1, 0
+2d280001	sltiu $t0, $t1, 1
+2d28ffff	sltiu $t0, $t1, -1
+2d280005	sltiu $t0, $t1, 5
+2d28fffb	sltiu $t0, $t1, -5
+2d287fff	sltiu $t0, $t1, 32767
+2d288000	sltiu $t0, $t1, -32768
+2d28ffff	sltiu $t0, $t1, 65535
+2d281234	sltiu $t0, $t1, 4660
+31280000	andi $t0, $t1, 0
+31280001	andi $t0, $t1, 1
+31280005	andi $t0, $t1, 5
+31287fff	andi $t0, $t1, 32767
+31288000	andi $t0, $t1, 32768
+3128ffff	andi $t0, $t1, 65535
+31281234	andi $t0, $t1, 4660
+35280000	ori $t0, $t1, 0
+35280001	ori $t0, $t1, 1
+35280005	ori $t0, $t1, 5
+35287fff	ori $t0, $t1, 32767
+35288000	ori $t0, $t1, 32768
+3528ffff	ori $t0, $t1, 65535
+35281234	ori $t0, $t1, 4660
+39280000	xori $t0, $t1, 0
+39280001	xori $t0, $t1, 1
+39280005	xori $t0, $t1, 5
+39287fff	xori $t0, $t1, 32767
+39288000	xori $t0, $t1, 32768
+3928ffff	xori $t0, $t1, 65535
+39281234	xori $t0, $t1, 4660
+3c080000	lui $t0, 0
+3c080001	lui $t0, 1
+3c081234	lui $t0, 4660
+3c087fff	lui $t0, 32767
+3c088000	lui $t0, 32768
+3c08ffff	lui $t0, 65535
+3c04abcd	lui $a0, 0xabcd
+8fa80000	lw $t0, 0($sp)
+8fa80004	lw $t0, 4($sp)
+8fa8fffc	lw $t0, -4($sp)
+8fa80008	lw $t0, 8($sp)
+8fa8fff8	lw $t0, -8($sp)
+8fa87fff	lw $t0, 32767($sp)
+8fa88000	lw $t0, -32768($sp)
+afa80000	sw $t0, 0($sp)
+afa80004	sw $t0, 4($sp)
+afa8fffc	sw $t0, -4($sp)
+afa80008	sw $t0, 8($sp)
+afa8fff8	sw $t0, -8($sp)
+afa87fff	sw $t0, 32767($sp)
+afa88000	sw $t0, -32768($sp)
+83a80000	lb $t0, 0($sp)
+83a80004	lb $t0, 4($sp)
+83a8fffc	lb $t0, -4($sp)
+83a80008	lb $t0, 8($sp)
+83a8fff8	lb $t0, -8($sp)
+83a87fff	lb $t0, 32767($sp)
+83a88000	lb $t0, -32768($sp)
+a3a80000	sb $t0, 0($sp)
+a3a80004	sb $t0, 4($sp)
+a3a8fffc	sb $t0, -4($sp)
+a3a80008	sb $t0, 8($sp)
+a3a8fff8	sb $t0, -8($sp)
+a3a87fff	sb $t0, 32767($sp)
+a3a88000	sb $t0, -32768($sp)
+87a80000	lh $t0, 0($sp)
+87a80004	lh $t0, 4($sp)
+87a8fffc	lh $t0, -4($sp)
+87a80008	lh $t0, 8($sp)
+87a8fff8	lh $t0, -8($sp)
+87a87fff	lh $t0, 32767($sp)
+87a88000	lh $t0, -32768($sp)
+a7a80000	sh $t0, 0($sp)
+a7a80004	sh $t0, 4($sp)
+a7a8fffc	sh $t0, -4($sp)
+a7a80008	sh $t0, 8($sp)
+a7a8fff8	sh $t0, -8($sp)
+a7a87fff	sh $t0, 32767($sp)
+a7a88000	sh $t0, -32768($sp)
+8fbf0004	lw $ra, 4($sp)
+ad240000	sw $a0, 0($t1)
+8102ffff	lb $v0, -1($t0)
+03e00008	jr $ra
+03200008	jr $t9
+01000008	jr $t0
+0320f809	jalr $t9
+01204009	jalr $t0, $t1
+02208009	jalr $s0, $s1
+01204025	move $t0, $t1
+00402025	move $a0, $v0
+03c0e825	move $sp, $fp
+24080000	li $t0, 0
+24080001	li $t0, 1
+24080005	li $t0, 5
+2408ffff	li $t0, -1
+2408fffb	li $t0, -5
+24087fff	li $t0, 32767
+24088000	li $t0, -32768
+34088000	li $t0, 32768
+3408ffff	li $t0, 65535
+24081234	li $t0, 4660
+08000000	j 0
+08000001	j 4
+0bffffff	j 0x0ffffffc
+0bffffff	j -4
+08000000	j target
+08000001	j target+4
+0c000000	jal 0
+0c000001	jal 4
+0c000000	jal target
+0fffffff	jal target-4
+1109ffff	beq $t0, $t1, 0
+11090001	beq $t0, $t1, 4
+11090003	beq $t0, $t1, 8
+11097fff	beq $t0, $t1, 0x10000
+1109fffd	beq $t0, $t1, -4
+1109fffb	beq $t0, $t1, -8
+1509ffff	bne $t0, $t1, 0
+15090001	bne $t0, $t1, 4
+15090003	bne $t0, $t1, 8
+15097fff	bne $t0, $t1, 0x10000
+1509fffd	bne $t0, $t1, -4
+1509fffb	bne $t0, $t1, -8
+1000ffff	beq $zero, $zero, 0
+16110007	bne $s0, $s1, 16

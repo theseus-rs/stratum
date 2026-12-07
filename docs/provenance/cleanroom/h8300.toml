@@ -1,0 +1,3043 @@
+family = "h8300"
+status = "approved"
+source_basis = "public-spec"
+implementation = "handwritten"
+notes = "Complete clean-room neutral instruction-form extraction for the original base H8/300 CPU from the official Renesas-hosted Hitachi manual. All 156 recorded forms have reviewed structured field mappings in the maintained backend."
+form_scope = "Original H8/300 16-bit-address-space CPU only; all 156 forms enumerated by this manifest"
+approval_decision = "approved and complete for base H8/300 in be/asm/h8300; the companion H8/300 assembly frontend crate additionally encodes extended H8/300H/H8S/H8SX forms from official Renesas manuals SHA-256 pinned in docs/provenance/spec-sources/h8300.toml and docs/provenance/backends/families.json (both crates publishable under Apache-2.0 OR MIT)"
+
+[[sources]]
+name = "H8/300 Programming Manual"
+version = "ADE-602-025; Hitachi, 1st Edition, December 1989; PDF metadata title H8/300 Programmig Manual, modified 2010-03-25"
+rights = "Official vendor-hosted programming manual; copyright retained by Hitachi/Renesas. Record metadata and derived facts only."
+url = "https://www.renesas.com/ja/document/gde/h8300-programming-manual"
+sha256 = "0ff800a836e07d4f329a08ff3592bb1cbf932870988cd47aed698631053d02d8"
+pages = "Machine-language coding and addressing rules, manual pp. 21-35; Section 2 instruction formats, manual pp. 37-116; Appendix A operation-code map, manual p. 117; Appendix B instruction set list, manual pp. 118-123; publication record, final PDF page"
+
+[encoding_rules]
+form_numbering = "One-based [[forms]] order; stable backend opcode IDs 1 through 156"
+endianness = "big"
+instruction_sizes = [2, 4]
+byte_register_encoding = "4-bit selector: 0..7 = R0H..R7H; 8..15 = R0L..R7L (manual p. 35)"
+word_register_encoding = "3-bit selector: 0..7 = R0..R7; SP is an assembly synonym for R7 (manual pp. 6, 35)"
+absolute8_data_address = "Encoded aa:8 is the low byte of architectural address 0xFF00..0xFFFF (manual pp. 28, 31)"
+absolute16_address = "Unsigned 16-bit encoded address; for word data and direct branch destinations the CPU regards an encoded low bit of one as zero, so the effective address is even while all field bits remain valid and decodable (manual pp. 4, 28, 79-80)"
+displacement16 = "Unsigned 16-bit field added modulo the H8/300 16-bit address space (manual pp. 27, 30)"
+branch8 = "Signed 8-bit even displacement added to the next PC; encoded range -128..126, destination range -126..128 bytes from the current instruction (manual pp. 28, 44-46, 61)"
+bit_number = "Unsigned 3-bit immediate 0..7; register-selected forms encode the complete 4-bit byte-register selector (manual pp. 35-36)"
+update_operands = "@Rn+ and @-Rn are distinct structured post-increment and pre-decrement operands (manual pp. 27-30)"
+memory_indirect = "@@aa:8 selects a word vector at address 0x0000..0x00FF (manual pp. 28, 31, 79-80)"
+implicit_operands = "ADDS/SUBS validate literal #1 or #2; LDC/STC/ANDC/ORC/XORC validate CCR"
+canonical_aliases = "POP/PUSH decode to their identical MOV.W forms; BT/BF/BHS/BLO decode to BRA/BRN/BCC/BCS (manual pp. 8, 45, 96-97)"
+
+# Machine-readable layout classes consumed by the reviewed handwritten codec.
+# Each token is KIND@instruction_lsb[:width]. `mem-d16@B` carries a three-bit
+# base at B and an unsigned 16-bit displacement at bit 0. `abs8` uses the
+# architectural 0xFF00 bias recorded above.
+
+[[encoding_layouts]]
+forms = [1, 27, 32, 40, 45, 50, 52, 54]
+operands = ["imm@0:8", "gpr8@8:4"]
+
+[[encoding_layouts]]
+forms = [2, 28, 33, 36, 41, 46, 51, 53, 55]
+operands = ["gpr8@4:4", "gpr8@0:4"]
+
+[[encoding_layouts]]
+forms = [3, 29, 37, 47]
+operands = ["gpr16@4:3", "gpr16@0:3"]
+
+[[encoding_layouts]]
+forms = [4]
+operands = ["imm@0:16", "gpr16@16:3"]
+
+[[encoding_layouts]]
+forms = [5, 15]
+operands = ["mem-indirect@gpr16@4:3", "destination-register@0"]
+
+[[encoding_layouts]]
+forms = [6, 16]
+operands = ["mem-d16@gpr16@20:3+disp@0:16", "destination-register@16"]
+
+[[encoding_layouts]]
+forms = [7, 17]
+operands = ["post-increment@gpr16@4:3", "destination-register@0"]
+
+[[encoding_layouts]]
+forms = [8]
+operands = ["mem-abs8@0:8", "gpr8@8:4"]
+
+[[encoding_layouts]]
+forms = [9, 18, 25]
+operands = ["mem-abs16@0:16", "destination-register@16"]
+
+[[encoding_layouts]]
+forms = [10, 19]
+operands = ["source-register@0", "mem-indirect@gpr16@4:3"]
+
+[[encoding_layouts]]
+forms = [11, 20]
+operands = ["source-register@16", "mem-d16@gpr16@20:3+disp@0:16"]
+
+[[encoding_layouts]]
+forms = [12, 21]
+operands = ["source-register@0", "pre-decrement@gpr16@4:3"]
+
+[[encoding_layouts]]
+forms = [13]
+operands = ["gpr8@8:4", "mem-abs8@0:8"]
+
+[[encoding_layouts]]
+forms = [14, 22, 26]
+operands = ["source-register@16", "mem-abs16@0:16"]
+
+[[encoding_layouts]]
+forms = [23, 24]
+operands = ["gpr16@0:3"]
+
+[[encoding_layouts]]
+forms = [30, 38]
+operands = ["literal#1", "gpr16@0:3"]
+
+[[encoding_layouts]]
+forms = [31, 39]
+operands = ["literal#2", "gpr16@0:3"]
+
+[[encoding_layouts]]
+forms = [34, 35, 42, 43, 44, 56, 57, 58, 59, 60, 61, 62, 63, 64]
+operands = ["gpr8@0:4"]
+
+[[encoding_layouts]]
+forms = [48, 49]
+operands = ["gpr8@4:4", "gpr16@0:3"]
+
+[[encoding_layouts]]
+forms = [65, 68, 69, 70]
+operands = ["imm@0:8", "implicit-CCR"]
+
+[[encoding_layouts]]
+forms = [66]
+operands = ["gpr8@0:4", "implicit-CCR"]
+
+[[encoding_layouts]]
+forms = [67]
+operands = ["implicit-CCR", "gpr8@0:4"]
+
+[[encoding_layouts]]
+forms = [71, 72, 73, 101, 102]
+operands = []
+
+[[encoding_layouts]]
+forms = [74, 75, 76, 77, 78, 79, 80, 81, 82, 83, 84, 85, 86, 87, 88, 89, 90, 91, 92, 93, 94]
+operands = ["signed-even-branch@0:8"]
+
+[[encoding_layouts]]
+forms = [95, 98]
+operands = ["branch-register@gpr16@4:3"]
+
+[[encoding_layouts]]
+forms = [96, 99]
+operands = ["direct-target@0:16; execution-ignores-bit0"]
+
+[[encoding_layouts]]
+forms = [97, 100]
+operands = ["memory-indirect-vector@0:8"]
+
+[[encoding_layouts]]
+forms = [103, 109, 115, 121, 127, 130, 133, 136, 139, 142, 145, 148, 151, 154]
+operands = ["bit@4:3", "gpr8@0:4"]
+
+[[encoding_layouts]]
+forms = [104, 110, 116, 122, 128, 131, 134, 137, 140, 143, 146, 149, 152, 155]
+operands = ["bit@4:3", "mem-indirect@gpr16@16:3"]
+
+[[encoding_layouts]]
+forms = [105, 111, 117, 123, 129, 132, 135, 138, 141, 144, 147, 150, 153, 156]
+operands = ["bit@4:3", "mem-abs8@16:8"]
+
+[[encoding_layouts]]
+forms = [106, 112, 118, 124]
+operands = ["bit-register@gpr8@4:4", "gpr8@0:4"]
+
+[[encoding_layouts]]
+forms = [107, 113, 119, 125]
+operands = ["bit-register@gpr8@4:4", "mem-indirect@gpr16@16:3"]
+
+[[encoding_layouts]]
+forms = [108, 114, 120, 126]
+operands = ["bit-register@gpr8@4:4", "mem-abs8@16:8"]
+
+[[forms]]
+mnemonic = "mov"
+size = 2
+endian = "big"
+mask = "0xf000"
+value = "0xf000"
+feature = "base"
+syntax = "mov.b #<imm8>,<rd8>"
+source_note = "Section 2 MOV-family instruction formats, manual pp. 82-89, 96-97; Appendix B, manual pp. 118-123"
+
+[[forms.operands]]
+name = "imm8"
+kind = "immediate"
+bits = "IMM:8"
+
+[[forms.operands]]
+name = "rd8"
+kind = "register"
+bits = "rd:4"
+
+[[forms]]
+mnemonic = "mov"
+size = 2
+endian = "big"
+mask = "0xff00"
+value = "0x0c00"
+feature = "base"
+syntax = "mov.b <rs8>,<rd8>"
+source_note = "Section 2 MOV-family instruction formats, manual pp. 82-89, 96-97; Appendix B, manual pp. 118-123"
+
+[[forms.operands]]
+name = "rs8"
+kind = "register"
+bits = "rs:4"
+
+[[forms.operands]]
+name = "rd8"
+kind = "register"
+bits = "rd:4"
+
+[[forms]]
+mnemonic = "mov"
+size = 2
+endian = "big"
+mask = "0xff88"
+value = "0x0d00"
+feature = "base"
+syntax = "mov.w <rs16>,<rd16>"
+source_note = "Section 2 MOV-family instruction formats, manual pp. 82-89, 96-97; Appendix B, manual pp. 118-123"
+
+[[forms.operands]]
+name = "rs16"
+kind = "register"
+bits = "0:1 rs:3"
+
+[[forms.operands]]
+name = "rd16"
+kind = "register"
+bits = "0:1 rd:3"
+
+[[forms]]
+mnemonic = "mov"
+size = 4
+endian = "big"
+mask = "0xfff80000"
+value = "0x79000000"
+feature = "base"
+syntax = "mov.w #<imm16>,<rd16>"
+source_note = "Section 2 MOV-family instruction formats, manual pp. 82-89, 96-97; Appendix B, manual pp. 118-123"
+
+[[forms.operands]]
+name = "imm16"
+kind = "immediate"
+bits = "IMM:16"
+
+[[forms.operands]]
+name = "rd16"
+kind = "register"
+bits = "0:1 rd:3"
+
+[[forms]]
+mnemonic = "mov"
+size = 2
+endian = "big"
+mask = "0xff80"
+value = "0x6800"
+feature = "base"
+syntax = "mov.b @<rs16>,<rd8>"
+source_note = "Section 2 MOV-family instruction formats, manual pp. 82-89, 96-97; Appendix B, manual pp. 118-123"
+
+[[forms.operands]]
+name = "rs16"
+kind = "memory"
+bits = "0:1 rs:3"
+
+[[forms.operands]]
+name = "rd8"
+kind = "register"
+bits = "rd:4"
+
+[[forms]]
+mnemonic = "mov"
+size = 4
+endian = "big"
+mask = "0xff800000"
+value = "0x6e000000"
+feature = "base"
+syntax = "mov.b @(<disp16>,<rs16>),<rd8>"
+source_note = "Section 2 MOV-family instruction formats, manual pp. 82-89, 96-97; Appendix B, manual pp. 118-123"
+
+[[forms.operands]]
+name = "rs16"
+kind = "memory"
+bits = "0:1 rs:3, d:16"
+
+[[forms.operands]]
+name = "disp16"
+kind = "memory"
+bits = "d:16"
+
+[[forms.operands]]
+name = "rd8"
+kind = "register"
+bits = "rd:4"
+
+[[forms]]
+mnemonic = "mov"
+size = 2
+endian = "big"
+mask = "0xff80"
+value = "0x6c00"
+feature = "base"
+syntax = "mov.b @<rs16>+,<rd8>"
+source_note = "Section 2 MOV-family instruction formats, manual pp. 82-89, 96-97; Appendix B, manual pp. 118-123"
+
+[[forms.operands]]
+name = "rs16"
+kind = "memory"
+bits = "0:1 rs:3"
+
+[[forms.operands]]
+name = "rd8"
+kind = "register"
+bits = "rd:4"
+
+[[forms]]
+mnemonic = "mov"
+size = 2
+endian = "big"
+mask = "0xf000"
+value = "0x2000"
+feature = "base"
+syntax = "mov.b @<abs8>,<rd8>"
+source_note = "Section 2 MOV-family instruction formats, manual pp. 82-89, 96-97; Appendix B, manual pp. 118-123"
+
+[[forms.operands]]
+name = "abs8"
+kind = "memory"
+bits = "aa:8"
+
+[[forms.operands]]
+name = "rd8"
+kind = "register"
+bits = "rd:4"
+
+[[forms]]
+mnemonic = "mov"
+size = 4
+endian = "big"
+mask = "0xfff00000"
+value = "0x6a000000"
+feature = "base"
+syntax = "mov.b @<abs16>,<rd8>"
+source_note = "Section 2 MOV-family instruction formats, manual pp. 82-89, 96-97; Appendix B, manual pp. 118-123"
+
+[[forms.operands]]
+name = "abs16"
+kind = "memory"
+bits = "aa:16"
+
+[[forms.operands]]
+name = "rd8"
+kind = "register"
+bits = "rd:4"
+
+[[forms]]
+mnemonic = "mov"
+size = 2
+endian = "big"
+mask = "0xff80"
+value = "0x6880"
+feature = "base"
+syntax = "mov.b <rs8>,@<rd16>"
+source_note = "Section 2 MOV-family instruction formats, manual pp. 82-89, 96-97; Appendix B, manual pp. 118-123"
+
+[[forms.operands]]
+name = "rs8"
+kind = "register"
+bits = "rs:4"
+
+[[forms.operands]]
+name = "rd16"
+kind = "memory"
+bits = "1:1 rd:3"
+
+[[forms]]
+mnemonic = "mov"
+size = 4
+endian = "big"
+mask = "0xff800000"
+value = "0x6e800000"
+feature = "base"
+syntax = "mov.b <rs8>,@(<disp16>,<rd16>)"
+source_note = "Section 2 MOV-family instruction formats, manual pp. 82-89, 96-97; Appendix B, manual pp. 118-123"
+
+[[forms.operands]]
+name = "rs8"
+kind = "register"
+bits = "rs:4"
+
+[[forms.operands]]
+name = "disp16"
+kind = "memory"
+bits = "d:16"
+
+[[forms.operands]]
+name = "rd16"
+kind = "memory"
+bits = "1:1 rd:3, d:16"
+
+[[forms]]
+mnemonic = "mov"
+size = 2
+endian = "big"
+mask = "0xff80"
+value = "0x6c80"
+feature = "base"
+syntax = "mov.b <rs8>,@-<rd16>"
+source_note = "Section 2 MOV-family instruction formats, manual pp. 82-89, 96-97; Appendix B, manual pp. 118-123"
+
+[[forms.operands]]
+name = "rs8"
+kind = "register"
+bits = "rs:4"
+
+[[forms.operands]]
+name = "rd16"
+kind = "memory"
+bits = "1:1 rd:3"
+
+[[forms]]
+mnemonic = "mov"
+size = 2
+endian = "big"
+mask = "0xf000"
+value = "0x3000"
+feature = "base"
+syntax = "mov.b <rs8>,@<abs8>"
+source_note = "Section 2 MOV-family instruction formats, manual pp. 82-89, 96-97; Appendix B, manual pp. 118-123"
+
+[[forms.operands]]
+name = "rs8"
+kind = "register"
+bits = "rs:4"
+
+[[forms.operands]]
+name = "abs8"
+kind = "memory"
+bits = "aa:8"
+
+[[forms]]
+mnemonic = "mov"
+size = 4
+endian = "big"
+mask = "0xfff00000"
+value = "0x6a800000"
+feature = "base"
+syntax = "mov.b <rs8>,@<abs16>"
+source_note = "Section 2 MOV-family instruction formats, manual pp. 82-89, 96-97; Appendix B, manual pp. 118-123"
+
+[[forms.operands]]
+name = "rs8"
+kind = "register"
+bits = "rs:4"
+
+[[forms.operands]]
+name = "abs16"
+kind = "memory"
+bits = "aa:16"
+
+[[forms]]
+mnemonic = "mov"
+size = 2
+endian = "big"
+mask = "0xff88"
+value = "0x6900"
+feature = "base"
+syntax = "mov.w @<rs16>,<rd16>"
+source_note = "Section 2 MOV-family instruction formats, manual pp. 82-89, 96-97; Appendix B, manual pp. 118-123"
+
+[[forms.operands]]
+name = "rs16"
+kind = "memory"
+bits = "0:1 rs:3"
+
+[[forms.operands]]
+name = "rd16"
+kind = "register"
+bits = "0:1 rd:3"
+
+[[forms]]
+mnemonic = "mov"
+size = 4
+endian = "big"
+mask = "0xff880000"
+value = "0x6f000000"
+feature = "base"
+syntax = "mov.w @(<disp16>,<rs16>),<rd16>"
+source_note = "Section 2 MOV-family instruction formats, manual pp. 82-89, 96-97; Appendix B, manual pp. 118-123"
+
+[[forms.operands]]
+name = "rs16"
+kind = "memory"
+bits = "0:1 rs:3, d:16"
+
+[[forms.operands]]
+name = "disp16"
+kind = "memory"
+bits = "d:16"
+
+[[forms.operands]]
+name = "rd16"
+kind = "register"
+bits = "0:1 rd:3"
+
+[[forms]]
+mnemonic = "mov"
+size = 2
+endian = "big"
+mask = "0xff88"
+value = "0x6d00"
+feature = "base"
+syntax = "mov.w @<rs16>+,<rd16>"
+source_note = "Section 2 MOV-family instruction formats, manual pp. 82-89, 96-97; Appendix B, manual pp. 118-123"
+
+[[forms.operands]]
+name = "rs16"
+kind = "memory"
+bits = "0:1 rs:3"
+
+[[forms.operands]]
+name = "rd16"
+kind = "register"
+bits = "0:1 rd:3"
+
+[[forms]]
+mnemonic = "mov"
+size = 4
+endian = "big"
+mask = "0xfff80000"
+value = "0x6b000000"
+feature = "base"
+syntax = "mov.w @<abs16>,<rd16>"
+source_note = "Section 2 MOV-family instruction formats, manual pp. 82-89, 96-97; Appendix B, manual pp. 118-123"
+
+[[forms.operands]]
+name = "abs16"
+kind = "memory"
+bits = "aa:16"
+
+[[forms.operands]]
+name = "rd16"
+kind = "register"
+bits = "0:1 rd:3"
+
+[[forms]]
+mnemonic = "mov"
+size = 2
+endian = "big"
+mask = "0xff88"
+value = "0x6980"
+feature = "base"
+syntax = "mov.w <rs16>,@<rd16>"
+source_note = "Section 2 MOV-family instruction formats, manual pp. 82-89, 96-97; Appendix B, manual pp. 118-123"
+
+[[forms.operands]]
+name = "rs16"
+kind = "register"
+bits = "0:1 rs:3"
+
+[[forms.operands]]
+name = "rd16"
+kind = "memory"
+bits = "1:1 rd:3"
+
+[[forms]]
+mnemonic = "mov"
+size = 4
+endian = "big"
+mask = "0xff880000"
+value = "0x6f800000"
+feature = "base"
+syntax = "mov.w <rs16>,@(<disp16>,<rd16>)"
+source_note = "Section 2 MOV-family instruction formats, manual pp. 82-89, 96-97; Appendix B, manual pp. 118-123"
+
+[[forms.operands]]
+name = "rs16"
+kind = "register"
+bits = "0:1 rs:3"
+
+[[forms.operands]]
+name = "disp16"
+kind = "memory"
+bits = "d:16"
+
+[[forms.operands]]
+name = "rd16"
+kind = "memory"
+bits = "1:1 rd:3, d:16"
+
+[[forms]]
+mnemonic = "mov"
+size = 2
+endian = "big"
+mask = "0xff88"
+value = "0x6d80"
+feature = "base"
+syntax = "mov.w <rs16>,@-<rd16>"
+source_note = "Section 2 MOV-family instruction formats, manual pp. 82-89, 96-97; Appendix B, manual pp. 118-123"
+
+[[forms.operands]]
+name = "rs16"
+kind = "register"
+bits = "0:1 rs:3"
+
+[[forms.operands]]
+name = "rd16"
+kind = "memory"
+bits = "1:1 rd:3"
+
+[[forms]]
+mnemonic = "mov"
+size = 4
+endian = "big"
+mask = "0xfff80000"
+value = "0x6b800000"
+feature = "base"
+syntax = "mov.w <rs16>,@<abs16>"
+source_note = "Section 2 MOV-family instruction formats, manual pp. 82-89, 96-97; Appendix B, manual pp. 118-123"
+
+[[forms.operands]]
+name = "rs16"
+kind = "register"
+bits = "0:1 rs:3"
+
+[[forms.operands]]
+name = "abs16"
+kind = "memory"
+bits = "aa:16"
+
+[[forms]]
+mnemonic = "pop"
+size = 2
+endian = "big"
+mask = "0xfff8"
+value = "0x6d70"
+feature = "base"
+syntax = "pop <rd16>"
+source_note = "Section 2 MOV-family instruction formats, manual pp. 82-89, 96-97; Appendix B, manual pp. 118-123"
+
+[[forms.operands]]
+name = "rd16"
+kind = "register"
+bits = "rd:3"
+
+[[forms]]
+mnemonic = "push"
+size = 2
+endian = "big"
+mask = "0xfff8"
+value = "0x6df0"
+feature = "base"
+syntax = "push <rs16>"
+source_note = "Section 2 MOV-family instruction formats, manual pp. 82-89, 96-97; Appendix B, manual pp. 118-123"
+
+[[forms.operands]]
+name = "rs16"
+kind = "register"
+bits = "rs:3"
+
+[[forms]]
+mnemonic = "movfpe"
+size = 4
+endian = "big"
+mask = "0xfff00000"
+value = "0x6a400000"
+feature = "base"
+syntax = "movfpe @<abs16>,<rd8>"
+source_note = "Section 2 MOV-family instruction formats, manual pp. 82-89, 96-97; Appendix B, manual pp. 118-123"
+
+[[forms.operands]]
+name = "abs16"
+kind = "memory"
+bits = "aa:16"
+
+[[forms.operands]]
+name = "rd8"
+kind = "register"
+bits = "rd:4"
+
+[[forms]]
+mnemonic = "movtpe"
+size = 4
+endian = "big"
+mask = "0xfff00000"
+value = "0x6ac00000"
+feature = "base"
+syntax = "movtpe <rs8>,@<abs16>"
+source_note = "Section 2 MOV-family instruction formats, manual pp. 82-89, 96-97; Appendix B, manual pp. 118-123"
+
+[[forms.operands]]
+name = "rs8"
+kind = "register"
+bits = "rs:4"
+
+[[forms.operands]]
+name = "abs16"
+kind = "memory"
+bits = "aa:16"
+
+[[forms]]
+mnemonic = "add"
+size = 2
+endian = "big"
+mask = "0xf000"
+value = "0x8000"
+feature = "base"
+syntax = "add.b #<imm8>,<rd8>"
+source_note = "Section 2 instruction formats, manual pp. 37-43, 67-75, 90-95, 110-116; Appendix B, manual pp. 119-123"
+
+[[forms.operands]]
+name = "imm8"
+kind = "immediate"
+bits = "IMM:8"
+
+[[forms.operands]]
+name = "rd8"
+kind = "register"
+bits = "rd:4"
+
+[[forms]]
+mnemonic = "add"
+size = 2
+endian = "big"
+mask = "0xff00"
+value = "0x0800"
+feature = "base"
+syntax = "add.b <rs8>,<rd8>"
+source_note = "Section 2 instruction formats, manual pp. 37-43, 67-75, 90-95, 110-116; Appendix B, manual pp. 119-123"
+
+[[forms.operands]]
+name = "rs8"
+kind = "register"
+bits = "rs:4"
+
+[[forms.operands]]
+name = "rd8"
+kind = "register"
+bits = "rd:4"
+
+[[forms]]
+mnemonic = "add"
+size = 2
+endian = "big"
+mask = "0xff88"
+value = "0x0900"
+feature = "base"
+syntax = "add.w <rs16>,<rd16>"
+source_note = "Section 2 instruction formats, manual pp. 37-43, 67-75, 90-95, 110-116; Appendix B, manual pp. 119-123"
+
+[[forms.operands]]
+name = "rs16"
+kind = "register"
+bits = "0:1 rs:3"
+
+[[forms.operands]]
+name = "rd16"
+kind = "register"
+bits = "0:1 rd:3"
+
+[[forms]]
+mnemonic = "adds"
+size = 2
+endian = "big"
+mask = "0xfff8"
+value = "0x0b00"
+feature = "base"
+syntax = "adds.w #1,<rd16>"
+source_note = "Section 2 instruction formats, manual pp. 37-43, 67-75, 90-95, 110-116; Appendix B, manual pp. 119-123"
+
+[[forms.operands]]
+name = "one"
+kind = "immediate"
+bits = "literal"
+
+[[forms.operands]]
+name = "rd16"
+kind = "register"
+bits = "0:1 rd:3"
+
+[[forms]]
+mnemonic = "adds"
+size = 2
+endian = "big"
+mask = "0xfff8"
+value = "0x0b80"
+feature = "base"
+syntax = "adds.w #2,<rd16>"
+source_note = "Section 2 instruction formats, manual pp. 37-43, 67-75, 90-95, 110-116; Appendix B, manual pp. 119-123"
+
+[[forms.operands]]
+name = "two"
+kind = "immediate"
+bits = "literal"
+
+[[forms.operands]]
+name = "rd16"
+kind = "register"
+bits = "0:1 rd:3"
+
+[[forms]]
+mnemonic = "addx"
+size = 2
+endian = "big"
+mask = "0xf000"
+value = "0x9000"
+feature = "base"
+syntax = "addx.b #<imm8>,<rd8>"
+source_note = "Section 2 instruction formats, manual pp. 37-43, 67-75, 90-95, 110-116; Appendix B, manual pp. 119-123"
+
+[[forms.operands]]
+name = "imm8"
+kind = "immediate"
+bits = "IMM:8"
+
+[[forms.operands]]
+name = "rd8"
+kind = "register"
+bits = "rd:4"
+
+[[forms]]
+mnemonic = "addx"
+size = 2
+endian = "big"
+mask = "0xff00"
+value = "0x0e00"
+feature = "base"
+syntax = "addx.b <rs8>,<rd8>"
+source_note = "Section 2 instruction formats, manual pp. 37-43, 67-75, 90-95, 110-116; Appendix B, manual pp. 119-123"
+
+[[forms.operands]]
+name = "rs8"
+kind = "register"
+bits = "rs:4"
+
+[[forms.operands]]
+name = "rd8"
+kind = "register"
+bits = "rd:4"
+
+[[forms]]
+mnemonic = "inc"
+size = 2
+endian = "big"
+mask = "0xfff0"
+value = "0x0a00"
+feature = "base"
+syntax = "inc.b <rd8>"
+source_note = "Section 2 instruction formats, manual pp. 37-43, 67-75, 90-95, 110-116; Appendix B, manual pp. 119-123"
+
+[[forms.operands]]
+name = "rd8"
+kind = "register"
+bits = "rd:4"
+
+[[forms]]
+mnemonic = "daa"
+size = 2
+endian = "big"
+mask = "0xfff0"
+value = "0x0f00"
+feature = "base"
+syntax = "daa.b <rd8>"
+source_note = "Section 2 instruction formats, manual pp. 37-43, 67-75, 90-95, 110-116; Appendix B, manual pp. 119-123"
+
+[[forms.operands]]
+name = "rd8"
+kind = "register"
+bits = "rd:4"
+
+[[forms]]
+mnemonic = "sub"
+size = 2
+endian = "big"
+mask = "0xff00"
+value = "0x1800"
+feature = "base"
+syntax = "sub.b <rs8>,<rd8>"
+source_note = "Section 2 instruction formats, manual pp. 37-43, 67-75, 90-95, 110-116; Appendix B, manual pp. 119-123"
+
+[[forms.operands]]
+name = "rs8"
+kind = "register"
+bits = "rs:4"
+
+[[forms.operands]]
+name = "rd8"
+kind = "register"
+bits = "rd:4"
+
+[[forms]]
+mnemonic = "sub"
+size = 2
+endian = "big"
+mask = "0xff88"
+value = "0x1900"
+feature = "base"
+syntax = "sub.w <rs16>,<rd16>"
+source_note = "Section 2 instruction formats, manual pp. 37-43, 67-75, 90-95, 110-116; Appendix B, manual pp. 119-123"
+
+[[forms.operands]]
+name = "rs16"
+kind = "register"
+bits = "0:1 rs:3"
+
+[[forms.operands]]
+name = "rd16"
+kind = "register"
+bits = "0:1 rd:3"
+
+[[forms]]
+mnemonic = "subs"
+size = 2
+endian = "big"
+mask = "0xfff8"
+value = "0x1b00"
+feature = "base"
+syntax = "subs.w #1,<rd16>"
+source_note = "Section 2 instruction formats, manual pp. 37-43, 67-75, 90-95, 110-116; Appendix B, manual pp. 119-123"
+
+[[forms.operands]]
+name = "one"
+kind = "immediate"
+bits = "literal"
+
+[[forms.operands]]
+name = "rd16"
+kind = "register"
+bits = "0:1 rd:3"
+
+[[forms]]
+mnemonic = "subs"
+size = 2
+endian = "big"
+mask = "0xfff8"
+value = "0x1b80"
+feature = "base"
+syntax = "subs.w #2,<rd16>"
+source_note = "Section 2 instruction formats, manual pp. 37-43, 67-75, 90-95, 110-116; Appendix B, manual pp. 119-123"
+
+[[forms.operands]]
+name = "two"
+kind = "immediate"
+bits = "literal"
+
+[[forms.operands]]
+name = "rd16"
+kind = "register"
+bits = "0:1 rd:3"
+
+[[forms]]
+mnemonic = "subx"
+size = 2
+endian = "big"
+mask = "0xf000"
+value = "0xb000"
+feature = "base"
+syntax = "subx.b #<imm8>,<rd8>"
+source_note = "Section 2 instruction formats, manual pp. 37-43, 67-75, 90-95, 110-116; Appendix B, manual pp. 119-123"
+
+[[forms.operands]]
+name = "imm8"
+kind = "immediate"
+bits = "IMM:8"
+
+[[forms.operands]]
+name = "rd8"
+kind = "register"
+bits = "rd:4"
+
+[[forms]]
+mnemonic = "subx"
+size = 2
+endian = "big"
+mask = "0xff00"
+value = "0x1e00"
+feature = "base"
+syntax = "subx.b <rs8>,<rd8>"
+source_note = "Section 2 instruction formats, manual pp. 37-43, 67-75, 90-95, 110-116; Appendix B, manual pp. 119-123"
+
+[[forms.operands]]
+name = "rs8"
+kind = "register"
+bits = "rs:4"
+
+[[forms.operands]]
+name = "rd8"
+kind = "register"
+bits = "rd:4"
+
+[[forms]]
+mnemonic = "dec"
+size = 2
+endian = "big"
+mask = "0xfff0"
+value = "0x1a00"
+feature = "base"
+syntax = "dec.b <rd8>"
+source_note = "Section 2 instruction formats, manual pp. 37-43, 67-75, 90-95, 110-116; Appendix B, manual pp. 119-123"
+
+[[forms.operands]]
+name = "rd8"
+kind = "register"
+bits = "rd:4"
+
+[[forms]]
+mnemonic = "das"
+size = 2
+endian = "big"
+mask = "0xfff0"
+value = "0x1f00"
+feature = "base"
+syntax = "das.b <rd8>"
+source_note = "Section 2 instruction formats, manual pp. 37-43, 67-75, 90-95, 110-116; Appendix B, manual pp. 119-123"
+
+[[forms.operands]]
+name = "rd8"
+kind = "register"
+bits = "rd:4"
+
+[[forms]]
+mnemonic = "neg"
+size = 2
+endian = "big"
+mask = "0xfff0"
+value = "0x1780"
+feature = "base"
+syntax = "neg.b <rd8>"
+source_note = "Section 2 instruction formats, manual pp. 37-43, 67-75, 90-95, 110-116; Appendix B, manual pp. 119-123"
+
+[[forms.operands]]
+name = "rd8"
+kind = "register"
+bits = "rd:4"
+
+[[forms]]
+mnemonic = "cmp"
+size = 2
+endian = "big"
+mask = "0xf000"
+value = "0xa000"
+feature = "base"
+syntax = "cmp.b #<imm8>,<rd8>"
+source_note = "Section 2 instruction formats, manual pp. 37-43, 67-75, 90-95, 110-116; Appendix B, manual pp. 119-123"
+
+[[forms.operands]]
+name = "imm8"
+kind = "immediate"
+bits = "IMM:8"
+
+[[forms.operands]]
+name = "rd8"
+kind = "register"
+bits = "rd:4"
+
+[[forms]]
+mnemonic = "cmp"
+size = 2
+endian = "big"
+mask = "0xff00"
+value = "0x1c00"
+feature = "base"
+syntax = "cmp.b <rs8>,<rd8>"
+source_note = "Section 2 instruction formats, manual pp. 37-43, 67-75, 90-95, 110-116; Appendix B, manual pp. 119-123"
+
+[[forms.operands]]
+name = "rs8"
+kind = "register"
+bits = "rs:4"
+
+[[forms.operands]]
+name = "rd8"
+kind = "register"
+bits = "rd:4"
+
+[[forms]]
+mnemonic = "cmp"
+size = 2
+endian = "big"
+mask = "0xff88"
+value = "0x1d00"
+feature = "base"
+syntax = "cmp.w <rs16>,<rd16>"
+source_note = "Section 2 instruction formats, manual pp. 37-43, 67-75, 90-95, 110-116; Appendix B, manual pp. 119-123"
+
+[[forms.operands]]
+name = "rs16"
+kind = "register"
+bits = "0:1 rs:3"
+
+[[forms.operands]]
+name = "rd16"
+kind = "register"
+bits = "0:1 rd:3"
+
+[[forms]]
+mnemonic = "mulxu"
+size = 2
+endian = "big"
+mask = "0xff08"
+value = "0x5000"
+feature = "base"
+syntax = "mulxu.b <rs8>,<rd16>"
+source_note = "Section 2 instruction formats, manual pp. 37-43, 67-75, 90-95, 110-116; Appendix B, manual pp. 119-123"
+
+[[forms.operands]]
+name = "rs8"
+kind = "register"
+bits = "rs:4"
+
+[[forms.operands]]
+name = "rd16"
+kind = "register"
+bits = "0:1 rd:3"
+
+[[forms]]
+mnemonic = "divxu"
+size = 2
+endian = "big"
+mask = "0xff08"
+value = "0x5100"
+feature = "base"
+syntax = "divxu.b <rs8>,<rd16>"
+source_note = "Section 2 instruction formats, manual pp. 37-43, 67-75, 90-95, 110-116; Appendix B, manual pp. 119-123"
+
+[[forms.operands]]
+name = "rs8"
+kind = "register"
+bits = "rs:4"
+
+[[forms.operands]]
+name = "rd16"
+kind = "register"
+bits = "0:1 rd:3"
+
+[[forms]]
+mnemonic = "and"
+size = 2
+endian = "big"
+mask = "0xf000"
+value = "0xe000"
+feature = "base"
+syntax = "and.b #<imm8>,<rd8>"
+source_note = "Section 2 instruction formats, manual pp. 37-43, 67-75, 90-95, 110-116; Appendix B, manual pp. 119-123"
+
+[[forms.operands]]
+name = "imm8"
+kind = "immediate"
+bits = "IMM:8"
+
+[[forms.operands]]
+name = "rd8"
+kind = "register"
+bits = "rd:4"
+
+[[forms]]
+mnemonic = "and"
+size = 2
+endian = "big"
+mask = "0xff00"
+value = "0x1600"
+feature = "base"
+syntax = "and.b <rs8>,<rd8>"
+source_note = "Section 2 instruction formats, manual pp. 37-43, 67-75, 90-95, 110-116; Appendix B, manual pp. 119-123"
+
+[[forms.operands]]
+name = "rs8"
+kind = "register"
+bits = "rs:4"
+
+[[forms.operands]]
+name = "rd8"
+kind = "register"
+bits = "rd:4"
+
+[[forms]]
+mnemonic = "or"
+size = 2
+endian = "big"
+mask = "0xf000"
+value = "0xc000"
+feature = "base"
+syntax = "or.b #<imm8>,<rd8>"
+source_note = "Section 2 instruction formats, manual pp. 37-43, 67-75, 90-95, 110-116; Appendix B, manual pp. 119-123"
+
+[[forms.operands]]
+name = "imm8"
+kind = "immediate"
+bits = "IMM:8"
+
+[[forms.operands]]
+name = "rd8"
+kind = "register"
+bits = "rd:4"
+
+[[forms]]
+mnemonic = "or"
+size = 2
+endian = "big"
+mask = "0xff00"
+value = "0x1400"
+feature = "base"
+syntax = "or.b <rs8>,<rd8>"
+source_note = "Section 2 instruction formats, manual pp. 37-43, 67-75, 90-95, 110-116; Appendix B, manual pp. 119-123"
+
+[[forms.operands]]
+name = "rs8"
+kind = "register"
+bits = "rs:4"
+
+[[forms.operands]]
+name = "rd8"
+kind = "register"
+bits = "rd:4"
+
+[[forms]]
+mnemonic = "xor"
+size = 2
+endian = "big"
+mask = "0xf000"
+value = "0xd000"
+feature = "base"
+syntax = "xor.b #<imm8>,<rd8>"
+source_note = "Section 2 instruction formats, manual pp. 37-43, 67-75, 90-95, 110-116; Appendix B, manual pp. 119-123"
+
+[[forms.operands]]
+name = "imm8"
+kind = "immediate"
+bits = "IMM:8"
+
+[[forms.operands]]
+name = "rd8"
+kind = "register"
+bits = "rd:4"
+
+[[forms]]
+mnemonic = "xor"
+size = 2
+endian = "big"
+mask = "0xff00"
+value = "0x1500"
+feature = "base"
+syntax = "xor.b <rs8>,<rd8>"
+source_note = "Section 2 instruction formats, manual pp. 37-43, 67-75, 90-95, 110-116; Appendix B, manual pp. 119-123"
+
+[[forms.operands]]
+name = "rs8"
+kind = "register"
+bits = "rs:4"
+
+[[forms.operands]]
+name = "rd8"
+kind = "register"
+bits = "rd:4"
+
+[[forms]]
+mnemonic = "not"
+size = 2
+endian = "big"
+mask = "0xfff0"
+value = "0x1700"
+feature = "base"
+syntax = "not.b <rd8>"
+source_note = "Section 2 instruction formats, manual pp. 37-43, 67-75, 90-95, 110-116; Appendix B, manual pp. 119-123"
+
+[[forms.operands]]
+name = "rd8"
+kind = "register"
+bits = "rd:4"
+
+[[forms]]
+mnemonic = "shal"
+size = 2
+endian = "big"
+mask = "0xfff0"
+value = "0x1080"
+feature = "base"
+syntax = "shal.b <rd8>"
+source_note = "Section 2 instruction formats, manual pp. 37-43, 67-75, 90-95, 110-116; Appendix B, manual pp. 119-123"
+
+[[forms.operands]]
+name = "rd8"
+kind = "register"
+bits = "rd:4"
+
+[[forms]]
+mnemonic = "shar"
+size = 2
+endian = "big"
+mask = "0xfff0"
+value = "0x1180"
+feature = "base"
+syntax = "shar.b <rd8>"
+source_note = "Section 2 instruction formats, manual pp. 37-43, 67-75, 90-95, 110-116; Appendix B, manual pp. 119-123"
+
+[[forms.operands]]
+name = "rd8"
+kind = "register"
+bits = "rd:4"
+
+[[forms]]
+mnemonic = "shll"
+size = 2
+endian = "big"
+mask = "0xfff0"
+value = "0x1000"
+feature = "base"
+syntax = "shll.b <rd8>"
+source_note = "Section 2 instruction formats, manual pp. 37-43, 67-75, 90-95, 110-116; Appendix B, manual pp. 119-123"
+
+[[forms.operands]]
+name = "rd8"
+kind = "register"
+bits = "rd:4"
+
+[[forms]]
+mnemonic = "shlr"
+size = 2
+endian = "big"
+mask = "0xfff0"
+value = "0x1100"
+feature = "base"
+syntax = "shlr.b <rd8>"
+source_note = "Section 2 instruction formats, manual pp. 37-43, 67-75, 90-95, 110-116; Appendix B, manual pp. 119-123"
+
+[[forms.operands]]
+name = "rd8"
+kind = "register"
+bits = "rd:4"
+
+[[forms]]
+mnemonic = "rotxl"
+size = 2
+endian = "big"
+mask = "0xfff0"
+value = "0x1200"
+feature = "base"
+syntax = "rotxl.b <rd8>"
+source_note = "Section 2 instruction formats, manual pp. 37-43, 67-75, 90-95, 110-116; Appendix B, manual pp. 119-123"
+
+[[forms.operands]]
+name = "rd8"
+kind = "register"
+bits = "rd:4"
+
+[[forms]]
+mnemonic = "rotxr"
+size = 2
+endian = "big"
+mask = "0xfff0"
+value = "0x1300"
+feature = "base"
+syntax = "rotxr.b <rd8>"
+source_note = "Section 2 instruction formats, manual pp. 37-43, 67-75, 90-95, 110-116; Appendix B, manual pp. 119-123"
+
+[[forms.operands]]
+name = "rd8"
+kind = "register"
+bits = "rd:4"
+
+[[forms]]
+mnemonic = "rotl"
+size = 2
+endian = "big"
+mask = "0xfff0"
+value = "0x1280"
+feature = "base"
+syntax = "rotl.b <rd8>"
+source_note = "Section 2 instruction formats, manual pp. 37-43, 67-75, 90-95, 110-116; Appendix B, manual pp. 119-123"
+
+[[forms.operands]]
+name = "rd8"
+kind = "register"
+bits = "rd:4"
+
+[[forms]]
+mnemonic = "rotr"
+size = 2
+endian = "big"
+mask = "0xfff0"
+value = "0x1380"
+feature = "base"
+syntax = "rotr.b <rd8>"
+source_note = "Section 2 instruction formats, manual pp. 37-43, 67-75, 90-95, 110-116; Appendix B, manual pp. 119-123"
+
+[[forms.operands]]
+name = "rd8"
+kind = "register"
+bits = "rd:4"
+
+[[forms]]
+mnemonic = "ldc"
+size = 2
+endian = "big"
+mask = "0xff00"
+value = "0x0700"
+feature = "base"
+syntax = "ldc #<imm8>,ccr"
+source_note = "Section 2 control-flow and system instruction formats, manual pp. 44-46, 61, 79-81, 92, 102-109; Appendix B, manual pp. 122-123"
+
+[[forms.operands]]
+name = "imm8"
+kind = "immediate"
+bits = "IMM:8"
+
+[[forms.operands]]
+name = "ccr"
+kind = "register"
+bits = "implicit CCR"
+
+[[forms]]
+mnemonic = "ldc"
+size = 2
+endian = "big"
+mask = "0xfff0"
+value = "0x0300"
+feature = "base"
+syntax = "ldc <rs8>,ccr"
+source_note = "Section 2 control-flow and system instruction formats, manual pp. 44-46, 61, 79-81, 92, 102-109; Appendix B, manual pp. 122-123"
+
+[[forms.operands]]
+name = "rs8"
+kind = "register"
+bits = "rs:4"
+
+[[forms.operands]]
+name = "ccr"
+kind = "register"
+bits = "implicit CCR"
+
+[[forms]]
+mnemonic = "stc"
+size = 2
+endian = "big"
+mask = "0xfff0"
+value = "0x0200"
+feature = "base"
+syntax = "stc ccr,<rd8>"
+source_note = "Section 2 control-flow and system instruction formats, manual pp. 44-46, 61, 79-81, 92, 102-109; Appendix B, manual pp. 122-123"
+
+[[forms.operands]]
+name = "ccr"
+kind = "register"
+bits = "implicit CCR"
+
+[[forms.operands]]
+name = "rd8"
+kind = "register"
+bits = "rd:4"
+
+[[forms]]
+mnemonic = "andc"
+size = 2
+endian = "big"
+mask = "0xff00"
+value = "0x0600"
+feature = "base"
+syntax = "andc #<imm8>,ccr"
+source_note = "Section 2 control-flow and system instruction formats, manual pp. 44-46, 61, 79-81, 92, 102-109; Appendix B, manual pp. 122-123"
+
+[[forms.operands]]
+name = "imm8"
+kind = "immediate"
+bits = "IMM:8"
+
+[[forms.operands]]
+name = "ccr"
+kind = "register"
+bits = "implicit CCR"
+
+[[forms]]
+mnemonic = "orc"
+size = 2
+endian = "big"
+mask = "0xff00"
+value = "0x0400"
+feature = "base"
+syntax = "orc #<imm8>,ccr"
+source_note = "Section 2 control-flow and system instruction formats, manual pp. 44-46, 61, 79-81, 92, 102-109; Appendix B, manual pp. 122-123"
+
+[[forms.operands]]
+name = "imm8"
+kind = "immediate"
+bits = "IMM:8"
+
+[[forms.operands]]
+name = "ccr"
+kind = "register"
+bits = "implicit CCR"
+
+[[forms]]
+mnemonic = "xorc"
+size = 2
+endian = "big"
+mask = "0xff00"
+value = "0x0500"
+feature = "base"
+syntax = "xorc #<imm8>,ccr"
+source_note = "Section 2 control-flow and system instruction formats, manual pp. 44-46, 61, 79-81, 92, 102-109; Appendix B, manual pp. 122-123"
+
+[[forms.operands]]
+name = "imm8"
+kind = "immediate"
+bits = "IMM:8"
+
+[[forms.operands]]
+name = "ccr"
+kind = "register"
+bits = "implicit CCR"
+
+[[forms]]
+mnemonic = "nop"
+size = 2
+endian = "big"
+mask = "0xffff"
+value = "0x0000"
+feature = "base"
+syntax = "nop"
+source_note = "Section 2 control-flow and system instruction formats, manual pp. 44-46, 61, 79-81, 92, 102-109; Appendix B, manual pp. 122-123"
+
+[[forms]]
+mnemonic = "sleep"
+size = 2
+endian = "big"
+mask = "0xffff"
+value = "0x0180"
+feature = "base"
+syntax = "sleep"
+source_note = "Section 2 control-flow and system instruction formats, manual pp. 44-46, 61, 79-81, 92, 102-109; Appendix B, manual pp. 122-123"
+
+[[forms]]
+mnemonic = "eepmov"
+size = 4
+endian = "big"
+mask = "0xffffffff"
+value = "0x7b5c598f"
+feature = "base"
+syntax = "eepmov"
+source_note = "Section 2 EEPMOV instruction format, manual pp. 76-77; Appendix B, manual p. 123"
+
+[[forms]]
+mnemonic = "bra"
+size = 2
+endian = "big"
+mask = "0xff00"
+value = "0x4000"
+feature = "base"
+syntax = "bra <disp8>"
+source_note = "Section 2 control-flow and system instruction formats, manual pp. 44-46, 61, 79-81, 92, 102-109; Appendix B, manual pp. 122-123"
+
+[[forms.operands]]
+name = "disp8"
+kind = "branch"
+bits = "d:8"
+
+[[forms]]
+mnemonic = "brn"
+size = 2
+endian = "big"
+mask = "0xff00"
+value = "0x4100"
+feature = "base"
+syntax = "brn <disp8>"
+source_note = "Section 2 control-flow and system instruction formats, manual pp. 44-46, 61, 79-81, 92, 102-109; Appendix B, manual pp. 122-123"
+
+[[forms.operands]]
+name = "disp8"
+kind = "branch"
+bits = "d:8"
+
+[[forms]]
+mnemonic = "bhi"
+size = 2
+endian = "big"
+mask = "0xff00"
+value = "0x4200"
+feature = "base"
+syntax = "bhi <disp8>"
+source_note = "Section 2 control-flow and system instruction formats, manual pp. 44-46, 61, 79-81, 92, 102-109; Appendix B, manual pp. 122-123"
+
+[[forms.operands]]
+name = "disp8"
+kind = "branch"
+bits = "d:8"
+
+[[forms]]
+mnemonic = "bls"
+size = 2
+endian = "big"
+mask = "0xff00"
+value = "0x4300"
+feature = "base"
+syntax = "bls <disp8>"
+source_note = "Section 2 control-flow and system instruction formats, manual pp. 44-46, 61, 79-81, 92, 102-109; Appendix B, manual pp. 122-123"
+
+[[forms.operands]]
+name = "disp8"
+kind = "branch"
+bits = "d:8"
+
+[[forms]]
+mnemonic = "bcc"
+size = 2
+endian = "big"
+mask = "0xff00"
+value = "0x4400"
+feature = "base"
+syntax = "bcc <disp8>"
+source_note = "Section 2 control-flow and system instruction formats, manual pp. 44-46, 61, 79-81, 92, 102-109; Appendix B, manual pp. 122-123"
+
+[[forms.operands]]
+name = "disp8"
+kind = "branch"
+bits = "d:8"
+
+[[forms]]
+mnemonic = "bcs"
+size = 2
+endian = "big"
+mask = "0xff00"
+value = "0x4500"
+feature = "base"
+syntax = "bcs <disp8>"
+source_note = "Section 2 control-flow and system instruction formats, manual pp. 44-46, 61, 79-81, 92, 102-109; Appendix B, manual pp. 122-123"
+
+[[forms.operands]]
+name = "disp8"
+kind = "branch"
+bits = "d:8"
+
+[[forms]]
+mnemonic = "bne"
+size = 2
+endian = "big"
+mask = "0xff00"
+value = "0x4600"
+feature = "base"
+syntax = "bne <disp8>"
+source_note = "Section 2 control-flow and system instruction formats, manual pp. 44-46, 61, 79-81, 92, 102-109; Appendix B, manual pp. 122-123"
+
+[[forms.operands]]
+name = "disp8"
+kind = "branch"
+bits = "d:8"
+
+[[forms]]
+mnemonic = "beq"
+size = 2
+endian = "big"
+mask = "0xff00"
+value = "0x4700"
+feature = "base"
+syntax = "beq <disp8>"
+source_note = "Section 2 control-flow and system instruction formats, manual pp. 44-46, 61, 79-81, 92, 102-109; Appendix B, manual pp. 122-123"
+
+[[forms.operands]]
+name = "disp8"
+kind = "branch"
+bits = "d:8"
+
+[[forms]]
+mnemonic = "bvc"
+size = 2
+endian = "big"
+mask = "0xff00"
+value = "0x4800"
+feature = "base"
+syntax = "bvc <disp8>"
+source_note = "Section 2 control-flow and system instruction formats, manual pp. 44-46, 61, 79-81, 92, 102-109; Appendix B, manual pp. 122-123"
+
+[[forms.operands]]
+name = "disp8"
+kind = "branch"
+bits = "d:8"
+
+[[forms]]
+mnemonic = "bvs"
+size = 2
+endian = "big"
+mask = "0xff00"
+value = "0x4900"
+feature = "base"
+syntax = "bvs <disp8>"
+source_note = "Section 2 control-flow and system instruction formats, manual pp. 44-46, 61, 79-81, 92, 102-109; Appendix B, manual pp. 122-123"
+
+[[forms.operands]]
+name = "disp8"
+kind = "branch"
+bits = "d:8"
+
+[[forms]]
+mnemonic = "bpl"
+size = 2
+endian = "big"
+mask = "0xff00"
+value = "0x4a00"
+feature = "base"
+syntax = "bpl <disp8>"
+source_note = "Section 2 control-flow and system instruction formats, manual pp. 44-46, 61, 79-81, 92, 102-109; Appendix B, manual pp. 122-123"
+
+[[forms.operands]]
+name = "disp8"
+kind = "branch"
+bits = "d:8"
+
+[[forms]]
+mnemonic = "bmi"
+size = 2
+endian = "big"
+mask = "0xff00"
+value = "0x4b00"
+feature = "base"
+syntax = "bmi <disp8>"
+source_note = "Section 2 control-flow and system instruction formats, manual pp. 44-46, 61, 79-81, 92, 102-109; Appendix B, manual pp. 122-123"
+
+[[forms.operands]]
+name = "disp8"
+kind = "branch"
+bits = "d:8"
+
+[[forms]]
+mnemonic = "bge"
+size = 2
+endian = "big"
+mask = "0xff00"
+value = "0x4c00"
+feature = "base"
+syntax = "bge <disp8>"
+source_note = "Section 2 control-flow and system instruction formats, manual pp. 44-46, 61, 79-81, 92, 102-109; Appendix B, manual pp. 122-123"
+
+[[forms.operands]]
+name = "disp8"
+kind = "branch"
+bits = "d:8"
+
+[[forms]]
+mnemonic = "blt"
+size = 2
+endian = "big"
+mask = "0xff00"
+value = "0x4d00"
+feature = "base"
+syntax = "blt <disp8>"
+source_note = "Section 2 control-flow and system instruction formats, manual pp. 44-46, 61, 79-81, 92, 102-109; Appendix B, manual pp. 122-123"
+
+[[forms.operands]]
+name = "disp8"
+kind = "branch"
+bits = "d:8"
+
+[[forms]]
+mnemonic = "bgt"
+size = 2
+endian = "big"
+mask = "0xff00"
+value = "0x4e00"
+feature = "base"
+syntax = "bgt <disp8>"
+source_note = "Section 2 control-flow and system instruction formats, manual pp. 44-46, 61, 79-81, 92, 102-109; Appendix B, manual pp. 122-123"
+
+[[forms.operands]]
+name = "disp8"
+kind = "branch"
+bits = "d:8"
+
+[[forms]]
+mnemonic = "ble"
+size = 2
+endian = "big"
+mask = "0xff00"
+value = "0x4f00"
+feature = "base"
+syntax = "ble <disp8>"
+source_note = "Section 2 control-flow and system instruction formats, manual pp. 44-46, 61, 79-81, 92, 102-109; Appendix B, manual pp. 122-123"
+
+[[forms.operands]]
+name = "disp8"
+kind = "branch"
+bits = "d:8"
+
+[[forms]]
+mnemonic = "bt"
+size = 2
+endian = "big"
+mask = "0xff00"
+value = "0x4000"
+feature = "base"
+syntax = "bt <disp8>"
+source_note = "Section 2 control-flow and system instruction formats, manual pp. 44-46, 61, 79-81, 92, 102-109; Appendix B, manual pp. 122-123"
+
+[[forms.operands]]
+name = "disp8"
+kind = "branch"
+bits = "d:8"
+
+[[forms]]
+mnemonic = "bf"
+size = 2
+endian = "big"
+mask = "0xff00"
+value = "0x4100"
+feature = "base"
+syntax = "bf <disp8>"
+source_note = "Section 2 control-flow and system instruction formats, manual pp. 44-46, 61, 79-81, 92, 102-109; Appendix B, manual pp. 122-123"
+
+[[forms.operands]]
+name = "disp8"
+kind = "branch"
+bits = "d:8"
+
+[[forms]]
+mnemonic = "bhs"
+size = 2
+endian = "big"
+mask = "0xff00"
+value = "0x4400"
+feature = "base"
+syntax = "bhs <disp8>"
+source_note = "Section 2 control-flow and system instruction formats, manual pp. 44-46, 61, 79-81, 92, 102-109; Appendix B, manual pp. 122-123"
+
+[[forms.operands]]
+name = "disp8"
+kind = "branch"
+bits = "d:8"
+
+[[forms]]
+mnemonic = "blo"
+size = 2
+endian = "big"
+mask = "0xff00"
+value = "0x4500"
+feature = "base"
+syntax = "blo <disp8>"
+source_note = "Section 2 control-flow and system instruction formats, manual pp. 44-46, 61, 79-81, 92, 102-109; Appendix B, manual pp. 122-123"
+
+[[forms.operands]]
+name = "disp8"
+kind = "branch"
+bits = "d:8"
+
+[[forms]]
+mnemonic = "bsr"
+size = 2
+endian = "big"
+mask = "0xff00"
+value = "0x5500"
+feature = "base"
+syntax = "bsr <disp8>"
+source_note = "Section 2 control-flow and system instruction formats, manual pp. 44-46, 61, 79-81, 92, 102-109; Appendix B, manual pp. 122-123"
+
+[[forms.operands]]
+name = "disp8"
+kind = "branch"
+bits = "d:8"
+
+[[forms]]
+mnemonic = "jmp"
+size = 2
+endian = "big"
+mask = "0xff8f"
+value = "0x5900"
+feature = "base"
+syntax = "jmp @<rn16>"
+source_note = "Section 2 control-flow and system instruction formats, manual pp. 44-46, 61, 79-81, 92, 102-109; Appendix B, manual pp. 122-123"
+
+[[forms.operands]]
+name = "rn16"
+kind = "branch"
+bits = "0:1 rn:3"
+
+[[forms]]
+mnemonic = "jmp"
+size = 4
+endian = "big"
+mask = "0xffff0000"
+value = "0x5a000000"
+feature = "base"
+syntax = "jmp @<abs16>"
+source_note = "Section 2 control-flow and system instruction formats, manual pp. 44-46, 61, 79-81, 92, 102-109; Appendix B, manual pp. 122-123"
+
+[[forms.operands]]
+name = "abs16"
+kind = "branch"
+bits = "aa:16"
+
+[[forms]]
+mnemonic = "jmp"
+size = 2
+endian = "big"
+mask = "0xff00"
+value = "0x5b00"
+feature = "base"
+syntax = "jmp @@<abs8>"
+source_note = "Section 2 control-flow and system instruction formats, manual pp. 44-46, 61, 79-81, 92, 102-109; Appendix B, manual pp. 122-123"
+
+[[forms.operands]]
+name = "abs8"
+kind = "branch"
+bits = "aa:8"
+
+[[forms]]
+mnemonic = "jsr"
+size = 2
+endian = "big"
+mask = "0xff8f"
+value = "0x5d00"
+feature = "base"
+syntax = "jsr @<rn16>"
+source_note = "Section 2 control-flow and system instruction formats, manual pp. 44-46, 61, 79-81, 92, 102-109; Appendix B, manual pp. 122-123"
+
+[[forms.operands]]
+name = "rn16"
+kind = "branch"
+bits = "0:1 rn:3"
+
+[[forms]]
+mnemonic = "jsr"
+size = 4
+endian = "big"
+mask = "0xffff0000"
+value = "0x5e000000"
+feature = "base"
+syntax = "jsr @<abs16>"
+source_note = "Section 2 control-flow and system instruction formats, manual pp. 44-46, 61, 79-81, 92, 102-109; Appendix B, manual pp. 122-123"
+
+[[forms.operands]]
+name = "abs16"
+kind = "branch"
+bits = "aa:16"
+
+[[forms]]
+mnemonic = "jsr"
+size = 2
+endian = "big"
+mask = "0xff00"
+value = "0x5f00"
+feature = "base"
+syntax = "jsr @@<abs8>"
+source_note = "Section 2 control-flow and system instruction formats, manual pp. 44-46, 61, 79-81, 92, 102-109; Appendix B, manual pp. 122-123"
+
+[[forms.operands]]
+name = "abs8"
+kind = "branch"
+bits = "aa:8"
+
+[[forms]]
+mnemonic = "rts"
+size = 2
+endian = "big"
+mask = "0xffff"
+value = "0x5470"
+feature = "base"
+syntax = "rts"
+source_note = "Section 2 control-flow and system instruction formats, manual pp. 44-46, 61, 79-81, 92, 102-109; Appendix B, manual pp. 122-123"
+
+[[forms]]
+mnemonic = "rte"
+size = 2
+endian = "big"
+mask = "0xffff"
+value = "0x5670"
+feature = "base"
+syntax = "rte"
+source_note = "Section 2 control-flow and system instruction formats, manual pp. 44-46, 61, 79-81, 92, 102-109; Appendix B, manual pp. 122-123"
+
+[[forms]]
+mnemonic = "bset"
+size = 2
+endian = "big"
+mask = "0xff80"
+value = "0x7000"
+feature = "base"
+syntax = "bset #<bit3>,<rd8>"
+source_note = "Section 2 bit-manipulation instruction formats, manual pp. 43, 47-65; Appendix A, manual p. 117; Appendix B, manual pp. 120-122"
+
+[[forms.operands]]
+name = "bit3"
+kind = "immediate"
+bits = "0:1 bit:3"
+
+[[forms.operands]]
+name = "rd8"
+kind = "register"
+bits = "rd:4"
+
+[[forms]]
+mnemonic = "bset"
+size = 4
+endian = "big"
+mask = "0xfff8ff8f"
+value = "0x7d007000"
+feature = "base"
+syntax = "bset #<bit3>,@<rd16>"
+source_note = "Section 2 bit-manipulation instruction formats, manual pp. 43, 47-65; Appendix A, manual p. 117; Appendix B, manual pp. 120-122"
+
+[[forms.operands]]
+name = "bit3"
+kind = "immediate"
+bits = "0:1 bit:3"
+
+[[forms.operands]]
+name = "rd16"
+kind = "memory"
+bits = "0:1 rd:3"
+
+[[forms]]
+mnemonic = "bset"
+size = 4
+endian = "big"
+mask = "0xff00ff8f"
+value = "0x7f007000"
+feature = "base"
+syntax = "bset #<bit3>,@<abs8>"
+source_note = "Section 2 bit-manipulation instruction formats, manual pp. 43, 47-65; Appendix A, manual p. 117; Appendix B, manual pp. 120-122"
+
+[[forms.operands]]
+name = "bit3"
+kind = "immediate"
+bits = "0:1 bit:3"
+
+[[forms.operands]]
+name = "abs8"
+kind = "memory"
+bits = "aa:8"
+
+[[forms]]
+mnemonic = "bset"
+size = 2
+endian = "big"
+mask = "0xff00"
+value = "0x6000"
+feature = "base"
+syntax = "bset <rn8>,<rd8>"
+source_note = "Section 2 bit-manipulation instruction formats, manual pp. 43, 47-65; Appendix A, manual p. 117; Appendix B, manual pp. 120-122"
+
+[[forms.operands]]
+name = "rn8"
+kind = "register"
+bits = "rn:4"
+
+[[forms.operands]]
+name = "rd8"
+kind = "register"
+bits = "rd:4"
+
+[[forms]]
+mnemonic = "bset"
+size = 4
+endian = "big"
+mask = "0xfff8ff0f"
+value = "0x7d006000"
+feature = "base"
+syntax = "bset <rn8>,@<rd16>"
+source_note = "Section 2 bit-manipulation instruction formats, manual pp. 43, 47-65; Appendix A, manual p. 117; Appendix B, manual pp. 120-122"
+
+[[forms.operands]]
+name = "rn8"
+kind = "register"
+bits = "rn:4"
+
+[[forms.operands]]
+name = "rd16"
+kind = "memory"
+bits = "0:1 rd:3"
+
+[[forms]]
+mnemonic = "bset"
+size = 4
+endian = "big"
+mask = "0xff00ff0f"
+value = "0x7f006000"
+feature = "base"
+syntax = "bset <rn8>,@<abs8>"
+source_note = "Section 2 bit-manipulation instruction formats, manual pp. 43, 47-65; Appendix A, manual p. 117; Appendix B, manual pp. 120-122"
+
+[[forms.operands]]
+name = "rn8"
+kind = "register"
+bits = "rn:4"
+
+[[forms.operands]]
+name = "abs8"
+kind = "memory"
+bits = "aa:8"
+
+[[forms]]
+mnemonic = "bclr"
+size = 2
+endian = "big"
+mask = "0xff80"
+value = "0x7200"
+feature = "base"
+syntax = "bclr #<bit3>,<rd8>"
+source_note = "Section 2 bit-manipulation instruction formats, manual pp. 43, 47-65; Appendix A, manual p. 117; Appendix B, manual pp. 120-122"
+
+[[forms.operands]]
+name = "bit3"
+kind = "immediate"
+bits = "0:1 bit:3"
+
+[[forms.operands]]
+name = "rd8"
+kind = "register"
+bits = "rd:4"
+
+[[forms]]
+mnemonic = "bclr"
+size = 4
+endian = "big"
+mask = "0xfff8ff8f"
+value = "0x7d007200"
+feature = "base"
+syntax = "bclr #<bit3>,@<rd16>"
+source_note = "Section 2 bit-manipulation instruction formats, manual pp. 43, 47-65; Appendix A, manual p. 117; Appendix B, manual pp. 120-122"
+
+[[forms.operands]]
+name = "bit3"
+kind = "immediate"
+bits = "0:1 bit:3"
+
+[[forms.operands]]
+name = "rd16"
+kind = "memory"
+bits = "0:1 rd:3"
+
+[[forms]]
+mnemonic = "bclr"
+size = 4
+endian = "big"
+mask = "0xff00ff8f"
+value = "0x7f007200"
+feature = "base"
+syntax = "bclr #<bit3>,@<abs8>"
+source_note = "Section 2 bit-manipulation instruction formats, manual pp. 43, 47-65; Appendix A, manual p. 117; Appendix B, manual pp. 120-122"
+
+[[forms.operands]]
+name = "bit3"
+kind = "immediate"
+bits = "0:1 bit:3"
+
+[[forms.operands]]
+name = "abs8"
+kind = "memory"
+bits = "aa:8"
+
+[[forms]]
+mnemonic = "bclr"
+size = 2
+endian = "big"
+mask = "0xff00"
+value = "0x6200"
+feature = "base"
+syntax = "bclr <rn8>,<rd8>"
+source_note = "Section 2 bit-manipulation instruction formats, manual pp. 43, 47-65; Appendix A, manual p. 117; Appendix B, manual pp. 120-122"
+
+[[forms.operands]]
+name = "rn8"
+kind = "register"
+bits = "rn:4"
+
+[[forms.operands]]
+name = "rd8"
+kind = "register"
+bits = "rd:4"
+
+[[forms]]
+mnemonic = "bclr"
+size = 4
+endian = "big"
+mask = "0xfff8ff0f"
+value = "0x7d006200"
+feature = "base"
+syntax = "bclr <rn8>,@<rd16>"
+source_note = "Section 2 bit-manipulation instruction formats, manual pp. 43, 47-65; Appendix A, manual p. 117; Appendix B, manual pp. 120-122"
+
+[[forms.operands]]
+name = "rn8"
+kind = "register"
+bits = "rn:4"
+
+[[forms.operands]]
+name = "rd16"
+kind = "memory"
+bits = "0:1 rd:3"
+
+[[forms]]
+mnemonic = "bclr"
+size = 4
+endian = "big"
+mask = "0xff00ff0f"
+value = "0x7f006200"
+feature = "base"
+syntax = "bclr <rn8>,@<abs8>"
+source_note = "Section 2 bit-manipulation instruction formats, manual pp. 43, 47-65; Appendix A, manual p. 117; Appendix B, manual pp. 120-122"
+
+[[forms.operands]]
+name = "rn8"
+kind = "register"
+bits = "rn:4"
+
+[[forms.operands]]
+name = "abs8"
+kind = "memory"
+bits = "aa:8"
+
+[[forms]]
+mnemonic = "bnot"
+size = 2
+endian = "big"
+mask = "0xff80"
+value = "0x7100"
+feature = "base"
+syntax = "bnot #<bit3>,<rd8>"
+source_note = "Section 2 bit-manipulation instruction formats, manual pp. 43, 47-65; Appendix A, manual p. 117; Appendix B, manual pp. 120-122"
+
+[[forms.operands]]
+name = "bit3"
+kind = "immediate"
+bits = "0:1 bit:3"
+
+[[forms.operands]]
+name = "rd8"
+kind = "register"
+bits = "rd:4"
+
+[[forms]]
+mnemonic = "bnot"
+size = 4
+endian = "big"
+mask = "0xfff8ff8f"
+value = "0x7d007100"
+feature = "base"
+syntax = "bnot #<bit3>,@<rd16>"
+source_note = "Section 2 bit-manipulation instruction formats, manual pp. 43, 47-65; Appendix A, manual p. 117; Appendix B, manual pp. 120-122"
+
+[[forms.operands]]
+name = "bit3"
+kind = "immediate"
+bits = "0:1 bit:3"
+
+[[forms.operands]]
+name = "rd16"
+kind = "memory"
+bits = "0:1 rd:3"
+
+[[forms]]
+mnemonic = "bnot"
+size = 4
+endian = "big"
+mask = "0xff00ff8f"
+value = "0x7f007100"
+feature = "base"
+syntax = "bnot #<bit3>,@<abs8>"
+source_note = "Section 2 bit-manipulation instruction formats, manual pp. 43, 47-65; Appendix A, manual p. 117; Appendix B, manual pp. 120-122"
+
+[[forms.operands]]
+name = "bit3"
+kind = "immediate"
+bits = "0:1 bit:3"
+
+[[forms.operands]]
+name = "abs8"
+kind = "memory"
+bits = "aa:8"
+
+[[forms]]
+mnemonic = "bnot"
+size = 2
+endian = "big"
+mask = "0xff00"
+value = "0x6100"
+feature = "base"
+syntax = "bnot <rn8>,<rd8>"
+source_note = "Section 2 bit-manipulation instruction formats, manual pp. 43, 47-65; Appendix A, manual p. 117; Appendix B, manual pp. 120-122"
+
+[[forms.operands]]
+name = "rn8"
+kind = "register"
+bits = "rn:4"
+
+[[forms.operands]]
+name = "rd8"
+kind = "register"
+bits = "rd:4"
+
+[[forms]]
+mnemonic = "bnot"
+size = 4
+endian = "big"
+mask = "0xfff8ff0f"
+value = "0x7d006100"
+feature = "base"
+syntax = "bnot <rn8>,@<rd16>"
+source_note = "Section 2 bit-manipulation instruction formats, manual pp. 43, 47-65; Appendix A, manual p. 117; Appendix B, manual pp. 120-122"
+
+[[forms.operands]]
+name = "rn8"
+kind = "register"
+bits = "rn:4"
+
+[[forms.operands]]
+name = "rd16"
+kind = "memory"
+bits = "0:1 rd:3"
+
+[[forms]]
+mnemonic = "bnot"
+size = 4
+endian = "big"
+mask = "0xff00ff0f"
+value = "0x7f006100"
+feature = "base"
+syntax = "bnot <rn8>,@<abs8>"
+source_note = "Section 2 bit-manipulation instruction formats, manual pp. 43, 47-65; Appendix A, manual p. 117; Appendix B, manual pp. 120-122"
+
+[[forms.operands]]
+name = "rn8"
+kind = "register"
+bits = "rn:4"
+
+[[forms.operands]]
+name = "abs8"
+kind = "memory"
+bits = "aa:8"
+
+[[forms]]
+mnemonic = "btst"
+size = 2
+endian = "big"
+mask = "0xff80"
+value = "0x7300"
+feature = "base"
+syntax = "btst #<bit3>,<rd8>"
+source_note = "Section 2 bit-manipulation instruction formats, manual pp. 43, 47-65; Appendix A, manual p. 117; Appendix B, manual pp. 120-122"
+
+[[forms.operands]]
+name = "bit3"
+kind = "immediate"
+bits = "0:1 bit:3"
+
+[[forms.operands]]
+name = "rd8"
+kind = "register"
+bits = "rd:4"
+
+[[forms]]
+mnemonic = "btst"
+size = 4
+endian = "big"
+mask = "0xfff8ff8f"
+value = "0x7c007300"
+feature = "base"
+syntax = "btst #<bit3>,@<rd16>"
+source_note = "Section 2 bit-manipulation instruction formats, manual pp. 43, 47-65; Appendix A, manual p. 117; Appendix B, manual pp. 120-122"
+
+[[forms.operands]]
+name = "bit3"
+kind = "immediate"
+bits = "0:1 bit:3"
+
+[[forms.operands]]
+name = "rd16"
+kind = "memory"
+bits = "0:1 rd:3"
+
+[[forms]]
+mnemonic = "btst"
+size = 4
+endian = "big"
+mask = "0xff00ff8f"
+value = "0x7e007300"
+feature = "base"
+syntax = "btst #<bit3>,@<abs8>"
+source_note = "Section 2 bit-manipulation instruction formats, manual pp. 43, 47-65; Appendix A, manual p. 117; Appendix B, manual pp. 120-122"
+
+[[forms.operands]]
+name = "bit3"
+kind = "immediate"
+bits = "0:1 bit:3"
+
+[[forms.operands]]
+name = "abs8"
+kind = "memory"
+bits = "aa:8"
+
+[[forms]]
+mnemonic = "btst"
+size = 2
+endian = "big"
+mask = "0xff00"
+value = "0x6300"
+feature = "base"
+syntax = "btst <rn8>,<rd8>"
+source_note = "Section 2 bit-manipulation instruction formats, manual pp. 43, 47-65; Appendix A, manual p. 117; Appendix B, manual pp. 120-122"
+
+[[forms.operands]]
+name = "rn8"
+kind = "register"
+bits = "rn:4"
+
+[[forms.operands]]
+name = "rd8"
+kind = "register"
+bits = "rd:4"
+
+[[forms]]
+mnemonic = "btst"
+size = 4
+endian = "big"
+mask = "0xfff8ff0f"
+value = "0x7c006300"
+feature = "base"
+syntax = "btst <rn8>,@<rd16>"
+source_note = "Section 2 bit-manipulation instruction formats, manual pp. 43, 47-65; Appendix A, manual p. 117; Appendix B, manual pp. 120-122"
+
+[[forms.operands]]
+name = "rn8"
+kind = "register"
+bits = "rn:4"
+
+[[forms.operands]]
+name = "rd16"
+kind = "memory"
+bits = "0:1 rd:3"
+
+[[forms]]
+mnemonic = "btst"
+size = 4
+endian = "big"
+mask = "0xff00ff0f"
+value = "0x7e006300"
+feature = "base"
+syntax = "btst <rn8>,@<abs8>"
+source_note = "Section 2 bit-manipulation instruction formats, manual pp. 43, 47-65; Appendix A, manual p. 117; Appendix B, manual pp. 120-122"
+
+[[forms.operands]]
+name = "rn8"
+kind = "register"
+bits = "rn:4"
+
+[[forms.operands]]
+name = "abs8"
+kind = "memory"
+bits = "aa:8"
+
+[[forms]]
+mnemonic = "bst"
+size = 2
+endian = "big"
+mask = "0xff80"
+value = "0x6700"
+feature = "base"
+syntax = "bst #<bit3>,<rd8>"
+source_note = "Section 2 bit-manipulation instruction formats, manual pp. 43, 47-65; Appendix A, manual p. 117; Appendix B, manual pp. 120-122"
+
+[[forms.operands]]
+name = "bit3"
+kind = "immediate"
+bits = "0:1 bit:3"
+
+[[forms.operands]]
+name = "rd8"
+kind = "register"
+bits = "rd:4"
+
+[[forms]]
+mnemonic = "bst"
+size = 4
+endian = "big"
+mask = "0xfff8ff8f"
+value = "0x7d006700"
+feature = "base"
+syntax = "bst #<bit3>,@<rd16>"
+source_note = "Section 2 bit-manipulation instruction formats, manual pp. 43, 47-65; Appendix A, manual p. 117; Appendix B, manual pp. 120-122"
+
+[[forms.operands]]
+name = "bit3"
+kind = "immediate"
+bits = "0:1 bit:3"
+
+[[forms.operands]]
+name = "rd16"
+kind = "memory"
+bits = "0:1 rd:3"
+
+[[forms]]
+mnemonic = "bst"
+size = 4
+endian = "big"
+mask = "0xff00ff8f"
+value = "0x7f006700"
+feature = "base"
+syntax = "bst #<bit3>,@<abs8>"
+source_note = "Section 2 bit-manipulation instruction formats, manual pp. 43, 47-65; Appendix A, manual p. 117; Appendix B, manual pp. 120-122"
+
+[[forms.operands]]
+name = "bit3"
+kind = "immediate"
+bits = "0:1 bit:3"
+
+[[forms.operands]]
+name = "abs8"
+kind = "memory"
+bits = "aa:8"
+
+[[forms]]
+mnemonic = "bist"
+size = 2
+endian = "big"
+mask = "0xff80"
+value = "0x6780"
+feature = "base"
+syntax = "bist #<bit3>,<rd8>"
+source_note = "Section 2 bit-manipulation instruction formats, manual pp. 43, 47-65; Appendix A, manual p. 117; Appendix B, manual pp. 120-122"
+
+[[forms.operands]]
+name = "bit3"
+kind = "immediate"
+bits = "0:1 bit:3"
+
+[[forms.operands]]
+name = "rd8"
+kind = "register"
+bits = "rd:4"
+
+[[forms]]
+mnemonic = "bist"
+size = 4
+endian = "big"
+mask = "0xfff8ff8f"
+value = "0x7d006780"
+feature = "base"
+syntax = "bist #<bit3>,@<rd16>"
+source_note = "Section 2 bit-manipulation instruction formats, manual pp. 43, 47-65; Appendix A, manual p. 117; Appendix B, manual pp. 120-122"
+
+[[forms.operands]]
+name = "bit3"
+kind = "immediate"
+bits = "0:1 bit:3"
+
+[[forms.operands]]
+name = "rd16"
+kind = "memory"
+bits = "0:1 rd:3"
+
+[[forms]]
+mnemonic = "bist"
+size = 4
+endian = "big"
+mask = "0xff00ff8f"
+value = "0x7f006780"
+feature = "base"
+syntax = "bist #<bit3>,@<abs8>"
+source_note = "Section 2 bit-manipulation instruction formats, manual pp. 43, 47-65; Appendix A, manual p. 117; Appendix B, manual pp. 120-122"
+
+[[forms.operands]]
+name = "bit3"
+kind = "immediate"
+bits = "0:1 bit:3"
+
+[[forms.operands]]
+name = "abs8"
+kind = "memory"
+bits = "aa:8"
+
+[[forms]]
+mnemonic = "bld"
+size = 2
+endian = "big"
+mask = "0xff80"
+value = "0x7700"
+feature = "base"
+syntax = "bld #<bit3>,<rd8>"
+source_note = "Section 2 bit-manipulation instruction formats, manual pp. 43, 47-65; Appendix A, manual p. 117; Appendix B, manual pp. 120-122"
+
+[[forms.operands]]
+name = "bit3"
+kind = "immediate"
+bits = "0:1 bit:3"
+
+[[forms.operands]]
+name = "rd8"
+kind = "register"
+bits = "rd:4"
+
+[[forms]]
+mnemonic = "bld"
+size = 4
+endian = "big"
+mask = "0xfff8ff8f"
+value = "0x7c007700"
+feature = "base"
+syntax = "bld #<bit3>,@<rd16>"
+source_note = "Section 2 bit-manipulation instruction formats, manual pp. 43, 47-65; Appendix A, manual p. 117; Appendix B, manual pp. 120-122"
+
+[[forms.operands]]
+name = "bit3"
+kind = "immediate"
+bits = "0:1 bit:3"
+
+[[forms.operands]]
+name = "rd16"
+kind = "memory"
+bits = "0:1 rd:3"
+
+[[forms]]
+mnemonic = "bld"
+size = 4
+endian = "big"
+mask = "0xff00ff8f"
+value = "0x7e007700"
+feature = "base"
+syntax = "bld #<bit3>,@<abs8>"
+source_note = "Section 2 bit-manipulation instruction formats, manual pp. 43, 47-65; Appendix A, manual p. 117; Appendix B, manual pp. 120-122"
+
+[[forms.operands]]
+name = "bit3"
+kind = "immediate"
+bits = "0:1 bit:3"
+
+[[forms.operands]]
+name = "abs8"
+kind = "memory"
+bits = "aa:8"
+
+[[forms]]
+mnemonic = "bild"
+size = 2
+endian = "big"
+mask = "0xff80"
+value = "0x7780"
+feature = "base"
+syntax = "bild #<bit3>,<rd8>"
+source_note = "Section 2 bit-manipulation instruction formats, manual pp. 43, 47-65; Appendix A, manual p. 117; Appendix B, manual pp. 120-122"
+
+[[forms.operands]]
+name = "bit3"
+kind = "immediate"
+bits = "0:1 bit:3"
+
+[[forms.operands]]
+name = "rd8"
+kind = "register"
+bits = "rd:4"
+
+[[forms]]
+mnemonic = "bild"
+size = 4
+endian = "big"
+mask = "0xfff8ff8f"
+value = "0x7c007780"
+feature = "base"
+syntax = "bild #<bit3>,@<rd16>"
+source_note = "Section 2 bit-manipulation instruction formats, manual pp. 43, 47-65; Appendix A, manual p. 117; Appendix B, manual pp. 120-122"
+
+[[forms.operands]]
+name = "bit3"
+kind = "immediate"
+bits = "0:1 bit:3"
+
+[[forms.operands]]
+name = "rd16"
+kind = "memory"
+bits = "0:1 rd:3"
+
+[[forms]]
+mnemonic = "bild"
+size = 4
+endian = "big"
+mask = "0xff00ff8f"
+value = "0x7e007780"
+feature = "base"
+syntax = "bild #<bit3>,@<abs8>"
+source_note = "Section 2 bit-manipulation instruction formats, manual pp. 43, 47-65; Appendix A, manual p. 117; Appendix B, manual pp. 120-122"
+
+[[forms.operands]]
+name = "bit3"
+kind = "immediate"
+bits = "0:1 bit:3"
+
+[[forms.operands]]
+name = "abs8"
+kind = "memory"
+bits = "aa:8"
+
+[[forms]]
+mnemonic = "band"
+size = 2
+endian = "big"
+mask = "0xff80"
+value = "0x7600"
+feature = "base"
+syntax = "band #<bit3>,<rd8>"
+source_note = "Section 2 bit-manipulation instruction formats, manual pp. 43, 47-65; Appendix A, manual p. 117; Appendix B, manual pp. 120-122"
+
+[[forms.operands]]
+name = "bit3"
+kind = "immediate"
+bits = "0:1 bit:3"
+
+[[forms.operands]]
+name = "rd8"
+kind = "register"
+bits = "rd:4"
+
+[[forms]]
+mnemonic = "band"
+size = 4
+endian = "big"
+mask = "0xfff8ff8f"
+value = "0x7c007600"
+feature = "base"
+syntax = "band #<bit3>,@<rd16>"
+source_note = "Section 2 bit-manipulation instruction formats, manual pp. 43, 47-65; Appendix A, manual p. 117; Appendix B, manual pp. 120-122"
+
+[[forms.operands]]
+name = "bit3"
+kind = "immediate"
+bits = "0:1 bit:3"
+
+[[forms.operands]]
+name = "rd16"
+kind = "memory"
+bits = "0:1 rd:3"
+
+[[forms]]
+mnemonic = "band"
+size = 4
+endian = "big"
+mask = "0xff00ff8f"
+value = "0x7e007600"
+feature = "base"
+syntax = "band #<bit3>,@<abs8>"
+source_note = "Section 2 bit-manipulation instruction formats, manual pp. 43, 47-65; Appendix A, manual p. 117; Appendix B, manual pp. 120-122"
+
+[[forms.operands]]
+name = "bit3"
+kind = "immediate"
+bits = "0:1 bit:3"
+
+[[forms.operands]]
+name = "abs8"
+kind = "memory"
+bits = "aa:8"
+
+[[forms]]
+mnemonic = "biand"
+size = 2
+endian = "big"
+mask = "0xff80"
+value = "0x7680"
+feature = "base"
+syntax = "biand #<bit3>,<rd8>"
+source_note = "Section 2 bit-manipulation instruction formats, manual pp. 43, 47-65; Appendix A, manual p. 117; Appendix B, manual pp. 120-122"
+
+[[forms.operands]]
+name = "bit3"
+kind = "immediate"
+bits = "0:1 bit:3"
+
+[[forms.operands]]
+name = "rd8"
+kind = "register"
+bits = "rd:4"
+
+[[forms]]
+mnemonic = "biand"
+size = 4
+endian = "big"
+mask = "0xfff8ff8f"
+value = "0x7c007680"
+feature = "base"
+syntax = "biand #<bit3>,@<rd16>"
+source_note = "Section 2 bit-manipulation instruction formats, manual pp. 43, 47-65; Appendix A, manual p. 117; Appendix B, manual pp. 120-122"
+
+[[forms.operands]]
+name = "bit3"
+kind = "immediate"
+bits = "0:1 bit:3"
+
+[[forms.operands]]
+name = "rd16"
+kind = "memory"
+bits = "0:1 rd:3"
+
+[[forms]]
+mnemonic = "biand"
+size = 4
+endian = "big"
+mask = "0xff00ff8f"
+value = "0x7e007680"
+feature = "base"
+syntax = "biand #<bit3>,@<abs8>"
+source_note = "Section 2 bit-manipulation instruction formats, manual pp. 43, 47-65; Appendix A, manual p. 117; Appendix B, manual pp. 120-122"
+
+[[forms.operands]]
+name = "bit3"
+kind = "immediate"
+bits = "0:1 bit:3"
+
+[[forms.operands]]
+name = "abs8"
+kind = "memory"
+bits = "aa:8"
+
+[[forms]]
+mnemonic = "bor"
+size = 2
+endian = "big"
+mask = "0xff80"
+value = "0x7400"
+feature = "base"
+syntax = "bor #<bit3>,<rd8>"
+source_note = "Section 2 bit-manipulation instruction formats, manual pp. 43, 47-65; Appendix A, manual p. 117; Appendix B, manual pp. 120-122"
+
+[[forms.operands]]
+name = "bit3"
+kind = "immediate"
+bits = "0:1 bit:3"
+
+[[forms.operands]]
+name = "rd8"
+kind = "register"
+bits = "rd:4"
+
+[[forms]]
+mnemonic = "bor"
+size = 4
+endian = "big"
+mask = "0xfff8ff8f"
+value = "0x7c007400"
+feature = "base"
+syntax = "bor #<bit3>,@<rd16>"
+source_note = "Section 2 bit-manipulation instruction formats, manual pp. 43, 47-65; Appendix A, manual p. 117; Appendix B, manual pp. 120-122"
+
+[[forms.operands]]
+name = "bit3"
+kind = "immediate"
+bits = "0:1 bit:3"
+
+[[forms.operands]]
+name = "rd16"
+kind = "memory"
+bits = "0:1 rd:3"
+
+[[forms]]
+mnemonic = "bor"
+size = 4
+endian = "big"
+mask = "0xff00ff8f"
+value = "0x7e007400"
+feature = "base"
+syntax = "bor #<bit3>,@<abs8>"
+source_note = "Section 2 bit-manipulation instruction formats, manual pp. 43, 47-65; Appendix A, manual p. 117; Appendix B, manual pp. 120-122"
+
+[[forms.operands]]
+name = "bit3"
+kind = "immediate"
+bits = "0:1 bit:3"
+
+[[forms.operands]]
+name = "abs8"
+kind = "memory"
+bits = "aa:8"
+
+[[forms]]
+mnemonic = "bior"
+size = 2
+endian = "big"
+mask = "0xff80"
+value = "0x7480"
+feature = "base"
+syntax = "bior #<bit3>,<rd8>"
+source_note = "Section 2 bit-manipulation instruction formats, manual pp. 43, 47-65; Appendix A, manual p. 117; Appendix B, manual pp. 120-122"
+
+[[forms.operands]]
+name = "bit3"
+kind = "immediate"
+bits = "0:1 bit:3"
+
+[[forms.operands]]
+name = "rd8"
+kind = "register"
+bits = "rd:4"
+
+[[forms]]
+mnemonic = "bior"
+size = 4
+endian = "big"
+mask = "0xfff8ff8f"
+value = "0x7c007480"
+feature = "base"
+syntax = "bior #<bit3>,@<rd16>"
+source_note = "Section 2 bit-manipulation instruction formats, manual pp. 43, 47-65; Appendix A, manual p. 117; Appendix B, manual pp. 120-122"
+
+[[forms.operands]]
+name = "bit3"
+kind = "immediate"
+bits = "0:1 bit:3"
+
+[[forms.operands]]
+name = "rd16"
+kind = "memory"
+bits = "0:1 rd:3"
+
+[[forms]]
+mnemonic = "bior"
+size = 4
+endian = "big"
+mask = "0xff00ff8f"
+value = "0x7e007480"
+feature = "base"
+syntax = "bior #<bit3>,@<abs8>"
+source_note = "Section 2 bit-manipulation instruction formats, manual pp. 43, 47-65; Appendix A, manual p. 117; Appendix B, manual pp. 120-122"
+
+[[forms.operands]]
+name = "bit3"
+kind = "immediate"
+bits = "0:1 bit:3"
+
+[[forms.operands]]
+name = "abs8"
+kind = "memory"
+bits = "aa:8"
+
+[[forms]]
+mnemonic = "bxor"
+size = 2
+endian = "big"
+mask = "0xff80"
+value = "0x7500"
+feature = "base"
+syntax = "bxor #<bit3>,<rd8>"
+source_note = "Section 2 bit-manipulation instruction formats, manual pp. 43, 47-65; Appendix A, manual p. 117; Appendix B, manual pp. 120-122"
+
+[[forms.operands]]
+name = "bit3"
+kind = "immediate"
+bits = "0:1 bit:3"
+
+[[forms.operands]]
+name = "rd8"
+kind = "register"
+bits = "rd:4"
+
+[[forms]]
+mnemonic = "bxor"
+size = 4
+endian = "big"
+mask = "0xfff8ff8f"
+value = "0x7c007500"
+feature = "base"
+syntax = "bxor #<bit3>,@<rd16>"
+source_note = "Section 2 bit-manipulation instruction formats, manual pp. 43, 47-65; Appendix A, manual p. 117; Appendix B, manual pp. 120-122"
+
+[[forms.operands]]
+name = "bit3"
+kind = "immediate"
+bits = "0:1 bit:3"
+
+[[forms.operands]]
+name = "rd16"
+kind = "memory"
+bits = "0:1 rd:3"
+
+[[forms]]
+mnemonic = "bxor"
+size = 4
+endian = "big"
+mask = "0xff00ff8f"
+value = "0x7e007500"
+feature = "base"
+syntax = "bxor #<bit3>,@<abs8>"
+source_note = "Section 2 bit-manipulation instruction formats, manual pp. 43, 47-65; Appendix A, manual p. 117; Appendix B, manual pp. 120-122"
+
+[[forms.operands]]
+name = "bit3"
+kind = "immediate"
+bits = "0:1 bit:3"
+
+[[forms.operands]]
+name = "abs8"
+kind = "memory"
+bits = "aa:8"
+
+[[forms]]
+mnemonic = "bixor"
+size = 2
+endian = "big"
+mask = "0xff80"
+value = "0x7580"
+feature = "base"
+syntax = "bixor #<bit3>,<rd8>"
+source_note = "Section 2 bit-manipulation instruction formats, manual pp. 43, 47-65; Appendix A, manual p. 117; Appendix B, manual pp. 120-122"
+
+[[forms.operands]]
+name = "bit3"
+kind = "immediate"
+bits = "0:1 bit:3"
+
+[[forms.operands]]
+name = "rd8"
+kind = "register"
+bits = "rd:4"
+
+[[forms]]
+mnemonic = "bixor"
+size = 4
+endian = "big"
+mask = "0xfff8ff8f"
+value = "0x7c007580"
+feature = "base"
+syntax = "bixor #<bit3>,@<rd16>"
+source_note = "Section 2 bit-manipulation instruction formats, manual pp. 43, 47-65; Appendix A, manual p. 117; Appendix B, manual pp. 120-122"
+
+[[forms.operands]]
+name = "bit3"
+kind = "immediate"
+bits = "0:1 bit:3"
+
+[[forms.operands]]
+name = "rd16"
+kind = "memory"
+bits = "0:1 rd:3"
+
+[[forms]]
+mnemonic = "bixor"
+size = 4
+endian = "big"
+mask = "0xff00ff8f"
+value = "0x7e007580"
+feature = "base"
+syntax = "bixor #<bit3>,@<abs8>"
+source_note = "Section 2 bit-manipulation instruction formats, manual pp. 43, 47-65; Appendix A, manual p. 117; Appendix B, manual pp. 120-122"
+
+[[forms.operands]]
+name = "bit3"
+kind = "immediate"
+bits = "0:1 bit:3"
+
+[[forms.operands]]
+name = "abs8"
+kind = "memory"
+bits = "aa:8"

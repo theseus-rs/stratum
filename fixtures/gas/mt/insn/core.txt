@@ -1,0 +1,49 @@
+# Stratum first-party MT GAS instruction fixture
+# Independently authored Stratum test vectors; bytes captured offline from mt-elf-as as a black-box oracle.
+# Format: hex bytes<TAB>GAS syntax
+12000000	nop
+00123000	add r3, r1, r2
+02123000	addu r3, r1, r2
+01120008	addi r2, r1, #8
+0112fffc	addi r2, r1, #-4
+03120010	addui r2, r1, #16
+04123000	sub r3, r1, r2
+06123000	subu r3, r1, r2
+05120004	subi r2, r1, #4
+07120008	subui r2, r1, #8
+08123000	mul r3, r1, r2
+09120003	muli r2, r1, #3
+10123000	and r3, r1, r2
+1112000f	andi r2, r1, #0x0f
+12123000	or r3, r1, r2
+13120010	ori r2, r1, #0x10
+14123000	xor r3, r1, r2
+15120055	xori r2, r1, #0x55
+16123000	nand r3, r1, r2
+18123000	nor r3, r1, r2
+1a123000	xnor r3, r1, r2
+1d021234	ldui r2, #0x1234
+20123000	lsl r3, r1, r2
+21120002	lsli r2, r1, #2
+22123000	lsr r3, r1, r2
+23120003	lsri r2, r1, #3
+24123000	asr r3, r1, r2
+25120001	asri r2, r1, #1
+41210004	ldw r1, r2, #4
+4121fffc	ldw r1, r2, #-4
+43210004	stw r1, r2, #4
+4321fffc	stw r1, r2, #-4
+35120008	breq r1, r2, 8
+3b120008	brne r1, r2, 8
+31120008	brlt r1, r2, 8
+33120008	brle r1, r2, 8
+37000008	jmp 8
+3810f000	jal r15, r1
+66e00000	reti r14
+60000000	ei
+62000000	di
+64001000	si r1
+68000000	break
+3d10fffc	dbnz r1, -4
+3e200002	loop r2, 8
+3f000802	loopi #8, 8

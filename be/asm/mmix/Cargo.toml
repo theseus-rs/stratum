@@ -1,0 +1,21 @@
+[package]
+name = "stratum_asm_mmix"
+description = "MMIX instruction encoder/decoder for Stratum"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+authors.workspace = true
+repository.workspace = true
+categories = ["compilers", "encoding", "no-std"]
+keywords = ["assembly", "isa", "encoder", "mmix", "stratum"]
+readme = "README.md"
+documentation = "https://docs.rs/stratum_asm_mmix"
+exclude = ["spec/", "cleanroom/", "tests/*.tsv", "*.py"]
+
+[dependencies]
+stratum_asm.workspace = true
+stratum_oir.workspace = true
+
+[lints]
+workspace = true

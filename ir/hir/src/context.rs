@@ -13,11 +13,13 @@ pub type HirNodeId = Id<HirNode>;
 /// Identifies an [`HirType`] within a [`HirContext`].
 pub type HirTypeId = Id<HirType>;
 
-/// Owns every node, type, span, and interned string for one HIR program.
+/// Owns every [`HirNode`], [`HirType`], [`Span`], and interned [`Symbol`] for one HIR program.
 ///
-/// A `HirContext` is the single source of truth a lowering pass writes into and that later
-/// stages read from. Nodes are addressed by [`HirNodeId`]; their source locations live in a
-/// parallel `spans` vector so the node enum stays compact.
+/// A `HirContext` is the single source of truth a frontend's [`HirBridge`](crate::HirBridge)
+/// writes into during lowering and that later compiler stages read from. Nodes and types live in
+/// flat arenas addressed by [`HirNodeId`] and [`HirTypeId`], while source locations live in a
+/// parallel span table so [`HirNode`] stays compact. Use [`HirContext::set_root`] to mark the
+/// translation unit entry point and [`HirContext::dump_root`] to inspect it deterministically.
 ///
 /// # Examples
 ///
@@ -54,9 +56,11 @@ impl HirContext {
     }
 
     /// Interns `text`, returning a reusable [`Symbol`].
+    ///
     /// # Errors
     ///
-    /// Returns an error if the operation fails.
+    /// Returns [`Error::Arena`](crate::Error::Arena) if the internal string interner has reached
+    /// its `u32::MAX` symbol capacity.
     pub fn intern(&mut self, text: &str) -> crate::Result<Symbol> {
         Ok(self.interner.intern(text)?)
     }
@@ -76,10 +80,12 @@ impl HirContext {
         &self.interner
     }
 
-    /// Allocates a type and returns its id.
+    /// Allocates a [`HirType`] and returns its [`HirTypeId`].
+    ///
     /// # Errors
     ///
-    /// Returns an error if the operation fails.
+    /// Returns [`Error::Arena`](crate::Error::Arena) if the type arena has reached its `u32::MAX`
+    /// element capacity.
     pub fn alloc_type(&mut self, ty: HirType) -> crate::Result<HirTypeId> {
         Ok(self.types.alloc(ty)?)
     }
@@ -94,10 +100,12 @@ impl HirContext {
         self.types.index(id)
     }
 
-    /// Allocates a node with its source span and returns its id.
+    /// Allocates a [`HirNode`] with its source [`Span`] and returns its [`HirNodeId`].
+    ///
     /// # Errors
     ///
-    /// Returns an error if the operation fails.
+    /// Returns [`Error::Arena`](crate::Error::Arena) if the node arena has reached its `u32::MAX`
+    /// element capacity.
     pub fn alloc(&mut self, node: HirNode, span: Span) -> crate::Result<HirNodeId> {
         let id = self.nodes.alloc(node)?;
         self.spans.push(span);

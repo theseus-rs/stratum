@@ -1,0 +1,71 @@
+family = "metag"
+status = "approval-required"
+implementation_usable = false
+retrieved = "2026-07-02"
+notes = "No public official opcode-level Imagination META/MetaG GP, DSP, FPU, or Minim instruction-set manual was located. Public articles and product briefs provide useful family and feature context but not masks, encodings, or complete operand forms. A public forum lead names 'META HTP GP Technical Reference Manual - Architecture Overview' and the historical imgtec.com/downloads.asp documentation route, but no official download was located. Resolved under Tier 2 two-team clean-room black-box provenance in docs/provenance/cleanroom/metag.toml, docs/provenance/sources/metag/SOURCE.toml, and be/asm/metag/AUDIT.md."
+
+[[sources]]
+title = "META Multi-threaded Architecture Overview"
+publisher = "Imagination Technologies via ChipEstimate"
+version = "2011-02-15"
+url = "https://www.chipestimate.com/META-TM-Multi-threaded-Architecture-Overview/Imagination-Technologies/Technical-Article/2011/02/15"
+access = "article"
+rights = "Public technical article; copyright attributed to Imagination Technologies."
+opcode_level = false
+use_for_implementation = false
+notes = "Describes META HTP/MTP/LTP families, GP and DSP thread configurability, and 16-bit instruction-set availability, but not instruction encodings."
+
+[[sources]]
+title = "META LTP and MTP SoC Embedded Processors"
+publisher = "Imagination Technologies; mirrored by Arrow Electronics"
+version = "Product brief 1.0"
+url = "https://static6.arrow.com/aropdfconversion/4d7f716f8ef0db53cdde9902968a572970d88b13/meta_ltp_and_mtp_soc_embedded_processors_1.0.pdf"
+access = "mirror"
+rights = "Public distributor mirror of Imagination Technologies product brief; copyright retained by publisher."
+opcode_level = false
+use_for_implementation = false
+notes = "Confirms META LTP/MTP product-family compatibility and high-level instruction-set positioning. It is a product brief, not an instruction encoding or semantics reference."
+
+[[sources]]
+title = "Imagination announces Meta HTP multithreaded processor"
+publisher = "EDN"
+version = "2007-11-07"
+url = "https://www.edn.com/imagination-announces-meta-htp-multithreaded-processor/"
+access = "article"
+rights = "Public news article; copyright retained by publisher."
+opcode_level = false
+use_for_implementation = false
+notes = "Provides high-level Meta HTP facts including Minim, optional floating point, and DSP/VLIW-style features; not an ISA specification."
+
+[[sources]]
+title = "Inside the Imagination Technologies Meta processor, Part 1"
+publisher = "EE Times"
+version = "2006-03-20"
+url = "https://www.eetimes.com/inside-the-imagination-technologies-meta-processor-part-1/"
+access = "article"
+rights = "Public technical article; copyright retained by publisher."
+opcode_level = false
+use_for_implementation = false
+notes = "Architecture overview with register and execution-unit context, but no opcode tables or instruction encodings."
+
+[[sources]]
+title = "Forum lead: META HTP GP Technical Reference Manual - Architecture Overview"
+publisher = "Mikrocontroller.net user forum"
+version = "2022-10-07"
+url = "https://www.mikrocontroller.net/topic/544028"
+access = "snippet"
+rights = "Public forum post; not an ISA specification and not publisher-approved source text."
+opcode_level = false
+use_for_implementation = false
+notes = "A user reports locating a document titled 'META HTP GP Technical Reference Manual - Architecture Overview' and states that older Linux support pointed to imgtec.com/downloads.asp. No official manual download or opcode-level source was found."
+
+[[sources]]
+title = "Meta architecture Linux port documentation lead"
+publisher = "Linux-kernel mailing list mirror"
+version = "2013-01-29"
+url = "https://lkml.indiana.edu/hypermail/linux/kernel/1301.3/01504.html"
+access = "article"
+rights = "Public mailing-list archive; lead only, not an ISA specification."
+opcode_level = false
+use_for_implementation = false
+notes = "States that architecture and ABI documentation was then freely available from imgtec.com/downloads.asp. The current download location was not found and the mailing-list post does not contain opcode-level instruction encodings."

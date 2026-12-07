@@ -1,0 +1,53 @@
+family = "microblaze"
+status = "official"
+implementation_usable = true
+retrieved = "2026-07-02"
+notes = "AMD's current public UG984 documentation is official and opcode-level for both 32-bit MicroBlaze and the additional 64-bit instruction set. It is suitable as clean-room implementation input for neutral ISA facts."
+
+[[sources]]
+title = "MicroBlaze Processor Reference Guide (UG984)"
+publisher = "AMD"
+version = "2026.1 English, release date 2026-06-23"
+url = "https://docs.amd.com/api/khub/maps/XQbihMZEaO3sI7NWJuf02w/attachments/ZCAV2lksDS0uKC9r~k5zDQ-XQbihMZEaO3sI7NWJuf02w/content"
+sha256 = "e666061d3047d1cf973ff0bf0f7359e8d6dd289b7d3d251308e3849e904e9e61"
+access = "official"
+rights = "Public AMD technical documentation; copyright retained by AMD/Xilinx."
+opcode_level = true
+use_for_implementation = true
+notes = "Official UG984 2026.1 English PDF (ug984-vivado-microblaze-ref-en-us-2026.1.pdf; pinned reader URL https://docs.amd.com/r/2026.1-English/ug984-vivado-microblaze-ref; attachment viewer https://docs.amd.com/viewer/book-attachment/XQbihMZEaO3sI7NWJuf02w/ZCAV2lksDS0uKC9r~k5zDQ-XQbihMZEaO3sI7NWJuf02w)."
+
+[[sources]]
+title = "MicroBlaze Processor Reference Guide (UG984): Instruction Summary"
+publisher = "AMD"
+version = "2026.1 English, release date 2026-06-23"
+url = "https://docs.amd.com/r/en-US/ug984-vivado-microblaze-ref/Instruction-Summary"
+sha256 = "e666061d3047d1cf973ff0bf0f7359e8d6dd289b7d3d251308e3849e904e9e61"
+access = "official"
+rights = "Public AMD technical documentation; copyright retained by AMD/Xilinx."
+opcode_level = true
+use_for_implementation = true
+notes = "Defines Type A and Type B instruction formats and provides instruction set encodings and semantics summary (Chapter 5 in ug984-vivado-microblaze-ref-en-us-2026.1.pdf)."
+
+[[sources]]
+title = "MicroBlaze Processor Reference Guide (UG984): MicroBlaze 32-bit Instructions"
+publisher = "AMD"
+version = "2026.1 English, release date 2026-06-23"
+url = "https://docs.amd.com/r/en-US/ug984-vivado-microblaze-ref/MicroBlaze-32-bit-Instructions"
+sha256 = "e666061d3047d1cf973ff0bf0f7359e8d6dd289b7d3d251308e3849e904e9e61"
+access = "official"
+rights = "Public AMD technical documentation; copyright retained by AMD/Xilinx."
+opcode_level = true
+use_for_implementation = true
+notes = "Per-instruction reference with mnemonic, encoding, description, pseudocode, and modified registers (Chapter 5 in ug984-vivado-microblaze-ref-en-us-2026.1.pdf)."
+
+[[sources]]
+title = "MicroBlaze Processor Reference Guide (UG984): MicroBlaze 64-bit Instructions"
+publisher = "AMD"
+version = "2026.1 English, release date 2026-06-23"
+url = "https://docs.amd.com/r/en-US/ug984-vivado-microblaze-ref/MicroBlaze-64-bit-Instructions"
+sha256 = "e666061d3047d1cf973ff0bf0f7359e8d6dd289b7d3d251308e3849e904e9e61"
+access = "official"
+rights = "Public AMD technical documentation; copyright retained by AMD/Xilinx."
+opcode_level = true
+use_for_implementation = true
+notes = "Defines additional instructions in the 64-bit MicroBlaze instruction set (Chapter 5 in ug984-vivado-microblaze-ref-en-us-2026.1.pdf)."

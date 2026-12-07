@@ -1,0 +1,80 @@
+# LM32 core instruction forms captured offline from lm32-unknown-elf-as as a black-box byte oracle.
+# Format: HEXBYTES<TAB>INSTRUCTION
+34000000	nop
+ac000002	break
+ac000007	scall
+c3a00000	ret
+c3c00000	eret
+c3e00000	bret
+b4430800	add r1,r2,r3
+37e08000	addi r0,r31,-32768
+a0430800	and r1,r2,r3
+23e0ffff	andi r0,r31,65535
+6000ffff	andhi r0,r0,hi(0xffff0000)
+b8430800	or r1,r2,r3
+3800ffff	ori r0,r0,lo(0x0000ffff)
+7800ffff	orhi r0,r0,hi(0xffff0000)
+98430800	xor r1,r2,r3
+1800ffff	xori r0,r0,65535
+a4430800	xnor r1,r2,r3
+2400ffff	xnori r0,r0,65535
+84430800	nor r1,r2,r3
+0400ffff	nori r0,r0,65535
+c8430800	sub r1,r2,r3
+88430800	mul r1,r2,r3
+0841fffd	muli r1,r2,-3
+8c430800	divu r1,r2,r3
+c4430800	modu r1,r2,r3
+bc430800	sl r1,r2,r3
+3c41001f	sli r1,r2,31
+94430800	sr r1,r2,r3
+1441001f	sri r1,r2,31
+80430800	sru r1,r2,r3
+0041001f	srui r1,r2,31
+e4430800	cmpe r1,r2,r3
+6441fffd	cmpei r1,r2,-3
+e8430800	cmpg r1,r2,r3
+6841fffd	cmpgi r1,r2,-3
+ec430800	cmpge r1,r2,r3
+6c41fffd	cmpgei r1,r2,-3
+f0430800	cmpgeu r1,r2,r3
+7041ffff	cmpgeui r1,r2,65535
+f4430800	cmpgu r1,r2,r3
+7441ffff	cmpgui r1,r2,65535
+fc430800	cmpne r1,r2,r3
+7c41fffd	cmpnei r1,r2,-3
+10410003	lb r1,(r2+3)
+40410003	lbu r1,(r2+3)
+1c410003	lh r1,(r2+3)
+2c410003	lhu r1,(r2+3)
+28410003	lw r1,(r2+3)
+30230002	sb (r1+2),r3
+0c230002	sh (r1+2),r3
+58230002	sw (r1+2),r3
+c0000000	b r0
+dbe00000	call r31
+e0000000	bi .
+f8000000	calli .
+44220000	be r1,r2,.
+48220000	bg r1,r2,.
+4c220000	bge r1,r2,.
+50220000	bgeu r1,r2,.
+54220000	bgu r1,r2,.
+5c220000	bne r1,r2,.
+b0201000	sextb r2,r1
+dc201000	sexth r2,r1
+b8201000	mv r2,r1
+3402fffd	mvi r2,-3
+3802ffff	mvu r2,65535
+7802ffff	mvhi r2,hi(0xffff0000)
+a4201000	not r2,r1
+9000f800	rcsr r31,IE
+9020f000	rcsr r30,IM
+9040e800	rcsr r29,IP
+90a0e000	rcsr r28,CC
+90c0d800	rcsr r27,CFG
+d01f0000	wcsr IE,r31
+d03e0000	wcsr IM,r30
+d07d0000	wcsr ICC,r29
+d09c0000	wcsr DCC,r28
+cc430811	user r1,r2,r3,17

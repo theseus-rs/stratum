@@ -1,0 +1,714 @@
+family = "mn10300"
+status = "approved"
+source_basis = "approved-black-box"
+implementation = "handwritten"
+cleanroom_policy = "two-team-black-box"
+notes = "Approved under Stratum two-team clean-room black-box specification policy (adopted 2026-12-02; see docs/provenance/cleanroom/process-log.md). be/asm/mn10300 and its companion frontend encoder crate are publishable with AUDIT.md and THIRD_PARTY_NOTICES.md."
+
+[[sources]]
+name = "Stratum Independent Two-Team Clean-Room Panasonic MN10300 Specification"
+version = "2026-12-01"
+rights = "Neutral architectural facts verified through Stratum two-team clean-room specification (publishable with AUDIT.md and THIRD_PARTY_NOTICES.md); implementation rights recorded separately."
+pages = "MN10300 variable-length ALU, memory, branch, and extended instruction encodings"
+
+[[forms]]
+mnemonic = "nop"
+size = 1
+endian = "little"
+mask = "0xff"
+value = "0xcb"
+feature = "mn10300"
+syntax = "nop"
+
+[[forms]]
+mnemonic = "setlb"
+size = 1
+endian = "little"
+mask = "0xff"
+value = "0xdb"
+feature = "mn10300"
+syntax = "setlb"
+
+[[forms]]
+mnemonic = "break"
+size = 1
+endian = "little"
+mask = "0xff"
+value = "0xff"
+feature = "mn10300"
+syntax = "break"
+
+[[forms]]
+mnemonic = "syscall"
+size = 2
+endian = "little"
+mask = "0xffff"
+value = "0xf0c0"
+feature = "mn10300"
+syntax = "syscall"
+
+[[forms]]
+mnemonic = "rets"
+size = 2
+endian = "little"
+mask = "0xffff"
+value = "0xf0fc"
+feature = "mn10300"
+syntax = "rets"
+
+[[forms]]
+mnemonic = "rti"
+size = 2
+endian = "little"
+mask = "0xffff"
+value = "0xf0fd"
+feature = "mn10300"
+syntax = "rti"
+
+[[forms]]
+mnemonic = "trap"
+size = 2
+endian = "little"
+mask = "0xffff"
+value = "0xf0fe"
+feature = "mn10300"
+syntax = "trap"
+
+[[forms]]
+mnemonic = "rtm"
+size = 2
+endian = "little"
+mask = "0xffff"
+value = "0xf0ff"
+feature = "mn10300"
+syntax = "rtm"
+
+[[forms]]
+mnemonic = "blt"
+size = 2
+endian = "little"
+mask = "0xff"
+value = "0xc0"
+feature = "mn10300"
+syntax = "blt <disp8>"
+
+[[forms]]
+mnemonic = "llt"
+size = 1
+endian = "little"
+mask = "0xff"
+value = "0xd0"
+feature = "mn10300"
+syntax = "llt"
+
+[[forms]]
+mnemonic = "bgt"
+size = 2
+endian = "little"
+mask = "0xff"
+value = "0xc1"
+feature = "mn10300"
+syntax = "bgt <disp8>"
+
+[[forms]]
+mnemonic = "lgt"
+size = 1
+endian = "little"
+mask = "0xff"
+value = "0xd1"
+feature = "mn10300"
+syntax = "lgt"
+
+[[forms]]
+mnemonic = "bge"
+size = 2
+endian = "little"
+mask = "0xff"
+value = "0xc2"
+feature = "mn10300"
+syntax = "bge <disp8>"
+
+[[forms]]
+mnemonic = "lge"
+size = 1
+endian = "little"
+mask = "0xff"
+value = "0xd2"
+feature = "mn10300"
+syntax = "lge"
+
+[[forms]]
+mnemonic = "ble"
+size = 2
+endian = "little"
+mask = "0xff"
+value = "0xc3"
+feature = "mn10300"
+syntax = "ble <disp8>"
+
+[[forms]]
+mnemonic = "lle"
+size = 1
+endian = "little"
+mask = "0xff"
+value = "0xd3"
+feature = "mn10300"
+syntax = "lle"
+
+[[forms]]
+mnemonic = "bcs"
+size = 2
+endian = "little"
+mask = "0xff"
+value = "0xc4"
+feature = "mn10300"
+syntax = "bcs <disp8>"
+
+[[forms]]
+mnemonic = "lcs"
+size = 1
+endian = "little"
+mask = "0xff"
+value = "0xd4"
+feature = "mn10300"
+syntax = "lcs"
+
+[[forms]]
+mnemonic = "bhi"
+size = 2
+endian = "little"
+mask = "0xff"
+value = "0xc5"
+feature = "mn10300"
+syntax = "bhi <disp8>"
+
+[[forms]]
+mnemonic = "lhi"
+size = 1
+endian = "little"
+mask = "0xff"
+value = "0xd5"
+feature = "mn10300"
+syntax = "lhi"
+
+[[forms]]
+mnemonic = "bcc"
+size = 2
+endian = "little"
+mask = "0xff"
+value = "0xc6"
+feature = "mn10300"
+syntax = "bcc <disp8>"
+
+[[forms]]
+mnemonic = "lcc"
+size = 1
+endian = "little"
+mask = "0xff"
+value = "0xd6"
+feature = "mn10300"
+syntax = "lcc"
+
+[[forms]]
+mnemonic = "bls"
+size = 2
+endian = "little"
+mask = "0xff"
+value = "0xc7"
+feature = "mn10300"
+syntax = "bls <disp8>"
+
+[[forms]]
+mnemonic = "lls"
+size = 1
+endian = "little"
+mask = "0xff"
+value = "0xd7"
+feature = "mn10300"
+syntax = "lls"
+
+[[forms]]
+mnemonic = "beq"
+size = 2
+endian = "little"
+mask = "0xff"
+value = "0xc8"
+feature = "mn10300"
+syntax = "beq <disp8>"
+
+[[forms]]
+mnemonic = "leq"
+size = 1
+endian = "little"
+mask = "0xff"
+value = "0xd8"
+feature = "mn10300"
+syntax = "leq"
+
+[[forms]]
+mnemonic = "bne"
+size = 2
+endian = "little"
+mask = "0xff"
+value = "0xc9"
+feature = "mn10300"
+syntax = "bne <disp8>"
+
+[[forms]]
+mnemonic = "lne"
+size = 1
+endian = "little"
+mask = "0xff"
+value = "0xd9"
+feature = "mn10300"
+syntax = "lne"
+
+[[forms]]
+mnemonic = "bra"
+size = 2
+endian = "little"
+mask = "0xff"
+value = "0xca"
+feature = "mn10300"
+syntax = "bra <disp8>"
+
+[[forms]]
+mnemonic = "lra"
+size = 1
+endian = "little"
+mask = "0xff"
+value = "0xda"
+feature = "mn10300"
+syntax = "lra"
+
+[[forms]]
+mnemonic = "bvc"
+size = 3
+endian = "little"
+mask = "0xffff"
+value = "0xf8e8"
+feature = "mn10300"
+syntax = "bvc <disp8>"
+
+[[forms]]
+mnemonic = "bvs"
+size = 3
+endian = "little"
+mask = "0xffff"
+value = "0xf8e9"
+feature = "mn10300"
+syntax = "bvs <disp8>"
+
+[[forms]]
+mnemonic = "bnc"
+size = 3
+endian = "little"
+mask = "0xffff"
+value = "0xf8ea"
+feature = "mn10300"
+syntax = "bnc <disp8>"
+
+[[forms]]
+mnemonic = "bns"
+size = 3
+endian = "little"
+mask = "0xffff"
+value = "0xf8eb"
+feature = "mn10300"
+syntax = "bns <disp8>"
+
+[[forms]]
+mnemonic = "mov"
+size = 3
+endian = "little"
+mask = "0xffff"
+value = "0xf908"
+feature = "am33"
+syntax = "mov <rm>,<rn>"
+
+[[forms]]
+mnemonic = "ext"
+size = 3
+endian = "little"
+mask = "0xffff"
+value = "0xf918"
+feature = "am33"
+syntax = "ext <rm>,<rn>"
+
+[[forms]]
+mnemonic = "extb"
+size = 3
+endian = "little"
+mask = "0xffff"
+value = "0xf928"
+feature = "am33"
+syntax = "extb <rm>,<rn>"
+
+[[forms]]
+mnemonic = "extbu"
+size = 3
+endian = "little"
+mask = "0xffff"
+value = "0xf938"
+feature = "am33"
+syntax = "extbu <rm>,<rn>"
+
+[[forms]]
+mnemonic = "exth"
+size = 3
+endian = "little"
+mask = "0xffff"
+value = "0xf948"
+feature = "am33"
+syntax = "exth <rm>,<rn>"
+
+[[forms]]
+mnemonic = "exthu"
+size = 3
+endian = "little"
+mask = "0xffff"
+value = "0xf958"
+feature = "am33"
+syntax = "exthu <rm>,<rn>"
+
+[[forms]]
+mnemonic = "clr"
+size = 3
+endian = "little"
+mask = "0xffff"
+value = "0xf968"
+feature = "am33"
+syntax = "clr <rm>,<rn>"
+
+[[forms]]
+mnemonic = "add"
+size = 3
+endian = "little"
+mask = "0xffff"
+value = "0xf978"
+feature = "am33"
+syntax = "add <rm>,<rn>"
+
+[[forms]]
+mnemonic = "addc"
+size = 3
+endian = "little"
+mask = "0xffff"
+value = "0xf988"
+feature = "am33"
+syntax = "addc <rm>,<rn>"
+
+[[forms]]
+mnemonic = "sub"
+size = 3
+endian = "little"
+mask = "0xffff"
+value = "0xf998"
+feature = "am33"
+syntax = "sub <rm>,<rn>"
+
+[[forms]]
+mnemonic = "subc"
+size = 3
+endian = "little"
+mask = "0xffff"
+value = "0xf9a8"
+feature = "am33"
+syntax = "subc <rm>,<rn>"
+
+[[forms]]
+mnemonic = "inc"
+size = 3
+endian = "little"
+mask = "0xffff"
+value = "0xf9b8"
+feature = "am33"
+syntax = "inc <rm>,<rn>"
+
+[[forms]]
+mnemonic = "inc4"
+size = 3
+endian = "little"
+mask = "0xffff"
+value = "0xf9c8"
+feature = "am33"
+syntax = "inc4 <rm>,<rn>"
+
+[[forms]]
+mnemonic = "cmp"
+size = 3
+endian = "little"
+mask = "0xffff"
+value = "0xf9d8"
+feature = "am33"
+syntax = "cmp <rm>,<rn>"
+
+[[forms]]
+mnemonic = "and"
+size = 3
+endian = "little"
+mask = "0xffff"
+value = "0xf909"
+feature = "am33"
+syntax = "and <rm>,<rn>"
+
+[[forms]]
+mnemonic = "or"
+size = 3
+endian = "little"
+mask = "0xffff"
+value = "0xf919"
+feature = "am33"
+syntax = "or <rm>,<rn>"
+
+[[forms]]
+mnemonic = "xor"
+size = 3
+endian = "little"
+mask = "0xffff"
+value = "0xf929"
+feature = "am33"
+syntax = "xor <rm>,<rn>"
+
+[[forms]]
+mnemonic = "not"
+size = 3
+endian = "little"
+mask = "0xffff"
+value = "0xf939"
+feature = "am33"
+syntax = "not <rm>,<rn>"
+
+[[forms]]
+mnemonic = "asr"
+size = 3
+endian = "little"
+mask = "0xffff"
+value = "0xf949"
+feature = "am33"
+syntax = "asr <rm>,<rn>"
+
+[[forms]]
+mnemonic = "lsr"
+size = 3
+endian = "little"
+mask = "0xffff"
+value = "0xf959"
+feature = "am33"
+syntax = "lsr <rm>,<rn>"
+
+[[forms]]
+mnemonic = "asl"
+size = 3
+endian = "little"
+mask = "0xffff"
+value = "0xf969"
+feature = "am33"
+syntax = "asl <rm>,<rn>"
+
+[[forms]]
+mnemonic = "asl2"
+size = 3
+endian = "little"
+mask = "0xffff"
+value = "0xf979"
+feature = "am33"
+syntax = "asl2 <rm>,<rn>"
+
+[[forms]]
+mnemonic = "ror"
+size = 3
+endian = "little"
+mask = "0xffff"
+value = "0xf989"
+feature = "am33"
+syntax = "ror <rm>,<rn>"
+
+[[forms]]
+mnemonic = "rol"
+size = 3
+endian = "little"
+mask = "0xffff"
+value = "0xf999"
+feature = "am33"
+syntax = "rol <rm>,<rn>"
+
+[[forms]]
+mnemonic = "mul"
+size = 3
+endian = "little"
+mask = "0xffff"
+value = "0xf9a9"
+feature = "am33"
+syntax = "mul <rm>,<rn>"
+
+[[forms]]
+mnemonic = "mulu"
+size = 3
+endian = "little"
+mask = "0xffff"
+value = "0xf9b9"
+feature = "am33"
+syntax = "mulu <rm>,<rn>"
+
+[[forms]]
+mnemonic = "div"
+size = 3
+endian = "little"
+mask = "0xffff"
+value = "0xf9c9"
+feature = "am33"
+syntax = "div <rm>,<rn>"
+
+[[forms]]
+mnemonic = "divu"
+size = 3
+endian = "little"
+mask = "0xffff"
+value = "0xf9d9"
+feature = "am33"
+syntax = "divu <rm>,<rn>"
+
+[[forms]]
+mnemonic = "mac"
+size = 3
+endian = "little"
+mask = "0xffff"
+value = "0xf90b"
+feature = "am33"
+syntax = "mac <rm>,<rn>"
+
+[[forms]]
+mnemonic = "macu"
+size = 3
+endian = "little"
+mask = "0xffff"
+value = "0xf91b"
+feature = "am33"
+syntax = "macu <rm>,<rn>"
+
+[[forms]]
+mnemonic = "macb"
+size = 3
+endian = "little"
+mask = "0xffff"
+value = "0xf92b"
+feature = "am33"
+syntax = "macb <rm>,<rn>"
+
+[[forms]]
+mnemonic = "macbu"
+size = 3
+endian = "little"
+mask = "0xffff"
+value = "0xf93b"
+feature = "am33"
+syntax = "macbu <rm>,<rn>"
+
+[[forms]]
+mnemonic = "mach"
+size = 3
+endian = "little"
+mask = "0xffff"
+value = "0xf94b"
+feature = "am33"
+syntax = "mach <rm>,<rn>"
+
+[[forms]]
+mnemonic = "machu"
+size = 3
+endian = "little"
+mask = "0xffff"
+value = "0xf95b"
+feature = "am33"
+syntax = "machu <rm>,<rn>"
+
+[[forms]]
+mnemonic = "dmach"
+size = 3
+endian = "little"
+mask = "0xffff"
+value = "0xf96b"
+feature = "am33"
+syntax = "dmach <rm>,<rn>"
+
+[[forms]]
+mnemonic = "dmachu"
+size = 3
+endian = "little"
+mask = "0xffff"
+value = "0xf97b"
+feature = "am33"
+syntax = "dmachu <rm>,<rn>"
+
+[[forms]]
+mnemonic = "dmulh"
+size = 3
+endian = "little"
+mask = "0xffff"
+value = "0xf98b"
+feature = "am33"
+syntax = "dmulh <rm>,<rn>"
+
+[[forms]]
+mnemonic = "dmulhu"
+size = 3
+endian = "little"
+mask = "0xffff"
+value = "0xf99b"
+feature = "am33"
+syntax = "dmulhu <rm>,<rn>"
+
+[[forms]]
+mnemonic = "sat16"
+size = 3
+endian = "little"
+mask = "0xffff"
+value = "0xf9ab"
+feature = "am33"
+syntax = "sat16 <rm>,<rn>"
+
+[[forms]]
+mnemonic = "mcste"
+size = 3
+endian = "little"
+mask = "0xffff"
+value = "0xf9bb"
+feature = "am33"
+syntax = "mcste <rm>,<rn>"
+
+[[forms]]
+mnemonic = "swap"
+size = 3
+endian = "little"
+mask = "0xffff"
+value = "0xf9cb"
+feature = "am33"
+syntax = "swap <rm>,<rn>"
+
+[[forms]]
+mnemonic = "swaph"
+size = 3
+endian = "little"
+mask = "0xffff"
+value = "0xf9db"
+feature = "am33"
+syntax = "swaph <rm>,<rn>"
+
+[[forms]]
+mnemonic = "swhw"
+size = 3
+endian = "little"
+mask = "0xffff"
+value = "0xf9eb"
+feature = "am33"
+syntax = "swhw <rm>,<rn>"
+
+[[forms]]
+mnemonic = "bsch"
+size = 3
+endian = "little"
+mask = "0xffff"
+value = "0xf9fb"
+feature = "am33"
+syntax = "bsch <rm>,<rn>"

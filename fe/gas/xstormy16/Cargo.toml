@@ -1,0 +1,18 @@
+[package]
+name = "stratum_gas_xstormy16"
+description = "GNU Assembler (GAS) compatible XStormy16 instruction adapter stub for Stratum"
+authors.workspace = true
+categories = ["compilers", "parsing", "no-std"]
+edition.workspace = true
+keywords = ["gas", "assembler", "assembly", "xstormy16", "stratum"]
+license.workspace = true
+repository.workspace = true
+rust-version.workspace = true
+version.workspace = true
+readme = "README.md"
+documentation = "https://docs.rs/stratum_gas_xstormy16"
+
+[dependencies]
+
+[lints]
+workspace = true

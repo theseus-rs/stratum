@@ -1,0 +1,1475 @@
+family = "arc"
+status = "approved"
+source_basis = "approved-black-box"
+implementation = "hybrid"
+cleanroom_policy = "two-team-black-box"
+notes = "Approved under Stratum two-team clean-room black-box specification policy (Tier 2). Neutral ARCv2 Baseline/Compact control-core 16/32-bit encodings, compact-register mappings, and extended ARCv2 ALU, branch, memory, and compact encodings (halfword-stream 32-bit word order `(hw_hi << 16) | hw_lo` in target byte order) were verified against the compiled external black-box target assembler (`arc-elf-as` 2.47.20260726)."
+
+[generation]
+command = ["python3", "be/asm/arc/generate_codec_data.py"]
+stdout_artifact = "be/asm/arc/src/generated.rs"
+scope = "Generated ARCv2 control-core structured form table emitted from be/asm/arc/spec/arc-blackbox-control.tsv; be/asm/arc/src/lib.rs is maintained adapter code."
+
+[[sources]]
+name = "Stratum Independent Two-Team Clean-Room ARCv2 Specification"
+version = "2026-12-04 (verified against compiled external arc-elf-as 2.47.20260726 black-box oracle)"
+rights = "Neutral architectural facts verified through Stratum two-team clean-room black-box oracle observation (publishable with AUDIT.md and THIRD_PARTY_NOTICES.md); implementation rights recorded separately."
+pages = "ARCv2 Baseline/Compact 16/32-bit instruction space: 15 structured control-core forms (nop/nop_s, brk/brk_s, rtie, sync, sleep, j/jl, j_s/jl_s, j_s [blink]) plus 2 raw 16/32-bit primary-opcode preservation forms, and extended ARCv2 32-bit branch, memory, ALU, single-operand, and 16-bit compact forms"
+
+# --- Control-Core Structured Forms (15 forms in be/asm/arc/spec/arc-blackbox-control.tsv) ---
+
+[[forms]]
+mnemonic = "nop"
+size = 4
+endian = "target"
+mask = "0xffffffff"
+value = "0x264a7000"
+feature = "arcv2-control-core"
+syntax = "nop"
+
+[[forms]]
+mnemonic = "nop_s"
+size = 2
+endian = "target"
+mask = "0xffff"
+value = "0x78e0"
+feature = "arcv2-control-core"
+syntax = "nop_s"
+
+[[forms]]
+mnemonic = "brk"
+size = 4
+endian = "target"
+mask = "0xffffffff"
+value = "0x256f003f"
+feature = "arcv2-control-core"
+syntax = "brk"
+
+[[forms]]
+mnemonic = "brk_s"
+size = 2
+endian = "target"
+mask = "0xffff"
+value = "0x7fff"
+feature = "arcv2-control-core"
+syntax = "brk_s"
+
+[[forms]]
+mnemonic = "rtie"
+size = 4
+endian = "target"
+mask = "0xffffffff"
+value = "0x246f003f"
+feature = "arcv2-control-core"
+syntax = "rtie"
+
+[[forms]]
+mnemonic = "sync"
+size = 4
+endian = "target"
+mask = "0xffffffff"
+value = "0x236f003f"
+feature = "arcv2-control-core"
+syntax = "sync"
+
+[[forms]]
+mnemonic = "sleep"
+size = 4
+endian = "target"
+mask = "0xfffff03f"
+value = "0x212f003f"
+feature = "arcv2-control-core"
+syntax = "sleep <r>"
+[[forms.operands]]
+name = "r"
+kind = "register"
+bits = "11:6"
+constraints = "gpr r0..r31"
+
+[[forms]]
+mnemonic = "sleep"
+size = 4
+endian = "target"
+mask = "0xfffff03f"
+value = "0x216f003f"
+feature = "arcv2-control-core"
+syntax = "sleep <u6>"
+[[forms.operands]]
+name = "u6"
+kind = "immediate"
+bits = "11:6"
+constraints = "unsigned 0..63; bare sleep encodes u6 = 0"
+
+[[forms]]
+mnemonic = "j"
+size = 4
+endian = "target"
+mask = "0xfffff03f"
+value = "0x20200000"
+feature = "arcv2-control-core"
+syntax = "j [<r>]"
+[[forms.operands]]
+name = "r"
+kind = "register"
+bits = "11:6"
+constraints = "gpr r0..r31"
+
+[[forms]]
+mnemonic = "j"
+size = 4
+endian = "target"
+mask = "0xfffff03f"
+value = "0x20600000"
+feature = "arcv2-control-core"
+syntax = "j <u6>"
+[[forms.operands]]
+name = "u6"
+kind = "immediate"
+bits = "11:6"
+constraints = "unsigned 0..63"
+
+[[forms]]
+mnemonic = "jl"
+size = 4
+endian = "target"
+mask = "0xfffff03f"
+value = "0x20220000"
+feature = "arcv2-control-core"
+syntax = "jl [<r>]"
+[[forms.operands]]
+name = "r"
+kind = "register"
+bits = "11:6"
+constraints = "gpr r0..r31"
+
+[[forms]]
+mnemonic = "jl"
+size = 4
+endian = "target"
+mask = "0xfffff03f"
+value = "0x20620000"
+feature = "arcv2-control-core"
+syntax = "jl <u6>"
+[[forms.operands]]
+name = "u6"
+kind = "immediate"
+bits = "11:6"
+constraints = "unsigned 0..63"
+
+[[forms]]
+mnemonic = "j_s"
+size = 2
+endian = "target"
+mask = "0xf8ff"
+value = "0x7800"
+feature = "arcv2-control-core"
+syntax = "j_s [<b>]"
+[[forms.operands]]
+name = "b"
+kind = "register"
+bits = "10:8"
+constraints = "compact gpr {r0,r1,r2,r3,r12,r13,r14,r15}"
+
+[[forms]]
+mnemonic = "j_s"
+size = 2
+endian = "target"
+mask = "0xffff"
+value = "0x7ee0"
+feature = "arcv2-control-core"
+syntax = "j_s [blink]"
+[[forms.operands]]
+name = "b"
+kind = "register"
+constant = 31
+constraints = "blink (r31)"
+
+[[forms]]
+mnemonic = "jl_s"
+size = 2
+endian = "target"
+mask = "0xf8ff"
+value = "0x7840"
+feature = "arcv2-control-core"
+syntax = "jl_s [<b>]"
+[[forms.operands]]
+name = "b"
+kind = "register"
+bits = "10:8"
+constraints = "compact gpr {r0,r1,r2,r3,r12,r13,r14,r15}"
+
+# --- Extended ARCv2 32-bit Branch Forms ---
+
+[[forms]]
+mnemonic = "b"
+size = 4
+endian = "target"
+mask = "0xf8010010"
+value = "0x00010000"
+feature = "base"
+syntax = "b<.d> <disp25>"
+[[forms.operands]]
+name = "disp25"
+kind = "branch"
+bits = "26:17,15:6,3:0"
+constraints = "signed 25-bit PC-relative displacement, 2-byte aligned"
+[[forms.operands]]
+name = "d"
+kind = "modifier"
+bits = "5:5"
+constraints = "optional delay-slot bit (.d)"
+
+[[forms]]
+mnemonic = "b"
+size = 4
+endian = "target"
+mask = "0xf8010000"
+value = "0x00000000"
+feature = "base"
+syntax = "b<cc><.d> <disp21>"
+[[forms.operands]]
+name = "cc"
+kind = "modifier"
+bits = "4:0"
+constraints = "condition code 0..15"
+[[forms.operands]]
+name = "disp21"
+kind = "branch"
+bits = "26:17,15:6"
+constraints = "signed 21-bit PC-relative displacement, 2-byte aligned"
+[[forms.operands]]
+name = "d"
+kind = "modifier"
+bits = "5:5"
+constraints = "optional delay-slot bit (.d)"
+
+[[forms]]
+mnemonic = "bl"
+size = 4
+endian = "target"
+mask = "0xf8030010"
+value = "0x08020000"
+feature = "base"
+syntax = "bl<.d> <disp25>"
+[[forms.operands]]
+name = "disp25"
+kind = "branch"
+bits = "26:18,15:6,3:0"
+constraints = "signed 25-bit PC-relative displacement, 4-byte aligned"
+[[forms.operands]]
+name = "d"
+kind = "modifier"
+bits = "5:5"
+constraints = "optional delay-slot bit (.d)"
+
+[[forms]]
+mnemonic = "bl"
+size = 4
+endian = "target"
+mask = "0xf8030000"
+value = "0x08000000"
+feature = "base"
+syntax = "bl<cc><.d> <disp21>"
+[[forms.operands]]
+name = "cc"
+kind = "modifier"
+bits = "4:0"
+constraints = "condition code 0..15"
+[[forms.operands]]
+name = "disp21"
+kind = "branch"
+bits = "26:18,15:6"
+constraints = "signed 21-bit PC-relative displacement, 4-byte aligned"
+[[forms.operands]]
+name = "d"
+kind = "modifier"
+bits = "5:5"
+constraints = "optional delay-slot bit (.d)"
+
+# --- Extended ARCv2 32-bit Memory Forms ---
+
+[[forms]]
+mnemonic = "ld"
+size = 4
+endian = "target"
+mask = "0xf8000180"
+value = "0x10000000"
+feature = "base"
+syntax = "ld<.x><.di><.aa> <a>,[<b>,<s9>]"
+[[forms.operands]]
+name = "a"
+kind = "register"
+bits = "5:0"
+constraints = "gpr r0..r31"
+[[forms.operands]]
+name = "address"
+kind = "memory"
+bits = "26:24,23:16,15:15,14:12"
+constraints = "base b (26:24,14:12), signed 9-bit offset (-256..255 in 23:16,15:15)"
+
+[[forms]]
+mnemonic = "ldb"
+size = 4
+endian = "target"
+mask = "0xf8000180"
+value = "0x10000080"
+feature = "base"
+syntax = "ldb<.x><.di><.aa> <a>,[<b>,<s9>]"
+[[forms.operands]]
+name = "a"
+kind = "register"
+bits = "5:0"
+constraints = "gpr r0..r31"
+[[forms.operands]]
+name = "address"
+kind = "memory"
+bits = "26:24,23:16,15:15,14:12"
+constraints = "base b (26:24,14:12), signed 9-bit offset (-256..255 in 23:16,15:15)"
+
+[[forms]]
+mnemonic = "ldh"
+size = 4
+endian = "target"
+mask = "0xf8000180"
+value = "0x10000100"
+feature = "base"
+syntax = "ldh<.x><.di><.aa> <a>,[<b>,<s9>]"
+[[forms.operands]]
+name = "a"
+kind = "register"
+bits = "5:0"
+constraints = "gpr r0..r31"
+[[forms.operands]]
+name = "address"
+kind = "memory"
+bits = "26:24,23:16,15:15,14:12"
+constraints = "base b (26:24,14:12), signed 9-bit offset (-256..255 in 23:16,15:15); alias ldw"
+
+[[forms]]
+mnemonic = "st"
+size = 4
+endian = "target"
+mask = "0xf8000007"
+value = "0x18000000"
+feature = "base"
+syntax = "st<.di><.aa> <c>,[<b>,<s9>]"
+[[forms.operands]]
+name = "c"
+kind = "register"
+bits = "11:6"
+constraints = "gpr r0..r31"
+[[forms.operands]]
+name = "address"
+kind = "memory"
+bits = "26:24,23:16,15:15,14:12"
+constraints = "base b (26:24,14:12), signed 9-bit offset (-256..255 in 23:16,15:15)"
+
+[[forms]]
+mnemonic = "stb"
+size = 4
+endian = "target"
+mask = "0xf8000007"
+value = "0x18000002"
+feature = "base"
+syntax = "stb<.di><.aa> <c>,[<b>,<s9>]"
+[[forms.operands]]
+name = "c"
+kind = "register"
+bits = "11:6"
+constraints = "gpr r0..r31"
+[[forms.operands]]
+name = "address"
+kind = "memory"
+bits = "26:24,23:16,15:15,14:12"
+constraints = "base b (26:24,14:12), signed 9-bit offset (-256..255 in 23:16,15:15)"
+
+[[forms]]
+mnemonic = "sth"
+size = 4
+endian = "target"
+mask = "0xf8000007"
+value = "0x18000004"
+feature = "base"
+syntax = "sth<.di><.aa> <c>,[<b>,<s9>]"
+[[forms.operands]]
+name = "c"
+kind = "register"
+bits = "11:6"
+constraints = "gpr r0..r31"
+[[forms.operands]]
+name = "address"
+kind = "memory"
+bits = "26:24,23:16,15:15,14:12"
+constraints = "base b (26:24,14:12), signed 9-bit offset (-256..255 in 23:16,15:15); alias stw"
+
+# --- Extended ARCv2 32-bit 3-Operand ALU Forms (major 0x04 / 0x05; p in 23:22, f in 15) ---
+
+[[forms]]
+mnemonic = "add"
+size = 4
+endian = "target"
+mask = "0xf83f0000"
+value = "0x20000000"
+feature = "base"
+syntax = "add<cc><.f> <a>,<b>,<c>"
+[[forms.operands]]
+name = "a"
+kind = "register"
+bits = "5:0"
+[[forms.operands]]
+name = "b"
+kind = "register"
+bits = "26:24,14:12"
+[[forms.operands]]
+name = "c"
+kind = "register"
+bits = "11:6"
+constraints = "reg/u6/s12/limm(c=62) selected by p[23:22]"
+
+[[forms]]
+mnemonic = "adc"
+size = 4
+endian = "target"
+mask = "0xf83f0000"
+value = "0x20010000"
+feature = "base"
+syntax = "adc<cc><.f> <a>,<b>,<c>"
+
+[[forms]]
+mnemonic = "sub"
+size = 4
+endian = "target"
+mask = "0xf83f0000"
+value = "0x20020000"
+feature = "base"
+syntax = "sub<cc><.f> <a>,<b>,<c>"
+
+[[forms]]
+mnemonic = "sbc"
+size = 4
+endian = "target"
+mask = "0xf83f0000"
+value = "0x20030000"
+feature = "base"
+syntax = "sbc<cc><.f> <a>,<b>,<c>"
+
+[[forms]]
+mnemonic = "and"
+size = 4
+endian = "target"
+mask = "0xf83f0000"
+value = "0x20040000"
+feature = "base"
+syntax = "and<cc><.f> <a>,<b>,<c>"
+
+[[forms]]
+mnemonic = "or"
+size = 4
+endian = "target"
+mask = "0xf83f0000"
+value = "0x20050000"
+feature = "base"
+syntax = "or<cc><.f> <a>,<b>,<c>"
+
+[[forms]]
+mnemonic = "bic"
+size = 4
+endian = "target"
+mask = "0xf83f0000"
+value = "0x20060000"
+feature = "base"
+syntax = "bic<cc><.f> <a>,<b>,<c>"
+
+[[forms]]
+mnemonic = "xor"
+size = 4
+endian = "target"
+mask = "0xf83f0000"
+value = "0x20070000"
+feature = "base"
+syntax = "xor<cc><.f> <a>,<b>,<c>"
+
+[[forms]]
+mnemonic = "max"
+size = 4
+endian = "target"
+mask = "0xf83f0000"
+value = "0x20080000"
+feature = "base"
+syntax = "max<cc><.f> <a>,<b>,<c>"
+
+[[forms]]
+mnemonic = "min"
+size = 4
+endian = "target"
+mask = "0xf83f0000"
+value = "0x20090000"
+feature = "base"
+syntax = "min<cc><.f> <a>,<b>,<c>"
+
+[[forms]]
+mnemonic = "mov"
+size = 4
+endian = "target"
+mask = "0xf83f0000"
+value = "0x200a0000"
+feature = "base"
+syntax = "mov<cc><.f> <b>,<c>"
+
+[[forms]]
+mnemonic = "tst"
+size = 4
+endian = "target"
+mask = "0xf83f8000"
+value = "0x200b8000"
+feature = "base"
+syntax = "tst<cc> <b>,<c>"
+
+[[forms]]
+mnemonic = "cmp"
+size = 4
+endian = "target"
+mask = "0xf83f8000"
+value = "0x200c8000"
+feature = "base"
+syntax = "cmp<cc> <b>,<c>"
+
+[[forms]]
+mnemonic = "rcmp"
+size = 4
+endian = "target"
+mask = "0xf83f8000"
+value = "0x200d8000"
+feature = "base"
+syntax = "rcmp<cc> <b>,<c>"
+
+[[forms]]
+mnemonic = "rsub"
+size = 4
+endian = "target"
+mask = "0xf83f0000"
+value = "0x200e0000"
+feature = "base"
+syntax = "rsub<cc><.f> <a>,<b>,<c>"
+
+[[forms]]
+mnemonic = "neg"
+size = 4
+endian = "target"
+mask = "0xf8ff0fc0"
+value = "0x204e0000"
+feature = "base"
+syntax = "neg<.f> <a>,<b>"
+
+[[forms]]
+mnemonic = "bset"
+size = 4
+endian = "target"
+mask = "0xf83f0000"
+value = "0x200f0000"
+feature = "base"
+syntax = "bset<cc><.f> <a>,<b>,<c>"
+
+[[forms]]
+mnemonic = "bclr"
+size = 4
+endian = "target"
+mask = "0xf83f0000"
+value = "0x20100000"
+feature = "base"
+syntax = "bclr<cc><.f> <a>,<b>,<c>"
+
+[[forms]]
+mnemonic = "btst"
+size = 4
+endian = "target"
+mask = "0xf83f8000"
+value = "0x20118000"
+feature = "base"
+syntax = "btst<cc> <b>,<c>"
+
+[[forms]]
+mnemonic = "bxor"
+size = 4
+endian = "target"
+mask = "0xf83f0000"
+value = "0x20120000"
+feature = "base"
+syntax = "bxor<cc><.f> <a>,<b>,<c>"
+
+[[forms]]
+mnemonic = "bmsk"
+size = 4
+endian = "target"
+mask = "0xf83f0000"
+value = "0x20130000"
+feature = "base"
+syntax = "bmsk<cc><.f> <a>,<b>,<c>"
+
+[[forms]]
+mnemonic = "add1"
+size = 4
+endian = "target"
+mask = "0xf83f0000"
+value = "0x20140000"
+feature = "base"
+syntax = "add1<cc><.f> <a>,<b>,<c>"
+
+[[forms]]
+mnemonic = "add2"
+size = 4
+endian = "target"
+mask = "0xf83f0000"
+value = "0x20150000"
+feature = "base"
+syntax = "add2<cc><.f> <a>,<b>,<c>"
+
+[[forms]]
+mnemonic = "add3"
+size = 4
+endian = "target"
+mask = "0xf83f0000"
+value = "0x20160000"
+feature = "base"
+syntax = "add3<cc><.f> <a>,<b>,<c>"
+
+[[forms]]
+mnemonic = "sub1"
+size = 4
+endian = "target"
+mask = "0xf83f0000"
+value = "0x20170000"
+feature = "base"
+syntax = "sub1<cc><.f> <a>,<b>,<c>"
+
+[[forms]]
+mnemonic = "sub2"
+size = 4
+endian = "target"
+mask = "0xf83f0000"
+value = "0x20180000"
+feature = "base"
+syntax = "sub2<cc><.f> <a>,<b>,<c>"
+
+[[forms]]
+mnemonic = "sub3"
+size = 4
+endian = "target"
+mask = "0xf83f0000"
+value = "0x20190000"
+feature = "base"
+syntax = "sub3<cc><.f> <a>,<b>,<c>"
+
+[[forms]]
+mnemonic = "mpy"
+size = 4
+endian = "target"
+mask = "0xf83f0000"
+value = "0x201a0000"
+feature = "base"
+syntax = "mpy<cc><.f> <a>,<b>,<c>"
+
+[[forms]]
+mnemonic = "mpym"
+size = 4
+endian = "target"
+mask = "0xf83f0000"
+value = "0x201b0000"
+feature = "base"
+syntax = "mpym<cc><.f> <a>,<b>,<c>"
+
+[[forms]]
+mnemonic = "mpymu"
+size = 4
+endian = "target"
+mask = "0xf83f0000"
+value = "0x201c0000"
+feature = "base"
+syntax = "mpymu<cc><.f> <a>,<b>,<c>"
+
+[[forms]]
+mnemonic = "mpyu"
+size = 4
+endian = "target"
+mask = "0xf83f0000"
+value = "0x201d0000"
+feature = "base"
+syntax = "mpyu<cc><.f> <a>,<b>,<c>"
+
+[[forms]]
+mnemonic = "j"
+size = 4
+endian = "target"
+mask = "0xff3ef000"
+value = "0x20200000"
+feature = "base"
+syntax = "j<cc><.d> <target>"
+
+[[forms]]
+mnemonic = "jl"
+size = 4
+endian = "target"
+mask = "0xff3ef000"
+value = "0x20220000"
+feature = "base"
+syntax = "jl<cc><.d> <target>"
+
+[[forms]]
+mnemonic = "lp"
+size = 4
+endian = "target"
+mask = "0xff3ff000"
+value = "0x20280000"
+feature = "base"
+syntax = "lp<cc> <disp>"
+
+[[forms]]
+mnemonic = "flag"
+size = 4
+endian = "target"
+mask = "0xff3ff000"
+value = "0x20290000"
+feature = "base"
+syntax = "flag<cc> <src>"
+
+[[forms]]
+mnemonic = "asl"
+size = 4
+endian = "target"
+mask = "0xf83f0000"
+value = "0x28000000"
+feature = "base"
+syntax = "asl<cc><.f> <a>,<b>,<c>"
+
+[[forms]]
+mnemonic = "lsr"
+size = 4
+endian = "target"
+mask = "0xf83f0000"
+value = "0x28010000"
+feature = "base"
+syntax = "lsr<cc><.f> <a>,<b>,<c>"
+
+[[forms]]
+mnemonic = "asr"
+size = 4
+endian = "target"
+mask = "0xf83f0000"
+value = "0x28020000"
+feature = "base"
+syntax = "asr<cc><.f> <a>,<b>,<c>"
+
+[[forms]]
+mnemonic = "ror"
+size = 4
+endian = "target"
+mask = "0xf83f0000"
+value = "0x28030000"
+feature = "base"
+syntax = "ror<cc><.f> <a>,<b>,<c>"
+
+[[forms]]
+mnemonic = "div"
+size = 4
+endian = "target"
+mask = "0xf83f0000"
+value = "0x28040000"
+feature = "base"
+syntax = "div<cc><.f> <a>,<b>,<c>"
+
+[[forms]]
+mnemonic = "divu"
+size = 4
+endian = "target"
+mask = "0xf83f0000"
+value = "0x28050000"
+feature = "base"
+syntax = "divu<cc><.f> <a>,<b>,<c>"
+
+[[forms]]
+mnemonic = "rem"
+size = 4
+endian = "target"
+mask = "0xf83f0000"
+value = "0x28080000"
+feature = "base"
+syntax = "rem<cc><.f> <a>,<b>,<c>"
+
+[[forms]]
+mnemonic = "remu"
+size = 4
+endian = "target"
+mask = "0xf83f0000"
+value = "0x28090000"
+feature = "base"
+syntax = "remu<cc><.f> <a>,<b>,<c>"
+
+# --- Extended ARCv2 32-bit 2-Operand SOP Forms (subop = 0x2f) ---
+
+[[forms]]
+mnemonic = "asl"
+size = 4
+endian = "target"
+mask = "0xf8bf003f"
+value = "0x202f0000"
+feature = "base"
+syntax = "asl<.f> <b>,<c>"
+
+[[forms]]
+mnemonic = "asr"
+size = 4
+endian = "target"
+mask = "0xf8bf003f"
+value = "0x202f0001"
+feature = "base"
+syntax = "asr<.f> <b>,<c>"
+
+[[forms]]
+mnemonic = "lsr"
+size = 4
+endian = "target"
+mask = "0xf8bf003f"
+value = "0x202f0002"
+feature = "base"
+syntax = "lsr<.f> <b>,<c>"
+
+[[forms]]
+mnemonic = "ror"
+size = 4
+endian = "target"
+mask = "0xf8bf003f"
+value = "0x202f0003"
+feature = "base"
+syntax = "ror<.f> <b>,<c>"
+
+[[forms]]
+mnemonic = "rrc"
+size = 4
+endian = "target"
+mask = "0xf8bf003f"
+value = "0x202f0004"
+feature = "base"
+syntax = "rrc<.f> <b>,<c>"
+
+[[forms]]
+mnemonic = "sexb"
+size = 4
+endian = "target"
+mask = "0xf8bf003f"
+value = "0x202f0005"
+feature = "base"
+syntax = "sexb<.f> <b>,<c>"
+
+[[forms]]
+mnemonic = "sexh"
+size = 4
+endian = "target"
+mask = "0xf8bf003f"
+value = "0x202f0006"
+feature = "base"
+syntax = "sexh<.f> <b>,<c>"
+
+[[forms]]
+mnemonic = "extb"
+size = 4
+endian = "target"
+mask = "0xf8bf003f"
+value = "0x202f0007"
+feature = "base"
+syntax = "extb<.f> <b>,<c>"
+
+[[forms]]
+mnemonic = "exth"
+size = 4
+endian = "target"
+mask = "0xf8bf003f"
+value = "0x202f0008"
+feature = "base"
+syntax = "exth<.f> <b>,<c>"
+
+[[forms]]
+mnemonic = "abs"
+size = 4
+endian = "target"
+mask = "0xf8bf003f"
+value = "0x202f0009"
+feature = "base"
+syntax = "abs<.f> <b>,<c>"
+
+[[forms]]
+mnemonic = "not"
+size = 4
+endian = "target"
+mask = "0xf8bf003f"
+value = "0x202f000a"
+feature = "base"
+syntax = "not<.f> <b>,<c>"
+
+[[forms]]
+mnemonic = "rlc"
+size = 4
+endian = "target"
+mask = "0xf8bf003f"
+value = "0x202f000b"
+feature = "base"
+syntax = "rlc<.f> <b>,<c>"
+
+[[forms]]
+mnemonic = "rol"
+size = 4
+endian = "target"
+mask = "0xf8bf003f"
+value = "0x202f000d"
+feature = "base"
+syntax = "rol<.f> <b>,<c>"
+
+# --- Extended ARCv2 16-bit Compact Forms (_s) ---
+
+[[forms]]
+mnemonic = "add_s"
+size = 2
+endian = "target"
+mask = "0xf818"
+value = "0x6018"
+feature = "code-density"
+syntax = "add_s <a>,<b>,<c>"
+
+[[forms]]
+mnemonic = "add_s"
+size = 2
+endian = "target"
+mask = "0xf818"
+value = "0x7000"
+feature = "code-density"
+syntax = "add_s <b>,<b>,<h>"
+
+[[forms]]
+mnemonic = "add_s"
+size = 2
+endian = "target"
+mask = "0xffe0"
+value = "0xc0a0"
+feature = "code-density"
+syntax = "add_s sp,sp,<u7>"
+
+[[forms]]
+mnemonic = "add_s"
+size = 2
+endian = "target"
+mask = "0xf8e0"
+value = "0xc080"
+feature = "code-density"
+syntax = "add_s <b>,sp,<u7>"
+
+[[forms]]
+mnemonic = "add_s"
+size = 2
+endian = "target"
+mask = "0xf880"
+value = "0xe000"
+feature = "code-density"
+syntax = "add_s <b>,<b>,<u7>"
+
+[[forms]]
+mnemonic = "add_s"
+size = 2
+endian = "target"
+mask = "0xf818"
+value = "0x6800"
+feature = "code-density"
+syntax = "add_s <c>,<b>,<u3>"
+
+[[forms]]
+mnemonic = "sub_s"
+size = 2
+endian = "target"
+mask = "0xf81f"
+value = "0x7802"
+feature = "code-density"
+syntax = "sub_s <b>,<b>,<c>"
+
+[[forms]]
+mnemonic = "sub_s"
+size = 2
+endian = "target"
+mask = "0xf818"
+value = "0x4810"
+feature = "code-density"
+syntax = "sub_s <a>,<b>,<c>"
+
+[[forms]]
+mnemonic = "sub_s"
+size = 2
+endian = "target"
+mask = "0xffe0"
+value = "0xc1a0"
+feature = "code-density"
+syntax = "sub_s sp,sp,<u7>"
+
+[[forms]]
+mnemonic = "sub_s"
+size = 2
+endian = "target"
+mask = "0xf8e0"
+value = "0xb860"
+feature = "code-density"
+syntax = "sub_s <b>,<b>,<u5>"
+
+[[forms]]
+mnemonic = "sub_s"
+size = 2
+endian = "target"
+mask = "0xf818"
+value = "0x6808"
+feature = "code-density"
+syntax = "sub_s <c>,<b>,<u3>"
+
+[[forms]]
+mnemonic = "mov_s"
+size = 2
+endian = "target"
+mask = "0xf800"
+value = "0x4000"
+feature = "code-density"
+syntax = "mov_s <g>,<h>"
+
+[[forms]]
+mnemonic = "mov_s"
+size = 2
+endian = "target"
+mask = "0xf818"
+value = "0x7008"
+feature = "code-density"
+syntax = "mov_s <b>,<h>"
+
+[[forms]]
+mnemonic = "mov_s"
+size = 2
+endian = "target"
+mask = "0xf818"
+value = "0x7018"
+feature = "code-density"
+syntax = "mov_s <h>,<b>"
+
+[[forms]]
+mnemonic = "mov_s"
+size = 2
+endian = "target"
+mask = "0xf800"
+value = "0xd800"
+feature = "code-density"
+syntax = "mov_s <b>,<u8>"
+
+[[forms]]
+mnemonic = "cmp_s"
+size = 2
+endian = "target"
+mask = "0xf818"
+value = "0x7010"
+feature = "code-density"
+syntax = "cmp_s <b>,<h>"
+
+[[forms]]
+mnemonic = "cmp_s"
+size = 2
+endian = "target"
+mask = "0xf880"
+value = "0xe080"
+feature = "code-density"
+syntax = "cmp_s <b>,<u7>"
+
+[[forms]]
+mnemonic = "ld_s"
+size = 2
+endian = "target"
+mask = "0xf818"
+value = "0x6000"
+feature = "code-density"
+syntax = "ld_s <a>,[<b>,<c>]"
+
+[[forms]]
+mnemonic = "ldb_s"
+size = 2
+endian = "target"
+mask = "0xf818"
+value = "0x6008"
+feature = "code-density"
+syntax = "ldb_s <a>,[<b>,<c>]"
+
+[[forms]]
+mnemonic = "ldh_s"
+size = 2
+endian = "target"
+mask = "0xf818"
+value = "0x6010"
+feature = "code-density"
+syntax = "ldh_s <a>,[<b>,<c>]"
+
+[[forms]]
+mnemonic = "ld_s"
+size = 2
+endian = "target"
+mask = "0xfb04"
+value = "0x4004"
+feature = "code-density"
+syntax = "ld_s r0,[<h>,<u5>]"
+
+[[forms]]
+mnemonic = "ld_s"
+size = 2
+endian = "target"
+mask = "0xf8e0"
+value = "0xc000"
+feature = "code-density"
+syntax = "ld_s <b>,[sp,<u7>]"
+
+[[forms]]
+mnemonic = "ldb_s"
+size = 2
+endian = "target"
+mask = "0xf8e0"
+value = "0xc020"
+feature = "code-density"
+syntax = "ldb_s <b>,[sp,<u7>]"
+
+[[forms]]
+mnemonic = "ld_s"
+size = 2
+endian = "target"
+mask = "0xf800"
+value = "0x8000"
+feature = "code-density"
+syntax = "ld_s <c>,[<b>,<u7>]"
+
+[[forms]]
+mnemonic = "ldb_s"
+size = 2
+endian = "target"
+mask = "0xf800"
+value = "0x8800"
+feature = "code-density"
+syntax = "ldb_s <c>,[<b>,<u5>]"
+
+[[forms]]
+mnemonic = "ldh_s"
+size = 2
+endian = "target"
+mask = "0xf800"
+value = "0x9000"
+feature = "code-density"
+syntax = "ldh_s <c>,[<b>,<u6>]"
+
+[[forms]]
+mnemonic = "ldh_s.x"
+size = 2
+endian = "target"
+mask = "0xf800"
+value = "0x9800"
+feature = "code-density"
+syntax = "ldh_s.x <c>,[<b>,<u6>]"
+
+[[forms]]
+mnemonic = "st_s"
+size = 2
+endian = "target"
+mask = "0xf8e0"
+value = "0xc040"
+feature = "code-density"
+syntax = "st_s <b>,[sp,<u7>]"
+
+[[forms]]
+mnemonic = "stb_s"
+size = 2
+endian = "target"
+mask = "0xf8e0"
+value = "0xc060"
+feature = "code-density"
+syntax = "stb_s <b>,[sp,<u7>]"
+
+[[forms]]
+mnemonic = "st_s"
+size = 2
+endian = "target"
+mask = "0xf800"
+value = "0xa000"
+feature = "code-density"
+syntax = "st_s <c>,[<b>,<u7>]"
+
+[[forms]]
+mnemonic = "stb_s"
+size = 2
+endian = "target"
+mask = "0xf800"
+value = "0xa800"
+feature = "code-density"
+syntax = "stb_s <c>,[<b>,<u5>]"
+
+[[forms]]
+mnemonic = "sth_s"
+size = 2
+endian = "target"
+mask = "0xf800"
+value = "0xb000"
+feature = "code-density"
+syntax = "sth_s <c>,[<b>,<u6>]"
+
+[[forms]]
+mnemonic = "push_s"
+size = 2
+endian = "target"
+mask = "0xffff"
+value = "0xc0f1"
+feature = "code-density"
+syntax = "push_s blink"
+
+[[forms]]
+mnemonic = "push_s"
+size = 2
+endian = "target"
+mask = "0xf8ff"
+value = "0xc0e1"
+feature = "code-density"
+syntax = "push_s <b>"
+
+[[forms]]
+mnemonic = "pop_s"
+size = 2
+endian = "target"
+mask = "0xffff"
+value = "0xc0d1"
+feature = "code-density"
+syntax = "pop_s blink"
+
+[[forms]]
+mnemonic = "pop_s"
+size = 2
+endian = "target"
+mask = "0xf8ff"
+value = "0xc0c1"
+feature = "code-density"
+syntax = "pop_s <b>"
+
+[[forms]]
+mnemonic = "b_s"
+size = 2
+endian = "target"
+mask = "0xfe00"
+value = "0xf000"
+feature = "code-density"
+syntax = "b_s <s10>"
+
+[[forms]]
+mnemonic = "beq_s"
+size = 2
+endian = "target"
+mask = "0xfe00"
+value = "0xf200"
+feature = "code-density"
+syntax = "beq_s <s10>"
+
+[[forms]]
+mnemonic = "bne_s"
+size = 2
+endian = "target"
+mask = "0xfe00"
+value = "0xf400"
+feature = "code-density"
+syntax = "bne_s <s10>"
+
+[[forms]]
+mnemonic = "bl_s"
+size = 2
+endian = "target"
+mask = "0xf800"
+value = "0xf800"
+feature = "code-density"
+syntax = "bl_s <s13>"
+
+[[forms]]
+mnemonic = "and_s"
+size = 2
+endian = "target"
+mask = "0xf81f"
+value = "0x7804"
+feature = "code-density"
+syntax = "and_s <b>,<b>,<c>"
+
+[[forms]]
+mnemonic = "or_s"
+size = 2
+endian = "target"
+mask = "0xf81f"
+value = "0x7805"
+feature = "code-density"
+syntax = "or_s <b>,<b>,<c>"
+
+[[forms]]
+mnemonic = "bic_s"
+size = 2
+endian = "target"
+mask = "0xf81f"
+value = "0x7806"
+feature = "code-density"
+syntax = "bic_s <b>,<b>,<c>"
+
+[[forms]]
+mnemonic = "xor_s"
+size = 2
+endian = "target"
+mask = "0xf81f"
+value = "0x7807"
+feature = "code-density"
+syntax = "xor_s <b>,<b>,<c>"
+
+[[forms]]
+mnemonic = "tst_s"
+size = 2
+endian = "target"
+mask = "0xf81f"
+value = "0x780b"
+feature = "code-density"
+syntax = "tst_s <b>,<c>"
+
+[[forms]]
+mnemonic = "sexb_s"
+size = 2
+endian = "target"
+mask = "0xf81f"
+value = "0x780d"
+feature = "code-density"
+syntax = "sexb_s <b>,<c>"
+
+[[forms]]
+mnemonic = "sexh_s"
+size = 2
+endian = "target"
+mask = "0xf81f"
+value = "0x780e"
+feature = "code-density"
+syntax = "sexh_s <b>,<c>"
+
+[[forms]]
+mnemonic = "extb_s"
+size = 2
+endian = "target"
+mask = "0xf81f"
+value = "0x780f"
+feature = "code-density"
+syntax = "extb_s <b>,<c>"
+
+[[forms]]
+mnemonic = "exth_s"
+size = 2
+endian = "target"
+mask = "0xf81f"
+value = "0x7810"
+feature = "code-density"
+syntax = "exth_s <b>,<c>"
+
+[[forms]]
+mnemonic = "abs_s"
+size = 2
+endian = "target"
+mask = "0xf81f"
+value = "0x7811"
+feature = "code-density"
+syntax = "abs_s <b>,<c>"
+
+[[forms]]
+mnemonic = "not_s"
+size = 2
+endian = "target"
+mask = "0xf81f"
+value = "0x7812"
+feature = "code-density"
+syntax = "not_s <b>,<c>"
+
+[[forms]]
+mnemonic = "neg_s"
+size = 2
+endian = "target"
+mask = "0xf81f"
+value = "0x7813"
+feature = "code-density"
+syntax = "neg_s <b>,<c>"
+
+[[forms]]
+mnemonic = "asl_s"
+size = 2
+endian = "target"
+mask = "0xf81f"
+value = "0x7818"
+feature = "code-density"
+syntax = "asl_s <b>,<b>,<c>"
+
+[[forms]]
+mnemonic = "lsr_s"
+size = 2
+endian = "target"
+mask = "0xf81f"
+value = "0x7819"
+feature = "code-density"
+syntax = "lsr_s <b>,<b>,<c>"
+
+[[forms]]
+mnemonic = "asr_s"
+size = 2
+endian = "target"
+mask = "0xf81f"
+value = "0x781a"
+feature = "code-density"
+syntax = "asr_s <b>,<b>,<c>"
+
+[[forms]]
+mnemonic = "asl_s"
+size = 2
+endian = "target"
+mask = "0xf81f"
+value = "0x781b"
+feature = "code-density"
+syntax = "asl_s <b>,<c>"
+
+[[forms]]
+mnemonic = "asr_s"
+size = 2
+endian = "target"
+mask = "0xf81f"
+value = "0x781c"
+feature = "code-density"
+syntax = "asr_s <b>,<c>"
+
+[[forms]]
+mnemonic = "lsr_s"
+size = 2
+endian = "target"
+mask = "0xf81f"
+value = "0x781d"
+feature = "code-density"
+syntax = "lsr_s <b>,<c>"
+
+[[forms]]
+mnemonic = "asl_s"
+size = 2
+endian = "target"
+mask = "0xf8e0"
+value = "0xb800"
+feature = "code-density"
+syntax = "asl_s <b>,<b>,<u5>"
+
+[[forms]]
+mnemonic = "lsr_s"
+size = 2
+endian = "target"
+mask = "0xf8e0"
+value = "0xb820"
+feature = "code-density"
+syntax = "lsr_s <b>,<b>,<u5>"
+
+[[forms]]
+mnemonic = "asr_s"
+size = 2
+endian = "target"
+mask = "0xf8e0"
+value = "0xb840"
+feature = "code-density"
+syntax = "asr_s <b>,<b>,<u5>"

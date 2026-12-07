@@ -1,0 +1,17 @@
+family = "m32r"
+status = "official"
+implementation_usable = true
+retrieved = "2026-07-02"
+notes = "Official Renesas-hosted M32R Family Software Manual gives 16-bit and 32-bit instruction formats, instruction descriptions, and bit-level encodings."
+
+[[sources]]
+title = "M32R Family Software Manual"
+publisher = "Renesas Electronics"
+version = "Rev. 1.20, January 22, 2004 (MEJ19B0001-0102Z / REJ09B0047-0120)"
+url = "https://www.renesas.com/en/document/mas/m32r-family-software-manual"
+sha256 = "25fd27af1527c5ccfd38d204d30b9a811480c1ef1db91d980f56e7f4b102a5f1"
+access = "official"
+rights = "Official vendor-hosted manual; copyright retained by Renesas. Record metadata and derived facts only."
+opcode_level = true
+use_for_implementation = true
+notes = "Chapter 2 describes instruction-set overview and formats; Chapter 3 gives instruction descriptions and encodings; Appendix A lists instructions. https://www.renesas.cn/zh/document/mah/m32r-family-software-manual serves the identical PDF."

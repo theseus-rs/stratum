@@ -9,12 +9,12 @@ use stratum_c_ast::{
 };
 use stratum_diagnostics::{Diagnostic, FileId, Label, Span};
 
-/// The result of analysing a translation unit.
+/// The result of analyzing a translation unit via [`analyze`].
 #[derive(Debug)]
 pub struct SemaResult {
-    /// The populated symbol table (its global scope holds file-scope declarations).
+    /// The populated [`SymbolTable`] (its global scope holds file-scope declarations).
     pub symbols: SymbolTable,
-    /// Diagnostics produced during analysis.
+    /// [`Diagnostic`]s produced during analysis.
     pub diagnostics: Vec<Diagnostic>,
 }
 
@@ -26,7 +26,29 @@ impl SemaResult {
     }
 }
 
-/// Analyses `ast`, building a symbol table and reporting basic semantic errors.
+/// Analyzes `ast` ([`CAst`]), building a [`SymbolTable`] and reporting basic semantic errors
+/// in the returned [`SemaResult`].
+///
+/// # Examples
+///
+/// ```
+/// use stratum_arena::Interner;
+/// use stratum_c_lexer::lex;
+/// use stratum_c_parser::{finalize, parse};
+/// use stratum_c_sema::analyze;
+/// use stratum_diagnostics::SourceMap;
+///
+/// let src = "int x = 1;";
+/// let mut map = SourceMap::new();
+/// let file = map.add_root("t.c", src).unwrap();
+/// let mut interner = Interner::new();
+/// let lexed = lex(src, file, &mut interner).unwrap();
+/// let finalized = finalize(&lexed.tokens, &mut interner);
+/// let parsed = parse(&finalized.tokens, interner).unwrap();
+///
+/// let sema = analyze(&parsed.ast);
+/// assert!(!sema.has_errors());
+/// ```
 #[must_use]
 pub fn analyze(ast: &CAst) -> SemaResult {
     let mut analyzer = Analyzer {
@@ -197,9 +219,9 @@ impl Analyzer<'_> {
         }
         let previous = self.symbols.define(name, SymbolInfo { kind });
         if let Some(previous) = previous {
-            // Re-declaring a function or variable is allowed; conflicting kinds (e.g. typedef
+            // Re-declaring a symbol with the same kind is allowed; conflicting kinds (e.g. typedef
             // vs variable) are not.
-            if previous.kind != kind && !mergeable(previous.kind, kind) {
+            if previous.kind != kind {
                 let span = self.root_span();
                 self.diagnostics.push(
                     Diagnostic::error(format!(
@@ -220,17 +242,9 @@ impl Analyzer<'_> {
     }
 }
 
-/// Returns `true` if two symbol kinds can co-exist for the same name (compatible redecls).
-fn mergeable(a: SymbolKind, b: SymbolKind) -> bool {
-    matches!(
-        (a, b),
-        (SymbolKind::Function, SymbolKind::Function) | (SymbolKind::Variable, SymbolKind::Variable)
-    )
-}
-
 #[cfg(test)]
 mod tests {
-    use super::{Analyzer, mergeable};
+    use super::Analyzer;
     use crate::alloc_prelude::*;
     use crate::symbol::SymbolTable;
     use stratum_c_ast::CAst;
@@ -245,15 +259,6 @@ mod tests {
             diagnostics: Vec::new(),
         };
         assert_eq!(analyzer.root_span().file(), FileId::from_raw(0));
-    }
-
-    #[test]
-    fn only_same_kind_functions_and_variables_are_mergeable() {
-        use crate::symbol::SymbolKind;
-
-        assert!(mergeable(SymbolKind::Function, SymbolKind::Function));
-        assert!(mergeable(SymbolKind::Variable, SymbolKind::Variable));
-        assert!(!mergeable(SymbolKind::Typedef, SymbolKind::Variable));
     }
 
     #[test]
@@ -272,5 +277,108 @@ mod tests {
             }],
         });
         assert!(analyzer.symbols.globals().is_empty());
+    }
+
+    #[test]
+    fn analyzes_empty_ast_and_optional_ast_branches() {
+        use core::error::Error as _;
+        use stratum_c_ast::{
+            CNode, DeclSpecifiers, Declarator, Derivation, InitDeclarator, ParamDecl,
+        };
+        use stratum_diagnostics::Span;
+
+        let empty = CAst::default();
+        assert_eq!(empty.node_count(), 0);
+        assert!(!super::analyze(&empty).has_errors());
+
+        let arena_err = stratum_c_ast::Error::Arena(stratum_arena::Error::InternerFull);
+        assert!(arena_err.source().is_some());
+        assert!(
+            stratum_c_ast::Error::InconsistentNodeStorage
+                .source()
+                .is_none()
+        );
+
+        let span = Span::point(FileId::from_raw(0), 0);
+        let mut ast = CAst::new();
+        let zero = ast.intern("0").unwrap();
+        let cond = ast.alloc(CNode::IntLiteral(zero), span).unwrap();
+        let empty_stmt = ast.alloc(CNode::ExprStmt(None), span).unwrap();
+        let if_no_else = ast
+            .alloc(
+                CNode::If {
+                    cond,
+                    then_branch: empty_stmt,
+                    else_branch: None,
+                },
+                span,
+            )
+            .unwrap();
+        let for_no_init = ast
+            .alloc(
+                CNode::For {
+                    init: None,
+                    cond: None,
+                    step: None,
+                    body: empty_stmt,
+                },
+                span,
+            )
+            .unwrap();
+        let compound = ast
+            .alloc(CNode::Compound(vec![if_no_else, for_no_init]), span)
+            .unwrap();
+        let nameless_fn_compound = ast
+            .alloc(
+                CNode::FunctionDef {
+                    specifiers: DeclSpecifiers::default(),
+                    declarator: Declarator {
+                        name: None,
+                        derivations: vec![Derivation::Function {
+                            params: vec![ParamDecl {
+                                specifiers: DeclSpecifiers::default(),
+                                declarator: Declarator::default(),
+                            }],
+                            variadic: false,
+                        }],
+                    },
+                    body: compound,
+                },
+                span,
+            )
+            .unwrap();
+        let non_compound_fn = ast
+            .alloc(
+                CNode::FunctionDef {
+                    specifiers: DeclSpecifiers::default(),
+                    declarator: Declarator::default(),
+                    body: empty_stmt,
+                },
+                span,
+            )
+            .unwrap();
+        let nameless_decl = ast
+            .alloc(
+                CNode::Declaration {
+                    specifiers: DeclSpecifiers::default(),
+                    declarators: vec![InitDeclarator {
+                        declarator: Declarator::default(),
+                        init: None,
+                    }],
+                },
+                span,
+            )
+            .unwrap();
+        let root = ast
+            .alloc(
+                CNode::TranslationUnit(vec![nameless_fn_compound, non_compound_fn, nameless_decl]),
+                span,
+            )
+            .unwrap();
+        ast.set_root(root);
+
+        let result = super::analyze(&ast);
+        assert!(!result.has_errors());
+        assert!(ast.node_count() > 0);
     }
 }

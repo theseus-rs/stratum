@@ -1,4 +1,5 @@
-//! In-memory PDB model used by the codec and OIR adapters.
+//! In-memory PDB model used by [`crate::read`], [`crate::write`], and the OIR adapters
+//! ([`crate::from_object`] / [`crate::apply_to_object`]).
 
 extern crate alloc;
 use alloc::string::String;
@@ -223,7 +224,11 @@ pub struct PdbRawStream {
     pub data: Vec<u8>,
 }
 
-/// Full PDB model.
+/// Full in-memory representation of a modern MSF 7 PDB container.
+///
+/// Serialize and parse with [`crate::write`] and [`crate::read`], or bridge to and from an
+/// [`stratum_oir::ObjectModule`] via [`crate::from_object`] and [`crate::apply_to_object`].
+/// Unknown streams present on disk are preserved verbatim in [`Self::raw_streams`].
 #[derive(Debug, Clone, PartialEq, Eq, Default)]
 pub struct PdbFile {
     /// PDB stream metadata.

@@ -1,0 +1,29 @@
+family = "csky"
+status = "official"
+implementation_usable = false
+retrieved = "2026-07-11"
+notes = "The publisher's public c-sky/csky-doc repository provides the C-SKY ISA user guide and ABI register-name table, which carry restrictive terms. Marked non-usable as direct implementation input; C-SKY is maintained under Tier 2 two-team clean-room black-box provenance in docs/provenance/cleanroom/csky.toml and be/asm/csky/AUDIT.md."
+
+[[sources]]
+title = "CSKY ISA USERGUIDE"
+publisher = "C-SKY Microsystems Co., Ltd."
+version = "Document title metadata CSKY ISA User Guide_v1.15.17-opensource; repository revision 9f7121f7d40970ba5cc0f15716da033db2bb9d07 dated 2021-11-04"
+url = "https://github.com/c-sky/csky-doc/blob/9f7121f7d40970ba5cc0f15716da033db2bb9d07/CSKY%20Architecture%20user_guide.pdf"
+sha256 = "579bd296dbf88b0b6842a473432e65199b87c0c19fcf04bb214f67241c68d509"
+access = "official publisher repository"
+rights = "Copyright 2001-2017 C-SKY Microsystems Co., Ltd.; the document states that all rights are reserved. Record neutral machine facts only; do not redistribute prose or artwork."
+opcode_level = true
+use_for_implementation = false
+notes = "Not used as direct implementation input; resolved via Tier 2 clean-room black-box specification in docs/provenance/cleanroom/csky.toml."
+
+[[sources]]
+title = "C-SKY V2 CPU Applications Binary Interface Standards Manual"
+publisher = "Hangzhou C-SKY MicroSystems Co., Ltd."
+version = "Release 2.1; repository revision 9f7121f7d40970ba5cc0f15716da033db2bb9d07 dated 2021-11-04"
+url = "https://github.com/c-sky/csky-doc/blob/9f7121f7d40970ba5cc0f15716da033db2bb9d07/C-SKY_V2_CPU_Applications_Binary_Interface_Standards_Manual.pdf"
+sha256 = "055d36544aae5ed7b4c8b8904c97c6b4386ad80a623320fbda1cb43ce9c73a56"
+access = "official publisher repository"
+rights = "Copyright 2018 Hangzhou C-SKY MicroSystems Co., Ltd.; the document states that all rights are reserved. Record neutral register-name mapping facts only; do not redistribute prose or artwork."
+opcode_level = false
+use_for_implementation = false
+notes = "Not used as direct implementation input; resolved via Tier 2 clean-room black-box specification in docs/provenance/cleanroom/csky.toml."

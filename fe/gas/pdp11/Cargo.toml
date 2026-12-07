@@ -1,0 +1,21 @@
+[package]
+name = "stratum_gas_pdp11"
+description = "GNU Assembler (GAS) compatible PDP-11 operand adapter and byte-identical instruction encoder for the Stratum assembly frontend"
+authors.workspace = true
+categories = ["compilers", "parsing", "no-std"]
+edition.workspace = true
+keywords = ["gas", "assembler", "assembly", "pdp11", "stratum"]
+license.workspace = true
+repository.workspace = true
+rust-version.workspace = true
+version.workspace = true
+readme = "README.md"
+documentation = "https://docs.rs/stratum_gas_pdp11"
+
+[dependencies]
+stratum_asm.workspace = true
+stratum_asm_pdp11.workspace = true
+stratum_oir.workspace = true
+
+[lints]
+workspace = true

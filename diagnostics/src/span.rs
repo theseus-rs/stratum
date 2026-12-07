@@ -122,7 +122,7 @@ mod tests {
     }
 
     #[test]
-    fn test_clamps_reversed_range() {
+    fn clamps_reversed_range() {
         let span = Span::new(FileId::from_raw(0), 10, 5);
         assert_eq!(span.start(), 10);
         assert_eq!(span.end(), 10);

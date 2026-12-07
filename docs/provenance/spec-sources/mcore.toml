@@ -1,0 +1,71 @@
+family = "mcore"
+status = "approval-required"
+implementation_usable = false
+retrieved = "2026-07-02"
+notes = "Official NXP-hosted Motorola/Freescale materials identify M-CORE architecture documents and list instruction names, registers, and ABI facts. Official data sheets and product briefs point to the M-CORE Reference Manual as MCORERM/AD or MCORERM/D and describe it as the detailed instruction-set source, but an official public PDF URL was not located. Treat MCORERM/AD or MCORERM/D as approval-required unless an official source or project approval is recorded."
+
+[[sources]]
+title = "MMC2001 Reference Manual"
+publisher = "Motorola / Freescale, hosted by NXP Semiconductors"
+version = "Revision 1.1, 1998-01-01"
+url = "https://www.nxp.com/docs/en/data-sheet/MMC2001RM.pdf"
+access = "official"
+rights = "Public vendor manual; copyright retained by publisher."
+opcode_level = false
+use_for_implementation = false
+notes = "Lists the M-CORE instruction set and architecture overview, but explicitly refers readers to the M-CORE Reference Manual for instruction operation details."
+
+[[sources]]
+title = "M-CORE Applications Binary Interface Standards Manual"
+publisher = "Motorola / Freescale, hosted by NXP Semiconductors"
+version = "Revision 0, 1997-01-01"
+url = "https://www.nxp.com/docs/en/reference-manual/MCOREABISM.pdf"
+access = "official"
+rights = "Public vendor ABI manual; copyright retained by publisher."
+opcode_level = false
+use_for_implementation = false
+notes = "Useful for ABI, register, and primitive data-type facts; it points to MCORERM/AD for instruction encoding and semantics."
+
+[[sources]]
+title = "M-CORE Architectural Brief"
+publisher = "Motorola / Freescale, hosted by NXP Semiconductors"
+version = "Revision 0, 1997-09-01"
+url = "https://www.nxp.jp/docs/en/fact-sheet/MCOREARCHBRF.pdf"
+access = "official"
+rights = "Public vendor fact sheet; copyright retained by publisher."
+opcode_level = false
+use_for_implementation = false
+notes = "High-level architecture and development-tool overview only."
+
+[[sources]]
+title = "MMC2080 32-Bit Microcontroller Product Brief"
+publisher = "Motorola / Freescale, hosted by NXP Semiconductors"
+version = "MMC2080P/D product brief"
+url = "https://www.nxp.com/docs/en/product-brief/MMC2080P.pdf"
+access = "official"
+rights = "Public vendor product brief; copyright retained by publisher."
+opcode_level = false
+use_for_implementation = false
+notes = "Officially identifies the required M-CORE Reference Manual by order number MCORERM/D and points to the historical motorola.com/mcore documentation site. It does not include instruction encodings or semantics."
+
+[[sources]]
+title = "MMC2080/2075 Integrated Processor with Roaming FLEX Protocol Data Sheet"
+publisher = "Motorola / Freescale, hosted by NXP Semiconductors"
+version = "MMC2080/D data sheet"
+url = "https://www.nxp.com/docs/en/data-sheet/MMC2080.pdf"
+access = "official"
+rights = "Public vendor data sheet; copyright retained by publisher."
+opcode_level = false
+use_for_implementation = false
+notes = "Officially identifies the M-CORE Reference Manual (MCORERM/AD) as the detailed description of the M-CORE MCU and instruction set. The data sheet itself does not provide complete opcode encodings or instruction semantics."
+
+[[sources]]
+title = "M-CORE Reference Manual (MCORERM/AD)"
+publisher = "Motorola; indexed by Datasheet Archive/Supplyframe"
+version = "MCORERM/AD or MCORERM/D, 76-page PDF index record"
+url = "https://www.datasheetarchive.com/MCORERM%2FAD-datasheet.html"
+access = "mirror"
+rights = "Third-party index/mirror of Motorola copyrighted manual; approval required before implementation use."
+opcode_level = true
+use_for_implementation = false
+notes = "Search result indicates an opcode-level M-CORE reference manual exists under the MCORERM order number family, but it is not an official NXP/Motorola-hosted retrieval source."

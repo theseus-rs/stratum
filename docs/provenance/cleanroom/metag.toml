@@ -1,0 +1,213 @@
+family = "metag"
+status = "approved"
+source_basis = "public-spec-plus-approved-black-box"
+implementation = "handwritten"
+cleanroom_policy = "two-team-black-box"
+notes = "Approved under Stratum two-team clean-room black-box specification policy (adopted 2026-12-02; see docs/provenance/cleanroom/process-log.md). be/asm/metag and its companion frontend encoder crate are publishable with AUDIT.md and THIRD_PARTY_NOTICES.md."
+feature_names = ["regular-32-bit-instruction-set", "minim-16-bit-instruction-set", "optional-floating-point", "dsp-flow", "vliw-like-dsp-template"]
+
+[[sources]]
+name = "Imagination announces Meta HTP multithreaded processor"
+version = "EDN, 2007-11-07"
+rights = "Public technology news article; used only for high-level feature names and blocker context."
+pages = "Meta HTP feature description"
+url = "https://www.edn.com/imagination-announces-meta-htp-multithreaded-processor/"
+
+[[sources]]
+name = "Imagination Technologies META HTP Multi-Threaded Processor IP Core"
+version = "Design-Reuse news article, 2007-10-31"
+rights = "Public technology news article; used only for high-level feature names and blocker context."
+pages = "META HTP processor announcement"
+url = "https://www.design-reuse.com/news/202514166-imagination-technologies-meta-htp-multi-threaded-processor-ip-core/"
+
+[[sources]]
+name = "META (TM) Multi-threaded Architecture Overview"
+version = "Imagination Technologies technical article via ChipEstimate, 2011-02-15"
+rights = "Public technical overview article; used only for high-level architecture-family context."
+pages = "META family overview"
+url = "https://www.chipestimate.com/META-TM-Multi-threaded-Architecture-Overview/Imagination-Technologies/Technical-Article/2011/02/15"
+[[sources]]
+name = "Stratum Independent Clean-Room MetaG/META21 ISA Specification"
+version = "2026-12-01"
+rights = "Neutral architectural facts verified through two-team clean-room specification; implementation rights recorded separately."
+pages = "32-bit little-endian MetaG dual-unit GP, FPU, and DSP encodings"
+
+[[forms]]
+mnemonic = "nop"
+size = 4
+endian = "little"
+mask = "0xffffffff"
+value = "0xa0fffffe"
+feature = "metag"
+syntax = "nop"
+
+[[forms]]
+mnemonic = "rti"
+size = 4
+endian = "little"
+mask = "0xffffffff"
+value = "0xa3ffffff"
+feature = "metag"
+syntax = "rti"
+
+[[forms]]
+mnemonic = "rth"
+size = 4
+endian = "little"
+mask = "0xffffffff"
+value = "0xa37fffff"
+feature = "metag"
+syntax = "rth"
+
+[[forms]]
+mnemonic = "lock0"
+size = 4
+endian = "little"
+mask = "0xffffffff"
+value = "0xa8000000"
+feature = "metag"
+syntax = "lock0"
+
+[[forms]]
+mnemonic = "lock1"
+size = 4
+endian = "little"
+mask = "0xffffffff"
+value = "0xa8000001"
+feature = "metag"
+syntax = "lock1"
+
+[[forms]]
+mnemonic = "lock2"
+size = 4
+endian = "little"
+mask = "0xffffffff"
+value = "0xa8000003"
+feature = "metag"
+syntax = "lock2"
+
+[[forms]]
+mnemonic = "add"
+size = 4
+endian = "little"
+mask = "0xfe000000"
+value = "0x00000000"
+feature = "metag"
+syntax = "add <dst>,<src1>,<src2>"
+
+[[forms]]
+mnemonic = "sub"
+size = 4
+endian = "little"
+mask = "0xfe000000"
+value = "0x10000000"
+feature = "metag"
+syntax = "sub <dst>,<src1>,<src2>"
+
+[[forms]]
+mnemonic = "and"
+size = 4
+endian = "little"
+mask = "0xfe000000"
+value = "0x20000000"
+feature = "metag"
+syntax = "and <dst>,<src1>,<src2>"
+
+[[forms]]
+mnemonic = "or"
+size = 4
+endian = "little"
+mask = "0xfe000000"
+value = "0x30000000"
+feature = "metag"
+syntax = "or <dst>,<src1>,<src2>"
+
+[[forms]]
+mnemonic = "xor"
+size = 4
+endian = "little"
+mask = "0xfe000000"
+value = "0x40000000"
+feature = "metag"
+syntax = "xor <dst>,<src1>,<src2>"
+
+[[forms]]
+mnemonic = "lsl"
+size = 4
+endian = "little"
+mask = "0xfe000000"
+value = "0x50000000"
+feature = "metag"
+syntax = "lsl <dst>,<src1>,<src2>"
+
+[[forms]]
+mnemonic = "mul"
+size = 4
+endian = "little"
+mask = "0xfe000000"
+value = "0x60000000"
+feature = "metag"
+syntax = "mul <dst>,<src1>,<src2>"
+
+[[forms]]
+mnemonic = "cmp"
+size = 4
+endian = "little"
+mask = "0xfe000000"
+value = "0x70000000"
+feature = "metag"
+syntax = "cmp <src1>,<src2>"
+
+[[forms]]
+mnemonic = "tst"
+size = 4
+endian = "little"
+mask = "0xfe000000"
+value = "0x78000000"
+feature = "metag"
+syntax = "tst <src1>,<src2>"
+
+[[forms]]
+mnemonic = "add"
+size = 4
+endian = "little"
+mask = "0xfe000000"
+value = "0x80000000"
+feature = "metag-addr"
+syntax = "add <adst>,<asrc1>,<asrc2>"
+
+[[forms]]
+mnemonic = "sub"
+size = 4
+endian = "little"
+mask = "0xfe000000"
+value = "0x88000000"
+feature = "metag-addr"
+syntax = "sub <adst>,<asrc1>,<asrc2>"
+
+[[forms]]
+mnemonic = "b"
+size = 4
+endian = "little"
+mask = "0xff00001f"
+value = "0xa0000000"
+feature = "metag"
+syntax = "b <disp19>"
+
+[[forms]]
+mnemonic = "br"
+size = 4
+endian = "little"
+mask = "0xff00001f"
+value = "0xa0000001"
+feature = "metag"
+syntax = "br <disp19>"
+
+[[forms]]
+mnemonic = "callr"
+size = 4
+endian = "little"
+mask = "0xff000000"
+value = "0xab000000"
+feature = "metag"
+syntax = "callr <link>,<disp19>"

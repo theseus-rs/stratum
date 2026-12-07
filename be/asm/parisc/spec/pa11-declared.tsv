@@ -1,0 +1,15 @@
+source_row	mnemonic	mask	value	form	variables	feature	pdf_page	source_scope	priority
+NOP	nop	ffffffff	08000240	fixed	none	base	193	OR notes: OR 0,0,0 alias	1
+SYNC	sync	ffffffff	00000400	fixed	none	system	240	SYNC format	2
+COPY	copy	ffe0ffe0	08000240	gpr2	r1,t	base	193	OR notes: OR r,0,t alias	3
+AND	and	fc00ffe0	08000200	gpr3	r1,r2,t	base	195	default-condition AND format	4
+OR	or	fc00ffe0	08000240	gpr3	r1,r2,t	base	193	default-condition OR format	5
+XOR	xor	fc00ffe0	08000280	gpr3	r1,r2,t	base	194	default-condition XOR format	6
+ADD	add	fc00ffe0	08000600	gpr3	r1,r2,t	base	171	default-condition ADD format	7
+SUB	sub	fc00ffe0	08000400	gpr3	r1,r2,t	base	185	default-condition SUB format	8
+LDBX	ldbx	fc00ffe0	0c000000	gpr3	x,b,t	integer	126	default-completer LDBX format	9
+LDHX	ldhx	fc00ffe0	0c000040	gpr3	x,b,t	integer	125	default-completer LDHX format	10
+LDWX	ldwx	fc00ffe0	0c000080	gpr3	x,b,t	integer	124	default-completer LDWX format	11
+MTCTL	mtctl	fc00ffff	00001840	control-to	r,t	system	236	MTCTL format	12
+MFCTL	mfctl	fc1fffe0	000008a0	control-from	r,t	system	239	MFCTL format	13
+LDSID	ldsid	fc1fffe0	000010a0	ldsid	b,t	system	234	default-space LDSID format	14

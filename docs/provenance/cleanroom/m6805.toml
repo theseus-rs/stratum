@@ -1,0 +1,1857 @@
+family = "m6805"
+status = "approved"
+source_basis = "approved-black-box"
+implementation = "handwritten"
+cleanroom_policy = "two-team-black-box"
+notes = "Approved under Stratum two-team clean-room black-box specification policy (Tier 2). Neutral instruction encodings, HMOS/CMOS feature gating (`STOP`/`WAIT`), addressing modes, and big-endian operand widths were verified against compiled external black-box oracle tools (Macroassembler AS `asl` cpu=6805 + `p2bin` and `ucsim_m68hc08`)."
+
+[[sources]]
+name = "Stratum Independent Two-Team Clean-Room Motorola 6805 Specification"
+version = "2026-12-04"
+rights = "Neutral architectural facts verified through Stratum two-team clean-room black-box oracle observation (publishable with AUDIT.md and THIRD_PARTY_NOTICES.md); implementation rights recorded separately."
+pages = "M6805/M146805 8-bit big-endian instruction map: 205 structured opcode forms across inherent, accumulator, immediate, direct, extended, relative, bit-test/branch, and 0/8/16-bit indexed modes (including `cmos` STOP/WAIT) plus 51 raw preservation byte slots"
+
+[[forms]]
+mnemonic = "brset0"
+size = 3
+endian = "big"
+mask = "0xff"
+value = "0x00"
+feature = "m6805"
+syntax = "brset0 <dir8>,<rel8>"
+
+[[forms]]
+mnemonic = "brclr0"
+size = 3
+endian = "big"
+mask = "0xff"
+value = "0x01"
+feature = "m6805"
+syntax = "brclr0 <dir8>,<rel8>"
+
+[[forms]]
+mnemonic = "brset1"
+size = 3
+endian = "big"
+mask = "0xff"
+value = "0x02"
+feature = "m6805"
+syntax = "brset1 <dir8>,<rel8>"
+
+[[forms]]
+mnemonic = "brclr1"
+size = 3
+endian = "big"
+mask = "0xff"
+value = "0x03"
+feature = "m6805"
+syntax = "brclr1 <dir8>,<rel8>"
+
+[[forms]]
+mnemonic = "brset2"
+size = 3
+endian = "big"
+mask = "0xff"
+value = "0x04"
+feature = "m6805"
+syntax = "brset2 <dir8>,<rel8>"
+
+[[forms]]
+mnemonic = "brclr2"
+size = 3
+endian = "big"
+mask = "0xff"
+value = "0x05"
+feature = "m6805"
+syntax = "brclr2 <dir8>,<rel8>"
+
+[[forms]]
+mnemonic = "brset3"
+size = 3
+endian = "big"
+mask = "0xff"
+value = "0x06"
+feature = "m6805"
+syntax = "brset3 <dir8>,<rel8>"
+
+[[forms]]
+mnemonic = "brclr3"
+size = 3
+endian = "big"
+mask = "0xff"
+value = "0x07"
+feature = "m6805"
+syntax = "brclr3 <dir8>,<rel8>"
+
+[[forms]]
+mnemonic = "brset4"
+size = 3
+endian = "big"
+mask = "0xff"
+value = "0x08"
+feature = "m6805"
+syntax = "brset4 <dir8>,<rel8>"
+
+[[forms]]
+mnemonic = "brclr4"
+size = 3
+endian = "big"
+mask = "0xff"
+value = "0x09"
+feature = "m6805"
+syntax = "brclr4 <dir8>,<rel8>"
+
+[[forms]]
+mnemonic = "brset5"
+size = 3
+endian = "big"
+mask = "0xff"
+value = "0x0a"
+feature = "m6805"
+syntax = "brset5 <dir8>,<rel8>"
+
+[[forms]]
+mnemonic = "brclr5"
+size = 3
+endian = "big"
+mask = "0xff"
+value = "0x0b"
+feature = "m6805"
+syntax = "brclr5 <dir8>,<rel8>"
+
+[[forms]]
+mnemonic = "brset6"
+size = 3
+endian = "big"
+mask = "0xff"
+value = "0x0c"
+feature = "m6805"
+syntax = "brset6 <dir8>,<rel8>"
+
+[[forms]]
+mnemonic = "brclr6"
+size = 3
+endian = "big"
+mask = "0xff"
+value = "0x0d"
+feature = "m6805"
+syntax = "brclr6 <dir8>,<rel8>"
+
+[[forms]]
+mnemonic = "brset7"
+size = 3
+endian = "big"
+mask = "0xff"
+value = "0x0e"
+feature = "m6805"
+syntax = "brset7 <dir8>,<rel8>"
+
+[[forms]]
+mnemonic = "brclr7"
+size = 3
+endian = "big"
+mask = "0xff"
+value = "0x0f"
+feature = "m6805"
+syntax = "brclr7 <dir8>,<rel8>"
+
+[[forms]]
+mnemonic = "bset0"
+size = 2
+endian = "big"
+mask = "0xff"
+value = "0x10"
+feature = "m6805"
+syntax = "bset0 <dir8>"
+
+[[forms]]
+mnemonic = "bclr0"
+size = 2
+endian = "big"
+mask = "0xff"
+value = "0x11"
+feature = "m6805"
+syntax = "bclr0 <dir8>"
+
+[[forms]]
+mnemonic = "bset1"
+size = 2
+endian = "big"
+mask = "0xff"
+value = "0x12"
+feature = "m6805"
+syntax = "bset1 <dir8>"
+
+[[forms]]
+mnemonic = "bclr1"
+size = 2
+endian = "big"
+mask = "0xff"
+value = "0x13"
+feature = "m6805"
+syntax = "bclr1 <dir8>"
+
+[[forms]]
+mnemonic = "bset2"
+size = 2
+endian = "big"
+mask = "0xff"
+value = "0x14"
+feature = "m6805"
+syntax = "bset2 <dir8>"
+
+[[forms]]
+mnemonic = "bclr2"
+size = 2
+endian = "big"
+mask = "0xff"
+value = "0x15"
+feature = "m6805"
+syntax = "bclr2 <dir8>"
+
+[[forms]]
+mnemonic = "bset3"
+size = 2
+endian = "big"
+mask = "0xff"
+value = "0x16"
+feature = "m6805"
+syntax = "bset3 <dir8>"
+
+[[forms]]
+mnemonic = "bclr3"
+size = 2
+endian = "big"
+mask = "0xff"
+value = "0x17"
+feature = "m6805"
+syntax = "bclr3 <dir8>"
+
+[[forms]]
+mnemonic = "bset4"
+size = 2
+endian = "big"
+mask = "0xff"
+value = "0x18"
+feature = "m6805"
+syntax = "bset4 <dir8>"
+
+[[forms]]
+mnemonic = "bclr4"
+size = 2
+endian = "big"
+mask = "0xff"
+value = "0x19"
+feature = "m6805"
+syntax = "bclr4 <dir8>"
+
+[[forms]]
+mnemonic = "bset5"
+size = 2
+endian = "big"
+mask = "0xff"
+value = "0x1a"
+feature = "m6805"
+syntax = "bset5 <dir8>"
+
+[[forms]]
+mnemonic = "bclr5"
+size = 2
+endian = "big"
+mask = "0xff"
+value = "0x1b"
+feature = "m6805"
+syntax = "bclr5 <dir8>"
+
+[[forms]]
+mnemonic = "bset6"
+size = 2
+endian = "big"
+mask = "0xff"
+value = "0x1c"
+feature = "m6805"
+syntax = "bset6 <dir8>"
+
+[[forms]]
+mnemonic = "bclr6"
+size = 2
+endian = "big"
+mask = "0xff"
+value = "0x1d"
+feature = "m6805"
+syntax = "bclr6 <dir8>"
+
+[[forms]]
+mnemonic = "bset7"
+size = 2
+endian = "big"
+mask = "0xff"
+value = "0x1e"
+feature = "m6805"
+syntax = "bset7 <dir8>"
+
+[[forms]]
+mnemonic = "bclr7"
+size = 2
+endian = "big"
+mask = "0xff"
+value = "0x1f"
+feature = "m6805"
+syntax = "bclr7 <dir8>"
+
+[[forms]]
+mnemonic = "bra"
+size = 2
+endian = "big"
+mask = "0xff"
+value = "0x20"
+feature = "m6805"
+syntax = "bra <rel8>"
+
+[[forms]]
+mnemonic = "brn"
+size = 2
+endian = "big"
+mask = "0xff"
+value = "0x21"
+feature = "m6805"
+syntax = "brn <rel8>"
+
+[[forms]]
+mnemonic = "bhi"
+size = 2
+endian = "big"
+mask = "0xff"
+value = "0x22"
+feature = "m6805"
+syntax = "bhi <rel8>"
+
+[[forms]]
+mnemonic = "bls"
+size = 2
+endian = "big"
+mask = "0xff"
+value = "0x23"
+feature = "m6805"
+syntax = "bls <rel8>"
+
+[[forms]]
+mnemonic = "bcc"
+size = 2
+endian = "big"
+mask = "0xff"
+value = "0x24"
+feature = "m6805"
+syntax = "bcc <rel8>"
+
+[[forms]]
+mnemonic = "bcs"
+size = 2
+endian = "big"
+mask = "0xff"
+value = "0x25"
+feature = "m6805"
+syntax = "bcs <rel8>"
+
+[[forms]]
+mnemonic = "bne"
+size = 2
+endian = "big"
+mask = "0xff"
+value = "0x26"
+feature = "m6805"
+syntax = "bne <rel8>"
+
+[[forms]]
+mnemonic = "beq"
+size = 2
+endian = "big"
+mask = "0xff"
+value = "0x27"
+feature = "m6805"
+syntax = "beq <rel8>"
+
+[[forms]]
+mnemonic = "bhcc"
+size = 2
+endian = "big"
+mask = "0xff"
+value = "0x28"
+feature = "m6805"
+syntax = "bhcc <rel8>"
+
+[[forms]]
+mnemonic = "bhcs"
+size = 2
+endian = "big"
+mask = "0xff"
+value = "0x29"
+feature = "m6805"
+syntax = "bhcs <rel8>"
+
+[[forms]]
+mnemonic = "bpl"
+size = 2
+endian = "big"
+mask = "0xff"
+value = "0x2a"
+feature = "m6805"
+syntax = "bpl <rel8>"
+
+[[forms]]
+mnemonic = "bmi"
+size = 2
+endian = "big"
+mask = "0xff"
+value = "0x2b"
+feature = "m6805"
+syntax = "bmi <rel8>"
+
+[[forms]]
+mnemonic = "bmc"
+size = 2
+endian = "big"
+mask = "0xff"
+value = "0x2c"
+feature = "m6805"
+syntax = "bmc <rel8>"
+
+[[forms]]
+mnemonic = "bms"
+size = 2
+endian = "big"
+mask = "0xff"
+value = "0x2d"
+feature = "m6805"
+syntax = "bms <rel8>"
+
+[[forms]]
+mnemonic = "bil"
+size = 2
+endian = "big"
+mask = "0xff"
+value = "0x2e"
+feature = "m6805"
+syntax = "bil <rel8>"
+
+[[forms]]
+mnemonic = "bih"
+size = 2
+endian = "big"
+mask = "0xff"
+value = "0x2f"
+feature = "m6805"
+syntax = "bih <rel8>"
+
+[[forms]]
+mnemonic = "neg"
+size = 2
+endian = "big"
+mask = "0xff"
+value = "0x30"
+feature = "m6805"
+syntax = "neg <dir8>"
+
+[[forms]]
+mnemonic = "com"
+size = 2
+endian = "big"
+mask = "0xff"
+value = "0x33"
+feature = "m6805"
+syntax = "com <dir8>"
+
+[[forms]]
+mnemonic = "lsr"
+size = 2
+endian = "big"
+mask = "0xff"
+value = "0x34"
+feature = "m6805"
+syntax = "lsr <dir8>"
+
+[[forms]]
+mnemonic = "ror"
+size = 2
+endian = "big"
+mask = "0xff"
+value = "0x36"
+feature = "m6805"
+syntax = "ror <dir8>"
+
+[[forms]]
+mnemonic = "asr"
+size = 2
+endian = "big"
+mask = "0xff"
+value = "0x37"
+feature = "m6805"
+syntax = "asr <dir8>"
+
+[[forms]]
+mnemonic = "lsl"
+size = 2
+endian = "big"
+mask = "0xff"
+value = "0x38"
+feature = "m6805"
+syntax = "lsl <dir8>"
+
+[[forms]]
+mnemonic = "rol"
+size = 2
+endian = "big"
+mask = "0xff"
+value = "0x39"
+feature = "m6805"
+syntax = "rol <dir8>"
+
+[[forms]]
+mnemonic = "dec"
+size = 2
+endian = "big"
+mask = "0xff"
+value = "0x3a"
+feature = "m6805"
+syntax = "dec <dir8>"
+
+[[forms]]
+mnemonic = "inc"
+size = 2
+endian = "big"
+mask = "0xff"
+value = "0x3c"
+feature = "m6805"
+syntax = "inc <dir8>"
+
+[[forms]]
+mnemonic = "tst"
+size = 2
+endian = "big"
+mask = "0xff"
+value = "0x3d"
+feature = "m6805"
+syntax = "tst <dir8>"
+
+[[forms]]
+mnemonic = "clr"
+size = 2
+endian = "big"
+mask = "0xff"
+value = "0x3f"
+feature = "m6805"
+syntax = "clr <dir8>"
+
+[[forms]]
+mnemonic = "nega"
+size = 1
+endian = "big"
+mask = "0xff"
+value = "0x40"
+feature = "m6805"
+syntax = "nega"
+
+[[forms]]
+mnemonic = "coma"
+size = 1
+endian = "big"
+mask = "0xff"
+value = "0x43"
+feature = "m6805"
+syntax = "coma"
+
+[[forms]]
+mnemonic = "lsra"
+size = 1
+endian = "big"
+mask = "0xff"
+value = "0x44"
+feature = "m6805"
+syntax = "lsra"
+
+[[forms]]
+mnemonic = "rora"
+size = 1
+endian = "big"
+mask = "0xff"
+value = "0x46"
+feature = "m6805"
+syntax = "rora"
+
+[[forms]]
+mnemonic = "asra"
+size = 1
+endian = "big"
+mask = "0xff"
+value = "0x47"
+feature = "m6805"
+syntax = "asra"
+
+[[forms]]
+mnemonic = "lsla"
+size = 1
+endian = "big"
+mask = "0xff"
+value = "0x48"
+feature = "m6805"
+syntax = "lsla"
+
+[[forms]]
+mnemonic = "rola"
+size = 1
+endian = "big"
+mask = "0xff"
+value = "0x49"
+feature = "m6805"
+syntax = "rola"
+
+[[forms]]
+mnemonic = "deca"
+size = 1
+endian = "big"
+mask = "0xff"
+value = "0x4a"
+feature = "m6805"
+syntax = "deca"
+
+[[forms]]
+mnemonic = "inca"
+size = 1
+endian = "big"
+mask = "0xff"
+value = "0x4c"
+feature = "m6805"
+syntax = "inca"
+
+[[forms]]
+mnemonic = "tsta"
+size = 1
+endian = "big"
+mask = "0xff"
+value = "0x4d"
+feature = "m6805"
+syntax = "tsta"
+
+[[forms]]
+mnemonic = "clra"
+size = 1
+endian = "big"
+mask = "0xff"
+value = "0x4f"
+feature = "m6805"
+syntax = "clra"
+
+[[forms]]
+mnemonic = "negx"
+size = 1
+endian = "big"
+mask = "0xff"
+value = "0x50"
+feature = "m6805"
+syntax = "negx"
+
+[[forms]]
+mnemonic = "comx"
+size = 1
+endian = "big"
+mask = "0xff"
+value = "0x53"
+feature = "m6805"
+syntax = "comx"
+
+[[forms]]
+mnemonic = "lsrx"
+size = 1
+endian = "big"
+mask = "0xff"
+value = "0x54"
+feature = "m6805"
+syntax = "lsrx"
+
+[[forms]]
+mnemonic = "rorx"
+size = 1
+endian = "big"
+mask = "0xff"
+value = "0x56"
+feature = "m6805"
+syntax = "rorx"
+
+[[forms]]
+mnemonic = "asrx"
+size = 1
+endian = "big"
+mask = "0xff"
+value = "0x57"
+feature = "m6805"
+syntax = "asrx"
+
+[[forms]]
+mnemonic = "lslx"
+size = 1
+endian = "big"
+mask = "0xff"
+value = "0x58"
+feature = "m6805"
+syntax = "lslx"
+
+[[forms]]
+mnemonic = "rolx"
+size = 1
+endian = "big"
+mask = "0xff"
+value = "0x59"
+feature = "m6805"
+syntax = "rolx"
+
+[[forms]]
+mnemonic = "decx"
+size = 1
+endian = "big"
+mask = "0xff"
+value = "0x5a"
+feature = "m6805"
+syntax = "decx"
+
+[[forms]]
+mnemonic = "incx"
+size = 1
+endian = "big"
+mask = "0xff"
+value = "0x5c"
+feature = "m6805"
+syntax = "incx"
+
+[[forms]]
+mnemonic = "tstx"
+size = 1
+endian = "big"
+mask = "0xff"
+value = "0x5d"
+feature = "m6805"
+syntax = "tstx"
+
+[[forms]]
+mnemonic = "clrx"
+size = 1
+endian = "big"
+mask = "0xff"
+value = "0x5f"
+feature = "m6805"
+syntax = "clrx"
+
+[[forms]]
+mnemonic = "neg"
+size = 2
+endian = "big"
+mask = "0xff"
+value = "0x60"
+feature = "m6805"
+syntax = "neg <off8>,x"
+
+[[forms]]
+mnemonic = "com"
+size = 2
+endian = "big"
+mask = "0xff"
+value = "0x63"
+feature = "m6805"
+syntax = "com <off8>,x"
+
+[[forms]]
+mnemonic = "lsr"
+size = 2
+endian = "big"
+mask = "0xff"
+value = "0x64"
+feature = "m6805"
+syntax = "lsr <off8>,x"
+
+[[forms]]
+mnemonic = "ror"
+size = 2
+endian = "big"
+mask = "0xff"
+value = "0x66"
+feature = "m6805"
+syntax = "ror <off8>,x"
+
+[[forms]]
+mnemonic = "asr"
+size = 2
+endian = "big"
+mask = "0xff"
+value = "0x67"
+feature = "m6805"
+syntax = "asr <off8>,x"
+
+[[forms]]
+mnemonic = "lsl"
+size = 2
+endian = "big"
+mask = "0xff"
+value = "0x68"
+feature = "m6805"
+syntax = "lsl <off8>,x"
+
+[[forms]]
+mnemonic = "rol"
+size = 2
+endian = "big"
+mask = "0xff"
+value = "0x69"
+feature = "m6805"
+syntax = "rol <off8>,x"
+
+[[forms]]
+mnemonic = "dec"
+size = 2
+endian = "big"
+mask = "0xff"
+value = "0x6a"
+feature = "m6805"
+syntax = "dec <off8>,x"
+
+[[forms]]
+mnemonic = "inc"
+size = 2
+endian = "big"
+mask = "0xff"
+value = "0x6c"
+feature = "m6805"
+syntax = "inc <off8>,x"
+
+[[forms]]
+mnemonic = "tst"
+size = 2
+endian = "big"
+mask = "0xff"
+value = "0x6d"
+feature = "m6805"
+syntax = "tst <off8>,x"
+
+[[forms]]
+mnemonic = "clr"
+size = 2
+endian = "big"
+mask = "0xff"
+value = "0x6f"
+feature = "m6805"
+syntax = "clr <off8>,x"
+
+[[forms]]
+mnemonic = "neg"
+size = 1
+endian = "big"
+mask = "0xff"
+value = "0x70"
+feature = "m6805"
+syntax = "neg ,x"
+
+[[forms]]
+mnemonic = "com"
+size = 1
+endian = "big"
+mask = "0xff"
+value = "0x73"
+feature = "m6805"
+syntax = "com ,x"
+
+[[forms]]
+mnemonic = "lsr"
+size = 1
+endian = "big"
+mask = "0xff"
+value = "0x74"
+feature = "m6805"
+syntax = "lsr ,x"
+
+[[forms]]
+mnemonic = "ror"
+size = 1
+endian = "big"
+mask = "0xff"
+value = "0x76"
+feature = "m6805"
+syntax = "ror ,x"
+
+[[forms]]
+mnemonic = "asr"
+size = 1
+endian = "big"
+mask = "0xff"
+value = "0x77"
+feature = "m6805"
+syntax = "asr ,x"
+
+[[forms]]
+mnemonic = "lsl"
+size = 1
+endian = "big"
+mask = "0xff"
+value = "0x78"
+feature = "m6805"
+syntax = "lsl ,x"
+
+[[forms]]
+mnemonic = "rol"
+size = 1
+endian = "big"
+mask = "0xff"
+value = "0x79"
+feature = "m6805"
+syntax = "rol ,x"
+
+[[forms]]
+mnemonic = "dec"
+size = 1
+endian = "big"
+mask = "0xff"
+value = "0x7a"
+feature = "m6805"
+syntax = "dec ,x"
+
+[[forms]]
+mnemonic = "inc"
+size = 1
+endian = "big"
+mask = "0xff"
+value = "0x7c"
+feature = "m6805"
+syntax = "inc ,x"
+
+[[forms]]
+mnemonic = "tst"
+size = 1
+endian = "big"
+mask = "0xff"
+value = "0x7d"
+feature = "m6805"
+syntax = "tst ,x"
+
+[[forms]]
+mnemonic = "clr"
+size = 1
+endian = "big"
+mask = "0xff"
+value = "0x7f"
+feature = "m6805"
+syntax = "clr ,x"
+
+[[forms]]
+mnemonic = "rti"
+size = 1
+endian = "big"
+mask = "0xff"
+value = "0x80"
+feature = "m6805"
+syntax = "rti"
+
+[[forms]]
+mnemonic = "rts"
+size = 1
+endian = "big"
+mask = "0xff"
+value = "0x81"
+feature = "m6805"
+syntax = "rts"
+
+[[forms]]
+mnemonic = "swi"
+size = 1
+endian = "big"
+mask = "0xff"
+value = "0x83"
+feature = "m6805"
+syntax = "swi"
+
+[[forms]]
+mnemonic = "stop"
+size = 1
+endian = "big"
+mask = "0xff"
+value = "0x8e"
+feature = "m6805"
+syntax = "stop"
+
+[[forms]]
+mnemonic = "wait"
+size = 1
+endian = "big"
+mask = "0xff"
+value = "0x8f"
+feature = "m6805"
+syntax = "wait"
+
+[[forms]]
+mnemonic = "tax"
+size = 1
+endian = "big"
+mask = "0xff"
+value = "0x97"
+feature = "m6805"
+syntax = "tax"
+
+[[forms]]
+mnemonic = "rsp"
+size = 1
+endian = "big"
+mask = "0xff"
+value = "0x9c"
+feature = "m6805"
+syntax = "rsp"
+
+[[forms]]
+mnemonic = "nop"
+size = 1
+endian = "big"
+mask = "0xff"
+value = "0x9d"
+feature = "m6805"
+syntax = "nop"
+
+[[forms]]
+mnemonic = "txa"
+size = 1
+endian = "big"
+mask = "0xff"
+value = "0x9f"
+feature = "m6805"
+syntax = "txa"
+
+[[forms]]
+mnemonic = "bsr"
+size = 2
+endian = "big"
+mask = "0xff"
+value = "0xad"
+feature = "m6805"
+syntax = "bsr <rel8>"
+
+[[forms]]
+mnemonic = "sub"
+size = 2
+endian = "big"
+mask = "0xff"
+value = "0xa0"
+feature = "m6805"
+syntax = "sub #<imm8>"
+
+[[forms]]
+mnemonic = "cmp"
+size = 2
+endian = "big"
+mask = "0xff"
+value = "0xa1"
+feature = "m6805"
+syntax = "cmp #<imm8>"
+
+[[forms]]
+mnemonic = "sbc"
+size = 2
+endian = "big"
+mask = "0xff"
+value = "0xa2"
+feature = "m6805"
+syntax = "sbc #<imm8>"
+
+[[forms]]
+mnemonic = "cpx"
+size = 2
+endian = "big"
+mask = "0xff"
+value = "0xa3"
+feature = "m6805"
+syntax = "cpx #<imm8>"
+
+[[forms]]
+mnemonic = "and"
+size = 2
+endian = "big"
+mask = "0xff"
+value = "0xa4"
+feature = "m6805"
+syntax = "and #<imm8>"
+
+[[forms]]
+mnemonic = "bit"
+size = 2
+endian = "big"
+mask = "0xff"
+value = "0xa5"
+feature = "m6805"
+syntax = "bit #<imm8>"
+
+[[forms]]
+mnemonic = "lda"
+size = 2
+endian = "big"
+mask = "0xff"
+value = "0xa6"
+feature = "m6805"
+syntax = "lda #<imm8>"
+
+[[forms]]
+mnemonic = "eor"
+size = 2
+endian = "big"
+mask = "0xff"
+value = "0xa8"
+feature = "m6805"
+syntax = "eor #<imm8>"
+
+[[forms]]
+mnemonic = "adc"
+size = 2
+endian = "big"
+mask = "0xff"
+value = "0xa9"
+feature = "m6805"
+syntax = "adc #<imm8>"
+
+[[forms]]
+mnemonic = "ora"
+size = 2
+endian = "big"
+mask = "0xff"
+value = "0xaa"
+feature = "m6805"
+syntax = "ora #<imm8>"
+
+[[forms]]
+mnemonic = "add"
+size = 2
+endian = "big"
+mask = "0xff"
+value = "0xab"
+feature = "m6805"
+syntax = "add #<imm8>"
+
+[[forms]]
+mnemonic = "ldx"
+size = 2
+endian = "big"
+mask = "0xff"
+value = "0xae"
+feature = "m6805"
+syntax = "ldx #<imm8>"
+
+[[forms]]
+mnemonic = "sub"
+size = 2
+endian = "big"
+mask = "0xff"
+value = "0xb0"
+feature = "m6805"
+syntax = "sub <dir8>"
+
+[[forms]]
+mnemonic = "cmp"
+size = 2
+endian = "big"
+mask = "0xff"
+value = "0xb1"
+feature = "m6805"
+syntax = "cmp <dir8>"
+
+[[forms]]
+mnemonic = "sbc"
+size = 2
+endian = "big"
+mask = "0xff"
+value = "0xb2"
+feature = "m6805"
+syntax = "sbc <dir8>"
+
+[[forms]]
+mnemonic = "cpx"
+size = 2
+endian = "big"
+mask = "0xff"
+value = "0xb3"
+feature = "m6805"
+syntax = "cpx <dir8>"
+
+[[forms]]
+mnemonic = "and"
+size = 2
+endian = "big"
+mask = "0xff"
+value = "0xb4"
+feature = "m6805"
+syntax = "and <dir8>"
+
+[[forms]]
+mnemonic = "bit"
+size = 2
+endian = "big"
+mask = "0xff"
+value = "0xb5"
+feature = "m6805"
+syntax = "bit <dir8>"
+
+[[forms]]
+mnemonic = "lda"
+size = 2
+endian = "big"
+mask = "0xff"
+value = "0xb6"
+feature = "m6805"
+syntax = "lda <dir8>"
+
+[[forms]]
+mnemonic = "sta"
+size = 2
+endian = "big"
+mask = "0xff"
+value = "0xb7"
+feature = "m6805"
+syntax = "sta <dir8>"
+
+[[forms]]
+mnemonic = "eor"
+size = 2
+endian = "big"
+mask = "0xff"
+value = "0xb8"
+feature = "m6805"
+syntax = "eor <dir8>"
+
+[[forms]]
+mnemonic = "adc"
+size = 2
+endian = "big"
+mask = "0xff"
+value = "0xb9"
+feature = "m6805"
+syntax = "adc <dir8>"
+
+[[forms]]
+mnemonic = "ora"
+size = 2
+endian = "big"
+mask = "0xff"
+value = "0xba"
+feature = "m6805"
+syntax = "ora <dir8>"
+
+[[forms]]
+mnemonic = "add"
+size = 2
+endian = "big"
+mask = "0xff"
+value = "0xbb"
+feature = "m6805"
+syntax = "add <dir8>"
+
+[[forms]]
+mnemonic = "jmp"
+size = 2
+endian = "big"
+mask = "0xff"
+value = "0xbc"
+feature = "m6805"
+syntax = "jmp <dir8>"
+
+[[forms]]
+mnemonic = "jsr"
+size = 2
+endian = "big"
+mask = "0xff"
+value = "0xbd"
+feature = "m6805"
+syntax = "jsr <dir8>"
+
+[[forms]]
+mnemonic = "ldx"
+size = 2
+endian = "big"
+mask = "0xff"
+value = "0xbe"
+feature = "m6805"
+syntax = "ldx <dir8>"
+
+[[forms]]
+mnemonic = "stx"
+size = 2
+endian = "big"
+mask = "0xff"
+value = "0xbf"
+feature = "m6805"
+syntax = "stx <dir8>"
+
+[[forms]]
+mnemonic = "sub"
+size = 3
+endian = "big"
+mask = "0xff"
+value = "0xc0"
+feature = "m6805"
+syntax = "sub <ext16>"
+
+[[forms]]
+mnemonic = "cmp"
+size = 3
+endian = "big"
+mask = "0xff"
+value = "0xc1"
+feature = "m6805"
+syntax = "cmp <ext16>"
+
+[[forms]]
+mnemonic = "sbc"
+size = 3
+endian = "big"
+mask = "0xff"
+value = "0xc2"
+feature = "m6805"
+syntax = "sbc <ext16>"
+
+[[forms]]
+mnemonic = "cpx"
+size = 3
+endian = "big"
+mask = "0xff"
+value = "0xc3"
+feature = "m6805"
+syntax = "cpx <ext16>"
+
+[[forms]]
+mnemonic = "and"
+size = 3
+endian = "big"
+mask = "0xff"
+value = "0xc4"
+feature = "m6805"
+syntax = "and <ext16>"
+
+[[forms]]
+mnemonic = "bit"
+size = 3
+endian = "big"
+mask = "0xff"
+value = "0xc5"
+feature = "m6805"
+syntax = "bit <ext16>"
+
+[[forms]]
+mnemonic = "lda"
+size = 3
+endian = "big"
+mask = "0xff"
+value = "0xc6"
+feature = "m6805"
+syntax = "lda <ext16>"
+
+[[forms]]
+mnemonic = "sta"
+size = 3
+endian = "big"
+mask = "0xff"
+value = "0xc7"
+feature = "m6805"
+syntax = "sta <ext16>"
+
+[[forms]]
+mnemonic = "eor"
+size = 3
+endian = "big"
+mask = "0xff"
+value = "0xc8"
+feature = "m6805"
+syntax = "eor <ext16>"
+
+[[forms]]
+mnemonic = "adc"
+size = 3
+endian = "big"
+mask = "0xff"
+value = "0xc9"
+feature = "m6805"
+syntax = "adc <ext16>"
+
+[[forms]]
+mnemonic = "ora"
+size = 3
+endian = "big"
+mask = "0xff"
+value = "0xca"
+feature = "m6805"
+syntax = "ora <ext16>"
+
+[[forms]]
+mnemonic = "add"
+size = 3
+endian = "big"
+mask = "0xff"
+value = "0xcb"
+feature = "m6805"
+syntax = "add <ext16>"
+
+[[forms]]
+mnemonic = "jmp"
+size = 3
+endian = "big"
+mask = "0xff"
+value = "0xcc"
+feature = "m6805"
+syntax = "jmp <ext16>"
+
+[[forms]]
+mnemonic = "jsr"
+size = 3
+endian = "big"
+mask = "0xff"
+value = "0xcd"
+feature = "m6805"
+syntax = "jsr <ext16>"
+
+[[forms]]
+mnemonic = "ldx"
+size = 3
+endian = "big"
+mask = "0xff"
+value = "0xce"
+feature = "m6805"
+syntax = "ldx <ext16>"
+
+[[forms]]
+mnemonic = "stx"
+size = 3
+endian = "big"
+mask = "0xff"
+value = "0xcf"
+feature = "m6805"
+syntax = "stx <ext16>"
+
+[[forms]]
+mnemonic = "sub"
+size = 3
+endian = "big"
+mask = "0xff"
+value = "0xd0"
+feature = "m6805"
+syntax = "sub <off16>,x"
+
+[[forms]]
+mnemonic = "cmp"
+size = 3
+endian = "big"
+mask = "0xff"
+value = "0xd1"
+feature = "m6805"
+syntax = "cmp <off16>,x"
+
+[[forms]]
+mnemonic = "sbc"
+size = 3
+endian = "big"
+mask = "0xff"
+value = "0xd2"
+feature = "m6805"
+syntax = "sbc <off16>,x"
+
+[[forms]]
+mnemonic = "cpx"
+size = 3
+endian = "big"
+mask = "0xff"
+value = "0xd3"
+feature = "m6805"
+syntax = "cpx <off16>,x"
+
+[[forms]]
+mnemonic = "and"
+size = 3
+endian = "big"
+mask = "0xff"
+value = "0xd4"
+feature = "m6805"
+syntax = "and <off16>,x"
+
+[[forms]]
+mnemonic = "bit"
+size = 3
+endian = "big"
+mask = "0xff"
+value = "0xd5"
+feature = "m6805"
+syntax = "bit <off16>,x"
+
+[[forms]]
+mnemonic = "lda"
+size = 3
+endian = "big"
+mask = "0xff"
+value = "0xd6"
+feature = "m6805"
+syntax = "lda <off16>,x"
+
+[[forms]]
+mnemonic = "sta"
+size = 3
+endian = "big"
+mask = "0xff"
+value = "0xd7"
+feature = "m6805"
+syntax = "sta <off16>,x"
+
+[[forms]]
+mnemonic = "eor"
+size = 3
+endian = "big"
+mask = "0xff"
+value = "0xd8"
+feature = "m6805"
+syntax = "eor <off16>,x"
+
+[[forms]]
+mnemonic = "adc"
+size = 3
+endian = "big"
+mask = "0xff"
+value = "0xd9"
+feature = "m6805"
+syntax = "adc <off16>,x"
+
+[[forms]]
+mnemonic = "ora"
+size = 3
+endian = "big"
+mask = "0xff"
+value = "0xda"
+feature = "m6805"
+syntax = "ora <off16>,x"
+
+[[forms]]
+mnemonic = "add"
+size = 3
+endian = "big"
+mask = "0xff"
+value = "0xdb"
+feature = "m6805"
+syntax = "add <off16>,x"
+
+[[forms]]
+mnemonic = "jmp"
+size = 3
+endian = "big"
+mask = "0xff"
+value = "0xdc"
+feature = "m6805"
+syntax = "jmp <off16>,x"
+
+[[forms]]
+mnemonic = "jsr"
+size = 3
+endian = "big"
+mask = "0xff"
+value = "0xdd"
+feature = "m6805"
+syntax = "jsr <off16>,x"
+
+[[forms]]
+mnemonic = "ldx"
+size = 3
+endian = "big"
+mask = "0xff"
+value = "0xde"
+feature = "m6805"
+syntax = "ldx <off16>,x"
+
+[[forms]]
+mnemonic = "stx"
+size = 3
+endian = "big"
+mask = "0xff"
+value = "0xdf"
+feature = "m6805"
+syntax = "stx <off16>,x"
+
+[[forms]]
+mnemonic = "sub"
+size = 2
+endian = "big"
+mask = "0xff"
+value = "0xe0"
+feature = "m6805"
+syntax = "sub <off8>,x"
+
+[[forms]]
+mnemonic = "cmp"
+size = 2
+endian = "big"
+mask = "0xff"
+value = "0xe1"
+feature = "m6805"
+syntax = "cmp <off8>,x"
+
+[[forms]]
+mnemonic = "sbc"
+size = 2
+endian = "big"
+mask = "0xff"
+value = "0xe2"
+feature = "m6805"
+syntax = "sbc <off8>,x"
+
+[[forms]]
+mnemonic = "cpx"
+size = 2
+endian = "big"
+mask = "0xff"
+value = "0xe3"
+feature = "m6805"
+syntax = "cpx <off8>,x"
+
+[[forms]]
+mnemonic = "and"
+size = 2
+endian = "big"
+mask = "0xff"
+value = "0xe4"
+feature = "m6805"
+syntax = "and <off8>,x"
+
+[[forms]]
+mnemonic = "bit"
+size = 2
+endian = "big"
+mask = "0xff"
+value = "0xe5"
+feature = "m6805"
+syntax = "bit <off8>,x"
+
+[[forms]]
+mnemonic = "lda"
+size = 2
+endian = "big"
+mask = "0xff"
+value = "0xe6"
+feature = "m6805"
+syntax = "lda <off8>,x"
+
+[[forms]]
+mnemonic = "sta"
+size = 2
+endian = "big"
+mask = "0xff"
+value = "0xe7"
+feature = "m6805"
+syntax = "sta <off8>,x"
+
+[[forms]]
+mnemonic = "eor"
+size = 2
+endian = "big"
+mask = "0xff"
+value = "0xe8"
+feature = "m6805"
+syntax = "eor <off8>,x"
+
+[[forms]]
+mnemonic = "adc"
+size = 2
+endian = "big"
+mask = "0xff"
+value = "0xe9"
+feature = "m6805"
+syntax = "adc <off8>,x"
+
+[[forms]]
+mnemonic = "ora"
+size = 2
+endian = "big"
+mask = "0xff"
+value = "0xea"
+feature = "m6805"
+syntax = "ora <off8>,x"
+
+[[forms]]
+mnemonic = "add"
+size = 2
+endian = "big"
+mask = "0xff"
+value = "0xeb"
+feature = "m6805"
+syntax = "add <off8>,x"
+
+[[forms]]
+mnemonic = "jmp"
+size = 2
+endian = "big"
+mask = "0xff"
+value = "0xec"
+feature = "m6805"
+syntax = "jmp <off8>,x"
+
+[[forms]]
+mnemonic = "jsr"
+size = 2
+endian = "big"
+mask = "0xff"
+value = "0xed"
+feature = "m6805"
+syntax = "jsr <off8>,x"
+
+[[forms]]
+mnemonic = "ldx"
+size = 2
+endian = "big"
+mask = "0xff"
+value = "0xee"
+feature = "m6805"
+syntax = "ldx <off8>,x"
+
+[[forms]]
+mnemonic = "stx"
+size = 2
+endian = "big"
+mask = "0xff"
+value = "0xef"
+feature = "m6805"
+syntax = "stx <off8>,x"
+
+[[forms]]
+mnemonic = "sub"
+size = 1
+endian = "big"
+mask = "0xff"
+value = "0xf0"
+feature = "m6805"
+syntax = "sub ,x"
+
+[[forms]]
+mnemonic = "cmp"
+size = 1
+endian = "big"
+mask = "0xff"
+value = "0xf1"
+feature = "m6805"
+syntax = "cmp ,x"
+
+[[forms]]
+mnemonic = "sbc"
+size = 1
+endian = "big"
+mask = "0xff"
+value = "0xf2"
+feature = "m6805"
+syntax = "sbc ,x"
+
+[[forms]]
+mnemonic = "cpx"
+size = 1
+endian = "big"
+mask = "0xff"
+value = "0xf3"
+feature = "m6805"
+syntax = "cpx ,x"
+
+[[forms]]
+mnemonic = "and"
+size = 1
+endian = "big"
+mask = "0xff"
+value = "0xf4"
+feature = "m6805"
+syntax = "and ,x"
+
+[[forms]]
+mnemonic = "bit"
+size = 1
+endian = "big"
+mask = "0xff"
+value = "0xf5"
+feature = "m6805"
+syntax = "bit ,x"
+
+[[forms]]
+mnemonic = "lda"
+size = 1
+endian = "big"
+mask = "0xff"
+value = "0xf6"
+feature = "m6805"
+syntax = "lda ,x"
+
+[[forms]]
+mnemonic = "sta"
+size = 1
+endian = "big"
+mask = "0xff"
+value = "0xf7"
+feature = "m6805"
+syntax = "sta ,x"
+
+[[forms]]
+mnemonic = "eor"
+size = 1
+endian = "big"
+mask = "0xff"
+value = "0xf8"
+feature = "m6805"
+syntax = "eor ,x"
+
+[[forms]]
+mnemonic = "adc"
+size = 1
+endian = "big"
+mask = "0xff"
+value = "0xf9"
+feature = "m6805"
+syntax = "adc ,x"
+
+[[forms]]
+mnemonic = "ora"
+size = 1
+endian = "big"
+mask = "0xff"
+value = "0xfa"
+feature = "m6805"
+syntax = "ora ,x"
+
+[[forms]]
+mnemonic = "add"
+size = 1
+endian = "big"
+mask = "0xff"
+value = "0xfb"
+feature = "m6805"
+syntax = "add ,x"
+
+[[forms]]
+mnemonic = "jmp"
+size = 1
+endian = "big"
+mask = "0xff"
+value = "0xfc"
+feature = "m6805"
+syntax = "jmp ,x"
+
+[[forms]]
+mnemonic = "jsr"
+size = 1
+endian = "big"
+mask = "0xff"
+value = "0xfd"
+feature = "m6805"
+syntax = "jsr ,x"
+
+[[forms]]
+mnemonic = "ldx"
+size = 1
+endian = "big"
+mask = "0xff"
+value = "0xfe"
+feature = "m6805"
+syntax = "ldx ,x"
+
+[[forms]]
+mnemonic = "stx"
+size = 1
+endian = "big"
+mask = "0xff"
+value = "0xff"
+feature = "m6805"
+syntax = "stx ,x"

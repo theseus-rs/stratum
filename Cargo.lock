@@ -9,31 +9,803 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "683d7910e743518b0e34f1186f92494becacb047c7b6bf616c96772180fef923"
 
 [[package]]
-name = "bitflags"
-version = "2.13.0"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "b4388bee8683e3d04af747c73422af53102d2bd24d9eadb6cbc100baef4b43f8"
-
-[[package]]
 name = "hashbrown"
-version = "0.17.1"
+version = "0.17.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "ed5909b6e89a2db4456e54cd5f673791d7eca6732202bbf2a9cc504fe2f9b84a"
+checksum = "735eaa21a6a5ffb2e84362faaeb90c05ba8e19797ca30428478cb6ea3a4921bc"
 dependencies = [
  "allocator-api2",
 ]
 
 [[package]]
 name = "rustc-hash"
-version = "2.1.2"
+version = "2.1.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "94300abf3f1ae2e2b8ffb7b58043de3d399c73fa6f4b73826402a5c457614dbe"
+checksum = "6b1e7f9a428571be2dc5bc0505c13fb6bf936822b894ec87abf8a08a4e51742d"
 
 [[package]]
 name = "stratum_arena"
 version = "0.1.0"
 dependencies = [
  "stratum_utils",
+]
+
+[[package]]
+name = "stratum_asm"
+version = "0.1.0"
+dependencies = [
+ "stratum_arena",
+ "stratum_diagnostics",
+ "stratum_oir",
+]
+
+[[package]]
+name = "stratum_asm_aarch64"
+version = "0.1.0"
+dependencies = [
+ "stratum_asm",
+ "stratum_oir",
+]
+
+[[package]]
+name = "stratum_asm_alpha"
+version = "0.1.0"
+dependencies = [
+ "stratum_asm",
+ "stratum_oir",
+]
+
+[[package]]
+name = "stratum_asm_arc"
+version = "0.1.0"
+dependencies = [
+ "stratum_asm",
+ "stratum_oir",
+]
+
+[[package]]
+name = "stratum_asm_arm"
+version = "0.1.0"
+dependencies = [
+ "stratum_asm",
+ "stratum_oir",
+]
+
+[[package]]
+name = "stratum_asm_avr"
+version = "0.1.0"
+dependencies = [
+ "stratum_asm",
+ "stratum_oir",
+]
+
+[[package]]
+name = "stratum_asm_bfin"
+version = "0.1.0"
+dependencies = [
+ "stratum_asm",
+ "stratum_oir",
+]
+
+[[package]]
+name = "stratum_asm_bpf"
+version = "0.1.0"
+dependencies = [
+ "stratum_asm",
+ "stratum_oir",
+]
+
+[[package]]
+name = "stratum_asm_cr16"
+version = "0.1.0"
+dependencies = [
+ "stratum_asm",
+]
+
+[[package]]
+name = "stratum_asm_cris"
+version = "0.1.0"
+dependencies = [
+ "stratum_asm",
+ "stratum_oir",
+]
+
+[[package]]
+name = "stratum_asm_crx"
+version = "0.1.0"
+dependencies = [
+ "stratum_asm",
+]
+
+[[package]]
+name = "stratum_asm_csky"
+version = "0.1.0"
+dependencies = [
+ "stratum_asm",
+ "stratum_oir",
+]
+
+[[package]]
+name = "stratum_asm_d10v"
+version = "0.1.0"
+dependencies = [
+ "stratum_asm",
+]
+
+[[package]]
+name = "stratum_asm_d30v"
+version = "0.1.0"
+dependencies = [
+ "stratum_asm",
+]
+
+[[package]]
+name = "stratum_asm_dlx"
+version = "0.1.0"
+dependencies = [
+ "stratum_asm",
+]
+
+[[package]]
+name = "stratum_asm_driver"
+version = "0.1.0"
+dependencies = [
+ "stratum_asm",
+ "stratum_asm_parser",
+ "stratum_asm_sema",
+ "stratum_asm_targets",
+ "stratum_diagnostics",
+ "stratum_elf",
+ "stratum_gas_as",
+ "stratum_oir",
+]
+
+[[package]]
+name = "stratum_asm_epiphany"
+version = "0.1.0"
+dependencies = [
+ "stratum_asm",
+]
+
+[[package]]
+name = "stratum_asm_fr30"
+version = "0.1.0"
+dependencies = [
+ "stratum_asm",
+]
+
+[[package]]
+name = "stratum_asm_frv"
+version = "0.1.0"
+dependencies = [
+ "stratum_asm",
+]
+
+[[package]]
+name = "stratum_asm_ft32"
+version = "0.1.0"
+dependencies = [
+ "stratum_asm",
+]
+
+[[package]]
+name = "stratum_asm_h8300"
+version = "0.1.0"
+dependencies = [
+ "stratum_asm",
+]
+
+[[package]]
+name = "stratum_asm_hexagon"
+version = "0.1.0"
+dependencies = [
+ "stratum_asm",
+ "stratum_oir",
+]
+
+[[package]]
+name = "stratum_asm_i8085"
+version = "0.1.0"
+dependencies = [
+ "stratum_asm",
+]
+
+[[package]]
+name = "stratum_asm_ia64"
+version = "0.1.0"
+dependencies = [
+ "stratum_asm",
+]
+
+[[package]]
+name = "stratum_asm_ip2k"
+version = "0.1.0"
+dependencies = [
+ "stratum_asm",
+]
+
+[[package]]
+name = "stratum_asm_iq2000"
+version = "0.1.0"
+dependencies = [
+ "stratum_asm",
+]
+
+[[package]]
+name = "stratum_asm_kvx"
+version = "0.1.0"
+dependencies = [
+ "stratum_asm",
+ "stratum_oir",
+]
+
+[[package]]
+name = "stratum_asm_lm32"
+version = "0.1.0"
+dependencies = [
+ "stratum_asm",
+ "stratum_oir",
+]
+
+[[package]]
+name = "stratum_asm_loongarch"
+version = "0.1.0"
+dependencies = [
+ "stratum_asm",
+ "stratum_oir",
+]
+
+[[package]]
+name = "stratum_asm_m32c"
+version = "0.1.0"
+dependencies = [
+ "stratum_asm",
+]
+
+[[package]]
+name = "stratum_asm_m32r"
+version = "0.1.0"
+dependencies = [
+ "stratum_asm",
+ "stratum_oir",
+]
+
+[[package]]
+name = "stratum_asm_m6800"
+version = "0.1.0"
+dependencies = [
+ "stratum_asm",
+ "stratum_oir",
+]
+
+[[package]]
+name = "stratum_asm_m6805"
+version = "0.1.0"
+dependencies = [
+ "stratum_asm",
+ "stratum_oir",
+]
+
+[[package]]
+name = "stratum_asm_m6809"
+version = "0.1.0"
+dependencies = [
+ "stratum_asm",
+ "stratum_oir",
+]
+
+[[package]]
+name = "stratum_asm_m68hc11"
+version = "0.1.0"
+dependencies = [
+ "stratum_asm",
+]
+
+[[package]]
+name = "stratum_asm_m68k"
+version = "0.1.0"
+dependencies = [
+ "stratum_asm",
+]
+
+[[package]]
+name = "stratum_asm_mcore"
+version = "0.1.0"
+dependencies = [
+ "stratum_asm",
+ "stratum_oir",
+]
+
+[[package]]
+name = "stratum_asm_mcs48"
+version = "0.1.0"
+dependencies = [
+ "stratum_asm",
+]
+
+[[package]]
+name = "stratum_asm_mcs51"
+version = "0.1.0"
+dependencies = [
+ "stratum_asm",
+]
+
+[[package]]
+name = "stratum_asm_mep"
+version = "0.1.0"
+dependencies = [
+ "stratum_asm",
+ "stratum_oir",
+]
+
+[[package]]
+name = "stratum_asm_metag"
+version = "0.1.0"
+dependencies = [
+ "stratum_asm",
+]
+
+[[package]]
+name = "stratum_asm_microblaze"
+version = "0.1.0"
+dependencies = [
+ "stratum_asm",
+ "stratum_oir",
+]
+
+[[package]]
+name = "stratum_asm_mips"
+version = "0.1.0"
+dependencies = [
+ "stratum_asm",
+ "stratum_oir",
+]
+
+[[package]]
+name = "stratum_asm_mmix"
+version = "0.1.0"
+dependencies = [
+ "stratum_asm",
+ "stratum_oir",
+]
+
+[[package]]
+name = "stratum_asm_mn10200"
+version = "0.1.0"
+dependencies = [
+ "stratum_asm",
+]
+
+[[package]]
+name = "stratum_asm_mn10300"
+version = "0.1.0"
+dependencies = [
+ "stratum_asm",
+]
+
+[[package]]
+name = "stratum_asm_mos6502"
+version = "0.1.0"
+dependencies = [
+ "stratum_asm",
+]
+
+[[package]]
+name = "stratum_asm_moxie"
+version = "0.1.0"
+dependencies = [
+ "stratum_asm",
+ "stratum_oir",
+]
+
+[[package]]
+name = "stratum_asm_msp430"
+version = "0.1.0"
+dependencies = [
+ "stratum_asm",
+ "stratum_oir",
+]
+
+[[package]]
+name = "stratum_asm_mt"
+version = "0.1.0"
+dependencies = [
+ "stratum_asm",
+]
+
+[[package]]
+name = "stratum_asm_nds32"
+version = "0.1.0"
+dependencies = [
+ "stratum_asm",
+ "stratum_oir",
+]
+
+[[package]]
+name = "stratum_asm_nios2"
+version = "0.1.0"
+dependencies = [
+ "stratum_asm",
+ "stratum_oir",
+]
+
+[[package]]
+name = "stratum_asm_ns32k"
+version = "0.1.0"
+dependencies = [
+ "stratum_asm",
+ "stratum_oir",
+]
+
+[[package]]
+name = "stratum_asm_or1k"
+version = "0.1.0"
+dependencies = [
+ "stratum_asm",
+ "stratum_oir",
+]
+
+[[package]]
+name = "stratum_asm_parisc"
+version = "0.1.0"
+dependencies = [
+ "stratum_asm",
+ "stratum_oir",
+]
+
+[[package]]
+name = "stratum_asm_parser"
+version = "0.1.0"
+dependencies = [
+ "stratum_asm",
+ "stratum_asm_targets",
+ "stratum_diagnostics",
+ "stratum_oir",
+]
+
+[[package]]
+name = "stratum_asm_pdp11"
+version = "0.1.0"
+dependencies = [
+ "stratum_asm",
+ "stratum_oir",
+]
+
+[[package]]
+name = "stratum_asm_pj"
+version = "0.1.0"
+dependencies = [
+ "stratum_asm",
+ "stratum_oir",
+]
+
+[[package]]
+name = "stratum_asm_powerpc"
+version = "0.1.0"
+dependencies = [
+ "stratum_asm",
+ "stratum_oir",
+]
+
+[[package]]
+name = "stratum_asm_pru"
+version = "0.1.0"
+dependencies = [
+ "stratum_asm",
+ "stratum_oir",
+]
+
+[[package]]
+name = "stratum_asm_riscv"
+version = "0.1.0"
+dependencies = [
+ "stratum_asm",
+ "stratum_oir",
+]
+
+[[package]]
+name = "stratum_asm_rl78"
+version = "0.1.0"
+dependencies = [
+ "stratum_asm",
+ "stratum_oir",
+]
+
+[[package]]
+name = "stratum_asm_rx"
+version = "0.1.0"
+dependencies = [
+ "stratum_asm",
+ "stratum_oir",
+]
+
+[[package]]
+name = "stratum_asm_s12z"
+version = "0.1.0"
+dependencies = [
+ "stratum_asm",
+ "stratum_oir",
+]
+
+[[package]]
+name = "stratum_asm_score"
+version = "0.1.0"
+dependencies = [
+ "stratum_asm",
+ "stratum_oir",
+]
+
+[[package]]
+name = "stratum_asm_sema"
+version = "0.1.0"
+dependencies = [
+ "stratum_arena",
+ "stratum_asm",
+ "stratum_asm_parser",
+ "stratum_diagnostics",
+ "stratum_oir",
+]
+
+[[package]]
+name = "stratum_asm_sparc"
+version = "0.1.0"
+dependencies = [
+ "stratum_asm",
+ "stratum_oir",
+]
+
+[[package]]
+name = "stratum_asm_spu"
+version = "0.1.0"
+dependencies = [
+ "stratum_asm",
+ "stratum_oir",
+]
+
+[[package]]
+name = "stratum_asm_superh"
+version = "0.1.0"
+dependencies = [
+ "stratum_asm",
+ "stratum_oir",
+]
+
+[[package]]
+name = "stratum_asm_systemz"
+version = "0.1.0"
+dependencies = [
+ "stratum_asm",
+ "stratum_asm_parser",
+ "stratum_oir",
+]
+
+[[package]]
+name = "stratum_asm_targets"
+version = "0.1.0"
+dependencies = [
+ "stratum_asm",
+ "stratum_asm_aarch64",
+ "stratum_asm_alpha",
+ "stratum_asm_arc",
+ "stratum_asm_arm",
+ "stratum_asm_avr",
+ "stratum_asm_bfin",
+ "stratum_asm_bpf",
+ "stratum_asm_cr16",
+ "stratum_asm_cris",
+ "stratum_asm_crx",
+ "stratum_asm_csky",
+ "stratum_asm_d10v",
+ "stratum_asm_d30v",
+ "stratum_asm_dlx",
+ "stratum_asm_epiphany",
+ "stratum_asm_fr30",
+ "stratum_asm_frv",
+ "stratum_asm_ft32",
+ "stratum_asm_h8300",
+ "stratum_asm_hexagon",
+ "stratum_asm_i8085",
+ "stratum_asm_ia64",
+ "stratum_asm_ip2k",
+ "stratum_asm_iq2000",
+ "stratum_asm_kvx",
+ "stratum_asm_lm32",
+ "stratum_asm_loongarch",
+ "stratum_asm_m32c",
+ "stratum_asm_m32r",
+ "stratum_asm_m6800",
+ "stratum_asm_m6805",
+ "stratum_asm_m6809",
+ "stratum_asm_m68hc11",
+ "stratum_asm_m68k",
+ "stratum_asm_mcore",
+ "stratum_asm_mcs48",
+ "stratum_asm_mcs51",
+ "stratum_asm_mep",
+ "stratum_asm_metag",
+ "stratum_asm_microblaze",
+ "stratum_asm_mips",
+ "stratum_asm_mmix",
+ "stratum_asm_mn10200",
+ "stratum_asm_mn10300",
+ "stratum_asm_mos6502",
+ "stratum_asm_moxie",
+ "stratum_asm_msp430",
+ "stratum_asm_mt",
+ "stratum_asm_nds32",
+ "stratum_asm_nios2",
+ "stratum_asm_ns32k",
+ "stratum_asm_or1k",
+ "stratum_asm_parisc",
+ "stratum_asm_parser",
+ "stratum_asm_pdp11",
+ "stratum_asm_pj",
+ "stratum_asm_powerpc",
+ "stratum_asm_pru",
+ "stratum_asm_riscv",
+ "stratum_asm_rl78",
+ "stratum_asm_rx",
+ "stratum_asm_s12z",
+ "stratum_asm_score",
+ "stratum_asm_sparc",
+ "stratum_asm_spu",
+ "stratum_asm_superh",
+ "stratum_asm_systemz",
+ "stratum_asm_tic30",
+ "stratum_asm_tic4x",
+ "stratum_asm_tic54x",
+ "stratum_asm_tic6x",
+ "stratum_asm_tilegx",
+ "stratum_asm_tilepro",
+ "stratum_asm_v850",
+ "stratum_asm_vax",
+ "stratum_asm_visium",
+ "stratum_asm_wasm",
+ "stratum_asm_wdc65816",
+ "stratum_asm_x86",
+ "stratum_asm_xgate",
+ "stratum_asm_xstormy16",
+ "stratum_asm_xtensa",
+ "stratum_asm_z80",
+ "stratum_asm_z8k",
+ "stratum_diagnostics",
+ "stratum_elf",
+ "stratum_macho",
+ "stratum_oir",
+]
+
+[[package]]
+name = "stratum_asm_tic30"
+version = "0.1.0"
+dependencies = [
+ "stratum_asm",
+ "stratum_oir",
+]
+
+[[package]]
+name = "stratum_asm_tic4x"
+version = "0.1.0"
+dependencies = [
+ "stratum_asm",
+ "stratum_oir",
+]
+
+[[package]]
+name = "stratum_asm_tic54x"
+version = "0.1.0"
+dependencies = [
+ "stratum_asm",
+ "stratum_oir",
+]
+
+[[package]]
+name = "stratum_asm_tic6x"
+version = "0.1.0"
+dependencies = [
+ "stratum_asm",
+ "stratum_oir",
+]
+
+[[package]]
+name = "stratum_asm_tilegx"
+version = "0.1.0"
+dependencies = [
+ "stratum_asm",
+ "stratum_oir",
+]
+
+[[package]]
+name = "stratum_asm_tilepro"
+version = "0.1.0"
+dependencies = [
+ "stratum_asm",
+ "stratum_oir",
+]
+
+[[package]]
+name = "stratum_asm_v850"
+version = "0.1.0"
+dependencies = [
+ "stratum_asm",
+ "stratum_oir",
+]
+
+[[package]]
+name = "stratum_asm_vax"
+version = "0.1.0"
+dependencies = [
+ "stratum_asm",
+ "stratum_oir",
+]
+
+[[package]]
+name = "stratum_asm_visium"
+version = "0.1.0"
+dependencies = [
+ "stratum_asm",
+ "stratum_oir",
+]
+
+[[package]]
+name = "stratum_asm_wasm"
+version = "0.1.0"
+dependencies = [
+ "stratum_asm",
+ "stratum_oir",
+]
+
+[[package]]
+name = "stratum_asm_wdc65816"
+version = "0.1.0"
+dependencies = [
+ "stratum_asm",
+]
+
+[[package]]
+name = "stratum_asm_x86"
+version = "0.1.0"
+dependencies = [
+ "stratum_asm",
+ "stratum_oir",
+]
+
+[[package]]
+name = "stratum_asm_xgate"
+version = "0.1.0"
+dependencies = [
+ "stratum_asm",
+ "stratum_oir",
+]
+
+[[package]]
+name = "stratum_asm_xstormy16"
+version = "0.1.0"
+dependencies = [
+ "stratum_asm",
+ "stratum_oir",
+]
+
+[[package]]
+name = "stratum_asm_xtensa"
+version = "0.1.0"
+dependencies = [
+ "stratum_asm",
+ "stratum_oir",
+]
+
+[[package]]
+name = "stratum_asm_z80"
+version = "0.1.0"
+dependencies = [
+ "stratum_asm",
+]
+
+[[package]]
+name = "stratum_asm_z8k"
+version = "0.1.0"
+dependencies = [
+ "stratum_asm",
+ "stratum_oir",
 ]
 
 [[package]]
@@ -136,9 +908,932 @@ dependencies = [
 name = "stratum_elf"
 version = "0.1.0"
 dependencies = [
- "bitflags",
+ "stratum_asm",
+ "stratum_asm_arc",
+ "stratum_asm_avr",
+ "stratum_asm_ia64",
+ "stratum_asm_kvx",
+ "stratum_asm_mips",
+ "stratum_asm_riscv",
+ "stratum_asm_x86",
+ "stratum_gas_directives",
+ "stratum_oir",
+ "stratum_utils",
+]
+
+[[package]]
+name = "stratum_emu"
+version = "0.1.0"
+dependencies = [
  "stratum_oir",
 ]
+
+[[package]]
+name = "stratum_emu_avr"
+version = "0.1.0"
+dependencies = [
+ "stratum_emu",
+ "stratum_gas_avr",
+]
+
+[[package]]
+name = "stratum_emu_bpf"
+version = "0.1.0"
+dependencies = [
+ "stratum_emu",
+ "stratum_gas_bpf",
+]
+
+[[package]]
+name = "stratum_emu_dlx"
+version = "0.1.0"
+dependencies = [
+ "stratum_emu",
+ "stratum_gas_dlx",
+]
+
+[[package]]
+name = "stratum_emu_external"
+version = "0.1.0"
+
+[[package]]
+name = "stratum_emu_i8085"
+version = "0.1.0"
+dependencies = [
+ "stratum_asm",
+ "stratum_asm_i8085",
+ "stratum_emu",
+]
+
+[[package]]
+name = "stratum_emu_lm32"
+version = "0.1.0"
+dependencies = [
+ "stratum_emu",
+ "stratum_gas_lm32",
+]
+
+[[package]]
+name = "stratum_emu_m6800"
+version = "0.1.0"
+dependencies = [
+ "stratum_asm",
+ "stratum_asm_m6800",
+ "stratum_emu",
+]
+
+[[package]]
+name = "stratum_emu_m6805"
+version = "0.1.0"
+dependencies = [
+ "stratum_asm",
+ "stratum_asm_m6805",
+ "stratum_emu",
+]
+
+[[package]]
+name = "stratum_emu_m6809"
+version = "0.1.0"
+dependencies = [
+ "stratum_asm",
+ "stratum_asm_m6809",
+ "stratum_emu",
+]
+
+[[package]]
+name = "stratum_emu_mcs48"
+version = "0.1.0"
+dependencies = [
+ "stratum_asm",
+ "stratum_asm_mcs48",
+ "stratum_emu",
+]
+
+[[package]]
+name = "stratum_emu_mcs51"
+version = "0.1.0"
+dependencies = [
+ "stratum_asm",
+ "stratum_asm_mcs51",
+ "stratum_emu",
+]
+
+[[package]]
+name = "stratum_emu_mos6502"
+version = "0.1.0"
+dependencies = [
+ "stratum_asm",
+ "stratum_asm_mos6502",
+ "stratum_emu",
+]
+
+[[package]]
+name = "stratum_emu_moxie"
+version = "0.1.0"
+dependencies = [
+ "stratum_emu",
+ "stratum_gas_moxie",
+]
+
+[[package]]
+name = "stratum_emu_msp430"
+version = "0.1.0"
+dependencies = [
+ "stratum_emu",
+ "stratum_gas_msp430",
+]
+
+[[package]]
+name = "stratum_emu_pdp11"
+version = "0.1.0"
+dependencies = [
+ "stratum_emu",
+ "stratum_gas_pdp11",
+]
+
+[[package]]
+name = "stratum_emu_wdc65816"
+version = "0.1.0"
+dependencies = [
+ "stratum_asm",
+ "stratum_asm_wdc65816",
+ "stratum_emu",
+]
+
+[[package]]
+name = "stratum_emu_z80"
+version = "0.1.0"
+dependencies = [
+ "stratum_emu",
+ "stratum_gas_z80",
+]
+
+[[package]]
+name = "stratum_gas"
+version = "0.1.0"
+dependencies = [
+ "stratum_asm",
+ "stratum_asm_targets",
+ "stratum_diagnostics",
+ "stratum_elf",
+ "stratum_gas_aarch64",
+ "stratum_gas_alpha",
+ "stratum_gas_arc",
+ "stratum_gas_arm",
+ "stratum_gas_avr",
+ "stratum_gas_bfin",
+ "stratum_gas_bpf",
+ "stratum_gas_cfi",
+ "stratum_gas_conditionals",
+ "stratum_gas_cr16",
+ "stratum_gas_cris",
+ "stratum_gas_crx",
+ "stratum_gas_csky",
+ "stratum_gas_d10v",
+ "stratum_gas_d30v",
+ "stratum_gas_directives",
+ "stratum_gas_dlx",
+ "stratum_gas_emit",
+ "stratum_gas_epiphany",
+ "stratum_gas_expr",
+ "stratum_gas_fr30",
+ "stratum_gas_frv",
+ "stratum_gas_ft32",
+ "stratum_gas_golden",
+ "stratum_gas_h8300",
+ "stratum_gas_hppa",
+ "stratum_gas_ia64",
+ "stratum_gas_ip2k",
+ "stratum_gas_iq2000",
+ "stratum_gas_kvx",
+ "stratum_gas_layout",
+ "stratum_gas_lexer",
+ "stratum_gas_lm32",
+ "stratum_gas_loongarch",
+ "stratum_gas_m32c",
+ "stratum_gas_m32r",
+ "stratum_gas_m68hc11",
+ "stratum_gas_m68k",
+ "stratum_gas_macros",
+ "stratum_gas_mcore",
+ "stratum_gas_mep",
+ "stratum_gas_metag",
+ "stratum_gas_microblaze",
+ "stratum_gas_mips",
+ "stratum_gas_mmix",
+ "stratum_gas_mn10200",
+ "stratum_gas_mn10300",
+ "stratum_gas_moxie",
+ "stratum_gas_msp430",
+ "stratum_gas_mt",
+ "stratum_gas_nds32",
+ "stratum_gas_nios2",
+ "stratum_gas_ns32k",
+ "stratum_gas_or1k",
+ "stratum_gas_pdp11",
+ "stratum_gas_pj",
+ "stratum_gas_ppc",
+ "stratum_gas_pru",
+ "stratum_gas_riscv",
+ "stratum_gas_rl78",
+ "stratum_gas_rx",
+ "stratum_gas_s12z",
+ "stratum_gas_s390",
+ "stratum_gas_score",
+ "stratum_gas_sh",
+ "stratum_gas_sparc",
+ "stratum_gas_spu",
+ "stratum_gas_tic30",
+ "stratum_gas_tic4x",
+ "stratum_gas_tic54x",
+ "stratum_gas_tic6x",
+ "stratum_gas_tilegx",
+ "stratum_gas_tilepro",
+ "stratum_gas_v850",
+ "stratum_gas_vax",
+ "stratum_gas_visium",
+ "stratum_gas_wasm",
+ "stratum_gas_x86",
+ "stratum_gas_xgate",
+ "stratum_gas_xstormy16",
+ "stratum_gas_xtensa",
+ "stratum_gas_z80",
+ "stratum_gas_z8k",
+ "stratum_oir",
+]
+
+[[package]]
+name = "stratum_gas_aarch64"
+version = "0.1.0"
+dependencies = [
+ "stratum_asm",
+ "stratum_diagnostics",
+ "stratum_gas_expr",
+ "stratum_gas_lexer",
+]
+
+[[package]]
+name = "stratum_gas_alpha"
+version = "0.1.0"
+dependencies = [
+ "stratum_asm",
+ "stratum_asm_alpha",
+ "stratum_oir",
+]
+
+[[package]]
+name = "stratum_gas_arc"
+version = "0.1.0"
+dependencies = [
+ "stratum_asm",
+ "stratum_asm_arc",
+ "stratum_oir",
+]
+
+[[package]]
+name = "stratum_gas_arm"
+version = "0.1.0"
+dependencies = [
+ "stratum_asm",
+ "stratum_diagnostics",
+ "stratum_gas_expr",
+ "stratum_gas_lexer",
+]
+
+[[package]]
+name = "stratum_gas_as"
+version = "0.1.0"
+dependencies = [
+ "stratum_asm",
+ "stratum_diagnostics",
+ "stratum_elf",
+ "stratum_gas",
+ "stratum_gas_emit",
+ "stratum_gas_golden",
+ "stratum_gas_harness",
+ "stratum_gas_layout",
+ "stratum_oir",
+]
+
+[[package]]
+name = "stratum_gas_avr"
+version = "0.1.0"
+dependencies = [
+ "stratum_asm",
+ "stratum_asm_avr",
+ "stratum_oir",
+]
+
+[[package]]
+name = "stratum_gas_bfin"
+version = "0.1.0"
+dependencies = [
+ "stratum_asm",
+ "stratum_asm_bfin",
+ "stratum_oir",
+]
+
+[[package]]
+name = "stratum_gas_bpf"
+version = "0.1.0"
+dependencies = [
+ "stratum_asm",
+ "stratum_asm_bpf",
+ "stratum_oir",
+]
+
+[[package]]
+name = "stratum_gas_cfi"
+version = "0.1.0"
+dependencies = [
+ "stratum_diagnostics",
+ "stratum_gas_expr",
+ "stratum_gas_lexer",
+]
+
+[[package]]
+name = "stratum_gas_conditionals"
+version = "0.1.0"
+dependencies = [
+ "stratum_diagnostics",
+ "stratum_gas_expr",
+ "stratum_gas_lexer",
+]
+
+[[package]]
+name = "stratum_gas_conformance"
+version = "0.1.0"
+dependencies = [
+ "stratum_gas_golden",
+]
+
+[[package]]
+name = "stratum_gas_cr16"
+version = "0.1.0"
+dependencies = [
+ "stratum_asm",
+ "stratum_asm_cr16",
+ "stratum_oir",
+]
+
+[[package]]
+name = "stratum_gas_cris"
+version = "0.1.0"
+
+[[package]]
+name = "stratum_gas_crx"
+version = "0.1.0"
+dependencies = [
+ "stratum_asm",
+ "stratum_asm_crx",
+ "stratum_oir",
+]
+
+[[package]]
+name = "stratum_gas_csky"
+version = "0.1.0"
+dependencies = [
+ "stratum_asm",
+ "stratum_asm_csky",
+ "stratum_oir",
+]
+
+[[package]]
+name = "stratum_gas_d10v"
+version = "0.1.0"
+dependencies = [
+ "stratum_asm",
+ "stratum_asm_d10v",
+ "stratum_oir",
+]
+
+[[package]]
+name = "stratum_gas_d30v"
+version = "0.1.0"
+dependencies = [
+ "stratum_asm",
+ "stratum_asm_d30v",
+ "stratum_oir",
+]
+
+[[package]]
+name = "stratum_gas_directives"
+version = "0.1.0"
+dependencies = [
+ "stratum_asm",
+ "stratum_diagnostics",
+ "stratum_gas_cfi",
+ "stratum_gas_expr",
+ "stratum_gas_layout",
+ "stratum_gas_lexer",
+ "stratum_gas_symbols",
+ "stratum_oir",
+]
+
+[[package]]
+name = "stratum_gas_dlx"
+version = "0.1.0"
+dependencies = [
+ "stratum_asm",
+ "stratum_asm_dlx",
+ "stratum_oir",
+]
+
+[[package]]
+name = "stratum_gas_emit"
+version = "0.1.0"
+dependencies = [
+ "stratum_arena",
+ "stratum_asm",
+ "stratum_diagnostics",
+ "stratum_elf",
+ "stratum_gas_directives",
+ "stratum_gas_layout",
+ "stratum_gas_x86",
+ "stratum_oir",
+]
+
+[[package]]
+name = "stratum_gas_epiphany"
+version = "0.1.0"
+dependencies = [
+ "stratum_asm",
+ "stratum_asm_epiphany",
+ "stratum_oir",
+]
+
+[[package]]
+name = "stratum_gas_expr"
+version = "0.1.0"
+dependencies = [
+ "stratum_arena",
+ "stratum_asm",
+ "stratum_diagnostics",
+ "stratum_gas_lexer",
+]
+
+[[package]]
+name = "stratum_gas_fr30"
+version = "0.1.0"
+dependencies = [
+ "stratum_asm",
+ "stratum_asm_fr30",
+ "stratum_oir",
+]
+
+[[package]]
+name = "stratum_gas_frv"
+version = "0.1.0"
+dependencies = [
+ "stratum_asm",
+ "stratum_asm_frv",
+]
+
+[[package]]
+name = "stratum_gas_ft32"
+version = "0.1.0"
+dependencies = [
+ "stratum_asm",
+ "stratum_asm_ft32",
+ "stratum_oir",
+]
+
+[[package]]
+name = "stratum_gas_golden"
+version = "0.1.0"
+
+[[package]]
+name = "stratum_gas_h8300"
+version = "0.1.0"
+dependencies = [
+ "stratum_asm",
+ "stratum_asm_h8300",
+ "stratum_oir",
+]
+
+[[package]]
+name = "stratum_gas_harness"
+version = "0.1.0"
+dependencies = [
+ "stratum_gas_golden",
+]
+
+[[package]]
+name = "stratum_gas_hppa"
+version = "0.1.0"
+dependencies = [
+ "stratum_asm",
+ "stratum_asm_parisc",
+ "stratum_oir",
+]
+
+[[package]]
+name = "stratum_gas_ia64"
+version = "0.1.0"
+dependencies = [
+ "stratum_asm",
+ "stratum_asm_ia64",
+ "stratum_oir",
+]
+
+[[package]]
+name = "stratum_gas_ip2k"
+version = "0.1.0"
+dependencies = [
+ "stratum_asm",
+ "stratum_asm_ip2k",
+]
+
+[[package]]
+name = "stratum_gas_iq2000"
+version = "0.1.0"
+dependencies = [
+ "stratum_asm",
+ "stratum_asm_iq2000",
+ "stratum_oir",
+]
+
+[[package]]
+name = "stratum_gas_kvx"
+version = "0.1.0"
+dependencies = [
+ "stratum_asm",
+ "stratum_asm_kvx",
+ "stratum_oir",
+]
+
+[[package]]
+name = "stratum_gas_layout"
+version = "0.1.0"
+dependencies = [
+ "stratum_arena",
+ "stratum_asm",
+ "stratum_diagnostics",
+ "stratum_gas_expr",
+ "stratum_oir",
+]
+
+[[package]]
+name = "stratum_gas_lexer"
+version = "0.1.0"
+dependencies = [
+ "stratum_diagnostics",
+]
+
+[[package]]
+name = "stratum_gas_lm32"
+version = "0.1.0"
+dependencies = [
+ "stratum_asm",
+ "stratum_asm_lm32",
+ "stratum_oir",
+]
+
+[[package]]
+name = "stratum_gas_loongarch"
+version = "0.1.0"
+dependencies = [
+ "stratum_asm",
+ "stratum_asm_loongarch",
+ "stratum_oir",
+]
+
+[[package]]
+name = "stratum_gas_m32c"
+version = "0.1.0"
+dependencies = [
+ "stratum_asm",
+ "stratum_asm_m32c",
+ "stratum_oir",
+]
+
+[[package]]
+name = "stratum_gas_m32r"
+version = "0.1.0"
+dependencies = [
+ "stratum_asm",
+ "stratum_asm_m32r",
+ "stratum_oir",
+]
+
+[[package]]
+name = "stratum_gas_m68hc11"
+version = "0.1.0"
+dependencies = [
+ "stratum_asm",
+ "stratum_asm_m68hc11",
+ "stratum_oir",
+]
+
+[[package]]
+name = "stratum_gas_m68k"
+version = "0.1.0"
+dependencies = [
+ "stratum_diagnostics",
+ "stratum_gas_expr",
+ "stratum_gas_lexer",
+]
+
+[[package]]
+name = "stratum_gas_macros"
+version = "0.1.0"
+dependencies = [
+ "stratum_diagnostics",
+ "stratum_gas_expr",
+ "stratum_gas_lexer",
+]
+
+[[package]]
+name = "stratum_gas_mcore"
+version = "0.1.0"
+dependencies = [
+ "stratum_asm",
+ "stratum_asm_mcore",
+ "stratum_oir",
+]
+
+[[package]]
+name = "stratum_gas_mep"
+version = "0.1.0"
+dependencies = [
+ "stratum_asm",
+ "stratum_asm_mep",
+]
+
+[[package]]
+name = "stratum_gas_metag"
+version = "0.1.0"
+dependencies = [
+ "stratum_asm",
+ "stratum_asm_metag",
+]
+
+[[package]]
+name = "stratum_gas_microblaze"
+version = "0.1.0"
+dependencies = [
+ "stratum_asm",
+ "stratum_asm_microblaze",
+ "stratum_oir",
+]
+
+[[package]]
+name = "stratum_gas_mips"
+version = "0.1.0"
+dependencies = [
+ "stratum_diagnostics",
+ "stratum_gas_expr",
+ "stratum_gas_lexer",
+]
+
+[[package]]
+name = "stratum_gas_mmix"
+version = "0.1.0"
+dependencies = [
+ "stratum_asm",
+ "stratum_asm_mmix",
+ "stratum_oir",
+]
+
+[[package]]
+name = "stratum_gas_mn10200"
+version = "0.1.0"
+dependencies = [
+ "stratum_asm",
+ "stratum_asm_mn10200",
+]
+
+[[package]]
+name = "stratum_gas_mn10300"
+version = "0.1.0"
+dependencies = [
+ "stratum_asm",
+ "stratum_asm_mn10300",
+]
+
+[[package]]
+name = "stratum_gas_moxie"
+version = "0.1.0"
+dependencies = [
+ "stratum_asm",
+ "stratum_asm_moxie",
+ "stratum_oir",
+]
+
+[[package]]
+name = "stratum_gas_msp430"
+version = "0.1.0"
+dependencies = [
+ "stratum_asm",
+ "stratum_asm_msp430",
+ "stratum_oir",
+]
+
+[[package]]
+name = "stratum_gas_mt"
+version = "0.1.0"
+dependencies = [
+ "stratum_asm",
+ "stratum_asm_mt",
+ "stratum_oir",
+]
+
+[[package]]
+name = "stratum_gas_nds32"
+version = "0.1.0"
+
+[[package]]
+name = "stratum_gas_nios2"
+version = "0.1.0"
+
+[[package]]
+name = "stratum_gas_ns32k"
+version = "0.1.0"
+
+[[package]]
+name = "stratum_gas_or1k"
+version = "0.1.0"
+
+[[package]]
+name = "stratum_gas_pdp11"
+version = "0.1.0"
+dependencies = [
+ "stratum_asm",
+ "stratum_asm_pdp11",
+ "stratum_oir",
+]
+
+[[package]]
+name = "stratum_gas_pj"
+version = "0.1.0"
+dependencies = [
+ "stratum_asm",
+ "stratum_asm_pj",
+ "stratum_oir",
+]
+
+[[package]]
+name = "stratum_gas_ppc"
+version = "0.1.0"
+dependencies = [
+ "stratum_diagnostics",
+ "stratum_gas_expr",
+ "stratum_gas_lexer",
+]
+
+[[package]]
+name = "stratum_gas_pru"
+version = "0.1.0"
+
+[[package]]
+name = "stratum_gas_riscv"
+version = "0.1.0"
+dependencies = [
+ "stratum_diagnostics",
+ "stratum_gas_expr",
+ "stratum_gas_lexer",
+]
+
+[[package]]
+name = "stratum_gas_rl78"
+version = "0.1.0"
+
+[[package]]
+name = "stratum_gas_rx"
+version = "0.1.0"
+
+[[package]]
+name = "stratum_gas_s12z"
+version = "0.1.0"
+
+[[package]]
+name = "stratum_gas_s390"
+version = "0.1.0"
+dependencies = [
+ "stratum_asm",
+ "stratum_asm_systemz",
+ "stratum_oir",
+]
+
+[[package]]
+name = "stratum_gas_score"
+version = "0.1.0"
+
+[[package]]
+name = "stratum_gas_sh"
+version = "0.1.0"
+dependencies = [
+ "stratum_asm",
+ "stratum_asm_superh",
+ "stratum_oir",
+]
+
+[[package]]
+name = "stratum_gas_sparc"
+version = "0.1.0"
+dependencies = [
+ "stratum_asm",
+ "stratum_asm_sparc",
+ "stratum_oir",
+]
+
+[[package]]
+name = "stratum_gas_spu"
+version = "0.1.0"
+
+[[package]]
+name = "stratum_gas_symbols"
+version = "0.1.0"
+dependencies = [
+ "stratum_arena",
+ "stratum_asm",
+ "stratum_oir",
+ "stratum_utils",
+]
+
+[[package]]
+name = "stratum_gas_tic30"
+version = "0.1.0"
+
+[[package]]
+name = "stratum_gas_tic4x"
+version = "0.1.0"
+
+[[package]]
+name = "stratum_gas_tic54x"
+version = "0.1.0"
+
+[[package]]
+name = "stratum_gas_tic6x"
+version = "0.1.0"
+
+[[package]]
+name = "stratum_gas_tilegx"
+version = "0.1.0"
+
+[[package]]
+name = "stratum_gas_tilepro"
+version = "0.1.0"
+
+[[package]]
+name = "stratum_gas_v850"
+version = "0.1.0"
+
+[[package]]
+name = "stratum_gas_vax"
+version = "0.1.0"
+
+[[package]]
+name = "stratum_gas_visium"
+version = "0.1.0"
+
+[[package]]
+name = "stratum_gas_wasm"
+version = "0.1.0"
+dependencies = [
+ "stratum_asm",
+ "stratum_asm_wasm",
+ "stratum_oir",
+]
+
+[[package]]
+name = "stratum_gas_x86"
+version = "0.1.0"
+dependencies = [
+ "stratum_diagnostics",
+ "stratum_gas_expr",
+ "stratum_gas_lexer",
+]
+
+[[package]]
+name = "stratum_gas_xgate"
+version = "0.1.0"
+
+[[package]]
+name = "stratum_gas_xstormy16"
+version = "0.1.0"
+
+[[package]]
+name = "stratum_gas_xtensa"
+version = "0.1.0"
+dependencies = [
+ "stratum_asm",
+ "stratum_asm_xtensa",
+ "stratum_oir",
+]
+
+[[package]]
+name = "stratum_gas_z80"
+version = "0.1.0"
+dependencies = [
+ "stratum_asm",
+ "stratum_asm_z80",
+ "stratum_oir",
+]
+
+[[package]]
+name = "stratum_gas_z8k"
+version = "0.1.0"
 
 [[package]]
 name = "stratum_hir"

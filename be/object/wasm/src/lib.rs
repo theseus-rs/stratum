@@ -7,6 +7,7 @@ extern crate std;
 mod consts;
 mod read;
 pub mod samples;
+mod validate;
 mod write;
 
 use stratum_oir::{ObjectModule, OirBridge, Result};
@@ -17,7 +18,11 @@ use alloc::vec::Vec;
 pub use read::read;
 pub use write::write;
 
-/// Zero-sized marker implementing [`OirBridge`] for the WebAssembly format.
+/// Zero-sized marker implementing [`OirBridge`] for the WebAssembly (`wasm32`) format.
+///
+/// Delegates [`OirBridge::read`] to [`read()`] and [`OirBridge::write`] to [`write()`] to convert
+/// between validated `wasm32` binary modules and [`ObjectModule`]. See [`samples`] for
+/// deterministic WASI and full-featured module fixtures.
 #[derive(Debug, Clone, Copy, Default)]
 pub struct Wasm;
 
@@ -69,6 +74,13 @@ mod tests {
                 .sections()
                 .any(|(_, section)| section.kind == SectionKind::Debug)
         );
+    }
+
+    #[test]
+    fn hello_bytes_matches_the_public_writer() {
+        let direct = samples::hello_bytes().unwrap();
+        let module = samples::hello_world_wasm32_wasi().unwrap();
+        assert_eq!(direct, Wasm.write(&module).unwrap());
     }
 
     #[test]

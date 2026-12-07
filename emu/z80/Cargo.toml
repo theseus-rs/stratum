@@ -1,0 +1,22 @@
+[package]
+name = "stratum_emu_z80"
+description = "Zilog Z80 8-bit CPU emulator for Stratum"
+authors.workspace = true
+categories = ["emulators", "no-std"]
+edition.workspace = true
+keywords = ["emulator", "cpu", "z80", "no-std", "stratum"]
+license.workspace = true
+repository.workspace = true
+rust-version.workspace = true
+version.workspace = true
+readme = "README.md"
+documentation = "https://docs.rs/stratum_emu_z80"
+
+[dependencies]
+stratum_emu.workspace = true
+
+[dev-dependencies]
+stratum_gas_z80.workspace = true
+
+[lints]
+workspace = true

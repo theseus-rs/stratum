@@ -1,0 +1,21 @@
+[package]
+name = "stratum_gas_macros"
+description = "GNU Assembler (GAS) compatible macro and iteration preprocessor for the Stratum assembly frontend"
+authors.workspace = true
+categories = ["compilers", "parsing", "no-std"]
+edition.workspace = true
+keywords = ["gas", "assembler", "assembly", "macros", "stratum"]
+license.workspace = true
+repository.workspace = true
+rust-version.workspace = true
+version.workspace = true
+readme = "README.md"
+documentation = "https://docs.rs/stratum_gas_macros"
+
+[dependencies]
+stratum_diagnostics.workspace = true
+stratum_gas_expr.workspace = true
+stratum_gas_lexer.workspace = true
+
+[lints]
+workspace = true

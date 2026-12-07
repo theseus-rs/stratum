@@ -2,9 +2,8 @@
 
 use crate::consts::{LOAD_BASE, PAGE_SIZE};
 use stratum_oir::{
-    Architecture, BinaryFormat, Endianness, Error, ObjectModule, PtrWidth, RelocKind, Relocation,
-    Result, Section, SectionFlags, SectionKind, Segment, Symbol, SymbolBinding, SymbolEntry,
-    SymbolFlags, SymbolKind, TargetSpec,
+    BinaryFormat, Endianness, Error, ObjectModule, PtrWidth, Result, Section, SectionFlags,
+    SectionKind, Segment, Symbol, SymbolBinding, SymbolEntry, SymbolFlags, SymbolKind, TargetSpec,
 };
 
 extern crate alloc;
@@ -141,6 +140,7 @@ pub fn structural_samples() -> Result<Vec<(String, ObjectModule)>> {
         ("aarch64_be", TargetSpec::aarch64_be()),
         ("arm", TargetSpec::arm()),
         ("i386", TargetSpec::x86()),
+        ("ia64", TargetSpec::ia64()),
         ("riscv64", TargetSpec::riscv64()),
         ("powerpc", TargetSpec::powerpc()),
         ("powerpc64", TargetSpec::powerpc64()),
@@ -152,12 +152,85 @@ pub fn structural_samples() -> Result<Vec<(String, ObjectModule)>> {
         ("mips64el", TargetSpec::mips64el()),
         ("loongarch64", TargetSpec::loongarch64()),
         ("sparcv9", TargetSpec::sparc64()),
+        ("hexagon", TargetSpec::hexagon()),
+        ("xtensa", TargetSpec::xtensa()),
     ];
     let mut out = Vec::new();
     for (name, spec) in specs {
         out.push((name.to_string(), structural_sample(name, spec)?));
     }
+    out.push(("avr".to_string(), structural_avr()?));
     Ok(out)
+}
+
+/// Builds a small structural AVR ELF sample with a 16-bit-pointer target.
+///
+/// # Errors
+///
+/// Returns an error if an arena fills.
+pub fn structural_avr() -> Result<ObjectModule> {
+    let target = TargetSpec::avr();
+    let mut module = ObjectModule::new(BinaryFormat::Elf, target);
+    let text_bytes = vec![0x00, 0x00, 0x08, 0x95];
+    let text_size = u64_len(text_bytes.len());
+    let text_name = intern(&mut module, ".text")?;
+    let text_section = Section {
+        name: text_name,
+        kind: SectionKind::Text,
+        address: 0,
+        align: 2,
+        flags: SectionFlags::code(),
+        data: text_bytes,
+        size: text_size,
+    };
+    let text = add_section(&mut module, text_section)?;
+    let start_name = intern(&mut module, "_start")?;
+    let start_symbol = SymbolEntry {
+        name: start_name,
+        value: 0,
+        size: text_size,
+        section: Some(text),
+        kind: SymbolKind::Function,
+        binding: SymbolBinding::Global,
+        flags: SymbolFlags::none(),
+    };
+    let _ = add_symbol(&mut module, start_symbol)?;
+    Ok(module)
+}
+
+/// Builds a small structural MCS-48 (Intel 8048) ELF sample with an 8-bit-pointer target.
+///
+/// # Errors
+///
+/// Returns an error if an arena fills.
+pub fn structural_mcs48() -> Result<ObjectModule> {
+    let target = TargetSpec::mcs48();
+    let mut module = ObjectModule::new(BinaryFormat::Elf, target);
+    let text_bytes = vec![0x27, 0x83];
+    let text_size = u64_len(text_bytes.len());
+    let text_name = intern(&mut module, ".text")?;
+    let text_section = Section {
+        name: text_name,
+        kind: SectionKind::Text,
+        address: 0,
+        align: 1,
+        flags: SectionFlags::code(),
+        data: text_bytes,
+        size: text_size,
+    };
+    let text = add_section(&mut module, text_section)?;
+    let start_name = intern(&mut module, "_start")?;
+    let start_symbol = SymbolEntry {
+        name: start_name,
+        value: 0,
+        size: text_size,
+        section: Some(text),
+        kind: SymbolKind::Function,
+        binding: SymbolBinding::Global,
+        flags: SymbolFlags::none(),
+    };
+    let _ = add_symbol(&mut module, start_symbol)?;
+    Ok(module)
 }
 
 #[expect(
@@ -254,6 +327,17 @@ fn structural_sample(name: &str, target: TargetSpec) -> Result<ObjectModule> {
         bss,
     );
 
+    let ro_symbol_name = intern(&mut module, "local_rodata")?;
+    let ro_symbol = SymbolEntry {
+        name: ro_symbol_name,
+        value: ro_addr,
+        size: rodata_size,
+        section: Some(rodata),
+        kind: SymbolKind::Object,
+        binding: SymbolBinding::Local,
+        flags: SymbolFlags::none(),
+    };
+    let _ = add_symbol(&mut module, ro_symbol)?;
     let start_name = intern(&mut module, "_start")?;
     let start_symbol = SymbolEntry {
         name: start_name,
@@ -275,26 +359,7 @@ fn structural_sample(name: &str, target: TargetSpec) -> Result<ObjectModule> {
         binding: SymbolBinding::Global,
         flags: SymbolFlags::none(),
     };
-    let object = add_symbol(&mut module, object_symbol)?;
-    let ro_symbol_name = intern(&mut module, "local_rodata")?;
-    let ro_symbol = SymbolEntry {
-        name: ro_symbol_name,
-        value: ro_addr,
-        size: rodata_size,
-        section: Some(rodata),
-        kind: SymbolKind::Object,
-        binding: SymbolBinding::Local,
-        flags: SymbolFlags::none(),
-    };
-    let _ = add_symbol(&mut module, ro_symbol)?;
-    let relocation = Relocation {
-        section: text,
-        offset: 4,
-        symbol: object,
-        kind: relocation_kind(target),
-        addend: 0,
-    };
-    add_relocation(&mut module, relocation)?;
+    let _ = add_symbol(&mut module, object_symbol)?;
     module.set_entry(text_addr);
     let _ = start;
     Ok(module)
@@ -312,6 +377,7 @@ fn add_other_sections(module: &mut ObjectModule, name: &str) -> Result<()> {
             read: false,
             write: false,
             execute: false,
+            tls: false,
         },
         size: u64_len(note.len()),
         data: note,
@@ -329,6 +395,7 @@ fn add_other_sections(module: &mut ObjectModule, name: &str) -> Result<()> {
             read: false,
             write: false,
             execute: false,
+            tls: false,
         },
         size: u64_len(dynamic.len()),
         data: dynamic,
@@ -364,7 +431,7 @@ fn pad_note(out: &mut Vec<u8>) {
 }
 
 fn u32_len(len: usize, what: &'static str) -> Result<u32> {
-    u32::try_from(len).map_err(|_| Error::ValueOutOfRange(what))
+    u32::try_from(len).ok().ok_or(Error::ValueOutOfRange(what))
 }
 
 fn u64_len(len: usize) -> u64 {
@@ -381,10 +448,6 @@ fn add_section(module: &mut ObjectModule, section: Section) -> Result<stratum_oi
 
 fn add_symbol(module: &mut ObjectModule, symbol: SymbolEntry) -> Result<stratum_oir::SymbolId> {
     module.add_symbol(symbol)
-}
-
-fn add_relocation(module: &mut ObjectModule, relocation: Relocation) -> Result<()> {
-    module.add_relocation(relocation).map(|_| ())
 }
 
 fn add_load_segment(
@@ -409,7 +472,7 @@ fn sample_text(target: TargetSpec) -> Vec<u8> {
         (_, Endianness::Little) => vec![
             0x90, 0x90, 0x90, 0x90, 0, 0, 0, 0, 0xc3, 0, 0, 0, 0, 0, 0, 0,
         ],
-        (PtrWidth::W32, Endianness::Big) => {
+        (PtrWidth::W8 | PtrWidth::W16 | PtrWidth::W32, Endianness::Big) => {
             vec![0x60, 0, 0, 0, 0, 0, 0, 0, 0x4e, 0x80, 0, 0x20, 0, 0, 0, 0]
         }
         (PtrWidth::W64, Endianness::Big) => {
@@ -426,24 +489,20 @@ fn format_bytes(bytes: &[u8], target: TargetSpec) -> Vec<u8> {
     out
 }
 
-fn relocation_kind(target: TargetSpec) -> RelocKind {
-    if matches!(target.ptr_width, PtrWidth::W64)
-        && !matches!(target.arch, Architecture::PowerPc | Architecture::Mips)
-    {
-        RelocKind::Absolute64
-    } else {
-        RelocKind::Absolute32
-    }
-}
-
 #[cfg(test)]
 mod coverage_tests {
     use super::*;
+    use stratum_oir::Architecture;
 
     #[test]
     fn sample_helpers_cover_remaining_paths() {
         assert!(u32_len(usize::MAX, "too large").is_err());
+        assert!(structural_mcs48().is_ok());
         assert_eq!(u64_len(usize::MAX), usize::MAX as u64);
+        let w16_big = TargetSpec::new(Architecture::Other(0), Endianness::Big, PtrWidth::W16);
+        let w32_big = TargetSpec::new(Architecture::Other(0), Endianness::Big, PtrWidth::W32);
+        assert_eq!(sample_text(w16_big), sample_text(w32_big));
+        assert_eq!(format_bytes(&[1, 2], w16_big), [2, 1]);
 
         let mut module = ObjectModule::new(BinaryFormat::Elf, TargetSpec::x86_64());
         add_other_sections(&mut module, "coverage").unwrap();

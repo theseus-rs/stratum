@@ -1,0 +1,76 @@
+# Stratum first-party MCore GAS instruction fixture
+# Independently authored Stratum test vectors; bytes captured offline from mcore-elf-as as a black-box oracle.
+# Format: hex bytes<TAB>GAS syntax
+0012	nop
+0000	bkpt
+0100	sync
+0200	rte
+0300	rfi
+0400	stop
+0500	wait
+0600	doze
+cf00	rts
+2106	addc r1, r2
+211c	addu r1, r2
+7120	addi r1, 8
+2107	subc r1, r2
+2105	subu r1, r2
+3124	subi r1, 4
+2114	rsub r1, r2
+0129	rsubi r1, 16
+2116	and r1, r2
+f12e	andi r1, 0x0f
+211f	andn r1, r2
+211e	or r1, r2
+2117	xor r1, r2
+f101	not r1
+e101	abs r1
+2112	mov r1, r2
+a162	movi r1, 42
+2102	movt r1, r2
+210a	movf r1, r2
+812c	bmaski r1, 8
+2113	bgenr r1, r2
+3134	bseti r1, 3
+2130	bclri r1, 2
+1136	btsti r1, 1
+210f	cmpne r1, r2
+210d	cmplt r1, r2
+210c	cmphs r1, r2
+512a	cmpnei r1, 5
+9122	cmplti r1, 10
+210e	tst r1, r2
+9101	tstnbz r1
+211b	lsl r1, r2
+213c	lsli r1, 2
+210b	lsr r1, r2
+313e	lsri r1, 3
+211a	asr r1, r2
+113a	asri r1, 1
+4138	rotli r1, 4
+5101	sextb r1
+7101	sexth r1
+4101	zextb r1
+6101	zexth r1
+f100	brev r1
+e100	ff1 r1
+3201	xtrb0 r1, r2
+2201	xtrb1 r1, r2
+1201	xtrb2 r1, r2
+0201	xtrb3 r1, r2
+2103	mult r1, r2
+1281	ld.w r1, (r2, 4)
+12c1	ld.h r1, (r2, 2)
+12a1	ld.b r1, (r2, 1)
+1291	st.w r1, (r2, 4)
+12d1	st.h r1, (r2, 2)
+12b1	st.b r1, (r2, 1)
+4800	ldq r4-r7, (r8)
+5800	stq r4-r7, (r8)
+6400	ldm r4-r15, (sp)
+7400	stm r4-r15, (sp)
+0110	mfcr r1, cr0
+0118	mtcr r1, cr0
+c100	jmp r1
+d200	jsr r2
+0800	trap 0

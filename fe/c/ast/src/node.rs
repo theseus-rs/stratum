@@ -217,16 +217,16 @@ pub struct TypeName {
     pub declarator: Declarator,
 }
 
-/// A declarator paired with an optional initialiser.
+/// A declarator paired with an optional initializer.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct InitDeclarator {
     /// The declarator.
     pub declarator: Declarator,
-    /// The initialiser expression, if present.
+    /// The initializer expression, if present.
     pub init: Option<CNodeId>,
 }
 
-/// A C99 designator selecting a sub-object within an aggregate initialiser.
+/// A C99 designator selecting a sub-object within an aggregate initializer.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Designator {
     /// `.field`
@@ -235,17 +235,17 @@ pub enum Designator {
     Index(CNodeId),
 }
 
-/// One entry of a braced initialiser list: zero or more designators and a value.
-#[derive(Debug, Clone, PartialEq)]
+/// One entry of a braced initializer list: zero or more designators and a value.
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub struct InitItem {
     /// The designators selecting where the value goes (empty for positional entries).
     pub designators: Vec<Designator>,
-    /// The initialiser value (an expression or a nested [`CNode::InitList`]).
+    /// The initializer value (an expression or a nested [`CNode::InitList`]).
     pub value: CNodeId,
 }
 
 /// A node in the C AST: an external declaration, statement, or expression.
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub enum CNode {
     /// The whole translation unit: a list of external declarations.
     TranslationUnit(Vec<CNodeId>),
@@ -453,19 +453,19 @@ pub enum CNode {
         /// The generic associations.
         associations: Vec<GenericAssociation>,
     },
-    /// A braced initialiser list `{ ... }`, possibly with C99 designators.
+    /// A braced initializer list `{ ... }`, possibly with C99 designators.
     InitList(Vec<InitItem>),
     /// A C99 compound literal `(T){ ... }`.
     CompoundLiteral {
         /// The literal's type.
         type_name: TypeName,
-        /// The braced initialiser (a [`CNode::InitList`]).
+        /// The braced initializer (a [`CNode::InitList`]).
         init: CNodeId,
     },
 }
 
 /// A single association in a C11 generic selection.
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub struct GenericAssociation {
     /// `None` for the `default` association.
     pub type_name: Option<TypeName>,

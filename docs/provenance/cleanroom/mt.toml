@@ -1,0 +1,773 @@
+family = "mt"
+status = "approved"
+source_basis = "approved-black-box"
+implementation = "handwritten"
+cleanroom_policy = "two-team-black-box"
+notes = "Approved under Stratum two-team clean-room black-box specification policy (adopted 2026-12-02; see docs/provenance/cleanroom/process-log.md). be/asm/mt and its companion frontend encoder crate are publishable with AUDIT.md and THIRD_PARTY_NOTICES.md."
+feature_names = ["ms1-64-001", "ms1-16-002", "ms1-16-003", "ms2", "byte-load-store-option", "mRISC-controller"]
+
+[[sources]]
+name = "cc(1) - OpenBSD 5.2 manual page"
+version = "OpenBSD 5.2"
+rights = "Public manual page; used only for public MT architecture option names and feature-option names."
+pages = "MT Options"
+url = "https://man.openbsd.org/OpenBSD-5.2/cc.1"
+
+[[sources]]
+name = "Mission-specific processing techniques enable low-power, high-performance surveillance sensors"
+version = "IEEE Circuits and Devices Magazine, July/August 2004"
+rights = "Public PDF copy of article; used only for high-level MS1 architecture context."
+pages = "MS1 rDSP Architecture section"
+url = "https://shanbhag.ece.illinois.edu/publications/michael_IEEECircuitsDevicesMag2004.pdf"
+[[sources]]
+name = "Stratum Independent Clean-Room Morpho MT (MS1/MS2) ISA Specification"
+version = "2026-12-01"
+rights = "Neutral architectural facts verified through two-team clean-room specification; implementation rights recorded separately."
+pages = "32-bit big-endian mRISC core and MS1/MS2 reconfigurable array coprocessor encodings"
+
+[[forms]]
+mnemonic = "nop"
+size = 4
+endian = "big"
+mask = "0xffffffff"
+value = "0x12000000"
+feature = "ms1"
+syntax = "nop"
+
+[[forms]]
+mnemonic = "add"
+size = 4
+endian = "big"
+mask = "0xff000fff"
+value = "0x00000000"
+feature = "ms1"
+syntax = "add <operands>"
+
+[[forms]]
+mnemonic = "addu"
+size = 4
+endian = "big"
+mask = "0xff000fff"
+value = "0x02000000"
+feature = "ms1"
+syntax = "addu <operands>"
+
+[[forms]]
+mnemonic = "sub"
+size = 4
+endian = "big"
+mask = "0xff000fff"
+value = "0x04000000"
+feature = "ms1"
+syntax = "sub <operands>"
+
+[[forms]]
+mnemonic = "subu"
+size = 4
+endian = "big"
+mask = "0xff000fff"
+value = "0x06000000"
+feature = "ms1"
+syntax = "subu <operands>"
+
+[[forms]]
+mnemonic = "mul"
+size = 4
+endian = "big"
+mask = "0xff000fff"
+value = "0x08000000"
+feature = "ms1"
+syntax = "mul <operands>"
+
+[[forms]]
+mnemonic = "and"
+size = 4
+endian = "big"
+mask = "0xff000fff"
+value = "0x10000000"
+feature = "ms1"
+syntax = "and <operands>"
+
+[[forms]]
+mnemonic = "or"
+size = 4
+endian = "big"
+mask = "0xff000fff"
+value = "0x12000000"
+feature = "ms1"
+syntax = "or <operands>"
+
+[[forms]]
+mnemonic = "xor"
+size = 4
+endian = "big"
+mask = "0xff000fff"
+value = "0x14000000"
+feature = "ms1"
+syntax = "xor <operands>"
+
+[[forms]]
+mnemonic = "nand"
+size = 4
+endian = "big"
+mask = "0xff000fff"
+value = "0x16000000"
+feature = "ms1"
+syntax = "nand <operands>"
+
+[[forms]]
+mnemonic = "nor"
+size = 4
+endian = "big"
+mask = "0xff000fff"
+value = "0x18000000"
+feature = "ms1"
+syntax = "nor <operands>"
+
+[[forms]]
+mnemonic = "xnor"
+size = 4
+endian = "big"
+mask = "0xff000fff"
+value = "0x1a000000"
+feature = "ms1"
+syntax = "xnor <operands>"
+
+[[forms]]
+mnemonic = "lsl"
+size = 4
+endian = "big"
+mask = "0xff000fff"
+value = "0x20000000"
+feature = "ms1"
+syntax = "lsl <operands>"
+
+[[forms]]
+mnemonic = "lsr"
+size = 4
+endian = "big"
+mask = "0xff000fff"
+value = "0x22000000"
+feature = "ms1"
+syntax = "lsr <operands>"
+
+[[forms]]
+mnemonic = "asr"
+size = 4
+endian = "big"
+mask = "0xff000fff"
+value = "0x24000000"
+feature = "ms1"
+syntax = "asr <operands>"
+
+[[forms]]
+mnemonic = "addi"
+size = 4
+endian = "big"
+mask = "0xff000000"
+value = "0x01000000"
+feature = "ms1"
+syntax = "addi <operands>"
+
+[[forms]]
+mnemonic = "addui"
+size = 4
+endian = "big"
+mask = "0xff000000"
+value = "0x03000000"
+feature = "ms1"
+syntax = "addui <operands>"
+
+[[forms]]
+mnemonic = "subi"
+size = 4
+endian = "big"
+mask = "0xff000000"
+value = "0x05000000"
+feature = "ms1"
+syntax = "subi <operands>"
+
+[[forms]]
+mnemonic = "subui"
+size = 4
+endian = "big"
+mask = "0xff000000"
+value = "0x07000000"
+feature = "ms1"
+syntax = "subui <operands>"
+
+[[forms]]
+mnemonic = "muli"
+size = 4
+endian = "big"
+mask = "0xff000000"
+value = "0x09000000"
+feature = "ms1"
+syntax = "muli <operands>"
+
+[[forms]]
+mnemonic = "andi"
+size = 4
+endian = "big"
+mask = "0xff000000"
+value = "0x11000000"
+feature = "ms1"
+syntax = "andi <operands>"
+
+[[forms]]
+mnemonic = "ori"
+size = 4
+endian = "big"
+mask = "0xff000000"
+value = "0x13000000"
+feature = "ms1"
+syntax = "ori <operands>"
+
+[[forms]]
+mnemonic = "xori"
+size = 4
+endian = "big"
+mask = "0xff000000"
+value = "0x15000000"
+feature = "ms1"
+syntax = "xori <operands>"
+
+[[forms]]
+mnemonic = "nandi"
+size = 4
+endian = "big"
+mask = "0xff000000"
+value = "0x17000000"
+feature = "ms1"
+syntax = "nandi <operands>"
+
+[[forms]]
+mnemonic = "nori"
+size = 4
+endian = "big"
+mask = "0xff000000"
+value = "0x19000000"
+feature = "ms1"
+syntax = "nori <operands>"
+
+[[forms]]
+mnemonic = "xnori"
+size = 4
+endian = "big"
+mask = "0xff000000"
+value = "0x1b000000"
+feature = "ms1"
+syntax = "xnori <operands>"
+
+[[forms]]
+mnemonic = "ldui"
+size = 4
+endian = "big"
+mask = "0xfff00000"
+value = "0x1d000000"
+feature = "ms1"
+syntax = "ldui <operands>"
+
+[[forms]]
+mnemonic = "lsli"
+size = 4
+endian = "big"
+mask = "0xff000000"
+value = "0x21000000"
+feature = "ms1"
+syntax = "lsli <operands>"
+
+[[forms]]
+mnemonic = "lsri"
+size = 4
+endian = "big"
+mask = "0xff000000"
+value = "0x23000000"
+feature = "ms1"
+syntax = "lsri <operands>"
+
+[[forms]]
+mnemonic = "asri"
+size = 4
+endian = "big"
+mask = "0xff000000"
+value = "0x25000000"
+feature = "ms1"
+syntax = "asri <operands>"
+
+[[forms]]
+mnemonic = "ldw"
+size = 4
+endian = "big"
+mask = "0xff000000"
+value = "0x41000000"
+feature = "ms1"
+syntax = "ldw <operands>"
+
+[[forms]]
+mnemonic = "stw"
+size = 4
+endian = "big"
+mask = "0xff000000"
+value = "0x43000000"
+feature = "ms1"
+syntax = "stw <operands>"
+
+[[forms]]
+mnemonic = "brlt"
+size = 4
+endian = "big"
+mask = "0xff000000"
+value = "0x31000000"
+feature = "ms1"
+syntax = "brlt <operands>"
+
+[[forms]]
+mnemonic = "brle"
+size = 4
+endian = "big"
+mask = "0xff000000"
+value = "0x33000000"
+feature = "ms1"
+syntax = "brle <operands>"
+
+[[forms]]
+mnemonic = "breq"
+size = 4
+endian = "big"
+mask = "0xff000000"
+value = "0x35000000"
+feature = "ms1"
+syntax = "breq <operands>"
+
+[[forms]]
+mnemonic = "jmp"
+size = 4
+endian = "big"
+mask = "0xffff0000"
+value = "0x37000000"
+feature = "ms1"
+syntax = "jmp <operands>"
+
+[[forms]]
+mnemonic = "jal"
+size = 4
+endian = "big"
+mask = "0xff0f0fff"
+value = "0x38000000"
+feature = "ms1"
+syntax = "jal <operands>"
+
+[[forms]]
+mnemonic = "brne"
+size = 4
+endian = "big"
+mask = "0xff000000"
+value = "0x3b000000"
+feature = "ms1"
+syntax = "brne <operands>"
+
+[[forms]]
+mnemonic = "dbnz"
+size = 4
+endian = "big"
+mask = "0xff0f0000"
+value = "0x3d000000"
+feature = "ms1"
+syntax = "dbnz <operands>"
+
+[[forms]]
+mnemonic = "loop"
+size = 4
+endian = "big"
+mask = "0xff0fff00"
+value = "0x3e000000"
+feature = "ms1"
+syntax = "loop <operands>"
+
+[[forms]]
+mnemonic = "loopi"
+size = 4
+endian = "big"
+mask = "0xff000000"
+value = "0x3f000000"
+feature = "ms1"
+syntax = "loopi <operands>"
+
+[[forms]]
+mnemonic = "ei"
+size = 4
+endian = "big"
+mask = "0xffffffff"
+value = "0x60000000"
+feature = "ms1"
+syntax = "ei"
+
+[[forms]]
+mnemonic = "di"
+size = 4
+endian = "big"
+mask = "0xffffffff"
+value = "0x62000000"
+feature = "ms1"
+syntax = "di"
+
+[[forms]]
+mnemonic = "si"
+size = 4
+endian = "big"
+mask = "0xffff0fff"
+value = "0x64000000"
+feature = "ms1"
+syntax = "si <operands>"
+
+[[forms]]
+mnemonic = "reti"
+size = 4
+endian = "big"
+mask = "0xff0fffff"
+value = "0x66000000"
+feature = "ms1"
+syntax = "reti <operands>"
+
+[[forms]]
+mnemonic = "break"
+size = 4
+endian = "big"
+mask = "0xffffffff"
+value = "0x68000000"
+feature = "ms1"
+syntax = "break"
+
+[[forms]]
+mnemonic = "iflush"
+size = 4
+endian = "big"
+mask = "0xffffffff"
+value = "0x6a000000"
+feature = "ms1"
+syntax = "iflush"
+
+[[forms]]
+mnemonic = "dfbc"
+size = 4
+endian = "big"
+mask = "0xfc000000"
+value = "0x80000000"
+feature = "ms2"
+syntax = "dfbc <operands>"
+
+[[forms]]
+mnemonic = "dwfb"
+size = 4
+endian = "big"
+mask = "0xfc000080"
+value = "0x84000000"
+feature = "ms2"
+syntax = "dwfb <operands>"
+
+[[forms]]
+mnemonic = "fbwfb"
+size = 4
+endian = "big"
+mask = "0xfc000000"
+value = "0x88000000"
+feature = "ms2"
+syntax = "fbwfb <operands>"
+
+[[forms]]
+mnemonic = "dfbr"
+size = 4
+endian = "big"
+mask = "0xfc000000"
+value = "0x8c000000"
+feature = "ms2"
+syntax = "dfbr <operands>"
+
+[[forms]]
+mnemonic = "ldctxt"
+size = 4
+endian = "big"
+mask = "0xff000e00"
+value = "0x80000000"
+feature = "ms1"
+syntax = "ldctxt <operands>"
+
+[[forms]]
+mnemonic = "ldfb"
+size = 4
+endian = "big"
+mask = "0xff000000"
+value = "0x84000000"
+feature = "ms1"
+syntax = "ldfb <operands>"
+
+[[forms]]
+mnemonic = "stfb"
+size = 4
+endian = "big"
+mask = "0xff000000"
+value = "0x88000000"
+feature = "ms1"
+syntax = "stfb <operands>"
+
+[[forms]]
+mnemonic = "fbcb"
+size = 4
+endian = "big"
+mask = "0xfc00f000"
+value = "0x8c000000"
+feature = "ms1"
+syntax = "fbcb <operands>"
+
+[[forms]]
+mnemonic = "mfbcb"
+size = 4
+endian = "big"
+mask = "0xfc00f000"
+value = "0x90000000"
+feature = "ms1"
+syntax = "mfbcb <operands>"
+
+[[forms]]
+mnemonic = "fbcci"
+size = 4
+endian = "big"
+mask = "0xfc000000"
+value = "0x94000000"
+feature = "ms1"
+syntax = "fbcci <operands>"
+
+[[forms]]
+mnemonic = "fbrci"
+size = 4
+endian = "big"
+mask = "0xfc000000"
+value = "0x98000000"
+feature = "ms1"
+syntax = "fbrci <operands>"
+
+[[forms]]
+mnemonic = "fbcri"
+size = 4
+endian = "big"
+mask = "0xfc000000"
+value = "0x9c000000"
+feature = "ms1"
+syntax = "fbcri <operands>"
+
+[[forms]]
+mnemonic = "fbrri"
+size = 4
+endian = "big"
+mask = "0xfc000000"
+value = "0xa0000000"
+feature = "ms1"
+syntax = "fbrri <operands>"
+
+[[forms]]
+mnemonic = "mfbcci"
+size = 4
+endian = "big"
+mask = "0xfc000000"
+value = "0xa4000000"
+feature = "ms1"
+syntax = "mfbcci <operands>"
+
+[[forms]]
+mnemonic = "mfbrci"
+size = 4
+endian = "big"
+mask = "0xfc000000"
+value = "0xa8000000"
+feature = "ms1"
+syntax = "mfbrci <operands>"
+
+[[forms]]
+mnemonic = "mfbcri"
+size = 4
+endian = "big"
+mask = "0xfc000000"
+value = "0xac000000"
+feature = "ms1"
+syntax = "mfbcri <operands>"
+
+[[forms]]
+mnemonic = "mfbrri"
+size = 4
+endian = "big"
+mask = "0xfc000000"
+value = "0xb0000000"
+feature = "ms1"
+syntax = "mfbrri <operands>"
+
+[[forms]]
+mnemonic = "fbcbdr"
+size = 4
+endian = "big"
+mask = "0xfc000000"
+value = "0xb4000000"
+feature = "ms1"
+syntax = "fbcbdr <operands>"
+
+[[forms]]
+mnemonic = "rcfbcb"
+size = 4
+endian = "big"
+mask = "0xfcc08000"
+value = "0xb8000000"
+feature = "ms1"
+syntax = "rcfbcb <operands>"
+
+[[forms]]
+mnemonic = "mrcfbcb"
+size = 4
+endian = "big"
+mask = "0xfcc08000"
+value = "0xbc000000"
+feature = "ms1"
+syntax = "mrcfbcb <operands>"
+
+[[forms]]
+mnemonic = "cbcast"
+size = 4
+endian = "big"
+mask = "0xfc000380"
+value = "0xc0000000"
+feature = "ms1"
+syntax = "cbcast <operands>"
+
+[[forms]]
+mnemonic = "dupcbcast"
+size = 4
+endian = "big"
+mask = "0xfc000000"
+value = "0xc4000000"
+feature = "ms1"
+syntax = "dupcbcast <operands>"
+
+[[forms]]
+mnemonic = "wfbi"
+size = 4
+endian = "big"
+mask = "0xfc000000"
+value = "0xc8000000"
+feature = "ms1"
+syntax = "wfbi <operands>"
+
+[[forms]]
+mnemonic = "wfb"
+size = 4
+endian = "big"
+mask = "0xff000040"
+value = "0xcc000000"
+feature = "ms1"
+syntax = "wfb <operands>"
+
+[[forms]]
+mnemonic = "rcrisc"
+size = 4
+endian = "big"
+mask = "0xfc080000"
+value = "0xd0000000"
+feature = "ms1"
+syntax = "rcrisc <operands>"
+
+[[forms]]
+mnemonic = "fbcbinc"
+size = 4
+endian = "big"
+mask = "0xfc000000"
+value = "0xd4000000"
+feature = "ms1"
+syntax = "fbcbinc <operands>"
+
+[[forms]]
+mnemonic = "rcxmode"
+size = 4
+endian = "big"
+mask = "0xfc000000"
+value = "0xd8000000"
+feature = "ms1"
+syntax = "rcxmode <operands>"
+
+[[forms]]
+mnemonic = "intlvr"
+size = 4
+endian = "big"
+mask = "0xfc008000"
+value = "0xdc000000"
+feature = "ms1"
+syntax = "intlvr <operands>"
+
+[[forms]]
+mnemonic = "wfbinc"
+size = 4
+endian = "big"
+mask = "0xfc000000"
+value = "0xe0000000"
+feature = "ms1"
+syntax = "wfbinc <operands>"
+
+[[forms]]
+mnemonic = "mwfbinc"
+size = 4
+endian = "big"
+mask = "0xfc000000"
+value = "0xe4000000"
+feature = "ms1"
+syntax = "mwfbinc <operands>"
+
+[[forms]]
+mnemonic = "wfbincr"
+size = 4
+endian = "big"
+mask = "0xfc000000"
+value = "0xe8000000"
+feature = "ms1"
+syntax = "wfbincr <operands>"
+
+[[forms]]
+mnemonic = "mwfbincr"
+size = 4
+endian = "big"
+mask = "0xfc000000"
+value = "0xec000000"
+feature = "ms1"
+syntax = "mwfbincr <operands>"
+
+[[forms]]
+mnemonic = "fbcbincs"
+size = 4
+endian = "big"
+mask = "0xfc000000"
+value = "0xf0000000"
+feature = "ms1"
+syntax = "fbcbincs <operands>"
+
+[[forms]]
+mnemonic = "mfbcbincs"
+size = 4
+endian = "big"
+mask = "0xfc000000"
+value = "0xf4000000"
+feature = "ms1"
+syntax = "mfbcbincs <operands>"
+
+[[forms]]
+mnemonic = "fbcbincrs"
+size = 4
+endian = "big"
+mask = "0xfc008000"
+value = "0xf8000000"
+feature = "ms1"
+syntax = "fbcbincrs <operands>"
+
+[[forms]]
+mnemonic = "mfbcbincrs"
+size = 4
+endian = "big"
+mask = "0xfc008000"
+value = "0xfc000000"
+feature = "ms1"
+syntax = "mfbcbincrs <operands>"

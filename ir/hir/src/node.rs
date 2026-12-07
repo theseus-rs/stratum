@@ -11,7 +11,7 @@ use crate::context::{HirNodeId, HirTypeId};
 use crate::types::Qualifiers;
 use stratum_arena::Symbol;
 
-/// A binary operator, normalised across source languages.
+/// A binary operator, normalized across source languages.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum BinaryOp {
     /// `a + b`
@@ -57,29 +57,29 @@ impl BinaryOp {
     #[must_use]
     pub const fn symbol(self) -> &'static str {
         match self {
-            BinaryOp::Add => "+",
-            BinaryOp::Sub => "-",
-            BinaryOp::Mul => "*",
-            BinaryOp::Div => "/",
-            BinaryOp::Rem => "%",
-            BinaryOp::Eq => "==",
-            BinaryOp::Ne => "!=",
-            BinaryOp::Lt => "<",
-            BinaryOp::Le => "<=",
-            BinaryOp::Gt => ">",
-            BinaryOp::Ge => ">=",
-            BinaryOp::LogicalAnd => "&&",
-            BinaryOp::LogicalOr => "||",
-            BinaryOp::BitAnd => "&",
-            BinaryOp::BitOr => "|",
-            BinaryOp::BitXor => "^",
-            BinaryOp::Shl => "<<",
-            BinaryOp::Shr => ">>",
+            Self::Add => "+",
+            Self::Sub => "-",
+            Self::Mul => "*",
+            Self::Div => "/",
+            Self::Rem => "%",
+            Self::Eq => "==",
+            Self::Ne => "!=",
+            Self::Lt => "<",
+            Self::Le => "<=",
+            Self::Gt => ">",
+            Self::Ge => ">=",
+            Self::LogicalAnd => "&&",
+            Self::LogicalOr => "||",
+            Self::BitAnd => "&",
+            Self::BitOr => "|",
+            Self::BitXor => "^",
+            Self::Shl => "<<",
+            Self::Shr => ">>",
         }
     }
 }
 
-/// A prefix unary operator, normalised across source languages.
+/// A prefix unary operator, normalized across source languages.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum UnaryOp {
     /// Unary plus `+a` (an identity kept for faithful round-tripping).
@@ -105,14 +105,14 @@ impl UnaryOp {
     #[must_use]
     pub const fn symbol(self) -> &'static str {
         match self {
-            UnaryOp::Plus => "+",
-            UnaryOp::Neg => "-",
-            UnaryOp::Not => "!",
-            UnaryOp::BitNot => "~",
-            UnaryOp::AddressOf => "&",
-            UnaryOp::Deref => "*",
-            UnaryOp::PreInc => "++",
-            UnaryOp::PreDec => "--",
+            Self::Plus => "+",
+            Self::Neg => "-",
+            Self::Not => "!",
+            Self::BitNot => "~",
+            Self::AddressOf => "&",
+            Self::Deref => "*",
+            Self::PreInc => "++",
+            Self::PreDec => "--",
         }
     }
 }
@@ -131,8 +131,8 @@ impl PostfixOp {
     #[must_use]
     pub const fn symbol(self) -> &'static str {
         match self {
-            PostfixOp::Inc => "++",
-            PostfixOp::Dec => "--",
+            Self::Inc => "++",
+            Self::Dec => "--",
         }
     }
 }
@@ -159,12 +159,12 @@ impl StorageClass {
     #[must_use]
     pub const fn spelling(self) -> &'static str {
         match self {
-            StorageClass::Extern => "extern",
-            StorageClass::Static => "static",
-            StorageClass::Auto => "auto",
-            StorageClass::Register => "register",
-            StorageClass::ThreadLocal => "_Thread_local",
-            StorageClass::Constexpr => "constexpr",
+            Self::Extern => "extern",
+            Self::Static => "static",
+            Self::Auto => "auto",
+            Self::Register => "register",
+            Self::ThreadLocal => "_Thread_local",
+            Self::Constexpr => "constexpr",
         }
     }
 }
@@ -202,8 +202,8 @@ impl RecordKind {
     #[must_use]
     pub const fn spelling(self) -> &'static str {
         match self {
-            RecordKind::Struct => "struct",
-            RecordKind::Union => "union",
+            Self::Struct => "struct",
+            Self::Union => "union",
         }
     }
 }
@@ -218,7 +218,7 @@ pub struct Param {
 }
 
 /// A field (member) of a `struct` or `union`, possibly an unnamed bit-field.
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Field {
     /// The member name, or `None` for an unnamed (e.g. padding) bit-field.
     pub name: Option<Symbol>,
@@ -229,7 +229,7 @@ pub struct Field {
 }
 
 /// A single enumeration constant with an optional explicit value.
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub struct EnumVariant {
     /// The constant's name.
     pub name: Symbol,
@@ -237,29 +237,29 @@ pub struct EnumVariant {
     pub value: Option<HirNodeId>,
 }
 
-/// A C initialiser: either a scalar expression or a (possibly designated) braced list.
+/// A C initializer: either a scalar expression or a (possibly designated) braced list.
 ///
 /// initializers form their own small tree rather than living in the expression node space,
-/// mirroring the C grammar where an initialiser is not an ordinary expression.
+/// mirroring the C grammar where an initializer is not an ordinary expression.
 #[derive(Debug, Clone, PartialEq)]
 pub enum HirInit {
-    /// A scalar initialiser: a single assignment-expression.
+    /// A scalar initializer: a single assignment-expression.
     Expr(HirNodeId),
-    /// A braced initialiser list, each entry with zero or more designators.
+    /// A braced initializer list, each entry with zero or more designators.
     List(Vec<InitEntry>),
 }
 
-/// One entry in a braced initialiser list.
+/// One entry in a braced initializer list.
 #[derive(Debug, Clone, PartialEq)]
 pub struct InitEntry {
     /// The designators selecting where this value goes (empty for positional entries).
     pub designators: Vec<Designator>,
-    /// The initialiser value.
+    /// The initializer value.
     pub value: HirInit,
 }
 
 /// One `_Generic` association.
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub struct GenericAssociation {
     /// The association type, or `None` for `default`.
     pub ty: Option<HirTypeId>,
@@ -590,6 +590,22 @@ mod tests {
                 storage: Some(StorageClass::Static),
                 inline: false,
                 noreturn: false,
+            }
+            .is_empty()
+        );
+        assert!(
+            !DeclFlags {
+                storage: None,
+                inline: true,
+                noreturn: false,
+            }
+            .is_empty()
+        );
+        assert!(
+            !DeclFlags {
+                storage: None,
+                inline: false,
+                noreturn: true,
             }
             .is_empty()
         );

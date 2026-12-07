@@ -1,0 +1,29 @@
+family = "cris"
+status = "official"
+implementation_usable = true
+retrieved = "2026-12-04"
+notes = "Official Axis Communications PDFs provide verified bare hardware encoding facts for CRIS v32 (ETRAX FS Designer's Reference) in be/asm/cris and CRIS v10 (AXIS ETRAX 100LX Programmer's Manual) in fe/gas/cris."
+
+[[sources]]
+title = "AXIS ETRAX 100LX Programmer's Manual"
+publisher = "Axis Communications AB"
+version = "May 19, 2005; PDF SHA-256 22a7e86933e348597c0064fb1bd01e0297fec321a3bd2316f0a07eeff8cc5bec"
+url = "https://www.axis.com/dam/public/25/67/ab/etrax-100lx-programmer%E2%80%99s-manual-en-US-33419.pdf"
+sha256 = "22a7e86933e348597c0064fb1bd01e0297fec321a3bd2316f0a07eeff8cc5bec"
+access = "official"
+rights = "Copyrighted official vendor specification; copyright retained by Axis Communications AB. Stratum records only uncopyrightable bare hardware encoding facts."
+opcode_level = true
+use_for_implementation = true
+notes = "Verified HTTP 200 application/pdf (1,851,807 bytes, 188 pages). Section 1 defines CRIS v10 registers, flags, and addressing modes; Section 3 gives bit-level CRIS v10 instruction formats and encodings. Note: ETRAX 100LX Designer's Reference is not currently served on axis.com."
+
+[[sources]]
+title = "ETRAX FS Designer's Reference"
+publisher = "Axis Communications AB"
+version = "August 21, 2007; PDF SHA-256 6bb9cb0d1c67c66f83129b2e33fc199f83074de435e3cc98c75ff5af91e3e88e"
+url = "https://www.axis.com/dam/public/41/22/b1/etrax-fs-designers-reference-en-US-34120.pdf"
+sha256 = "6bb9cb0d1c67c66f83129b2e33fc199f83074de435e3cc98c75ff5af91e3e88e"
+access = "official"
+rights = "Copyrighted official vendor specification; copyright retained by Axis Communications AB. Stratum records only uncopyrightable bare hardware encoding facts."
+opcode_level = true
+use_for_implementation = true
+notes = "Verified HTTP 200 application/pdf (8,069,357 bytes). Covers CRIS v32 instruction formats, Tables 2.32 and 2.34, and flag layouts."

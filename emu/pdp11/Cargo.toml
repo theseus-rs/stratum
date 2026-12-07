@@ -1,0 +1,22 @@
+[package]
+name = "stratum_emu_pdp11"
+description = "DEC PDP-11 16-bit CPU emulator for Stratum"
+authors.workspace = true
+categories = ["emulators", "no-std"]
+edition.workspace = true
+keywords = ["emulator", "cpu", "pdp11", "no-std", "stratum"]
+license.workspace = true
+repository.workspace = true
+rust-version.workspace = true
+version.workspace = true
+readme = "README.md"
+documentation = "https://docs.rs/stratum_emu_pdp11"
+
+[dependencies]
+stratum_emu.workspace = true
+
+[dev-dependencies]
+stratum_gas_pdp11.workspace = true
+
+[lints]
+workspace = true

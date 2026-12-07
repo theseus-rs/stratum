@@ -2,13 +2,15 @@
 name = "stratum_arena"
 description = "Index-based arena and string interning infrastructure for the Stratum compiler"
 authors.workspace = true
-categories.workspace = true
+categories = ["compilers", "data-structures", "no-std"]
 edition.workspace = true
-keywords.workspace = true
+keywords = ["arena", "interner", "compiler", "no-std", "stratum"]
 license.workspace = true
 repository.workspace = true
 rust-version.workspace = true
 version.workspace = true
+readme = "README.md"
+documentation = "https://docs.rs/stratum_arena"
 
 [lints]
 workspace = true

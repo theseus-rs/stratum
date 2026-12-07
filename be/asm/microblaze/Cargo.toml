@@ -1,0 +1,21 @@
+[package]
+name = "stratum_asm_microblaze"
+description = "Xilinx MicroBlaze assembly instruction backend for Stratum"
+version.workspace = true
+authors.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+rust-version.workspace = true
+categories = ["compilers", "encoding", "no-std"]
+keywords = ["assembly", "isa", "encoder", "microblaze", "stratum"]
+readme = "README.md"
+documentation = "https://docs.rs/stratum_asm_microblaze"
+exclude = ["spec/", "cleanroom/", "tests/*.tsv", "*.py"]
+
+[dependencies]
+stratum_asm.workspace = true
+stratum_oir.workspace = true
+
+[lints]
+workspace = true

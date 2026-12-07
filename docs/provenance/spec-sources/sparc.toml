@@ -1,0 +1,29 @@
+family = "sparc"
+status = "official"
+implementation_usable = true
+retrieved = "2026-12-04"
+notes = "Official SPARC International SPARC V8 and SPARC V9 architecture manuals downloaded and SHA-256 verified for be/asm/sparc and fe/gas/sparc."
+
+[[sources]]
+title = "The SPARC Architecture Manual, Version 8"
+publisher = "SPARC International, Inc."
+version = "Revision SAV080SI9308; .pdf.gz SHA-256 39d441b20fc87ed1d620a9e487d2bc7fe7b89d5be05f2fbcc4cd0c76ec0067c4; PDF SHA-256 af9b4db1d2d4a2eb5678694fe415ff7eed64964af0bb3ba2b36f6af3f2817c38"
+url = "https://sparc.org/wp-content/uploads/2014/01/v8.pdf.gz"
+sha256 = "af9b4db1d2d4a2eb5678694fe415ff7eed64964af0bb3ba2b36f6af3f2817c38"
+access = "official"
+rights = "Copyrighted official specification (1991, 1992 SPARC International, Inc.). Stratum records only uncopyrightable bare hardware encoding facts."
+opcode_level = true
+use_for_implementation = true
+notes = "Verified HTTP 200 application/x-gzip (1,045,274 bytes compressed) from https://sparc.org/technical-documents/specifications/; extracted PDF SHA-256 matches be/asm/sparc/AUDIT.md. Appendix F Tables F-1 through F-7 define V8 instruction encodings."
+
+[[sources]]
+title = "The SPARC Architecture Manual, Version 9"
+publisher = "SPARC International, Inc."
+version = "Revision SAV09R1459912 (1994); .pdf.gz SHA-256 c3fa500500679c516099aad437518b520460568352e2dfeb326d96caf9e57461; PDF SHA-256 72cd5534f2c5826cea3afa5a1b778ea289a0a7e3386f4f2cf0c3169714740d62"
+url = "https://sparc.org/wp-content/uploads/2014/01/SPARCV9.pdf.gz"
+sha256 = "72cd5534f2c5826cea3afa5a1b778ea289a0a7e3386f4f2cf0c3169714740d62"
+access = "official"
+rights = "Copyrighted official specification (1994 SPARC International, Inc.). Stratum records only uncopyrightable bare hardware encoding facts."
+opcode_level = true
+use_for_implementation = true
+notes = "Verified HTTP 200 application/x-gzip (1,174,878 bytes compressed) from https://sparc.org/technical-documents/specifications/; extracted PDF SHA-256 matches be/asm/sparc/AUDIT.md. Appendix A and Appendix E Tables 30-34 define V9 instruction encodings."

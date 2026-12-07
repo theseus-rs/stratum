@@ -2,13 +2,15 @@
 name = "stratum_codeview"
 description = "CodeView line/symbol codec surfacing PE machine addresses to and from source spans"
 authors.workspace = true
-categories.workspace = true
+categories = ["compilers", "development-tools::debugging", "no-std"]
 edition.workspace = true
-keywords.workspace = true
+keywords = ["debug-info", "codeview", "compiler", "binary", "stratum"]
 license.workspace = true
 repository.workspace = true
 rust-version.workspace = true
 version.workspace = true
+readme = "README.md"
+documentation = "https://docs.rs/stratum_codeview"
 
 [dependencies]
 stratum_oir.workspace = true

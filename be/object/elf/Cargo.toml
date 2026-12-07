@@ -2,17 +2,30 @@
 name = "stratum_elf"
 description = "ELF read/write codec mapping to and from the Stratum object model"
 authors.workspace = true
-categories.workspace = true
+categories = ["compilers", "encoding", "no-std"]
 edition.workspace = true
-keywords.workspace = true
+keywords = ["object-file", "elf", "binary", "codec", "stratum"]
 license.workspace = true
 repository.workspace = true
 rust-version.workspace = true
 version.workspace = true
+readme = "README.md"
+documentation = "https://docs.rs/stratum_elf"
 
 [dependencies]
-bitflags.workspace = true
 stratum_oir.workspace = true
+stratum_utils.workspace = true
+
+[dev-dependencies]
+stratum_asm.workspace = true
+stratum_asm_arc = { path = "../../asm/arc" }
+stratum_asm_avr = { path = "../../asm/avr" }
+stratum_asm_ia64 = { path = "../../asm/ia64" }
+stratum_asm_kvx = { path = "../../asm/kvx" }
+stratum_asm_mips = { path = "../../asm/mips" }
+stratum_asm_riscv = { path = "../../asm/riscv" }
+stratum_asm_x86 = { path = "../../asm/x86" }
+stratum_gas_directives.workspace = true
 
 [lints]
 workspace = true

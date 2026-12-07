@@ -1,0 +1,69 @@
+# xgate instruction -> machine-code byte fixtures.
+# Generated offline from GNU as 2.47 (xgate-elf). Each line: HEXBYTES	INSTRUCTION.
+0100	nop
+182a	add r0, r1, r2
+1fd6	add r7, r6, r5
+194f	adc r1, r2, r3
+1a70	sub r2, r3, r4
+1b95	sbc r3, r4, r5
+14b8	and r4, r5, r6
+15de	or r5, r6, r7
+16e3	xnor r6, r7, r0
+1828	cmp r1, r2
+184d	cpc r2, r3
+1312	mov r3, r4
+1c14	neg r4, r5
+151b	com r5, r6
+18c0	tst r6
+0954	lsl r1, r2
+0b4c	lsl r3, 4
+0a75	lsr r2, r3
+0c5d	lsr r4, 5
+0dd1	asr r5, r6
+0ff9	asr r7, 15
+e112	addl r1, 0x12
+ea34	addh r2, 0x34
+8356	andl r3, 0x56
+8c78	andh r4, 0x78
+f59a	ldl r5, 0x9a
+febc	ldh r6, 0xbc
+d7de	cmpl r7, 0xde
+0000	brk
+0200	rts
+0300	sif
+07f0	csem 7
+03f2	ssem 3
+a234	orl r2, 0x34
+a912	orh r1, 0x12
+c478	subl r4, 0x78
+cb56	subh r3, 0x56
+b6bc	xnorl r6, 0xbc
+bd9a	xnorh r5, 0x9a
+90f0	bitl r0, 0xf0
+9fde	bith r7, 0xde
+d923	cpch r1, 0x23
+0956	rol r1, r2
+0b4e	rol r3, 4
+0a77	ror r2, r3
+0c5f	ror r4, 5
+0dd2	csl r5, r6
+0ffa	csl r7, 15
+0953	csr r1, r2
+0b4b	csr r3, 4
+614f	bfext r1, r2, r3
+6cbb	bfins r4, r5, r6
+7707	bfinsi r7, r0, r1
+7a73	bfinsx r2, r3, r4
+0dd0	bffo r5, r6
+694c	ldw r1, r2, r3
+64b8	ldb r4, r5, r6
+794c	stw r1, r2, r3
+74b8	stb r4, r5, r6
+01f8	tfr r1, CCR
+02f9	tfr CCR, r2
+03fa	tfr r3, PC
+3c01	bra 4
+2000	bcc 2
+2201	bcs 4
+25fe	bne -2
+27ff	beq 0

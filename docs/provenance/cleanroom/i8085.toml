@@ -1,0 +1,2226 @@
+family = "i8085"
+status = "approved"
+source_basis = "approved-black-box"
+implementation = "handwritten"
+cleanroom_policy = "two-team-black-box"
+notes = "Approved under Stratum two-team clean-room black-box specification policy (Tier 2). Neutral Intel 8085 instruction encodings, operand encodings, and little-endian multi-byte widths were verified against compiled external black-box oracle tools (Macroassembler AS `asl` cpu=8085 + `p2bin` and `ucsim_i8085`)."
+
+[[sources]]
+name = "Stratum Independent Two-Team Clean-Room Intel 8085 Specification"
+version = "2026-12-04"
+rights = "Neutral architectural facts verified through Stratum two-team clean-room black-box oracle observation (publishable with AUDIT.md and THIRD_PARTY_NOTICES.md); implementation rights recorded separately."
+pages = "Intel 8085 little-endian 256-slot opcode matrix: 246 structured forms (including RIM 0x20 and SIM 0x30) across r8, pair, stack_pair, HL memory, 8/16-bit immediate, 16-bit address, port, and restart-vector modes plus 10 raw preservation slots"
+
+[[forms]]
+mnemonic = "nop"
+size = 1
+endian = "little"
+mask = "0xff"
+value = "0x00"
+feature = "i8085"
+syntax = "nop"
+
+[[forms]]
+mnemonic = "lxi"
+size = 3
+endian = "little"
+mask = "0xff"
+value = "0x01"
+feature = "i8085"
+syntax = "lxi b,<imm16>"
+
+[[forms]]
+mnemonic = "stax"
+size = 1
+endian = "little"
+mask = "0xff"
+value = "0x02"
+feature = "i8085"
+syntax = "stax b"
+
+[[forms]]
+mnemonic = "inx"
+size = 1
+endian = "little"
+mask = "0xff"
+value = "0x03"
+feature = "i8085"
+syntax = "inx b"
+
+[[forms]]
+mnemonic = "inr"
+size = 1
+endian = "little"
+mask = "0xff"
+value = "0x04"
+feature = "i8085"
+syntax = "inr b"
+
+[[forms]]
+mnemonic = "dcr"
+size = 1
+endian = "little"
+mask = "0xff"
+value = "0x05"
+feature = "i8085"
+syntax = "dcr b"
+
+[[forms]]
+mnemonic = "mvi"
+size = 2
+endian = "little"
+mask = "0xff"
+value = "0x06"
+feature = "i8085"
+syntax = "mvi b,<imm8>"
+
+[[forms]]
+mnemonic = "rlc"
+size = 1
+endian = "little"
+mask = "0xff"
+value = "0x07"
+feature = "i8085"
+syntax = "rlc"
+
+[[forms]]
+mnemonic = "dad"
+size = 1
+endian = "little"
+mask = "0xff"
+value = "0x09"
+feature = "i8085"
+syntax = "dad b"
+
+[[forms]]
+mnemonic = "ldax"
+size = 1
+endian = "little"
+mask = "0xff"
+value = "0x0a"
+feature = "i8085"
+syntax = "ldax b"
+
+[[forms]]
+mnemonic = "dcx"
+size = 1
+endian = "little"
+mask = "0xff"
+value = "0x0b"
+feature = "i8085"
+syntax = "dcx b"
+
+[[forms]]
+mnemonic = "inr"
+size = 1
+endian = "little"
+mask = "0xff"
+value = "0x0c"
+feature = "i8085"
+syntax = "inr c"
+
+[[forms]]
+mnemonic = "dcr"
+size = 1
+endian = "little"
+mask = "0xff"
+value = "0x0d"
+feature = "i8085"
+syntax = "dcr c"
+
+[[forms]]
+mnemonic = "mvi"
+size = 2
+endian = "little"
+mask = "0xff"
+value = "0x0e"
+feature = "i8085"
+syntax = "mvi c,<imm8>"
+
+[[forms]]
+mnemonic = "rrc"
+size = 1
+endian = "little"
+mask = "0xff"
+value = "0x0f"
+feature = "i8085"
+syntax = "rrc"
+
+[[forms]]
+mnemonic = "lxi"
+size = 3
+endian = "little"
+mask = "0xff"
+value = "0x11"
+feature = "i8085"
+syntax = "lxi d,<imm16>"
+
+[[forms]]
+mnemonic = "stax"
+size = 1
+endian = "little"
+mask = "0xff"
+value = "0x12"
+feature = "i8085"
+syntax = "stax d"
+
+[[forms]]
+mnemonic = "inx"
+size = 1
+endian = "little"
+mask = "0xff"
+value = "0x13"
+feature = "i8085"
+syntax = "inx d"
+
+[[forms]]
+mnemonic = "inr"
+size = 1
+endian = "little"
+mask = "0xff"
+value = "0x14"
+feature = "i8085"
+syntax = "inr d"
+
+[[forms]]
+mnemonic = "dcr"
+size = 1
+endian = "little"
+mask = "0xff"
+value = "0x15"
+feature = "i8085"
+syntax = "dcr d"
+
+[[forms]]
+mnemonic = "mvi"
+size = 2
+endian = "little"
+mask = "0xff"
+value = "0x16"
+feature = "i8085"
+syntax = "mvi d,<imm8>"
+
+[[forms]]
+mnemonic = "ral"
+size = 1
+endian = "little"
+mask = "0xff"
+value = "0x17"
+feature = "i8085"
+syntax = "ral"
+
+[[forms]]
+mnemonic = "dad"
+size = 1
+endian = "little"
+mask = "0xff"
+value = "0x19"
+feature = "i8085"
+syntax = "dad d"
+
+[[forms]]
+mnemonic = "ldax"
+size = 1
+endian = "little"
+mask = "0xff"
+value = "0x1a"
+feature = "i8085"
+syntax = "ldax d"
+
+[[forms]]
+mnemonic = "dcx"
+size = 1
+endian = "little"
+mask = "0xff"
+value = "0x1b"
+feature = "i8085"
+syntax = "dcx d"
+
+[[forms]]
+mnemonic = "inr"
+size = 1
+endian = "little"
+mask = "0xff"
+value = "0x1c"
+feature = "i8085"
+syntax = "inr e"
+
+[[forms]]
+mnemonic = "dcr"
+size = 1
+endian = "little"
+mask = "0xff"
+value = "0x1d"
+feature = "i8085"
+syntax = "dcr e"
+
+[[forms]]
+mnemonic = "mvi"
+size = 2
+endian = "little"
+mask = "0xff"
+value = "0x1e"
+feature = "i8085"
+syntax = "mvi e,<imm8>"
+
+[[forms]]
+mnemonic = "rar"
+size = 1
+endian = "little"
+mask = "0xff"
+value = "0x1f"
+feature = "i8085"
+syntax = "rar"
+
+[[forms]]
+mnemonic = "rim"
+size = 1
+endian = "little"
+mask = "0xff"
+value = "0x20"
+feature = "i8085"
+syntax = "rim"
+
+[[forms]]
+mnemonic = "lxi"
+size = 3
+endian = "little"
+mask = "0xff"
+value = "0x21"
+feature = "i8085"
+syntax = "lxi h,<imm16>"
+
+[[forms]]
+mnemonic = "shld"
+size = 3
+endian = "little"
+mask = "0xff"
+value = "0x22"
+feature = "i8085"
+syntax = "shld <addr16>"
+
+[[forms]]
+mnemonic = "inx"
+size = 1
+endian = "little"
+mask = "0xff"
+value = "0x23"
+feature = "i8085"
+syntax = "inx h"
+
+[[forms]]
+mnemonic = "inr"
+size = 1
+endian = "little"
+mask = "0xff"
+value = "0x24"
+feature = "i8085"
+syntax = "inr h"
+
+[[forms]]
+mnemonic = "dcr"
+size = 1
+endian = "little"
+mask = "0xff"
+value = "0x25"
+feature = "i8085"
+syntax = "dcr h"
+
+[[forms]]
+mnemonic = "mvi"
+size = 2
+endian = "little"
+mask = "0xff"
+value = "0x26"
+feature = "i8085"
+syntax = "mvi h,<imm8>"
+
+[[forms]]
+mnemonic = "daa"
+size = 1
+endian = "little"
+mask = "0xff"
+value = "0x27"
+feature = "i8085"
+syntax = "daa"
+
+[[forms]]
+mnemonic = "dad"
+size = 1
+endian = "little"
+mask = "0xff"
+value = "0x29"
+feature = "i8085"
+syntax = "dad h"
+
+[[forms]]
+mnemonic = "lhld"
+size = 3
+endian = "little"
+mask = "0xff"
+value = "0x2a"
+feature = "i8085"
+syntax = "lhld <addr16>"
+
+[[forms]]
+mnemonic = "dcx"
+size = 1
+endian = "little"
+mask = "0xff"
+value = "0x2b"
+feature = "i8085"
+syntax = "dcx h"
+
+[[forms]]
+mnemonic = "inr"
+size = 1
+endian = "little"
+mask = "0xff"
+value = "0x2c"
+feature = "i8085"
+syntax = "inr l"
+
+[[forms]]
+mnemonic = "dcr"
+size = 1
+endian = "little"
+mask = "0xff"
+value = "0x2d"
+feature = "i8085"
+syntax = "dcr l"
+
+[[forms]]
+mnemonic = "mvi"
+size = 2
+endian = "little"
+mask = "0xff"
+value = "0x2e"
+feature = "i8085"
+syntax = "mvi l,<imm8>"
+
+[[forms]]
+mnemonic = "cma"
+size = 1
+endian = "little"
+mask = "0xff"
+value = "0x2f"
+feature = "i8085"
+syntax = "cma"
+
+[[forms]]
+mnemonic = "sim"
+size = 1
+endian = "little"
+mask = "0xff"
+value = "0x30"
+feature = "i8085"
+syntax = "sim"
+
+[[forms]]
+mnemonic = "lxi"
+size = 3
+endian = "little"
+mask = "0xff"
+value = "0x31"
+feature = "i8085"
+syntax = "lxi sp,<imm16>"
+
+[[forms]]
+mnemonic = "sta"
+size = 3
+endian = "little"
+mask = "0xff"
+value = "0x32"
+feature = "i8085"
+syntax = "sta <addr16>"
+
+[[forms]]
+mnemonic = "inx"
+size = 1
+endian = "little"
+mask = "0xff"
+value = "0x33"
+feature = "i8085"
+syntax = "inx sp"
+
+[[forms]]
+mnemonic = "inr"
+size = 1
+endian = "little"
+mask = "0xff"
+value = "0x34"
+feature = "i8085"
+syntax = "inr m"
+
+[[forms]]
+mnemonic = "dcr"
+size = 1
+endian = "little"
+mask = "0xff"
+value = "0x35"
+feature = "i8085"
+syntax = "dcr m"
+
+[[forms]]
+mnemonic = "mvi"
+size = 2
+endian = "little"
+mask = "0xff"
+value = "0x36"
+feature = "i8085"
+syntax = "mvi m,<imm8>"
+
+[[forms]]
+mnemonic = "stc"
+size = 1
+endian = "little"
+mask = "0xff"
+value = "0x37"
+feature = "i8085"
+syntax = "stc"
+
+[[forms]]
+mnemonic = "dad"
+size = 1
+endian = "little"
+mask = "0xff"
+value = "0x39"
+feature = "i8085"
+syntax = "dad sp"
+
+[[forms]]
+mnemonic = "lda"
+size = 3
+endian = "little"
+mask = "0xff"
+value = "0x3a"
+feature = "i8085"
+syntax = "lda <addr16>"
+
+[[forms]]
+mnemonic = "dcx"
+size = 1
+endian = "little"
+mask = "0xff"
+value = "0x3b"
+feature = "i8085"
+syntax = "dcx sp"
+
+[[forms]]
+mnemonic = "inr"
+size = 1
+endian = "little"
+mask = "0xff"
+value = "0x3c"
+feature = "i8085"
+syntax = "inr a"
+
+[[forms]]
+mnemonic = "dcr"
+size = 1
+endian = "little"
+mask = "0xff"
+value = "0x3d"
+feature = "i8085"
+syntax = "dcr a"
+
+[[forms]]
+mnemonic = "mvi"
+size = 2
+endian = "little"
+mask = "0xff"
+value = "0x3e"
+feature = "i8085"
+syntax = "mvi a,<imm8>"
+
+[[forms]]
+mnemonic = "cmc"
+size = 1
+endian = "little"
+mask = "0xff"
+value = "0x3f"
+feature = "i8085"
+syntax = "cmc"
+
+[[forms]]
+mnemonic = "mov"
+size = 1
+endian = "little"
+mask = "0xff"
+value = "0x40"
+feature = "i8085"
+syntax = "mov b,b"
+
+[[forms]]
+mnemonic = "mov"
+size = 1
+endian = "little"
+mask = "0xff"
+value = "0x41"
+feature = "i8085"
+syntax = "mov b,c"
+
+[[forms]]
+mnemonic = "mov"
+size = 1
+endian = "little"
+mask = "0xff"
+value = "0x42"
+feature = "i8085"
+syntax = "mov b,d"
+
+[[forms]]
+mnemonic = "mov"
+size = 1
+endian = "little"
+mask = "0xff"
+value = "0x43"
+feature = "i8085"
+syntax = "mov b,e"
+
+[[forms]]
+mnemonic = "mov"
+size = 1
+endian = "little"
+mask = "0xff"
+value = "0x44"
+feature = "i8085"
+syntax = "mov b,h"
+
+[[forms]]
+mnemonic = "mov"
+size = 1
+endian = "little"
+mask = "0xff"
+value = "0x45"
+feature = "i8085"
+syntax = "mov b,l"
+
+[[forms]]
+mnemonic = "mov"
+size = 1
+endian = "little"
+mask = "0xff"
+value = "0x46"
+feature = "i8085"
+syntax = "mov b,m"
+
+[[forms]]
+mnemonic = "mov"
+size = 1
+endian = "little"
+mask = "0xff"
+value = "0x47"
+feature = "i8085"
+syntax = "mov b,a"
+
+[[forms]]
+mnemonic = "mov"
+size = 1
+endian = "little"
+mask = "0xff"
+value = "0x48"
+feature = "i8085"
+syntax = "mov c,b"
+
+[[forms]]
+mnemonic = "mov"
+size = 1
+endian = "little"
+mask = "0xff"
+value = "0x49"
+feature = "i8085"
+syntax = "mov c,c"
+
+[[forms]]
+mnemonic = "mov"
+size = 1
+endian = "little"
+mask = "0xff"
+value = "0x4a"
+feature = "i8085"
+syntax = "mov c,d"
+
+[[forms]]
+mnemonic = "mov"
+size = 1
+endian = "little"
+mask = "0xff"
+value = "0x4b"
+feature = "i8085"
+syntax = "mov c,e"
+
+[[forms]]
+mnemonic = "mov"
+size = 1
+endian = "little"
+mask = "0xff"
+value = "0x4c"
+feature = "i8085"
+syntax = "mov c,h"
+
+[[forms]]
+mnemonic = "mov"
+size = 1
+endian = "little"
+mask = "0xff"
+value = "0x4d"
+feature = "i8085"
+syntax = "mov c,l"
+
+[[forms]]
+mnemonic = "mov"
+size = 1
+endian = "little"
+mask = "0xff"
+value = "0x4e"
+feature = "i8085"
+syntax = "mov c,m"
+
+[[forms]]
+mnemonic = "mov"
+size = 1
+endian = "little"
+mask = "0xff"
+value = "0x4f"
+feature = "i8085"
+syntax = "mov c,a"
+
+[[forms]]
+mnemonic = "mov"
+size = 1
+endian = "little"
+mask = "0xff"
+value = "0x50"
+feature = "i8085"
+syntax = "mov d,b"
+
+[[forms]]
+mnemonic = "mov"
+size = 1
+endian = "little"
+mask = "0xff"
+value = "0x51"
+feature = "i8085"
+syntax = "mov d,c"
+
+[[forms]]
+mnemonic = "mov"
+size = 1
+endian = "little"
+mask = "0xff"
+value = "0x52"
+feature = "i8085"
+syntax = "mov d,d"
+
+[[forms]]
+mnemonic = "mov"
+size = 1
+endian = "little"
+mask = "0xff"
+value = "0x53"
+feature = "i8085"
+syntax = "mov d,e"
+
+[[forms]]
+mnemonic = "mov"
+size = 1
+endian = "little"
+mask = "0xff"
+value = "0x54"
+feature = "i8085"
+syntax = "mov d,h"
+
+[[forms]]
+mnemonic = "mov"
+size = 1
+endian = "little"
+mask = "0xff"
+value = "0x55"
+feature = "i8085"
+syntax = "mov d,l"
+
+[[forms]]
+mnemonic = "mov"
+size = 1
+endian = "little"
+mask = "0xff"
+value = "0x56"
+feature = "i8085"
+syntax = "mov d,m"
+
+[[forms]]
+mnemonic = "mov"
+size = 1
+endian = "little"
+mask = "0xff"
+value = "0x57"
+feature = "i8085"
+syntax = "mov d,a"
+
+[[forms]]
+mnemonic = "mov"
+size = 1
+endian = "little"
+mask = "0xff"
+value = "0x58"
+feature = "i8085"
+syntax = "mov e,b"
+
+[[forms]]
+mnemonic = "mov"
+size = 1
+endian = "little"
+mask = "0xff"
+value = "0x59"
+feature = "i8085"
+syntax = "mov e,c"
+
+[[forms]]
+mnemonic = "mov"
+size = 1
+endian = "little"
+mask = "0xff"
+value = "0x5a"
+feature = "i8085"
+syntax = "mov e,d"
+
+[[forms]]
+mnemonic = "mov"
+size = 1
+endian = "little"
+mask = "0xff"
+value = "0x5b"
+feature = "i8085"
+syntax = "mov e,e"
+
+[[forms]]
+mnemonic = "mov"
+size = 1
+endian = "little"
+mask = "0xff"
+value = "0x5c"
+feature = "i8085"
+syntax = "mov e,h"
+
+[[forms]]
+mnemonic = "mov"
+size = 1
+endian = "little"
+mask = "0xff"
+value = "0x5d"
+feature = "i8085"
+syntax = "mov e,l"
+
+[[forms]]
+mnemonic = "mov"
+size = 1
+endian = "little"
+mask = "0xff"
+value = "0x5e"
+feature = "i8085"
+syntax = "mov e,m"
+
+[[forms]]
+mnemonic = "mov"
+size = 1
+endian = "little"
+mask = "0xff"
+value = "0x5f"
+feature = "i8085"
+syntax = "mov e,a"
+
+[[forms]]
+mnemonic = "mov"
+size = 1
+endian = "little"
+mask = "0xff"
+value = "0x60"
+feature = "i8085"
+syntax = "mov h,b"
+
+[[forms]]
+mnemonic = "mov"
+size = 1
+endian = "little"
+mask = "0xff"
+value = "0x61"
+feature = "i8085"
+syntax = "mov h,c"
+
+[[forms]]
+mnemonic = "mov"
+size = 1
+endian = "little"
+mask = "0xff"
+value = "0x62"
+feature = "i8085"
+syntax = "mov h,d"
+
+[[forms]]
+mnemonic = "mov"
+size = 1
+endian = "little"
+mask = "0xff"
+value = "0x63"
+feature = "i8085"
+syntax = "mov h,e"
+
+[[forms]]
+mnemonic = "mov"
+size = 1
+endian = "little"
+mask = "0xff"
+value = "0x64"
+feature = "i8085"
+syntax = "mov h,h"
+
+[[forms]]
+mnemonic = "mov"
+size = 1
+endian = "little"
+mask = "0xff"
+value = "0x65"
+feature = "i8085"
+syntax = "mov h,l"
+
+[[forms]]
+mnemonic = "mov"
+size = 1
+endian = "little"
+mask = "0xff"
+value = "0x66"
+feature = "i8085"
+syntax = "mov h,m"
+
+[[forms]]
+mnemonic = "mov"
+size = 1
+endian = "little"
+mask = "0xff"
+value = "0x67"
+feature = "i8085"
+syntax = "mov h,a"
+
+[[forms]]
+mnemonic = "mov"
+size = 1
+endian = "little"
+mask = "0xff"
+value = "0x68"
+feature = "i8085"
+syntax = "mov l,b"
+
+[[forms]]
+mnemonic = "mov"
+size = 1
+endian = "little"
+mask = "0xff"
+value = "0x69"
+feature = "i8085"
+syntax = "mov l,c"
+
+[[forms]]
+mnemonic = "mov"
+size = 1
+endian = "little"
+mask = "0xff"
+value = "0x6a"
+feature = "i8085"
+syntax = "mov l,d"
+
+[[forms]]
+mnemonic = "mov"
+size = 1
+endian = "little"
+mask = "0xff"
+value = "0x6b"
+feature = "i8085"
+syntax = "mov l,e"
+
+[[forms]]
+mnemonic = "mov"
+size = 1
+endian = "little"
+mask = "0xff"
+value = "0x6c"
+feature = "i8085"
+syntax = "mov l,h"
+
+[[forms]]
+mnemonic = "mov"
+size = 1
+endian = "little"
+mask = "0xff"
+value = "0x6d"
+feature = "i8085"
+syntax = "mov l,l"
+
+[[forms]]
+mnemonic = "mov"
+size = 1
+endian = "little"
+mask = "0xff"
+value = "0x6e"
+feature = "i8085"
+syntax = "mov l,m"
+
+[[forms]]
+mnemonic = "mov"
+size = 1
+endian = "little"
+mask = "0xff"
+value = "0x6f"
+feature = "i8085"
+syntax = "mov l,a"
+
+[[forms]]
+mnemonic = "mov"
+size = 1
+endian = "little"
+mask = "0xff"
+value = "0x70"
+feature = "i8085"
+syntax = "mov m,b"
+
+[[forms]]
+mnemonic = "mov"
+size = 1
+endian = "little"
+mask = "0xff"
+value = "0x71"
+feature = "i8085"
+syntax = "mov m,c"
+
+[[forms]]
+mnemonic = "mov"
+size = 1
+endian = "little"
+mask = "0xff"
+value = "0x72"
+feature = "i8085"
+syntax = "mov m,d"
+
+[[forms]]
+mnemonic = "mov"
+size = 1
+endian = "little"
+mask = "0xff"
+value = "0x73"
+feature = "i8085"
+syntax = "mov m,e"
+
+[[forms]]
+mnemonic = "mov"
+size = 1
+endian = "little"
+mask = "0xff"
+value = "0x74"
+feature = "i8085"
+syntax = "mov m,h"
+
+[[forms]]
+mnemonic = "mov"
+size = 1
+endian = "little"
+mask = "0xff"
+value = "0x75"
+feature = "i8085"
+syntax = "mov m,l"
+
+[[forms]]
+mnemonic = "hlt"
+size = 1
+endian = "little"
+mask = "0xff"
+value = "0x76"
+feature = "i8085"
+syntax = "hlt"
+
+[[forms]]
+mnemonic = "mov"
+size = 1
+endian = "little"
+mask = "0xff"
+value = "0x77"
+feature = "i8085"
+syntax = "mov m,a"
+
+[[forms]]
+mnemonic = "mov"
+size = 1
+endian = "little"
+mask = "0xff"
+value = "0x78"
+feature = "i8085"
+syntax = "mov a,b"
+
+[[forms]]
+mnemonic = "mov"
+size = 1
+endian = "little"
+mask = "0xff"
+value = "0x79"
+feature = "i8085"
+syntax = "mov a,c"
+
+[[forms]]
+mnemonic = "mov"
+size = 1
+endian = "little"
+mask = "0xff"
+value = "0x7a"
+feature = "i8085"
+syntax = "mov a,d"
+
+[[forms]]
+mnemonic = "mov"
+size = 1
+endian = "little"
+mask = "0xff"
+value = "0x7b"
+feature = "i8085"
+syntax = "mov a,e"
+
+[[forms]]
+mnemonic = "mov"
+size = 1
+endian = "little"
+mask = "0xff"
+value = "0x7c"
+feature = "i8085"
+syntax = "mov a,h"
+
+[[forms]]
+mnemonic = "mov"
+size = 1
+endian = "little"
+mask = "0xff"
+value = "0x7d"
+feature = "i8085"
+syntax = "mov a,l"
+
+[[forms]]
+mnemonic = "mov"
+size = 1
+endian = "little"
+mask = "0xff"
+value = "0x7e"
+feature = "i8085"
+syntax = "mov a,m"
+
+[[forms]]
+mnemonic = "mov"
+size = 1
+endian = "little"
+mask = "0xff"
+value = "0x7f"
+feature = "i8085"
+syntax = "mov a,a"
+
+[[forms]]
+mnemonic = "add"
+size = 1
+endian = "little"
+mask = "0xff"
+value = "0x80"
+feature = "i8085"
+syntax = "add b"
+
+[[forms]]
+mnemonic = "add"
+size = 1
+endian = "little"
+mask = "0xff"
+value = "0x81"
+feature = "i8085"
+syntax = "add c"
+
+[[forms]]
+mnemonic = "add"
+size = 1
+endian = "little"
+mask = "0xff"
+value = "0x82"
+feature = "i8085"
+syntax = "add d"
+
+[[forms]]
+mnemonic = "add"
+size = 1
+endian = "little"
+mask = "0xff"
+value = "0x83"
+feature = "i8085"
+syntax = "add e"
+
+[[forms]]
+mnemonic = "add"
+size = 1
+endian = "little"
+mask = "0xff"
+value = "0x84"
+feature = "i8085"
+syntax = "add h"
+
+[[forms]]
+mnemonic = "add"
+size = 1
+endian = "little"
+mask = "0xff"
+value = "0x85"
+feature = "i8085"
+syntax = "add l"
+
+[[forms]]
+mnemonic = "add"
+size = 1
+endian = "little"
+mask = "0xff"
+value = "0x86"
+feature = "i8085"
+syntax = "add m"
+
+[[forms]]
+mnemonic = "add"
+size = 1
+endian = "little"
+mask = "0xff"
+value = "0x87"
+feature = "i8085"
+syntax = "add a"
+
+[[forms]]
+mnemonic = "adc"
+size = 1
+endian = "little"
+mask = "0xff"
+value = "0x88"
+feature = "i8085"
+syntax = "adc b"
+
+[[forms]]
+mnemonic = "adc"
+size = 1
+endian = "little"
+mask = "0xff"
+value = "0x89"
+feature = "i8085"
+syntax = "adc c"
+
+[[forms]]
+mnemonic = "adc"
+size = 1
+endian = "little"
+mask = "0xff"
+value = "0x8a"
+feature = "i8085"
+syntax = "adc d"
+
+[[forms]]
+mnemonic = "adc"
+size = 1
+endian = "little"
+mask = "0xff"
+value = "0x8b"
+feature = "i8085"
+syntax = "adc e"
+
+[[forms]]
+mnemonic = "adc"
+size = 1
+endian = "little"
+mask = "0xff"
+value = "0x8c"
+feature = "i8085"
+syntax = "adc h"
+
+[[forms]]
+mnemonic = "adc"
+size = 1
+endian = "little"
+mask = "0xff"
+value = "0x8d"
+feature = "i8085"
+syntax = "adc l"
+
+[[forms]]
+mnemonic = "adc"
+size = 1
+endian = "little"
+mask = "0xff"
+value = "0x8e"
+feature = "i8085"
+syntax = "adc m"
+
+[[forms]]
+mnemonic = "adc"
+size = 1
+endian = "little"
+mask = "0xff"
+value = "0x8f"
+feature = "i8085"
+syntax = "adc a"
+
+[[forms]]
+mnemonic = "sub"
+size = 1
+endian = "little"
+mask = "0xff"
+value = "0x90"
+feature = "i8085"
+syntax = "sub b"
+
+[[forms]]
+mnemonic = "sub"
+size = 1
+endian = "little"
+mask = "0xff"
+value = "0x91"
+feature = "i8085"
+syntax = "sub c"
+
+[[forms]]
+mnemonic = "sub"
+size = 1
+endian = "little"
+mask = "0xff"
+value = "0x92"
+feature = "i8085"
+syntax = "sub d"
+
+[[forms]]
+mnemonic = "sub"
+size = 1
+endian = "little"
+mask = "0xff"
+value = "0x93"
+feature = "i8085"
+syntax = "sub e"
+
+[[forms]]
+mnemonic = "sub"
+size = 1
+endian = "little"
+mask = "0xff"
+value = "0x94"
+feature = "i8085"
+syntax = "sub h"
+
+[[forms]]
+mnemonic = "sub"
+size = 1
+endian = "little"
+mask = "0xff"
+value = "0x95"
+feature = "i8085"
+syntax = "sub l"
+
+[[forms]]
+mnemonic = "sub"
+size = 1
+endian = "little"
+mask = "0xff"
+value = "0x96"
+feature = "i8085"
+syntax = "sub m"
+
+[[forms]]
+mnemonic = "sub"
+size = 1
+endian = "little"
+mask = "0xff"
+value = "0x97"
+feature = "i8085"
+syntax = "sub a"
+
+[[forms]]
+mnemonic = "sbb"
+size = 1
+endian = "little"
+mask = "0xff"
+value = "0x98"
+feature = "i8085"
+syntax = "sbb b"
+
+[[forms]]
+mnemonic = "sbb"
+size = 1
+endian = "little"
+mask = "0xff"
+value = "0x99"
+feature = "i8085"
+syntax = "sbb c"
+
+[[forms]]
+mnemonic = "sbb"
+size = 1
+endian = "little"
+mask = "0xff"
+value = "0x9a"
+feature = "i8085"
+syntax = "sbb d"
+
+[[forms]]
+mnemonic = "sbb"
+size = 1
+endian = "little"
+mask = "0xff"
+value = "0x9b"
+feature = "i8085"
+syntax = "sbb e"
+
+[[forms]]
+mnemonic = "sbb"
+size = 1
+endian = "little"
+mask = "0xff"
+value = "0x9c"
+feature = "i8085"
+syntax = "sbb h"
+
+[[forms]]
+mnemonic = "sbb"
+size = 1
+endian = "little"
+mask = "0xff"
+value = "0x9d"
+feature = "i8085"
+syntax = "sbb l"
+
+[[forms]]
+mnemonic = "sbb"
+size = 1
+endian = "little"
+mask = "0xff"
+value = "0x9e"
+feature = "i8085"
+syntax = "sbb m"
+
+[[forms]]
+mnemonic = "sbb"
+size = 1
+endian = "little"
+mask = "0xff"
+value = "0x9f"
+feature = "i8085"
+syntax = "sbb a"
+
+[[forms]]
+mnemonic = "ana"
+size = 1
+endian = "little"
+mask = "0xff"
+value = "0xa0"
+feature = "i8085"
+syntax = "ana b"
+
+[[forms]]
+mnemonic = "ana"
+size = 1
+endian = "little"
+mask = "0xff"
+value = "0xa1"
+feature = "i8085"
+syntax = "ana c"
+
+[[forms]]
+mnemonic = "ana"
+size = 1
+endian = "little"
+mask = "0xff"
+value = "0xa2"
+feature = "i8085"
+syntax = "ana d"
+
+[[forms]]
+mnemonic = "ana"
+size = 1
+endian = "little"
+mask = "0xff"
+value = "0xa3"
+feature = "i8085"
+syntax = "ana e"
+
+[[forms]]
+mnemonic = "ana"
+size = 1
+endian = "little"
+mask = "0xff"
+value = "0xa4"
+feature = "i8085"
+syntax = "ana h"
+
+[[forms]]
+mnemonic = "ana"
+size = 1
+endian = "little"
+mask = "0xff"
+value = "0xa5"
+feature = "i8085"
+syntax = "ana l"
+
+[[forms]]
+mnemonic = "ana"
+size = 1
+endian = "little"
+mask = "0xff"
+value = "0xa6"
+feature = "i8085"
+syntax = "ana m"
+
+[[forms]]
+mnemonic = "ana"
+size = 1
+endian = "little"
+mask = "0xff"
+value = "0xa7"
+feature = "i8085"
+syntax = "ana a"
+
+[[forms]]
+mnemonic = "xra"
+size = 1
+endian = "little"
+mask = "0xff"
+value = "0xa8"
+feature = "i8085"
+syntax = "xra b"
+
+[[forms]]
+mnemonic = "xra"
+size = 1
+endian = "little"
+mask = "0xff"
+value = "0xa9"
+feature = "i8085"
+syntax = "xra c"
+
+[[forms]]
+mnemonic = "xra"
+size = 1
+endian = "little"
+mask = "0xff"
+value = "0xaa"
+feature = "i8085"
+syntax = "xra d"
+
+[[forms]]
+mnemonic = "xra"
+size = 1
+endian = "little"
+mask = "0xff"
+value = "0xab"
+feature = "i8085"
+syntax = "xra e"
+
+[[forms]]
+mnemonic = "xra"
+size = 1
+endian = "little"
+mask = "0xff"
+value = "0xac"
+feature = "i8085"
+syntax = "xra h"
+
+[[forms]]
+mnemonic = "xra"
+size = 1
+endian = "little"
+mask = "0xff"
+value = "0xad"
+feature = "i8085"
+syntax = "xra l"
+
+[[forms]]
+mnemonic = "xra"
+size = 1
+endian = "little"
+mask = "0xff"
+value = "0xae"
+feature = "i8085"
+syntax = "xra m"
+
+[[forms]]
+mnemonic = "xra"
+size = 1
+endian = "little"
+mask = "0xff"
+value = "0xaf"
+feature = "i8085"
+syntax = "xra a"
+
+[[forms]]
+mnemonic = "ora"
+size = 1
+endian = "little"
+mask = "0xff"
+value = "0xb0"
+feature = "i8085"
+syntax = "ora b"
+
+[[forms]]
+mnemonic = "ora"
+size = 1
+endian = "little"
+mask = "0xff"
+value = "0xb1"
+feature = "i8085"
+syntax = "ora c"
+
+[[forms]]
+mnemonic = "ora"
+size = 1
+endian = "little"
+mask = "0xff"
+value = "0xb2"
+feature = "i8085"
+syntax = "ora d"
+
+[[forms]]
+mnemonic = "ora"
+size = 1
+endian = "little"
+mask = "0xff"
+value = "0xb3"
+feature = "i8085"
+syntax = "ora e"
+
+[[forms]]
+mnemonic = "ora"
+size = 1
+endian = "little"
+mask = "0xff"
+value = "0xb4"
+feature = "i8085"
+syntax = "ora h"
+
+[[forms]]
+mnemonic = "ora"
+size = 1
+endian = "little"
+mask = "0xff"
+value = "0xb5"
+feature = "i8085"
+syntax = "ora l"
+
+[[forms]]
+mnemonic = "ora"
+size = 1
+endian = "little"
+mask = "0xff"
+value = "0xb6"
+feature = "i8085"
+syntax = "ora m"
+
+[[forms]]
+mnemonic = "ora"
+size = 1
+endian = "little"
+mask = "0xff"
+value = "0xb7"
+feature = "i8085"
+syntax = "ora a"
+
+[[forms]]
+mnemonic = "cmp"
+size = 1
+endian = "little"
+mask = "0xff"
+value = "0xb8"
+feature = "i8085"
+syntax = "cmp b"
+
+[[forms]]
+mnemonic = "cmp"
+size = 1
+endian = "little"
+mask = "0xff"
+value = "0xb9"
+feature = "i8085"
+syntax = "cmp c"
+
+[[forms]]
+mnemonic = "cmp"
+size = 1
+endian = "little"
+mask = "0xff"
+value = "0xba"
+feature = "i8085"
+syntax = "cmp d"
+
+[[forms]]
+mnemonic = "cmp"
+size = 1
+endian = "little"
+mask = "0xff"
+value = "0xbb"
+feature = "i8085"
+syntax = "cmp e"
+
+[[forms]]
+mnemonic = "cmp"
+size = 1
+endian = "little"
+mask = "0xff"
+value = "0xbc"
+feature = "i8085"
+syntax = "cmp h"
+
+[[forms]]
+mnemonic = "cmp"
+size = 1
+endian = "little"
+mask = "0xff"
+value = "0xbd"
+feature = "i8085"
+syntax = "cmp l"
+
+[[forms]]
+mnemonic = "cmp"
+size = 1
+endian = "little"
+mask = "0xff"
+value = "0xbe"
+feature = "i8085"
+syntax = "cmp m"
+
+[[forms]]
+mnemonic = "cmp"
+size = 1
+endian = "little"
+mask = "0xff"
+value = "0xbf"
+feature = "i8085"
+syntax = "cmp a"
+
+[[forms]]
+mnemonic = "rnz"
+size = 1
+endian = "little"
+mask = "0xff"
+value = "0xc0"
+feature = "i8085"
+syntax = "rnz"
+
+[[forms]]
+mnemonic = "pop"
+size = 1
+endian = "little"
+mask = "0xff"
+value = "0xc1"
+feature = "i8085"
+syntax = "pop b"
+
+[[forms]]
+mnemonic = "jnz"
+size = 3
+endian = "little"
+mask = "0xff"
+value = "0xc2"
+feature = "i8085"
+syntax = "jnz <addr16>"
+
+[[forms]]
+mnemonic = "jmp"
+size = 3
+endian = "little"
+mask = "0xff"
+value = "0xc3"
+feature = "i8085"
+syntax = "jmp <addr16>"
+
+[[forms]]
+mnemonic = "cnz"
+size = 3
+endian = "little"
+mask = "0xff"
+value = "0xc4"
+feature = "i8085"
+syntax = "cnz <addr16>"
+
+[[forms]]
+mnemonic = "push"
+size = 1
+endian = "little"
+mask = "0xff"
+value = "0xc5"
+feature = "i8085"
+syntax = "push b"
+
+[[forms]]
+mnemonic = "adi"
+size = 2
+endian = "little"
+mask = "0xff"
+value = "0xc6"
+feature = "i8085"
+syntax = "adi <imm8>"
+
+[[forms]]
+mnemonic = "rst"
+size = 1
+endian = "little"
+mask = "0xff"
+value = "0xc7"
+feature = "i8085"
+syntax = "rst 0"
+
+[[forms]]
+mnemonic = "rz"
+size = 1
+endian = "little"
+mask = "0xff"
+value = "0xc8"
+feature = "i8085"
+syntax = "rz"
+
+[[forms]]
+mnemonic = "ret"
+size = 1
+endian = "little"
+mask = "0xff"
+value = "0xc9"
+feature = "i8085"
+syntax = "ret"
+
+[[forms]]
+mnemonic = "jz"
+size = 3
+endian = "little"
+mask = "0xff"
+value = "0xca"
+feature = "i8085"
+syntax = "jz <addr16>"
+
+[[forms]]
+mnemonic = "cz"
+size = 3
+endian = "little"
+mask = "0xff"
+value = "0xcc"
+feature = "i8085"
+syntax = "cz <addr16>"
+
+[[forms]]
+mnemonic = "call"
+size = 3
+endian = "little"
+mask = "0xff"
+value = "0xcd"
+feature = "i8085"
+syntax = "call <addr16>"
+
+[[forms]]
+mnemonic = "aci"
+size = 2
+endian = "little"
+mask = "0xff"
+value = "0xce"
+feature = "i8085"
+syntax = "aci <imm8>"
+
+[[forms]]
+mnemonic = "rst"
+size = 1
+endian = "little"
+mask = "0xff"
+value = "0xcf"
+feature = "i8085"
+syntax = "rst 1"
+
+[[forms]]
+mnemonic = "rnc"
+size = 1
+endian = "little"
+mask = "0xff"
+value = "0xd0"
+feature = "i8085"
+syntax = "rnc"
+
+[[forms]]
+mnemonic = "pop"
+size = 1
+endian = "little"
+mask = "0xff"
+value = "0xd1"
+feature = "i8085"
+syntax = "pop d"
+
+[[forms]]
+mnemonic = "jnc"
+size = 3
+endian = "little"
+mask = "0xff"
+value = "0xd2"
+feature = "i8085"
+syntax = "jnc <addr16>"
+
+[[forms]]
+mnemonic = "out"
+size = 2
+endian = "little"
+mask = "0xff"
+value = "0xd3"
+feature = "i8085"
+syntax = "out <port8>"
+
+[[forms]]
+mnemonic = "cnc"
+size = 3
+endian = "little"
+mask = "0xff"
+value = "0xd4"
+feature = "i8085"
+syntax = "cnc <addr16>"
+
+[[forms]]
+mnemonic = "push"
+size = 1
+endian = "little"
+mask = "0xff"
+value = "0xd5"
+feature = "i8085"
+syntax = "push d"
+
+[[forms]]
+mnemonic = "sui"
+size = 2
+endian = "little"
+mask = "0xff"
+value = "0xd6"
+feature = "i8085"
+syntax = "sui <imm8>"
+
+[[forms]]
+mnemonic = "rst"
+size = 1
+endian = "little"
+mask = "0xff"
+value = "0xd7"
+feature = "i8085"
+syntax = "rst 2"
+
+[[forms]]
+mnemonic = "rc"
+size = 1
+endian = "little"
+mask = "0xff"
+value = "0xd8"
+feature = "i8085"
+syntax = "rc"
+
+[[forms]]
+mnemonic = "jc"
+size = 3
+endian = "little"
+mask = "0xff"
+value = "0xda"
+feature = "i8085"
+syntax = "jc <addr16>"
+
+[[forms]]
+mnemonic = "in"
+size = 2
+endian = "little"
+mask = "0xff"
+value = "0xdb"
+feature = "i8085"
+syntax = "in <port8>"
+
+[[forms]]
+mnemonic = "cc"
+size = 3
+endian = "little"
+mask = "0xff"
+value = "0xdc"
+feature = "i8085"
+syntax = "cc <addr16>"
+
+[[forms]]
+mnemonic = "sbi"
+size = 2
+endian = "little"
+mask = "0xff"
+value = "0xde"
+feature = "i8085"
+syntax = "sbi <imm8>"
+
+[[forms]]
+mnemonic = "rst"
+size = 1
+endian = "little"
+mask = "0xff"
+value = "0xdf"
+feature = "i8085"
+syntax = "rst 3"
+
+[[forms]]
+mnemonic = "rpo"
+size = 1
+endian = "little"
+mask = "0xff"
+value = "0xe0"
+feature = "i8085"
+syntax = "rpo"
+
+[[forms]]
+mnemonic = "pop"
+size = 1
+endian = "little"
+mask = "0xff"
+value = "0xe1"
+feature = "i8085"
+syntax = "pop h"
+
+[[forms]]
+mnemonic = "jpo"
+size = 3
+endian = "little"
+mask = "0xff"
+value = "0xe2"
+feature = "i8085"
+syntax = "jpo <addr16>"
+
+[[forms]]
+mnemonic = "xthl"
+size = 1
+endian = "little"
+mask = "0xff"
+value = "0xe3"
+feature = "i8085"
+syntax = "xthl"
+
+[[forms]]
+mnemonic = "cpo"
+size = 3
+endian = "little"
+mask = "0xff"
+value = "0xe4"
+feature = "i8085"
+syntax = "cpo <addr16>"
+
+[[forms]]
+mnemonic = "push"
+size = 1
+endian = "little"
+mask = "0xff"
+value = "0xe5"
+feature = "i8085"
+syntax = "push h"
+
+[[forms]]
+mnemonic = "ani"
+size = 2
+endian = "little"
+mask = "0xff"
+value = "0xe6"
+feature = "i8085"
+syntax = "ani <imm8>"
+
+[[forms]]
+mnemonic = "rst"
+size = 1
+endian = "little"
+mask = "0xff"
+value = "0xe7"
+feature = "i8085"
+syntax = "rst 4"
+
+[[forms]]
+mnemonic = "rpe"
+size = 1
+endian = "little"
+mask = "0xff"
+value = "0xe8"
+feature = "i8085"
+syntax = "rpe"
+
+[[forms]]
+mnemonic = "pchl"
+size = 1
+endian = "little"
+mask = "0xff"
+value = "0xe9"
+feature = "i8085"
+syntax = "pchl"
+
+[[forms]]
+mnemonic = "jpe"
+size = 3
+endian = "little"
+mask = "0xff"
+value = "0xea"
+feature = "i8085"
+syntax = "jpe <addr16>"
+
+[[forms]]
+mnemonic = "xchg"
+size = 1
+endian = "little"
+mask = "0xff"
+value = "0xeb"
+feature = "i8085"
+syntax = "xchg"
+
+[[forms]]
+mnemonic = "cpe"
+size = 3
+endian = "little"
+mask = "0xff"
+value = "0xec"
+feature = "i8085"
+syntax = "cpe <addr16>"
+
+[[forms]]
+mnemonic = "xri"
+size = 2
+endian = "little"
+mask = "0xff"
+value = "0xee"
+feature = "i8085"
+syntax = "xri <imm8>"
+
+[[forms]]
+mnemonic = "rst"
+size = 1
+endian = "little"
+mask = "0xff"
+value = "0xef"
+feature = "i8085"
+syntax = "rst 5"
+
+[[forms]]
+mnemonic = "rp"
+size = 1
+endian = "little"
+mask = "0xff"
+value = "0xf0"
+feature = "i8085"
+syntax = "rp"
+
+[[forms]]
+mnemonic = "pop"
+size = 1
+endian = "little"
+mask = "0xff"
+value = "0xf1"
+feature = "i8085"
+syntax = "pop psw"
+
+[[forms]]
+mnemonic = "jp"
+size = 3
+endian = "little"
+mask = "0xff"
+value = "0xf2"
+feature = "i8085"
+syntax = "jp <addr16>"
+
+[[forms]]
+mnemonic = "di"
+size = 1
+endian = "little"
+mask = "0xff"
+value = "0xf3"
+feature = "i8085"
+syntax = "di"
+
+[[forms]]
+mnemonic = "cp"
+size = 3
+endian = "little"
+mask = "0xff"
+value = "0xf4"
+feature = "i8085"
+syntax = "cp <addr16>"
+
+[[forms]]
+mnemonic = "push"
+size = 1
+endian = "little"
+mask = "0xff"
+value = "0xf5"
+feature = "i8085"
+syntax = "push psw"
+
+[[forms]]
+mnemonic = "ori"
+size = 2
+endian = "little"
+mask = "0xff"
+value = "0xf6"
+feature = "i8085"
+syntax = "ori <imm8>"
+
+[[forms]]
+mnemonic = "rst"
+size = 1
+endian = "little"
+mask = "0xff"
+value = "0xf7"
+feature = "i8085"
+syntax = "rst 6"
+
+[[forms]]
+mnemonic = "rm"
+size = 1
+endian = "little"
+mask = "0xff"
+value = "0xf8"
+feature = "i8085"
+syntax = "rm"
+
+[[forms]]
+mnemonic = "sphl"
+size = 1
+endian = "little"
+mask = "0xff"
+value = "0xf9"
+feature = "i8085"
+syntax = "sphl"
+
+[[forms]]
+mnemonic = "jm"
+size = 3
+endian = "little"
+mask = "0xff"
+value = "0xfa"
+feature = "i8085"
+syntax = "jm <addr16>"
+
+[[forms]]
+mnemonic = "ei"
+size = 1
+endian = "little"
+mask = "0xff"
+value = "0xfb"
+feature = "i8085"
+syntax = "ei"
+
+[[forms]]
+mnemonic = "cm"
+size = 3
+endian = "little"
+mask = "0xff"
+value = "0xfc"
+feature = "i8085"
+syntax = "cm <addr16>"
+
+[[forms]]
+mnemonic = "cpi"
+size = 2
+endian = "little"
+mask = "0xff"
+value = "0xfe"
+feature = "i8085"
+syntax = "cpi <imm8>"
+
+[[forms]]
+mnemonic = "rst"
+size = 1
+endian = "little"
+mask = "0xff"
+value = "0xff"
+feature = "i8085"
+syntax = "rst 7"

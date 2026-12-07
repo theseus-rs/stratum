@@ -1,10 +1,15 @@
 use core::fmt;
 
+/// Errors returned by the C frontend driver pipeline.
 #[derive(Debug)]
 pub enum Error {
+    /// An underlying arena or interner capacity error.
     Arena(stratum_arena::Error),
+    /// A source-map lookup or registration error.
     Diagnostics(stratum_diagnostics::Error),
+    /// An error during C-to-HIR lowering.
     Lowering(stratum_c_bridge::Error),
+    /// An error during C parsing.
     Parser(stratum_c_parser::Error),
 }
 
@@ -54,13 +59,14 @@ impl From<stratum_c_parser::Error> for Error {
     }
 }
 
+/// Convenience result alias for `stratum_c_driver` operations.
 pub type Result<T> = core::result::Result<T, Error>;
 
 #[cfg(test)]
 mod tests {
     use super::Error;
     use crate::alloc_prelude::*;
-    use std::error::Error as _;
+    use core::error::Error as _;
 
     #[test]
     fn display_and_sources_forward_inner_errors() {
@@ -78,7 +84,7 @@ mod tests {
         ];
 
         for err in cases {
-            assert!(!err.to_string().is_empty());
+            assert_ne!(err.to_string(), "");
             assert!(err.source().is_some());
         }
     }

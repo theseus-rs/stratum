@@ -1,0 +1,49 @@
+family = "crx"
+status = "unlocated"
+implementation_usable = false
+retrieved = "2026-07-02"
+notes = "No public CRX architecture/programmer manual with instruction encodings was located. Public results identify CompactRISC CRX as a National Semiconductor architecture, but located manuals are for CR16-family parts or object-format registry entries only."
+
+[[sources]]
+title = "CompactRISC Core Architecture"
+publisher = "National Semiconductor"
+version = "Archived product overview, captured 2006-06-18"
+url = "https://web.archive.org/web/20060618230034/http://www.national.com/appinfo/compactrisc/"
+access = "archive"
+rights = "Archived vendor product page; copyright retained by National Semiconductor/Texas Instruments successors."
+opcode_level = false
+use_for_implementation = false
+notes = "Credible vendor-family context, but not an ISA reference and not CRX opcode-level documentation."
+
+[[sources]]
+title = "Appendix A: Assigned Machine Values"
+publisher = "Xinuos / generic System V ABI registry"
+version = "ELF Object File Format 4.2 online registry"
+url = "https://gabi.xinuos.com/v42/elf/a-emachine.html"
+access = "official"
+rights = "Public ABI registry page; copyright retained by publisher."
+opcode_level = false
+use_for_implementation = false
+notes = "Confirms EM_CRX as National Semiconductor CompactRISC CRX, but provides no instruction facts."
+
+[[sources]]
+title = "CompactRISC CR16B Programmer's Reference Manual"
+publisher = "National Semiconductor"
+version = "Literature Number 633150-001, September 1997"
+url = "https://docs.alexrp.com/cr16/cr16b.pdf"
+access = "mirror"
+rights = "Public mirror of a National Semiconductor CR16B manual; copyright retained by publisher."
+opcode_level = false
+use_for_implementation = false
+notes = "Related CompactRISC CR16-family manual found during search. It is not a CRX manual and must not be substituted for CRX instruction encodings."
+
+[[sources]]
+title = "[PATCH] CRX port contribution"
+publisher = "GCC project mailing list"
+version = "2005-04-25"
+url = "https://gcc.gnu.org/legacy-ml/gcc-patches/2005-04/msg02581.html"
+access = "article"
+rights = "Public mailing-list archive; not an ISA specification."
+opcode_level = false
+use_for_implementation = false
+notes = "National Semiconductor contributor states a CRX Programmer's Reference Manual existed and was intended for gcc.gnu.org/readings.html, but no public manual copy was located."

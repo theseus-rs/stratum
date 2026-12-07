@@ -1,0 +1,1894 @@
+family = "mcs48"
+status = "approved"
+source_basis = "approved-black-box"
+implementation = "handwritten"
+cleanroom_policy = "two-team-black-box"
+notes = "Complete MCS-48 (8048) 256-opcode specification across 100 structured forms (96-form grouping with P1/P2 ports separated for exact bitmasks), verified black-box against asl (-cpu 8048) + p2bin for encodings/syntax and ucsim_i8048 for instruction lengths, machine cycles, PSW/flag semantics, stack layout, memory banking, and timer/counter behavior."
+
+[[sources]]
+name = "Stratum Independent Clean-Room Black-Box MCS-48 Assembler Verification"
+version = "2026-12-04 (verified against compiled external asl 1.42 Beta Bld 318 -cpu 8048 + p2bin)"
+rights = "Neutral architectural encoding and syntax facts verified via black-box output probing; implementation rights recorded separately."
+pages = "All 96 structured instruction forms covering all 230 valid 8048 instruction bytes, 1/2-byte widths, 11-bit bank addressing, and 8-bit intra-page branch rules"
+
+[[sources]]
+name = "Stratum Independent Clean-Room Black-Box MCS-48 Emulator Verification"
+version = "2026-12-04 (verified against compiled external ucsim_i8048 0.9.12 -t 8048)"
+rights = "Neutral architectural state, cycle count, PSW/RAM/stack/timer execution semantics verified via black-box simulation; implementation rights recorded separately."
+pages = "Complete 256-slot byte table (230 valid + 26 undefined), 1-cycle (131) and 2-cycle (99) execution timing, PSW bit layout, 8-level stack format in internal RAM 0x08..0x17, and timer/prescaler behavior"
+
+[architecture]
+endianness = "little"
+pc_bits = 12
+program_memory_bytes_8048 = 1024
+program_memory_bytes_8049 = 2048
+program_memory_max_bytes = 4096
+internal_ram_bytes_8048 = 64
+internal_ram_bytes_8049 = 128
+external_ram_bytes = 256
+accumulator_bits = 8
+timer_bits = 8
+timer_prescaler_divisor = 32
+stack_levels = 8
+stack_ram_base = "0x08"
+stack_ram_end = "0x17"
+bank0_ram_base = "0x00"
+bank1_ram_base = "0x18"
+psw_layout = "bit7=CY, bit6=AC, bit5=F0, bit4=BS, bit3=1(hardwired), bits2..0=SP"
+psw_reset_value = "0x08"
+undefined_instruction_bytes = ["0x01", "0x06", "0x0b", "0x22", "0x33", "0x38", "0x3b", "0x63", "0x66", "0x73", "0x82", "0x87", "0x8b", "0x9b", "0xa2", "0xa6", "0xb7", "0xc0", "0xc1", "0xc2", "0xc3", "0xd6", "0xe0", "0xe1", "0xe2", "0xf3"]
+undefined_opcode_count = 26
+valid_opcode_count = 230
+one_cycle_opcode_count = 131
+two_cycle_opcode_count = 99
+
+[execution_rules]
+cycle_timing = "Every valid instruction executes in 1 machine cycle (131 encodings) or 2 machine cycles (99 encodings); each machine cycle equals 5 ucsim virtual clocks (15 oscillator clocks). Conditional jumps take 2 cycles regardless of branch outcome."
+intra_page_jump = "Short conditional jumps (jb0..jb7, jc, jnc, jz, jnz, jf0, jf1, jt0, jnt0, jt1, jnt1, jni, jtf, djnz) update PC <- ((PC + 2) & 0xF00) | addr8 at execution; asl requires target on the same 256-byte page as the instruction."
+long_jump_and_call = "jmp and call compute target12 = (DBF << 11) | (byte1[7:5] << 8) | byte2; DBF (memory bank flip-flop) is set by sel mb1 and cleared by sel mb0."
+stack_push_pop = "call writes return PC[7:0] to iram[0x08 + 2*SP] and (PSW[7:4] << 4) | return_PC[11:8] to iram[0x09 + 2*SP], then SP <- (SP + 1) & 7. ret pops PC[11:0] without modifying PSW[7:4] or DBF; retr pops PC[11:0] and restores PSW[7:4] (CY, AC, F0, BS)."
+table_lookup = "movp a,@a reads rom[((PC + 1) & 0xF00) | A]; movp3 a,@a reads rom[0x300 | A]; jmpp @a sets PC[7:0] <- rom[((PC + 1) & 0xF00) | A]."
+alu_flags = "add and addc update CY (carry out of bit 7) and AC (carry out of bit 3). da a performs BCD adjustment using AC and CY and sets CY on decimal carry. rlc/rrc rotate 9 bits through CY; rl/rr/swap/inc/dec/clr/cpl a/xch/xchd/anl/orl/xrl do not modify CY or AC."
+timer_behavior = "In timer mode (strt t), a 5-bit prescaler increments once per machine cycle and increments T every 32 machine cycles; overflow 0xFF->0x00 sets TF (tested and cleared by jtf) and requests timer interrupt if enabled via en tcnti. In counter mode (strt cnt), T increments on falling edges of T1."
+assembler_syntax_notes = "asl -cpu 8048 encodes jb0..jb7 as eight distinct mnemonics (0x12, 0x32, 0x52, 0x72, 0x92, 0xB2, 0xD2, 0xF2), uses addc (not adc) for carry addition, and uses anld (not anl) for expander ports P4..P7."
+
+[[forms]]
+mnemonic = "nop"
+size = 1
+endian = "little"
+mask = "0xff"
+value = "0x00"
+feature = "base"
+syntax = "nop"
+cycles = 1
+semantics = "No operation; PC <- PC + 1"
+
+[[forms]]
+mnemonic = "outl"
+size = 1
+endian = "little"
+mask = "0xff"
+value = "0x02"
+feature = "base"
+syntax = "outl bus,a"
+cycles = 2
+semantics = "Output A to external BUS port"
+[[forms.operands]]
+name = "bus"
+kind = "register"
+constant = "bus"
+[[forms.operands]]
+name = "a"
+kind = "register"
+constant = "a"
+
+[[forms]]
+mnemonic = "add"
+size = 2
+endian = "little"
+mask = "0xff"
+value = "0x03"
+feature = "base"
+syntax = "add a,#<imm8>"
+cycles = 2
+semantics = "A <- A + imm8; updates CY (carry out of bit 7) and AC (carry out of bit 3)"
+[[forms.operands]]
+name = "a"
+kind = "register"
+constant = "a"
+[[forms.operands]]
+name = "imm8"
+kind = "immediate"
+bits = "byte2[7:0]"
+signed = false
+minimum = 0
+maximum = 255
+constraints = "8-bit unsigned immediate in second byte"
+
+[[forms]]
+mnemonic = "jmp"
+size = 2
+endian = "little"
+mask = "0x1f"
+value = "0x04"
+feature = "base"
+syntax = "jmp <addr11>"
+cycles = 2
+semantics = "Unconditional jump: PC <- (DBF << 11) | addr11"
+[[forms.operands]]
+name = "addr11"
+kind = "branch"
+bits = "byte1[7:5]:byte2[7:0]"
+constraints = "11-bit target address within current 2 KiB memory bank (PC[11] supplied by DBF/MB flip-flop)"
+
+[[forms]]
+mnemonic = "en"
+size = 1
+endian = "little"
+mask = "0xff"
+value = "0x05"
+feature = "base"
+syntax = "en i"
+cycles = 1
+semantics = "Enable external interrupt input (/INT)"
+[[forms.operands]]
+name = "irq"
+kind = "modifier"
+constant = "i"
+
+[[forms]]
+mnemonic = "dec"
+size = 1
+endian = "little"
+mask = "0xff"
+value = "0x07"
+feature = "base"
+syntax = "dec a"
+cycles = 1
+semantics = "A <- (A - 1) & 0xFF; flags unaffected"
+[[forms.operands]]
+name = "a"
+kind = "register"
+constant = "a"
+
+[[forms]]
+mnemonic = "ins"
+size = 1
+endian = "little"
+mask = "0xff"
+value = "0x08"
+feature = "base"
+syntax = "ins a,bus"
+cycles = 2
+semantics = "Strobe and input BUS port into A"
+[[forms.operands]]
+name = "a"
+kind = "register"
+constant = "a"
+[[forms.operands]]
+name = "bus"
+kind = "register"
+constant = "bus"
+
+[[forms]]
+mnemonic = "in"
+size = 1
+endian = "little"
+mask = "0xff"
+value = "0x09"
+feature = "base"
+syntax = "in a,p1"
+cycles = 2
+semantics = "Input port P1 into A"
+[[forms.operands]]
+name = "a"
+kind = "register"
+constant = "a"
+[[forms.operands]]
+name = "port"
+kind = "register"
+constant = "p1"
+
+[[forms]]
+mnemonic = "in"
+size = 1
+endian = "little"
+mask = "0xff"
+value = "0x0a"
+feature = "base"
+syntax = "in a,p2"
+cycles = 2
+semantics = "Input port P2 into A"
+[[forms.operands]]
+name = "a"
+kind = "register"
+constant = "a"
+[[forms.operands]]
+name = "port"
+kind = "register"
+constant = "p2"
+
+[[forms]]
+mnemonic = "movd"
+size = 1
+endian = "little"
+mask = "0xfc"
+value = "0x0c"
+feature = "base"
+syntax = "movd a,<port>"
+cycles = 2
+semantics = "Input 4-bit expander port P4..P7 into A[3:0]; A[7:4] <- 0"
+[[forms.operands]]
+name = "a"
+kind = "register"
+constant = "a"
+[[forms.operands]]
+name = "port"
+kind = "register"
+bits = "1:0"
+names = ["p4", "p5", "p6", "p7"]
+register_class = "expander-port"
+constraints = "2-bit expander port selector (0=p4, 1=p5, 2=p6, 3=p7)"
+
+[[forms]]
+mnemonic = "inc"
+size = 1
+endian = "little"
+mask = "0xfe"
+value = "0x10"
+feature = "base"
+syntax = "inc <ind>"
+cycles = 1
+semantics = "iram[Ri] <- (iram[Ri] + 1) & 0xFF; flags unaffected"
+[[forms.operands]]
+name = "ind"
+kind = "memory"
+bits = "0:0"
+allowed = ["@r0", "@r1"]
+constraints = "1-bit indirect register selector (0=@r0, 1=@r1); accesses internal RAM at R0/R1"
+
+[[forms]]
+mnemonic = "addc"
+size = 2
+endian = "little"
+mask = "0xff"
+value = "0x13"
+feature = "base"
+syntax = "addc a,#<imm8>"
+cycles = 2
+semantics = "A <- A + imm8 + CY; updates CY and AC"
+[[forms.operands]]
+name = "a"
+kind = "register"
+constant = "a"
+[[forms.operands]]
+name = "imm8"
+kind = "immediate"
+bits = "byte2[7:0]"
+signed = false
+minimum = 0
+maximum = 255
+constraints = "8-bit unsigned immediate in second byte"
+
+[[forms]]
+mnemonic = "call"
+size = 2
+endian = "little"
+mask = "0x1f"
+value = "0x14"
+feature = "base"
+syntax = "call <addr11>"
+cycles = 2
+semantics = "Push (PSW[7:4] << 12 | (PC+2)) to stack slot SP, SP <- (SP+1)&7, PC <- (DBF << 11) | addr11"
+[[forms.operands]]
+name = "addr11"
+kind = "branch"
+bits = "byte1[7:5]:byte2[7:0]"
+constraints = "11-bit target address within current 2 KiB memory bank (PC[11] supplied by DBF/MB flip-flop)"
+
+[[forms]]
+mnemonic = "dis"
+size = 1
+endian = "little"
+mask = "0xff"
+value = "0x15"
+feature = "base"
+syntax = "dis i"
+cycles = 1
+semantics = "Disable external interrupt input (/INT)"
+[[forms.operands]]
+name = "irq"
+kind = "modifier"
+constant = "i"
+
+[[forms]]
+mnemonic = "jtf"
+size = 2
+endian = "little"
+mask = "0xff"
+value = "0x16"
+feature = "base"
+syntax = "jtf <addr8>"
+cycles = 2
+semantics = "If timer overflow flag TF == 1 then PC <- (PC_next & 0xF00) | addr8; TF <- 0"
+[[forms.operands]]
+name = "addr8"
+kind = "branch"
+bits = "byte2[7:0]"
+constraints = "8-bit intra-page target address; execution sets PC[7:0]=addr8 preserving PC_next[11:8]; asl requires target on same 256-byte page"
+
+[[forms]]
+mnemonic = "inc"
+size = 1
+endian = "little"
+mask = "0xff"
+value = "0x17"
+feature = "base"
+syntax = "inc a"
+cycles = 1
+semantics = "A <- (A + 1) & 0xFF; flags unaffected"
+[[forms.operands]]
+name = "a"
+kind = "register"
+constant = "a"
+
+[[forms]]
+mnemonic = "inc"
+size = 1
+endian = "little"
+mask = "0xf8"
+value = "0x18"
+feature = "base"
+syntax = "inc <reg>"
+cycles = 1
+semantics = "Rn <- (Rn + 1) & 0xFF; flags unaffected"
+[[forms.operands]]
+name = "reg"
+kind = "register"
+bits = "2:0"
+register_prefix = "r"
+register_class = "gpr"
+constraints = "r0..r7 (active register bank: 0x00..0x07 if BS=0, 0x18..0x1F if BS=1)"
+
+[[forms]]
+mnemonic = "xch"
+size = 1
+endian = "little"
+mask = "0xfe"
+value = "0x20"
+feature = "base"
+syntax = "xch a,<ind>"
+cycles = 1
+semantics = "Swap A with iram[Ri]"
+[[forms.operands]]
+name = "a"
+kind = "register"
+constant = "a"
+[[forms.operands]]
+name = "ind"
+kind = "memory"
+bits = "0:0"
+allowed = ["@r0", "@r1"]
+constraints = "1-bit indirect register selector (0=@r0, 1=@r1); accesses internal RAM at R0/R1"
+
+[[forms]]
+mnemonic = "mov"
+size = 2
+endian = "little"
+mask = "0xff"
+value = "0x23"
+feature = "base"
+syntax = "mov a,#<imm8>"
+cycles = 2
+semantics = "A <- imm8"
+[[forms.operands]]
+name = "a"
+kind = "register"
+constant = "a"
+[[forms.operands]]
+name = "imm8"
+kind = "immediate"
+bits = "byte2[7:0]"
+signed = false
+minimum = 0
+maximum = 255
+constraints = "8-bit unsigned immediate in second byte"
+
+[[forms]]
+mnemonic = "en"
+size = 1
+endian = "little"
+mask = "0xff"
+value = "0x25"
+feature = "base"
+syntax = "en tcnti"
+cycles = 1
+semantics = "Enable timer/counter overflow interrupt"
+[[forms.operands]]
+name = "irq"
+kind = "modifier"
+constant = "tcnti"
+
+[[forms]]
+mnemonic = "jnt0"
+size = 2
+endian = "little"
+mask = "0xff"
+value = "0x26"
+feature = "base"
+syntax = "jnt0 <addr8>"
+cycles = 2
+semantics = "Jump within page if T0 pin == 0"
+[[forms.operands]]
+name = "addr8"
+kind = "branch"
+bits = "byte2[7:0]"
+constraints = "8-bit intra-page target address; execution sets PC[7:0]=addr8 preserving PC_next[11:8]; asl requires target on same 256-byte page"
+
+[[forms]]
+mnemonic = "clr"
+size = 1
+endian = "little"
+mask = "0xff"
+value = "0x27"
+feature = "base"
+syntax = "clr a"
+cycles = 1
+semantics = "A <- 0; flags unaffected"
+[[forms.operands]]
+name = "a"
+kind = "register"
+constant = "a"
+
+[[forms]]
+mnemonic = "xch"
+size = 1
+endian = "little"
+mask = "0xf8"
+value = "0x28"
+feature = "base"
+syntax = "xch a,<reg>"
+cycles = 1
+semantics = "Swap A with Rn"
+[[forms.operands]]
+name = "a"
+kind = "register"
+constant = "a"
+[[forms.operands]]
+name = "reg"
+kind = "register"
+bits = "2:0"
+register_prefix = "r"
+register_class = "gpr"
+constraints = "r0..r7 (active register bank: 0x00..0x07 if BS=0, 0x18..0x1F if BS=1)"
+
+[[forms]]
+mnemonic = "xchd"
+size = 1
+endian = "little"
+mask = "0xfe"
+value = "0x30"
+feature = "base"
+syntax = "xchd a,<ind>"
+cycles = 1
+semantics = "Swap low nibble A[3:0] with iram[Ri][3:0]"
+[[forms.operands]]
+name = "a"
+kind = "register"
+constant = "a"
+[[forms.operands]]
+name = "ind"
+kind = "memory"
+bits = "0:0"
+allowed = ["@r0", "@r1"]
+constraints = "1-bit indirect register selector (0=@r0, 1=@r1); accesses internal RAM at R0/R1"
+
+[[forms]]
+mnemonic = "dis"
+size = 1
+endian = "little"
+mask = "0xff"
+value = "0x35"
+feature = "base"
+syntax = "dis tcnti"
+cycles = 1
+semantics = "Disable timer/counter overflow interrupt"
+[[forms.operands]]
+name = "irq"
+kind = "modifier"
+constant = "tcnti"
+
+[[forms]]
+mnemonic = "jt0"
+size = 2
+endian = "little"
+mask = "0xff"
+value = "0x36"
+feature = "base"
+syntax = "jt0 <addr8>"
+cycles = 2
+semantics = "Jump within page if T0 pin == 1"
+[[forms.operands]]
+name = "addr8"
+kind = "branch"
+bits = "byte2[7:0]"
+constraints = "8-bit intra-page target address; execution sets PC[7:0]=addr8 preserving PC_next[11:8]; asl requires target on same 256-byte page"
+
+[[forms]]
+mnemonic = "cpl"
+size = 1
+endian = "little"
+mask = "0xff"
+value = "0x37"
+feature = "base"
+syntax = "cpl a"
+cycles = 1
+semantics = "A <- A ^ 0xFF; flags unaffected"
+[[forms.operands]]
+name = "a"
+kind = "register"
+constant = "a"
+
+[[forms]]
+mnemonic = "outl"
+size = 1
+endian = "little"
+mask = "0xff"
+value = "0x39"
+feature = "base"
+syntax = "outl p1,a"
+cycles = 2
+semantics = "Output A to port P1"
+[[forms.operands]]
+name = "port"
+kind = "register"
+constant = "p1"
+[[forms.operands]]
+name = "a"
+kind = "register"
+constant = "a"
+
+[[forms]]
+mnemonic = "outl"
+size = 1
+endian = "little"
+mask = "0xff"
+value = "0x3a"
+feature = "base"
+syntax = "outl p2,a"
+cycles = 2
+semantics = "Output A to port P2"
+[[forms.operands]]
+name = "port"
+kind = "register"
+constant = "p2"
+[[forms.operands]]
+name = "a"
+kind = "register"
+constant = "a"
+
+[[forms]]
+mnemonic = "movd"
+size = 1
+endian = "little"
+mask = "0xfc"
+value = "0x3c"
+feature = "base"
+syntax = "movd <port>,a"
+cycles = 2
+semantics = "Output A[3:0] to 4-bit expander port P4..P7"
+[[forms.operands]]
+name = "port"
+kind = "register"
+bits = "1:0"
+names = ["p4", "p5", "p6", "p7"]
+register_class = "expander-port"
+constraints = "2-bit expander port selector (0=p4, 1=p5, 2=p6, 3=p7)"
+[[forms.operands]]
+name = "a"
+kind = "register"
+constant = "a"
+
+[[forms]]
+mnemonic = "orl"
+size = 1
+endian = "little"
+mask = "0xfe"
+value = "0x40"
+feature = "base"
+syntax = "orl a,<ind>"
+cycles = 1
+semantics = "A <- A | iram[Ri]"
+[[forms.operands]]
+name = "a"
+kind = "register"
+constant = "a"
+[[forms.operands]]
+name = "ind"
+kind = "memory"
+bits = "0:0"
+allowed = ["@r0", "@r1"]
+constraints = "1-bit indirect register selector (0=@r0, 1=@r1); accesses internal RAM at R0/R1"
+
+[[forms]]
+mnemonic = "mov"
+size = 1
+endian = "little"
+mask = "0xff"
+value = "0x42"
+feature = "base"
+syntax = "mov a,t"
+cycles = 1
+semantics = "A <- T"
+[[forms.operands]]
+name = "a"
+kind = "register"
+constant = "a"
+[[forms.operands]]
+name = "t"
+kind = "register"
+constant = "t"
+
+[[forms]]
+mnemonic = "orl"
+size = 2
+endian = "little"
+mask = "0xff"
+value = "0x43"
+feature = "base"
+syntax = "orl a,#<imm8>"
+cycles = 2
+semantics = "A <- A | imm8"
+[[forms.operands]]
+name = "a"
+kind = "register"
+constant = "a"
+[[forms.operands]]
+name = "imm8"
+kind = "immediate"
+bits = "byte2[7:0]"
+signed = false
+minimum = 0
+maximum = 255
+constraints = "8-bit unsigned immediate in second byte"
+
+[[forms]]
+mnemonic = "strt"
+size = 1
+endian = "little"
+mask = "0xff"
+value = "0x45"
+feature = "base"
+syntax = "strt cnt"
+cycles = 1
+semantics = "Start event counter mode (T increments on T1 falling edges)"
+[[forms.operands]]
+name = "mode"
+kind = "modifier"
+constant = "cnt"
+
+[[forms]]
+mnemonic = "jnt1"
+size = 2
+endian = "little"
+mask = "0xff"
+value = "0x46"
+feature = "base"
+syntax = "jnt1 <addr8>"
+cycles = 2
+semantics = "Jump within page if T1 pin == 0"
+[[forms.operands]]
+name = "addr8"
+kind = "branch"
+bits = "byte2[7:0]"
+constraints = "8-bit intra-page target address; execution sets PC[7:0]=addr8 preserving PC_next[11:8]; asl requires target on same 256-byte page"
+
+[[forms]]
+mnemonic = "swap"
+size = 1
+endian = "little"
+mask = "0xff"
+value = "0x47"
+feature = "base"
+syntax = "swap a"
+cycles = 1
+semantics = "A <- ((A & 0x0F) << 4) | (A >> 4); flags unaffected"
+[[forms.operands]]
+name = "a"
+kind = "register"
+constant = "a"
+
+[[forms]]
+mnemonic = "orl"
+size = 1
+endian = "little"
+mask = "0xf8"
+value = "0x48"
+feature = "base"
+syntax = "orl a,<reg>"
+cycles = 1
+semantics = "A <- A | Rn"
+[[forms.operands]]
+name = "a"
+kind = "register"
+constant = "a"
+[[forms.operands]]
+name = "reg"
+kind = "register"
+bits = "2:0"
+register_prefix = "r"
+register_class = "gpr"
+constraints = "r0..r7 (active register bank: 0x00..0x07 if BS=0, 0x18..0x1F if BS=1)"
+
+[[forms]]
+mnemonic = "anl"
+size = 1
+endian = "little"
+mask = "0xfe"
+value = "0x50"
+feature = "base"
+syntax = "anl a,<ind>"
+cycles = 1
+semantics = "A <- A & iram[Ri]"
+[[forms.operands]]
+name = "a"
+kind = "register"
+constant = "a"
+[[forms.operands]]
+name = "ind"
+kind = "memory"
+bits = "0:0"
+allowed = ["@r0", "@r1"]
+constraints = "1-bit indirect register selector (0=@r0, 1=@r1); accesses internal RAM at R0/R1"
+
+[[forms]]
+mnemonic = "anl"
+size = 2
+endian = "little"
+mask = "0xff"
+value = "0x53"
+feature = "base"
+syntax = "anl a,#<imm8>"
+cycles = 1
+semantics = "A <- A & imm8"
+[[forms.operands]]
+name = "a"
+kind = "register"
+constant = "a"
+[[forms.operands]]
+name = "imm8"
+kind = "immediate"
+bits = "byte2[7:0]"
+signed = false
+minimum = 0
+maximum = 255
+constraints = "8-bit unsigned immediate in second byte"
+
+[[forms]]
+mnemonic = "strt"
+size = 1
+endian = "little"
+mask = "0xff"
+value = "0x55"
+feature = "base"
+syntax = "strt t"
+cycles = 1
+semantics = "Start internal timer mode (prescaler divides machine cycles by 32)"
+[[forms.operands]]
+name = "mode"
+kind = "modifier"
+constant = "t"
+
+[[forms]]
+mnemonic = "jt1"
+size = 2
+endian = "little"
+mask = "0xff"
+value = "0x56"
+feature = "base"
+syntax = "jt1 <addr8>"
+cycles = 2
+semantics = "Jump within page if T1 pin == 1"
+[[forms.operands]]
+name = "addr8"
+kind = "branch"
+bits = "byte2[7:0]"
+constraints = "8-bit intra-page target address; execution sets PC[7:0]=addr8 preserving PC_next[11:8]; asl requires target on same 256-byte page"
+
+[[forms]]
+mnemonic = "da"
+size = 1
+endian = "little"
+mask = "0xff"
+value = "0x57"
+feature = "base"
+syntax = "da a"
+cycles = 1
+semantics = "Decimal adjust A for BCD addition: if (A&0x0F)>9 or AC==1 then A+=6; if A>0x99 or CY==1 then A+=0x60, CY<-1"
+[[forms.operands]]
+name = "a"
+kind = "register"
+constant = "a"
+
+[[forms]]
+mnemonic = "anl"
+size = 1
+endian = "little"
+mask = "0xf8"
+value = "0x58"
+feature = "base"
+syntax = "anl a,<reg>"
+cycles = 1
+semantics = "A <- A & Rn"
+[[forms.operands]]
+name = "a"
+kind = "register"
+constant = "a"
+[[forms.operands]]
+name = "reg"
+kind = "register"
+bits = "2:0"
+register_prefix = "r"
+register_class = "gpr"
+constraints = "r0..r7 (active register bank: 0x00..0x07 if BS=0, 0x18..0x1F if BS=1)"
+
+[[forms]]
+mnemonic = "add"
+size = 1
+endian = "little"
+mask = "0xfe"
+value = "0x60"
+feature = "base"
+syntax = "add a,<ind>"
+cycles = 1
+semantics = "A <- A + iram[Ri]; updates CY and AC"
+[[forms.operands]]
+name = "a"
+kind = "register"
+constant = "a"
+[[forms.operands]]
+name = "ind"
+kind = "memory"
+bits = "0:0"
+allowed = ["@r0", "@r1"]
+constraints = "1-bit indirect register selector (0=@r0, 1=@r1); accesses internal RAM at R0/R1"
+
+[[forms]]
+mnemonic = "mov"
+size = 1
+endian = "little"
+mask = "0xff"
+value = "0x62"
+feature = "base"
+syntax = "mov t,a"
+cycles = 1
+semantics = "T <- A"
+[[forms.operands]]
+name = "t"
+kind = "register"
+constant = "t"
+[[forms.operands]]
+name = "a"
+kind = "register"
+constant = "a"
+
+[[forms]]
+mnemonic = "stop"
+size = 1
+endian = "little"
+mask = "0xff"
+value = "0x65"
+feature = "base"
+syntax = "stop tcnt"
+cycles = 1
+semantics = "Stop timer/counter"
+[[forms.operands]]
+name = "mode"
+kind = "modifier"
+constant = "tcnt"
+
+[[forms]]
+mnemonic = "rrc"
+size = 1
+endian = "little"
+mask = "0xff"
+value = "0x67"
+feature = "base"
+syntax = "rrc a"
+cycles = 1
+semantics = "9-bit rotate right through CY: new_CY <- A[0], A <- (CY << 7) | (A >> 1)"
+[[forms.operands]]
+name = "a"
+kind = "register"
+constant = "a"
+
+[[forms]]
+mnemonic = "add"
+size = 1
+endian = "little"
+mask = "0xf8"
+value = "0x68"
+feature = "base"
+syntax = "add a,<reg>"
+cycles = 1
+semantics = "A <- A + Rn; updates CY and AC"
+[[forms.operands]]
+name = "a"
+kind = "register"
+constant = "a"
+[[forms.operands]]
+name = "reg"
+kind = "register"
+bits = "2:0"
+register_prefix = "r"
+register_class = "gpr"
+constraints = "r0..r7 (active register bank: 0x00..0x07 if BS=0, 0x18..0x1F if BS=1)"
+
+[[forms]]
+mnemonic = "addc"
+size = 1
+endian = "little"
+mask = "0xfe"
+value = "0x70"
+feature = "base"
+syntax = "addc a,<ind>"
+cycles = 1
+semantics = "A <- A + iram[Ri] + CY; updates CY and AC"
+[[forms.operands]]
+name = "a"
+kind = "register"
+constant = "a"
+[[forms.operands]]
+name = "ind"
+kind = "memory"
+bits = "0:0"
+allowed = ["@r0", "@r1"]
+constraints = "1-bit indirect register selector (0=@r0, 1=@r1); accesses internal RAM at R0/R1"
+
+[[forms]]
+mnemonic = "ent0"
+size = 1
+endian = "little"
+mask = "0xff"
+value = "0x75"
+feature = "base"
+syntax = "ent0 clk"
+cycles = 2
+semantics = "Enable clock output on T0 pin"
+[[forms.operands]]
+name = "mode"
+kind = "modifier"
+constant = "clk"
+
+[[forms]]
+mnemonic = "jf1"
+size = 2
+endian = "little"
+mask = "0xff"
+value = "0x76"
+feature = "base"
+syntax = "jf1 <addr8>"
+cycles = 2
+semantics = "Jump within page if F1 == 1"
+[[forms.operands]]
+name = "addr8"
+kind = "branch"
+bits = "byte2[7:0]"
+constraints = "8-bit intra-page target address; execution sets PC[7:0]=addr8 preserving PC_next[11:8]; asl requires target on same 256-byte page"
+
+[[forms]]
+mnemonic = "rr"
+size = 1
+endian = "little"
+mask = "0xff"
+value = "0x77"
+feature = "base"
+syntax = "rr a"
+cycles = 1
+semantics = "8-bit rotate right: A <- ((A & 1) << 7) | (A >> 1); CY unaffected"
+[[forms.operands]]
+name = "a"
+kind = "register"
+constant = "a"
+
+[[forms]]
+mnemonic = "addc"
+size = 1
+endian = "little"
+mask = "0xf8"
+value = "0x78"
+feature = "base"
+syntax = "addc a,<reg>"
+cycles = 1
+semantics = "A <- A + Rn + CY; updates CY and AC"
+[[forms.operands]]
+name = "a"
+kind = "register"
+constant = "a"
+[[forms.operands]]
+name = "reg"
+kind = "register"
+bits = "2:0"
+register_prefix = "r"
+register_class = "gpr"
+constraints = "r0..r7 (active register bank: 0x00..0x07 if BS=0, 0x18..0x1F if BS=1)"
+
+[[forms]]
+mnemonic = "movx"
+size = 1
+endian = "little"
+mask = "0xfe"
+value = "0x80"
+feature = "base"
+syntax = "movx a,<ind>"
+cycles = 2
+semantics = "A <- xram[Ri] (external data memory)"
+[[forms.operands]]
+name = "a"
+kind = "register"
+constant = "a"
+[[forms.operands]]
+name = "ind"
+kind = "memory"
+bits = "0:0"
+allowed = ["@r0", "@r1"]
+constraints = "1-bit indirect register selector (0=@r0, 1=@r1); accesses internal RAM at R0/R1"
+
+[[forms]]
+mnemonic = "ret"
+size = 1
+endian = "little"
+mask = "0xff"
+value = "0x83"
+feature = "base"
+syntax = "ret"
+cycles = 2
+semantics = "SP <- (SP - 1) & 7; PC <- stack_pc[SP]; PSW flags and DBF unchanged"
+
+[[forms]]
+mnemonic = "clr"
+size = 1
+endian = "little"
+mask = "0xff"
+value = "0x85"
+feature = "base"
+syntax = "clr f0"
+cycles = 1
+semantics = "PSW.F0 <- 0"
+[[forms.operands]]
+name = "flag"
+kind = "register"
+constant = "f0"
+
+[[forms]]
+mnemonic = "jni"
+size = 2
+endian = "little"
+mask = "0xff"
+value = "0x86"
+feature = "base"
+syntax = "jni <addr8>"
+cycles = 2
+semantics = "Jump within page if /INT pin == 0"
+[[forms.operands]]
+name = "addr8"
+kind = "branch"
+bits = "byte2[7:0]"
+constraints = "8-bit intra-page target address; execution sets PC[7:0]=addr8 preserving PC_next[11:8]; asl requires target on same 256-byte page"
+
+[[forms]]
+mnemonic = "orl"
+size = 2
+endian = "little"
+mask = "0xff"
+value = "0x88"
+feature = "base"
+syntax = "orl bus,#<imm8>"
+cycles = 2
+semantics = "BUS <- BUS | imm8"
+[[forms.operands]]
+name = "port"
+kind = "register"
+constant = "bus"
+[[forms.operands]]
+name = "imm8"
+kind = "immediate"
+bits = "byte2[7:0]"
+signed = false
+minimum = 0
+maximum = 255
+constraints = "8-bit unsigned immediate in second byte"
+
+[[forms]]
+mnemonic = "orl"
+size = 2
+endian = "little"
+mask = "0xff"
+value = "0x89"
+feature = "base"
+syntax = "orl p1,#<imm8>"
+cycles = 2
+semantics = "P1 <- P1 | imm8"
+[[forms.operands]]
+name = "port"
+kind = "register"
+constant = "p1"
+[[forms.operands]]
+name = "imm8"
+kind = "immediate"
+bits = "byte2[7:0]"
+signed = false
+minimum = 0
+maximum = 255
+constraints = "8-bit unsigned immediate in second byte"
+
+[[forms]]
+mnemonic = "orl"
+size = 2
+endian = "little"
+mask = "0xff"
+value = "0x8a"
+feature = "base"
+syntax = "orl p2,#<imm8>"
+cycles = 2
+semantics = "P2 <- P2 | imm8"
+[[forms.operands]]
+name = "port"
+kind = "register"
+constant = "p2"
+[[forms.operands]]
+name = "imm8"
+kind = "immediate"
+bits = "byte2[7:0]"
+signed = false
+minimum = 0
+maximum = 255
+constraints = "8-bit unsigned immediate in second byte"
+
+[[forms]]
+mnemonic = "orld"
+size = 1
+endian = "little"
+mask = "0xfc"
+value = "0x8c"
+feature = "base"
+syntax = "orld <port>,a"
+cycles = 2
+semantics = "Expander port P4..P7 <- P4..P7 | A[3:0]"
+[[forms.operands]]
+name = "port"
+kind = "register"
+bits = "1:0"
+names = ["p4", "p5", "p6", "p7"]
+register_class = "expander-port"
+constraints = "2-bit expander port selector (0=p4, 1=p5, 2=p6, 3=p7)"
+[[forms.operands]]
+name = "a"
+kind = "register"
+constant = "a"
+
+[[forms]]
+mnemonic = "movx"
+size = 1
+endian = "little"
+mask = "0xfe"
+value = "0x90"
+feature = "base"
+syntax = "movx <ind>,a"
+cycles = 2
+semantics = "xram[Ri] <- A (external data memory)"
+[[forms.operands]]
+name = "ind"
+kind = "memory"
+bits = "0:0"
+allowed = ["@r0", "@r1"]
+constraints = "1-bit indirect register selector (0=@r0, 1=@r1); accesses internal RAM at R0/R1"
+[[forms.operands]]
+name = "a"
+kind = "register"
+constant = "a"
+
+[[forms]]
+mnemonic = "retr"
+size = 1
+endian = "little"
+mask = "0xff"
+value = "0x93"
+feature = "base"
+syntax = "retr"
+cycles = 2
+semantics = "SP <- (SP - 1) & 7; PC <- stack_pc[SP]; PSW[7:4] (CY,AC,F0,BS) <- stack_psw[SP]"
+
+[[forms]]
+mnemonic = "cpl"
+size = 1
+endian = "little"
+mask = "0xff"
+value = "0x95"
+feature = "base"
+syntax = "cpl f0"
+cycles = 1
+semantics = "PSW.F0 <- PSW.F0 ^ 1"
+[[forms.operands]]
+name = "flag"
+kind = "register"
+constant = "f0"
+
+[[forms]]
+mnemonic = "jnz"
+size = 2
+endian = "little"
+mask = "0xff"
+value = "0x96"
+feature = "base"
+syntax = "jnz <addr8>"
+cycles = 2
+semantics = "Jump within page if A != 0"
+[[forms.operands]]
+name = "addr8"
+kind = "branch"
+bits = "byte2[7:0]"
+constraints = "8-bit intra-page target address; execution sets PC[7:0]=addr8 preserving PC_next[11:8]; asl requires target on same 256-byte page"
+
+[[forms]]
+mnemonic = "clr"
+size = 1
+endian = "little"
+mask = "0xff"
+value = "0x97"
+feature = "base"
+syntax = "clr c"
+cycles = 1
+semantics = "PSW.CY <- 0"
+[[forms.operands]]
+name = "flag"
+kind = "register"
+constant = "c"
+
+[[forms]]
+mnemonic = "anl"
+size = 2
+endian = "little"
+mask = "0xff"
+value = "0x98"
+feature = "base"
+syntax = "anl bus,#<imm8>"
+cycles = 2
+semantics = "BUS <- BUS & imm8"
+[[forms.operands]]
+name = "port"
+kind = "register"
+constant = "bus"
+[[forms.operands]]
+name = "imm8"
+kind = "immediate"
+bits = "byte2[7:0]"
+signed = false
+minimum = 0
+maximum = 255
+constraints = "8-bit unsigned immediate in second byte"
+
+[[forms]]
+mnemonic = "anl"
+size = 2
+endian = "little"
+mask = "0xff"
+value = "0x99"
+feature = "base"
+syntax = "anl p1,#<imm8>"
+cycles = 2
+semantics = "P1 <- P1 & imm8"
+[[forms.operands]]
+name = "port"
+kind = "register"
+constant = "p1"
+[[forms.operands]]
+name = "imm8"
+kind = "immediate"
+bits = "byte2[7:0]"
+signed = false
+minimum = 0
+maximum = 255
+constraints = "8-bit unsigned immediate in second byte"
+
+[[forms]]
+mnemonic = "anl"
+size = 2
+endian = "little"
+mask = "0xff"
+value = "0x9a"
+feature = "base"
+syntax = "anl p2,#<imm8>"
+cycles = 2
+semantics = "P2 <- P2 & imm8"
+[[forms.operands]]
+name = "port"
+kind = "register"
+constant = "p2"
+[[forms.operands]]
+name = "imm8"
+kind = "immediate"
+bits = "byte2[7:0]"
+signed = false
+minimum = 0
+maximum = 255
+constraints = "8-bit unsigned immediate in second byte"
+
+[[forms]]
+mnemonic = "anld"
+size = 1
+endian = "little"
+mask = "0xfc"
+value = "0x9c"
+feature = "base"
+syntax = "anld <port>,a"
+cycles = 2
+semantics = "Expander port P4..P7 <- P4..P7 & A[3:0]"
+[[forms.operands]]
+name = "port"
+kind = "register"
+bits = "1:0"
+names = ["p4", "p5", "p6", "p7"]
+register_class = "expander-port"
+constraints = "2-bit expander port selector (0=p4, 1=p5, 2=p6, 3=p7)"
+[[forms.operands]]
+name = "a"
+kind = "register"
+constant = "a"
+
+[[forms]]
+mnemonic = "mov"
+size = 1
+endian = "little"
+mask = "0xfe"
+value = "0xa0"
+feature = "base"
+syntax = "mov <ind>,a"
+cycles = 2
+semantics = "iram[Ri] <- A"
+[[forms.operands]]
+name = "ind"
+kind = "memory"
+bits = "0:0"
+allowed = ["@r0", "@r1"]
+constraints = "1-bit indirect register selector (0=@r0, 1=@r1); accesses internal RAM at R0/R1"
+[[forms.operands]]
+name = "a"
+kind = "register"
+constant = "a"
+
+[[forms]]
+mnemonic = "movp"
+size = 1
+endian = "little"
+mask = "0xff"
+value = "0xa3"
+feature = "base"
+syntax = "movp a,@a"
+cycles = 2
+semantics = "A <- rom[((PC + 1) & 0xF00) | A]"
+[[forms.operands]]
+name = "a"
+kind = "register"
+constant = "a"
+[[forms.operands]]
+name = "mem"
+kind = "memory"
+constant = "@a"
+
+[[forms]]
+mnemonic = "clr"
+size = 1
+endian = "little"
+mask = "0xff"
+value = "0xa5"
+feature = "base"
+syntax = "clr f1"
+cycles = 1
+semantics = "F1 <- 0"
+[[forms.operands]]
+name = "flag"
+kind = "register"
+constant = "f1"
+
+[[forms]]
+mnemonic = "cpl"
+size = 1
+endian = "little"
+mask = "0xff"
+value = "0xa7"
+feature = "base"
+syntax = "cpl c"
+cycles = 1
+semantics = "PSW.CY <- PSW.CY ^ 1"
+[[forms.operands]]
+name = "flag"
+kind = "register"
+constant = "c"
+
+[[forms]]
+mnemonic = "mov"
+size = 1
+endian = "little"
+mask = "0xf8"
+value = "0xa8"
+feature = "base"
+syntax = "mov <reg>,a"
+cycles = 1
+semantics = "Rn <- A"
+[[forms.operands]]
+name = "reg"
+kind = "register"
+bits = "2:0"
+register_prefix = "r"
+register_class = "gpr"
+constraints = "r0..r7 (active register bank: 0x00..0x07 if BS=0, 0x18..0x1F if BS=1)"
+[[forms.operands]]
+name = "a"
+kind = "register"
+constant = "a"
+
+[[forms]]
+mnemonic = "mov"
+size = 2
+endian = "little"
+mask = "0xfe"
+value = "0xb0"
+feature = "base"
+syntax = "mov <ind>,#<imm8>"
+cycles = 2
+semantics = "iram[Ri] <- imm8"
+[[forms.operands]]
+name = "ind"
+kind = "memory"
+bits = "0:0"
+allowed = ["@r0", "@r1"]
+constraints = "1-bit indirect register selector (0=@r0, 1=@r1); accesses internal RAM at R0/R1"
+[[forms.operands]]
+name = "imm8"
+kind = "immediate"
+bits = "byte2[7:0]"
+signed = false
+minimum = 0
+maximum = 255
+constraints = "8-bit unsigned immediate in second byte"
+
+[[forms]]
+mnemonic = "jmpp"
+size = 1
+endian = "little"
+mask = "0xff"
+value = "0xb3"
+feature = "base"
+syntax = "jmpp @a"
+cycles = 2
+semantics = "PC[7:0] <- rom[((PC + 1) & 0xF00) | A]; PC[11:8] unchanged"
+[[forms.operands]]
+name = "mem"
+kind = "memory"
+constant = "@a"
+
+[[forms]]
+mnemonic = "cpl"
+size = 1
+endian = "little"
+mask = "0xff"
+value = "0xb5"
+feature = "base"
+syntax = "cpl f1"
+cycles = 1
+semantics = "F1 <- F1 ^ 1"
+[[forms.operands]]
+name = "flag"
+kind = "register"
+constant = "f1"
+
+[[forms]]
+mnemonic = "jf0"
+size = 2
+endian = "little"
+mask = "0xff"
+value = "0xb6"
+feature = "base"
+syntax = "jf0 <addr8>"
+cycles = 2
+semantics = "Jump within page if PSW.F0 == 1"
+[[forms.operands]]
+name = "addr8"
+kind = "branch"
+bits = "byte2[7:0]"
+constraints = "8-bit intra-page target address; execution sets PC[7:0]=addr8 preserving PC_next[11:8]; asl requires target on same 256-byte page"
+
+[[forms]]
+mnemonic = "mov"
+size = 2
+endian = "little"
+mask = "0xf8"
+value = "0xb8"
+feature = "base"
+syntax = "mov <reg>,#<imm8>"
+cycles = 2
+semantics = "Rn <- imm8"
+[[forms.operands]]
+name = "reg"
+kind = "register"
+bits = "2:0"
+register_prefix = "r"
+register_class = "gpr"
+constraints = "r0..r7 (active register bank: 0x00..0x07 if BS=0, 0x18..0x1F if BS=1)"
+[[forms.operands]]
+name = "imm8"
+kind = "immediate"
+bits = "byte2[7:0]"
+signed = false
+minimum = 0
+maximum = 255
+constraints = "8-bit unsigned immediate in second byte"
+
+[[forms]]
+mnemonic = "sel"
+size = 1
+endian = "little"
+mask = "0xff"
+value = "0xc5"
+feature = "base"
+syntax = "sel rb0"
+cycles = 1
+semantics = "PSW.BS <- 0 (select register bank 0 at 0x00..0x07)"
+[[forms.operands]]
+name = "bank"
+kind = "modifier"
+constant = "rb0"
+
+[[forms]]
+mnemonic = "jz"
+size = 2
+endian = "little"
+mask = "0xff"
+value = "0xc6"
+feature = "base"
+syntax = "jz <addr8>"
+cycles = 2
+semantics = "Jump within page if A == 0"
+[[forms.operands]]
+name = "addr8"
+kind = "branch"
+bits = "byte2[7:0]"
+constraints = "8-bit intra-page target address; execution sets PC[7:0]=addr8 preserving PC_next[11:8]; asl requires target on same 256-byte page"
+
+[[forms]]
+mnemonic = "mov"
+size = 1
+endian = "little"
+mask = "0xff"
+value = "0xc7"
+feature = "base"
+syntax = "mov a,psw"
+cycles = 1
+semantics = "A <- PSW (bit 3 always reads as 1)"
+[[forms.operands]]
+name = "a"
+kind = "register"
+constant = "a"
+[[forms.operands]]
+name = "psw"
+kind = "register"
+constant = "psw"
+
+[[forms]]
+mnemonic = "dec"
+size = 1
+endian = "little"
+mask = "0xf8"
+value = "0xc8"
+feature = "base"
+syntax = "dec <reg>"
+cycles = 1
+semantics = "Rn <- (Rn - 1) & 0xFF; flags unaffected"
+[[forms.operands]]
+name = "reg"
+kind = "register"
+bits = "2:0"
+register_prefix = "r"
+register_class = "gpr"
+constraints = "r0..r7 (active register bank: 0x00..0x07 if BS=0, 0x18..0x1F if BS=1)"
+
+[[forms]]
+mnemonic = "xrl"
+size = 1
+endian = "little"
+mask = "0xfe"
+value = "0xd0"
+feature = "base"
+syntax = "xrl a,<ind>"
+cycles = 1
+semantics = "A <- A ^ iram[Ri]"
+[[forms.operands]]
+name = "a"
+kind = "register"
+constant = "a"
+[[forms.operands]]
+name = "ind"
+kind = "memory"
+bits = "0:0"
+allowed = ["@r0", "@r1"]
+constraints = "1-bit indirect register selector (0=@r0, 1=@r1); accesses internal RAM at R0/R1"
+
+[[forms]]
+mnemonic = "xrl"
+size = 2
+endian = "little"
+mask = "0xff"
+value = "0xd3"
+feature = "base"
+syntax = "xrl a,#<imm8>"
+cycles = 2
+semantics = "A <- A ^ imm8"
+[[forms.operands]]
+name = "a"
+kind = "register"
+constant = "a"
+[[forms.operands]]
+name = "imm8"
+kind = "immediate"
+bits = "byte2[7:0]"
+signed = false
+minimum = 0
+maximum = 255
+constraints = "8-bit unsigned immediate in second byte"
+
+[[forms]]
+mnemonic = "sel"
+size = 1
+endian = "little"
+mask = "0xff"
+value = "0xd5"
+feature = "base"
+syntax = "sel rb1"
+cycles = 1
+semantics = "PSW.BS <- 1 (select register bank 1 at 0x18..0x1F)"
+[[forms.operands]]
+name = "bank"
+kind = "modifier"
+constant = "rb1"
+
+[[forms]]
+mnemonic = "mov"
+size = 1
+endian = "little"
+mask = "0xff"
+value = "0xd7"
+feature = "base"
+syntax = "mov psw,a"
+cycles = 1
+semantics = "PSW <- A | 0x08 (bit 3 remains 1)"
+[[forms.operands]]
+name = "psw"
+kind = "register"
+constant = "psw"
+[[forms.operands]]
+name = "a"
+kind = "register"
+constant = "a"
+
+[[forms]]
+mnemonic = "xrl"
+size = 1
+endian = "little"
+mask = "0xf8"
+value = "0xd8"
+feature = "base"
+syntax = "xrl a,<reg>"
+cycles = 1
+semantics = "A <- A ^ Rn"
+[[forms.operands]]
+name = "a"
+kind = "register"
+constant = "a"
+[[forms.operands]]
+name = "reg"
+kind = "register"
+bits = "2:0"
+register_prefix = "r"
+register_class = "gpr"
+constraints = "r0..r7 (active register bank: 0x00..0x07 if BS=0, 0x18..0x1F if BS=1)"
+
+[[forms]]
+mnemonic = "movp3"
+size = 1
+endian = "little"
+mask = "0xff"
+value = "0xe3"
+feature = "base"
+syntax = "movp3 a,@a"
+cycles = 2
+semantics = "A <- rom[0x300 | A]"
+[[forms.operands]]
+name = "a"
+kind = "register"
+constant = "a"
+[[forms.operands]]
+name = "mem"
+kind = "memory"
+constant = "@a"
+
+[[forms]]
+mnemonic = "sel"
+size = 1
+endian = "little"
+mask = "0xff"
+value = "0xe5"
+feature = "base"
+syntax = "sel mb0"
+cycles = 1
+semantics = "DBF <- 0 (select program memory bank 0 for jmp/call)"
+[[forms.operands]]
+name = "bank"
+kind = "modifier"
+constant = "mb0"
+
+[[forms]]
+mnemonic = "jnc"
+size = 2
+endian = "little"
+mask = "0xff"
+value = "0xe6"
+feature = "base"
+syntax = "jnc <addr8>"
+cycles = 2
+semantics = "Jump within page if PSW.CY == 0"
+[[forms.operands]]
+name = "addr8"
+kind = "branch"
+bits = "byte2[7:0]"
+constraints = "8-bit intra-page target address; execution sets PC[7:0]=addr8 preserving PC_next[11:8]; asl requires target on same 256-byte page"
+
+[[forms]]
+mnemonic = "rl"
+size = 1
+endian = "little"
+mask = "0xff"
+value = "0xe7"
+feature = "base"
+syntax = "rl a"
+cycles = 1
+semantics = "8-bit rotate left: A <- ((A << 1) | (A >> 7)) & 0xFF; CY unaffected"
+[[forms.operands]]
+name = "a"
+kind = "register"
+constant = "a"
+
+[[forms]]
+mnemonic = "djnz"
+size = 2
+endian = "little"
+mask = "0xf8"
+value = "0xe8"
+feature = "base"
+syntax = "djnz <reg>,<addr8>"
+cycles = 2
+semantics = "Rn <- (Rn - 1) & 0xFF; if Rn != 0 then PC <- (PC_next & 0xF00) | addr8"
+[[forms.operands]]
+name = "reg"
+kind = "register"
+bits = "2:0"
+register_prefix = "r"
+register_class = "gpr"
+constraints = "r0..r7 (active register bank: 0x00..0x07 if BS=0, 0x18..0x1F if BS=1)"
+[[forms.operands]]
+name = "addr8"
+kind = "branch"
+bits = "byte2[7:0]"
+constraints = "8-bit intra-page target address; execution sets PC[7:0]=addr8 preserving PC_next[11:8]; asl requires target on same 256-byte page"
+
+[[forms]]
+mnemonic = "mov"
+size = 1
+endian = "little"
+mask = "0xfe"
+value = "0xf0"
+feature = "base"
+syntax = "mov a,<ind>"
+cycles = 1
+semantics = "A <- iram[Ri]"
+[[forms.operands]]
+name = "a"
+kind = "register"
+constant = "a"
+[[forms.operands]]
+name = "ind"
+kind = "memory"
+bits = "0:0"
+allowed = ["@r0", "@r1"]
+constraints = "1-bit indirect register selector (0=@r0, 1=@r1); accesses internal RAM at R0/R1"
+
+[[forms]]
+mnemonic = "sel"
+size = 1
+endian = "little"
+mask = "0xff"
+value = "0xf5"
+feature = "base"
+syntax = "sel mb1"
+cycles = 1
+semantics = "DBF <- 1 (select program memory bank 1 for jmp/call)"
+[[forms.operands]]
+name = "bank"
+kind = "modifier"
+constant = "mb1"
+
+[[forms]]
+mnemonic = "jc"
+size = 2
+endian = "little"
+mask = "0xff"
+value = "0xf6"
+feature = "base"
+syntax = "jc <addr8>"
+cycles = 2
+semantics = "Jump within page if PSW.CY == 1"
+[[forms.operands]]
+name = "addr8"
+kind = "branch"
+bits = "byte2[7:0]"
+constraints = "8-bit intra-page target address; execution sets PC[7:0]=addr8 preserving PC_next[11:8]; asl requires target on same 256-byte page"
+
+[[forms]]
+mnemonic = "rlc"
+size = 1
+endian = "little"
+mask = "0xff"
+value = "0xf7"
+feature = "base"
+syntax = "rlc a"
+cycles = 1
+semantics = "9-bit rotate left through CY: new_CY <- A[7], A <- ((A << 1) | CY) & 0xFF"
+[[forms.operands]]
+name = "a"
+kind = "register"
+constant = "a"
+
+[[forms]]
+mnemonic = "mov"
+size = 1
+endian = "little"
+mask = "0xf8"
+value = "0xf8"
+feature = "base"
+syntax = "mov a,<reg>"
+cycles = 1
+semantics = "A <- Rn"
+[[forms.operands]]
+name = "a"
+kind = "register"
+constant = "a"
+[[forms.operands]]
+name = "reg"
+kind = "register"
+bits = "2:0"
+register_prefix = "r"
+register_class = "gpr"
+constraints = "r0..r7 (active register bank: 0x00..0x07 if BS=0, 0x18..0x1F if BS=1)"
+
+[[forms]]
+mnemonic = "jb"
+size = 2
+endian = "little"
+mask = "0x1f"
+value = "0x12"
+feature = "base"
+syntax = "jb<bit> <addr8>"
+cycles = 2
+semantics = "If (A & (1 << bit)) != 0 then PC <- (PC_next & 0xF00) | addr8"
+[[forms.operands]]
+name = "bit"
+kind = "immediate"
+bits = "7:5"
+minimum = 0
+maximum = 7
+constraints = "3-bit accumulator bit selector 0..7 encoded in opcode bits 7:5 (mnemonics jb0..jb7 in asl)"
+[[forms.operands]]
+name = "addr8"
+kind = "branch"
+bits = "byte2[7:0]"
+constraints = "8-bit intra-page target address; execution sets PC[7:0]=addr8 preserving PC_next[11:8]; asl requires target on same 256-byte page"

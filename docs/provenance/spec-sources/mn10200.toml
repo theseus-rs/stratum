@@ -1,0 +1,71 @@
+family = "mn10200"
+status = "approval-required"
+implementation_usable = false
+retrieved = "2026-07-02"
+notes = "The best located opcode-level source is a Scribd user-uploaded copy of a Matsushita/Panasonic MN102L instruction manual. Third-party manual pages also name MN10200 linear-addressing instruction manuals, but no official Panasonic/Nuvoton publisher URL was located. Because the accessible copies are user-uploaded or mirror leads, they are not implementation-usable until source approval or an official replacement is available. Panasonic transferred its semiconductor business to Nuvoton in 2020 and discontinued posting semiconductor product materials on its own site as of 2022-09-30."
+
+[[sources]]
+title = "MN102L Series Instruction Manual"
+publisher = "Matsushita Electric Industrial / Panasonic"
+version = "Pub.No.12250-030E"
+url = "https://www.scribd.com/document/973015284/12250-030e"
+access = "mirror"
+rights = "User-uploaded public mirror; original copyright retained by Matsushita/Panasonic; approval required before implementation use."
+opcode_level = true
+use_for_implementation = false
+notes = "Appears to include operation descriptions, execution times, flags, instruction summary, and instruction map for MN102L/MN10200-family facts, but Scribd upload provenance blocks implementation use."
+
+[[sources]]
+title = "Notice of Discontinuation of Posting of Semiconductor Products"
+publisher = "Panasonic Industry"
+version = "Effective 2022-09-30"
+url = "https://industrial.panasonic.com/ww/business-transfer-of-semiconductors"
+access = "official"
+rights = "Public Panasonic notice; copyright retained by publisher."
+opcode_level = false
+use_for_implementation = false
+notes = "Explains that Panasonic semiconductor products were removed from the company's website after transfer to Nuvoton-related channels. This supports the official-source blocker but provides no instruction facts."
+
+[[sources]]
+title = "Completion of the Acquisition of the Semiconductor Business from Panasonic Corporation"
+publisher = "Nuvoton Technology Corporation"
+version = "News release, 2020-09-01"
+url = "https://www.nuvoton.com/news/news/all/TSNuvotonNews-000385/"
+access = "official"
+rights = "Public Nuvoton news release; copyright retained by publisher."
+opcode_level = false
+use_for_implementation = false
+notes = "Publisher-context source confirming Nuvoton acquired Panasonic's semiconductor business. It provides no MN10200 instruction facts or manual downloads."
+
+[[sources]]
+title = "Microcontroller software/tool download page"
+publisher = "Nuvoton Technology Corporation Japan"
+version = "Accessed 2026-07-02"
+url = "https://www.nuvoton.co.jp/micom/softtool/download.html"
+access = "official"
+rights = "Public Nuvoton Japan web page; download-gateway context only."
+opcode_level = false
+use_for_implementation = false
+notes = "Mentions instruction-manual PDF installer downloads through the semiconductor support system, but does not provide a public MN10200 opcode manual."
+
+[[sources]]
+title = "Semiconductor support-system closure notice"
+publisher = "Nuvoton Technology Corporation Japan"
+version = "Support system ended 2026-03-31"
+url = "https://www.nuvoton.co.jp/semi-spt/?action=4ncg0y504TZj%2BmZhyXZDtJzsvbgCZWChikHWykudKX8QuiTgz%2FVEeRUGC24SZ9%2BdTgADsAWyLM8gXgbDtqHJpLp4dzRaMLrUgyl%2B8Q%2FrkvI%3D"
+access = "official"
+rights = "Public Nuvoton Japan support notice; context only."
+opcode_level = false
+use_for_implementation = false
+notes = "States the semiconductor support system ended on 2026-03-31 and redirects users to technical support. It explains why former gated manuals are not public implementation sources."
+
+[[sources]]
+title = "MN10200 Series Linear Addressing High-Speed Version Instruction Manual related-document lead"
+publisher = "Matsushita Electric Industrial / Panasonic; indexed by ManyManuals"
+version = "Related-document listing in MN102H75K user-manual mirror"
+url = "https://lucent-technologies.manymanuals.es/laptops/mn10285k/user-manual-33519/331"
+access = "snippet"
+rights = "Third-party mirror snippet of Panasonic copyrighted manual metadata; approval required before use."
+opcode_level = false
+use_for_implementation = false
+notes = "Names 'MN10200 Series Linear Addressing High-Speed Version Instruction Manual' as a related document that describes the instruction set. It is metadata only, not an approved opcode source."

@@ -1,0 +1,73 @@
+# s12z instruction -> machine-code byte fixtures.
+# Captured offline from s12z-elf-as as a black-box byte oracle. Each line: HEXBYTES<TAB>INSTRUCTION.
+01	nop
+9e45	tfr d0, d1
+9e54	tfr d1, d0
+1fbcbd	mov.l d0, d1
+1fb8bf	mov.l d2, d7
+64bd	add d0, d1
+65bc	add d1, d0
+84bd	sub d0, d1
+6cbd	and d0, d1
+8cbd	or d0, d1
+1b8cbd	eor d0, d1
+34	inc d0
+30	inc d2
+3c	clr d0
+44	dec d0
+5401	add d0, #1
+74ff	sub d0, #-1
+5c0f	and d0, #15
+7c80	or d0, #0x80
+1b7c55	eor d0, #0x55
+500102	add d2, #0x102
+05	rts
+ff	swi
+00	bgnd
+1b06	wai
+1b05	stop
+1024bc	ror d0
+1024b8	ror d2
+1064bc	rol d0
+1064b8	rol d2
+0408	psh d0
+0448	psh d6
+0442	psh x
+0441	psh y
+0420	psh cch
+0488	pul d0
+04c8	pul d6
+04c2	pul x
+04c1	pul y
+04a0	pul cch
+9401	ld d0, #1
+901234	ld d2, #0x1234
+9612345678	ld d6, #0x12345678
+a41234	ld d0, 0x1234
+a01234	ld d2, 0x1234
+a61234	ld d6, 0x1234
+a4bd	ld d0, d1
+c41234	st d0, 0x1234
+c01234	st d2, 0x1234
+c61234	st d6, 0x1234
+c4bd	st d0, d1
+081234	lea x, 0x1234
+091234	lea y, 0x1234
+0a1234	lea s, 0x1234
+e401	cmp d0, #1
+e01234	cmp d2, #0x1234
+f4bd	cmp d0, d1
+1b5401	adc d0, #1
+1b64bd	adc d0, d1
+1b7401	sbc d0, #1
+1b84bd	sbc d0, d1
+1cbcbd	mov.b d0, d1
+1db8b9	mov.w d2, d3
+0c120034	mov.b #0x12, 0x34
+0d12340034	mov.w #0x1234, 0x34
+1cbc1234	mov.b d0, 0x1234
+1c1234bc	mov.b 0x1234, d0
+1db81234	mov.w d2, 0x1234
+1fbe1234	mov.l d6, 0x1234
+1f1234be	mov.l 0x1234, d6
+0f123456781234	mov.l #0x12345678, 0x1234

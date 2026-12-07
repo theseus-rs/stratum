@@ -1,9 +1,13 @@
 use core::fmt;
 
+/// Errors returned by the C preprocessor.
 #[derive(Debug)]
 pub enum Error {
+    /// An underlying arena or interner capacity error.
     Arena(stratum_arena::Error),
+    /// A source-map lookup or registration error.
     Diagnostics(stratum_diagnostics::Error),
+    /// An error raised while lexing source or included files.
     Lexer(stratum_c_lexer::Error),
 }
 
@@ -37,6 +41,7 @@ impl From<stratum_c_lexer::Error> for Error {
     }
 }
 
+/// Convenience result alias for `stratum_c_preprocessor` operations.
 pub type Result<T> = core::result::Result<T, Error>;
 
 #[cfg(test)]

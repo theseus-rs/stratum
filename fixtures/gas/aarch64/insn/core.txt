@@ -1,0 +1,90 @@
+# aarch64 instruction -> machine-code byte fixtures.
+# Generated offline from GNU as 2.47. Each line: HEXBYTES<TAB>INSTRUCTION.
+1f2003d5	nop
+c0035fd6	ret
+00005fd6	ret x0
+c0035fd6	ret lr
+e00301aa	mov x0, x1
+e20303aa	mov x2, x3
+e003012a	mov w0, w1
+1f000091	mov sp, x0
+e0030091	mov x0, sp
+000080d2	mov x0, #0
+210080d2	mov x1, #1
+e2ff9fd2	mov x2, #0xffff
+e3ffbfd2	mov x3, #0xffff0000
+e4ff9f52	mov w4, #0xffff
+05008092	mov x5, #-1
+000080d2	movz x0, #0
+814682d2	movz x1, #0x1234
+8246a2d2	movz x2, #0x1234, lsl #16
+8346c2d2	movz x3, #0x1234, lsl #32
+8446e2d2	movz x4, #0x1234, lsl #48
+8546a252	movz w5, #0x1234, lsl #16
+00008092	movn x0, #0
+81468292	movn x1, #0x1234
+a27995f2	movk x2, #0xabcd
+a379b5f2	movk x3, #0xabcd, lsl #16
+a479d5f2	movk x4, #0xabcd, lsl #32
+a579f5f2	movk x5, #0xabcd, lsl #48
+2000028b	add x0, x1, x2
+830c058b	add x3, x4, x5, lsl #3
+2000020b	add w0, w1, w2
+20040091	add x0, x1, #1
+62fc3f91	add x2, x3, #4095
+a4044091	add x4, x5, #4096
+ff430091	add sp, sp, #16
+200002ab	adds x0, x1, x2
+200400b1	adds x0, x1, #1
+200002cb	sub x0, x1, x2
+831085cb	sub x3, x4, x5, asr #4
+2000024b	sub w0, w1, w2
+200400d1	sub x0, x1, #1
+200002eb	subs x0, x1, x2
+200400f1	subs x0, x1, #1
+1f0001eb	cmp x0, x1
+5f0400f1	cmp x2, #1
+ff4300f1	cmp sp, #16
+7f0004ab	cmn x3, x4
+bf0440b1	cmn x5, #4096
+2000028a	and x0, x1, x2
+8310458a	and x3, x4, x5, lsr #4
+2000020a	and w0, w1, w2
+200002aa	orr x0, x1, x2
+8320c5aa	orr x3, x4, x5, ror #8
+200002ca	eor x0, x1, x2
+8300054a	eor w3, w4, w5
+200040f9	ldr x0, [x1]
+620440f9	ldr x2, [x3, #8]
+a40440b9	ldr w4, [x5, #4]
+e60b40f9	ldr x6, [sp, #16]
+200000f9	str x0, [x1]
+620400f9	str x2, [x3, #8]
+a40400b9	str w4, [x5, #4]
+e60b00f9	str x6, [sp, #16]
+00000014	b 0
+00000094	bl 0
+01000014	b 4
+ffffff97	bl -4
+400440a9	ldp x0, x1, [x2]
+a31041a9	ldp x3, x4, [x5, #16]
+e61f7fa9	ldp x6, x7, [sp, #-16]
+48254129	ldp w8, w9, [x10, #8]
+400400a9	stp x0, x1, [x2]
+a31001a9	stp x3, x4, [x5, #16]
+e61f3fa9	stp x6, x7, [sp, #-16]
+48250129	stp w8, w9, [x10, #8]
+4004c1a8	ldp x0, x1, [x2], #16
+a310c1a9	ldp x3, x4, [x5, #16]!
+e61fbfa8	stp x6, x7, [sp], #-16
+482581a9	stp x8, x9, [x10, #16]!
+00000010	adr x0, 0
+21000010	adr x1, 4
+e2ffff10	adr x2, -4
+20fc40d3	lsl x0, x1, #0
+62f87fd3	lsl x2, x3, #1
+a40041d3	lsl x4, x5, #63
+e6000153	lsl w6, w7, #31
+28fd41d3	lsr x8, x9, #1
+6afd7fd3	lsr x10, x11, #63
+ac7d1f53	lsr w12, w13, #31

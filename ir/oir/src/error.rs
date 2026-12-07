@@ -27,7 +27,7 @@ pub enum Error {
     ValueOutOfRange(&'static str),
     /// A label referenced by a fixup was never defined.
     UndefinedLabel,
-    /// The requested capability is recognised but not implemented for this format yet.
+    /// The requested capability is recognized but not implemented for this format yet.
     Unsupported(&'static str),
 }
 
@@ -75,7 +75,7 @@ pub type Result<T> = core::result::Result<T, Error>;
 mod tests {
     use super::Error;
     use crate::alloc_prelude::*;
-    use std::error::Error as _;
+    use core::error::Error as _;
 
     #[test]
     fn display_is_specific() {

@@ -1,0 +1,24 @@
+[package]
+name = "stratum_asm_parser"
+description = "Canonical Stratum assembly parser"
+authors.workspace = true
+categories = ["compilers", "parsing", "no-std"]
+edition.workspace = true
+keywords = ["assembly", "parser", "assembler", "compiler", "stratum"]
+license.workspace = true
+repository.workspace = true
+rust-version.workspace = true
+version.workspace = true
+readme = "README.md"
+documentation = "https://docs.rs/stratum_asm_parser"
+
+[dependencies]
+stratum_asm.workspace = true
+stratum_diagnostics.workspace = true
+stratum_oir.workspace = true
+
+[dev-dependencies]
+stratum_asm_targets = { path = "../../../be/asm/targets" }
+
+[lints]
+workspace = true

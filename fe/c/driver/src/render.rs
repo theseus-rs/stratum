@@ -25,6 +25,10 @@ pub fn pp_tokens(tokens: &[PpToken], interner: &Interner) -> crate::Result<Strin
             PpTokenKind::Newline => continue,
             PpTokenKind::Other(c) => format!("other {c}"),
         };
+        #[expect(
+            clippy::let_underscore_must_use,
+            reason = "fmt::Write for String is infallible"
+        )]
         let _ = writeln!(out, "{line}");
     }
     Ok(out)

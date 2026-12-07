@@ -1,0 +1,21 @@
+[package]
+name = "stratum_asm"
+description = "Neutral assembly intermediate representation for the Stratum compiler"
+authors.workspace = true
+categories = ["compilers", "no-std"]
+edition.workspace = true
+keywords = ["assembly", "assembler", "ir", "isa", "stratum"]
+license.workspace = true
+repository.workspace = true
+rust-version.workspace = true
+version.workspace = true
+readme = "README.md"
+documentation = "https://docs.rs/stratum_asm"
+
+[dependencies]
+stratum_arena.workspace = true
+stratum_diagnostics.workspace = true
+stratum_oir.workspace = true
+
+[lints]
+workspace = true

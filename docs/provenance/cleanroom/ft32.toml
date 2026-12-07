@@ -1,0 +1,69 @@
+family = "ft32"
+status = "approved"
+source_basis = "approved-black-box"
+implementation = "handwritten"
+cleanroom_policy = "two-team-black-box"
+notes = "Approved under Stratum two-team clean-room black-box specification policy (see docs/provenance/cleanroom/process-log.md). be/asm/ft32 and its companion frontend encoder crate are publishable with AUDIT.md and THIRD_PARTY_NOTICES.md."
+
+[[sources]]
+name = "Stratum Independent Two-Team Clean-Room FTDI/Bridgetek FT32 Specification"
+version = "2026-12-04"
+rights = "Neutral architectural facts verified through Stratum two-team clean-room specification (publishable with AUDIT.md and THIRD_PARTY_NOTICES.md); implementation rights recorded separately."
+pages = "FT32 32-bit little-endian fixed-width instruction encodings covering ALU, compare, memory, stack, branch, and return operations"
+
+[[sources]]
+name = "Compiled External ft32-elf-as Black-Box Oracle"
+version = "2.47.20260726"
+rights = "External compiled black-box assembler oracle used solely via deliberate machine-code output probing across the clean-room boundary; zero oracle source code read or incorporated."
+pages = "Black-box byte-emission probing of ft32 instruction encodings, widths, endianness, and operand field masks via ft32-elf-as"
+
+[[sources]]
+name = "Compiled External Legacy ft32-elf-as Black-Box Oracle"
+version = "2.46.1"
+rights = "External compiled legacy black-box assembler oracle used via deliberate machine-code output probing across the clean-room boundary; zero oracle source code read or incorporated."
+pages = "Cross-checked legacy ft32-elf-as black-box output consistency for FT32 32-bit little-endian instruction encodings"
+
+[[forms]]
+mnemonic = "nop"
+size = 4
+endian = "little"
+mask = "0xffffffff"
+value = "0x40004000"
+feature = "base"
+syntax = "nop"
+
+[[forms]]
+mnemonic = "return"
+size = 4
+endian = "little"
+mask = "0xffffffff"
+value = "0xa0000000"
+feature = "base"
+syntax = "return"
+
+[[forms]]
+mnemonic = "add.l"
+size = 4
+endian = "little"
+mask = "0xfe007e0f"
+value = "0x44000000"
+feature = "base"
+syntax = "add.l <rd>,<ra>,<rb>"
+
+[[forms]]
+mnemonic = "sub.l"
+size = 4
+endian = "little"
+mask = "0xfe007e0f"
+value = "0x44000002"
+feature = "base"
+syntax = "sub.l <rd>,<ra>,<rb>"
+
+[[forms]]
+mnemonic = "cmp.l"
+size = 4
+endian = "little"
+mask = "0xfff07e0f"
+value = "0x5de00002"
+feature = "base"
+syntax = "cmp.l <ra>,<rb>"

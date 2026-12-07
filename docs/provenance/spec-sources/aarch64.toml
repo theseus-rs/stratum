@@ -1,0 +1,17 @@
+family = "aarch64"
+status = "official"
+implementation_usable = true
+retrieved = "2026-12-04"
+notes = "Official Arm Architecture Reference Manual for A-profile architecture (ARM DDI 0487, Issue M.d) PDF downloaded and SHA-256 verified for clean-room re-derivation of be/asm/aarch64."
+
+[[sources]]
+title = "Arm Architecture Reference Manual for A-profile architecture"
+publisher = "Arm Limited"
+version = "ARM DDI 0487, Issue M.d (published 2026-09-29); PDF SHA-256 80d589a4645feba6bdb9d77edfaf04d4394d5d5444a4c41f97cf4fdd20eee3d5"
+url = "https://documentation-service.arm.com/static/6abbec2a6db85c5e6614a4a1?token="
+sha256 = "80d589a4645feba6bdb9d77edfaf04d4394d5d5444a4c41f97cf4fdd20eee3d5"
+access = "official"
+rights = "Copyrighted official specification (Copyright 2013-2026 Arm Limited or its affiliates; Non-Confidential). Stratum records only uncopyrightable bare hardware encoding facts (bit masks, fixed values, bitfield positions/widths)."
+opcode_level = true
+use_for_implementation = true
+notes = "Official DDI0487M_d_a-profile_architecture_reference_manual.pdf (129,014,701 bytes, linked from https://developer.arm.com/documentation/ddi0487/latest/). Part C Chapter C4 (A64 Instruction Set Encoding) and Chapters C6-C9 define all 4,301 A64 leaf instruction decode rows (4,993 disjoint mask/value forms) across base, SIMD/FP, Crypto, MTE, LSE, System, SVE/SVE2, and SME/SME2."

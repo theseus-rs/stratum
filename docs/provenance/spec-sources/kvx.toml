@@ -1,0 +1,71 @@
+family = "kvx"
+status = "official"
+implementation_usable = false
+retrieved = "2026-07-02"
+notes = "Kalray's public build-scripts repository includes KV3 VLIW Core Architecture Manuals for v1 and v2, whose page 1 states 'exclusive property of Kalray S.A.' and 'all rights reserved'. Marked non-usable as direct implementation input; KVX is maintained under Tier 2 two-team clean-room black-box provenance in docs/provenance/cleanroom/kvx.toml and be/asm/kvx/AUDIT.md."
+
+[[sources]]
+title = "Kalray kv3 V2 VLIW Core Architecture Manual"
+publisher = "Kalray S.A."
+version = "kv3 V2; PDF metadata creation date 2025-01-28; 1676 pages"
+url = "https://raw.githubusercontent.com/kalray/build-scripts/master/manuals/kv3-v2-VLIWCore.pdf"
+access = "official"
+rights = "Public Kalray GitHub-hosted PDF; page 1 states exclusive property of Kalray S.A. and all rights reserved."
+opcode_level = true
+use_for_implementation = false
+notes = "Restrictive exclusive-property PDF; not used as direct implementation input (resolved via Tier 2 clean-room black-box specification in docs/provenance/cleanroom/kvx.toml)."
+
+[[sources]]
+title = "Kalray kv3 V1 VLIW Core Architecture Manual"
+publisher = "Kalray S.A."
+version = "kv3 V1; PDF metadata creation date 2025-01-28; 1494 pages"
+url = "https://raw.githubusercontent.com/kalray/build-scripts/master/manuals/kv3-v1-VLIWCore.pdf"
+access = "official"
+rights = "Public Kalray GitHub-hosted PDF; page 1 states exclusive property of Kalray S.A. and all rights reserved."
+opcode_level = true
+use_for_implementation = false
+notes = "Restrictive exclusive-property PDF; not used as direct implementation input (resolved via Tier 2 clean-room black-box specification in docs/provenance/cleanroom/kvx.toml)."
+
+[[sources]]
+title = "COOLIDGE MPPA DPU"
+publisher = "Kalray"
+version = "Whitepaper, June 2022"
+url = "https://www.kalrayinc.com/wp-content/uploads/2023/10/WP_Kalray_MPPA_DPU_Coolidge_june2022.pdf"
+access = "official"
+rights = "Official Kalray public whitepaper; context only."
+opcode_level = false
+use_for_implementation = false
+notes = "Confirms 64-bit/32-bit core architecture, 6-issue VLIW, FPU, and load/store throughput claims; no instruction encodings."
+
+[[sources]]
+title = "KVX - barebox documentation"
+publisher = "barebox project"
+version = "barebox 2025.05.0"
+url = "https://www.barebox.org/doc/2025.05.0/boards/kvx.html"
+access = "article"
+rights = "Public project documentation; context only."
+opcode_level = false
+use_for_implementation = false
+notes = "Summarizes KVX traits: 32/64-bit execution, 6-issue VLIW, 64 64-bit general registers, SIMD, little-endian, and KV3 SoC context."
+
+[[sources]]
+title = "Developing an LLVM Backend for the KV3 Kalray VLIW Core"
+publisher = "Kalray / EuroLLVM"
+version = "EuroLLVM 2022 presentation"
+url = "https://llvm.org/devmtg/2022-05/slides/2022EuroLLVM-DevelopingAnLLVMBackend-for-the-KV3KalrayVLIWCore.pdf"
+access = "academic"
+rights = "Public conference slides; context only."
+opcode_level = false
+use_for_implementation = false
+notes = "Mentions the architecture manual as the basis for backend work but does not publish the manual or complete opcode encodings."
+
+[[sources]]
+title = "Search record: KVX/KV3 ISA manuals"
+publisher = "Web search"
+version = "Searched 2026-07-02"
+url = "https://www.google.com/search?q=Kalray+KVX+Core+Architecture+Reference+Manual+instruction+set"
+access = "snippet"
+rights = "Search metadata only."
+opcode_level = false
+use_for_implementation = false
+notes = "Searches for Kalray KVX architecture reference manual, KVX Core Architecture Reference Manual, and KV3 instruction-set manual did not locate a public opcode-level specification."

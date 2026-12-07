@@ -1,0 +1,54 @@
+family = "visium"
+status = "approved"
+source_basis = "approved-black-box"
+implementation = "handwritten"
+cleanroom_policy = "two-team-black-box"
+notes = "Approved under Stratum two-team clean-room black-box specification policy (see docs/provenance/cleanroom/process-log.md). be/asm/visium and its companion frontend encoder crate are publishable with AUDIT.md and THIRD_PARTY_NOTICES.md."
+
+[[sources]]
+name = "Stratum Independent Two-Team Clean-Room Visium GR6 Specification"
+version = "2026-12-04"
+rights = "Neutral architectural facts verified through Stratum two-team clean-room specification (publishable with AUDIT.md and THIRD_PARTY_NOTICES.md); implementation rights recorded separately."
+pages = "Visium GR6 32-bit big-endian even-parity instruction encodings (MSB bit 31 is computed even parity over bits 30:0) covering three-register ALU, shifts, 16-bit immediates, multiply/divide, indexed memory, and conditional branches"
+
+[[sources]]
+name = "Compiled External visium-elf-as Black-Box Oracle"
+version = "2.47.20260726"
+rights = "External compiled black-box assembler oracle used solely via deliberate machine-code output probing across the clean-room boundary; zero oracle source code read or incorporated."
+pages = "Black-box byte-emission probing of visium instruction encodings, widths, endianness, and operand field masks via visium-elf-as"
+
+[[forms]]
+mnemonic = "nop"
+size = 4
+endian = "big"
+mask = "0xffffffff"
+value = "0x00000000"
+feature = "base"
+syntax = "nop"
+
+[[forms]]
+mnemonic = "add.l"
+size = 4
+endian = "big"
+mask = "0x7fe0820f"
+value = "0x06000004"
+feature = "base"
+syntax = "add.l <rd>,<ra>,<rb>"
+
+[[forms]]
+mnemonic = "sub.l"
+size = 4
+endian = "big"
+mask = "0x7fe0820f"
+value = "0x06400004"
+feature = "base"
+syntax = "sub.l <rd>,<ra>,<rb>"
+
+[[forms]]
+mnemonic = "movil"
+size = 4
+endian = "big"
+mask = "0x7fe00000"
+value = "0x04800000"
+feature = "base"
+syntax = "movil <rd>,<imm16>"

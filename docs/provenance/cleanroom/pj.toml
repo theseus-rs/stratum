@@ -1,0 +1,3905 @@
+family = "pj"
+status = "approved"
+source_basis = "approved-black-box"
+implementation = "handwritten"
+cleanroom_policy = "two-team-black-box"
+notes = "Complete picoJava (pj) big-endian variable-length ISA specification (351 structured forms: 242 primary + 97 extended 0xFF-prefixed instructions verified directly against pj-elf-as, plus 12 architectural operandized/synthetic forms), covering byte layouts and assembler syntax."
+
+[[sources]]
+name = "Stratum Independent Clean-Room Black-Box picoJava Assembler Verification"
+version = "2026-12-04 (verified against compiled external pj-elf-as 2.47.20260726 -big/-little)"
+rights = "Neutral architectural instruction codes, big-endian byte layouts, and operand syntax facts verified via black-box output probing; implementation rights recorded separately."
+pages = "All 242 primary (0x00..0xF6) and 97 extended (0xFF 0x00..0x7D) mnemonics, 1..5 byte big-endian layouts, branch16/branch32 PC-relative rules, and 0-operand payload placeholders"
+
+[architecture]
+endianness = "big"
+instruction_endianness_under_little_flag = "big (instruction immediate operands remain big-endian even under -little)"
+min_instruction_bytes = 1
+max_primary_instruction_bytes = 5
+extended_prefix = "0xff"
+extended_instruction_bytes = 2
+primary_instruction_count = 242
+extended_instruction_count = 97
+synthetic_form_count = 12
+unallocated_primary_bytes = ["0xba", "0xdb", "0xe2", "0xea", "0xeb", "0xf7", "0xf8", "0xf9", "0xfa", "0xfb", "0xfc", "0xfd", "0xfe"]
+assembler_quirks = "pj-elf-as emits 00-filled payload bytes with 0 assembly operands for ldc, ldc_w, ldc2_w, new, newarray, anewarray, checkcast, instanceof, multianewarray, ifnull, ifnonnull, and breakpoint (warning on extra operands); tableswitch, lookupswitch, and wide emit only their 1-byte tag."
+
+[[forms]]
+mnemonic = "nop"
+size = 1
+endian = "big"
+mask = "0xff"
+value = "0x00"
+feature = "base"
+syntax = "nop"
+
+[[forms]]
+mnemonic = "aconst_null"
+size = 1
+endian = "big"
+mask = "0xff"
+value = "0x01"
+feature = "base"
+syntax = "aconst_null"
+
+[[forms]]
+mnemonic = "iconst_m1"
+size = 1
+endian = "big"
+mask = "0xff"
+value = "0x02"
+feature = "base"
+syntax = "iconst_m1"
+
+[[forms]]
+mnemonic = "iconst_0"
+size = 1
+endian = "big"
+mask = "0xff"
+value = "0x03"
+feature = "base"
+syntax = "iconst_0"
+
+[[forms]]
+mnemonic = "iconst_1"
+size = 1
+endian = "big"
+mask = "0xff"
+value = "0x04"
+feature = "base"
+syntax = "iconst_1"
+
+[[forms]]
+mnemonic = "iconst_2"
+size = 1
+endian = "big"
+mask = "0xff"
+value = "0x05"
+feature = "base"
+syntax = "iconst_2"
+
+[[forms]]
+mnemonic = "iconst_3"
+size = 1
+endian = "big"
+mask = "0xff"
+value = "0x06"
+feature = "base"
+syntax = "iconst_3"
+
+[[forms]]
+mnemonic = "iconst_4"
+size = 1
+endian = "big"
+mask = "0xff"
+value = "0x07"
+feature = "base"
+syntax = "iconst_4"
+
+[[forms]]
+mnemonic = "iconst_5"
+size = 1
+endian = "big"
+mask = "0xff"
+value = "0x08"
+feature = "base"
+syntax = "iconst_5"
+
+[[forms]]
+mnemonic = "lconst_0"
+size = 1
+endian = "big"
+mask = "0xff"
+value = "0x09"
+feature = "base"
+syntax = "lconst_0"
+
+[[forms]]
+mnemonic = "lconst_1"
+size = 1
+endian = "big"
+mask = "0xff"
+value = "0x0a"
+feature = "base"
+syntax = "lconst_1"
+
+[[forms]]
+mnemonic = "fconst_0"
+size = 1
+endian = "big"
+mask = "0xff"
+value = "0x0b"
+feature = "base"
+syntax = "fconst_0"
+
+[[forms]]
+mnemonic = "fconst_1"
+size = 1
+endian = "big"
+mask = "0xff"
+value = "0x0c"
+feature = "base"
+syntax = "fconst_1"
+
+[[forms]]
+mnemonic = "fconst_2"
+size = 1
+endian = "big"
+mask = "0xff"
+value = "0x0d"
+feature = "base"
+syntax = "fconst_2"
+
+[[forms]]
+mnemonic = "dconst_0"
+size = 1
+endian = "big"
+mask = "0xff"
+value = "0x0e"
+feature = "base"
+syntax = "dconst_0"
+
+[[forms]]
+mnemonic = "dconst_1"
+size = 1
+endian = "big"
+mask = "0xff"
+value = "0x0f"
+feature = "base"
+syntax = "dconst_1"
+
+[[forms]]
+mnemonic = "bipush"
+size = 2
+endian = "big"
+mask = "0xff00"
+value = "0x1000"
+feature = "base"
+syntax = "bipush <imm8>"
+[[forms.operands]]
+name = "imm8"
+kind = "immediate"
+bits = "7:0"
+signed = true
+minimum = -128
+maximum = 127
+
+[[forms]]
+mnemonic = "sipush"
+size = 3
+endian = "big"
+mask = "0xff0000"
+value = "0x110000"
+feature = "base"
+syntax = "sipush <imm16>"
+[[forms.operands]]
+name = "imm16"
+kind = "immediate"
+bits = "15:0"
+signed = true
+minimum = -32768
+maximum = 32767
+
+[[forms]]
+mnemonic = "ldc"
+size = 2
+endian = "big"
+mask = "0xffff"
+value = "0x1200"
+feature = "base"
+syntax = "ldc"
+note = "pj-elf-as accepts 0 operands for ldc and emits 1 zero payload byte(s); see synthetic-operandized form for architectural operand layout."
+
+[[forms]]
+mnemonic = "ldc_w"
+size = 3
+endian = "big"
+mask = "0xffffff"
+value = "0x130000"
+feature = "base"
+syntax = "ldc_w"
+note = "pj-elf-as accepts 0 operands for ldc_w and emits 2 zero payload byte(s); see synthetic-operandized form for architectural operand layout."
+
+[[forms]]
+mnemonic = "ldc2_w"
+size = 3
+endian = "big"
+mask = "0xffffff"
+value = "0x140000"
+feature = "base"
+syntax = "ldc2_w"
+note = "pj-elf-as accepts 0 operands for ldc2_w and emits 2 zero payload byte(s); see synthetic-operandized form for architectural operand layout."
+
+[[forms]]
+mnemonic = "iload"
+size = 2
+endian = "big"
+mask = "0xff00"
+value = "0x1500"
+feature = "base"
+syntax = "iload <imm8>"
+[[forms.operands]]
+name = "imm8"
+kind = "immediate"
+bits = "7:0"
+signed = false
+minimum = 0
+maximum = 255
+
+[[forms]]
+mnemonic = "lload"
+size = 2
+endian = "big"
+mask = "0xff00"
+value = "0x1600"
+feature = "base"
+syntax = "lload <imm8>"
+[[forms.operands]]
+name = "imm8"
+kind = "immediate"
+bits = "7:0"
+signed = false
+minimum = 0
+maximum = 255
+
+[[forms]]
+mnemonic = "fload"
+size = 2
+endian = "big"
+mask = "0xff00"
+value = "0x1700"
+feature = "base"
+syntax = "fload <imm8>"
+[[forms.operands]]
+name = "imm8"
+kind = "immediate"
+bits = "7:0"
+signed = false
+minimum = 0
+maximum = 255
+
+[[forms]]
+mnemonic = "dload"
+size = 2
+endian = "big"
+mask = "0xff00"
+value = "0x1800"
+feature = "base"
+syntax = "dload <imm8>"
+[[forms.operands]]
+name = "imm8"
+kind = "immediate"
+bits = "7:0"
+signed = false
+minimum = 0
+maximum = 255
+
+[[forms]]
+mnemonic = "aload"
+size = 2
+endian = "big"
+mask = "0xff00"
+value = "0x1900"
+feature = "base"
+syntax = "aload <imm8>"
+[[forms.operands]]
+name = "imm8"
+kind = "immediate"
+bits = "7:0"
+signed = false
+minimum = 0
+maximum = 255
+
+[[forms]]
+mnemonic = "iload_0"
+size = 1
+endian = "big"
+mask = "0xff"
+value = "0x1a"
+feature = "base"
+syntax = "iload_0"
+
+[[forms]]
+mnemonic = "iload_1"
+size = 1
+endian = "big"
+mask = "0xff"
+value = "0x1b"
+feature = "base"
+syntax = "iload_1"
+
+[[forms]]
+mnemonic = "iload_2"
+size = 1
+endian = "big"
+mask = "0xff"
+value = "0x1c"
+feature = "base"
+syntax = "iload_2"
+
+[[forms]]
+mnemonic = "iload_3"
+size = 1
+endian = "big"
+mask = "0xff"
+value = "0x1d"
+feature = "base"
+syntax = "iload_3"
+
+[[forms]]
+mnemonic = "lload_0"
+size = 1
+endian = "big"
+mask = "0xff"
+value = "0x1e"
+feature = "base"
+syntax = "lload_0"
+
+[[forms]]
+mnemonic = "lload_1"
+size = 1
+endian = "big"
+mask = "0xff"
+value = "0x1f"
+feature = "base"
+syntax = "lload_1"
+
+[[forms]]
+mnemonic = "lload_2"
+size = 1
+endian = "big"
+mask = "0xff"
+value = "0x20"
+feature = "base"
+syntax = "lload_2"
+
+[[forms]]
+mnemonic = "lload_3"
+size = 1
+endian = "big"
+mask = "0xff"
+value = "0x21"
+feature = "base"
+syntax = "lload_3"
+
+[[forms]]
+mnemonic = "fload_0"
+size = 1
+endian = "big"
+mask = "0xff"
+value = "0x22"
+feature = "base"
+syntax = "fload_0"
+
+[[forms]]
+mnemonic = "fload_1"
+size = 1
+endian = "big"
+mask = "0xff"
+value = "0x23"
+feature = "base"
+syntax = "fload_1"
+
+[[forms]]
+mnemonic = "fload_2"
+size = 1
+endian = "big"
+mask = "0xff"
+value = "0x24"
+feature = "base"
+syntax = "fload_2"
+
+[[forms]]
+mnemonic = "fload_3"
+size = 1
+endian = "big"
+mask = "0xff"
+value = "0x25"
+feature = "base"
+syntax = "fload_3"
+
+[[forms]]
+mnemonic = "dload_0"
+size = 1
+endian = "big"
+mask = "0xff"
+value = "0x26"
+feature = "base"
+syntax = "dload_0"
+
+[[forms]]
+mnemonic = "dload_1"
+size = 1
+endian = "big"
+mask = "0xff"
+value = "0x27"
+feature = "base"
+syntax = "dload_1"
+
+[[forms]]
+mnemonic = "dload_2"
+size = 1
+endian = "big"
+mask = "0xff"
+value = "0x28"
+feature = "base"
+syntax = "dload_2"
+
+[[forms]]
+mnemonic = "dload_3"
+size = 1
+endian = "big"
+mask = "0xff"
+value = "0x29"
+feature = "base"
+syntax = "dload_3"
+
+[[forms]]
+mnemonic = "aload_0"
+size = 1
+endian = "big"
+mask = "0xff"
+value = "0x2a"
+feature = "base"
+syntax = "aload_0"
+
+[[forms]]
+mnemonic = "aload_1"
+size = 1
+endian = "big"
+mask = "0xff"
+value = "0x2b"
+feature = "base"
+syntax = "aload_1"
+
+[[forms]]
+mnemonic = "aload_2"
+size = 1
+endian = "big"
+mask = "0xff"
+value = "0x2c"
+feature = "base"
+syntax = "aload_2"
+
+[[forms]]
+mnemonic = "aload_3"
+size = 1
+endian = "big"
+mask = "0xff"
+value = "0x2d"
+feature = "base"
+syntax = "aload_3"
+
+[[forms]]
+mnemonic = "iaload"
+size = 1
+endian = "big"
+mask = "0xff"
+value = "0x2e"
+feature = "base"
+syntax = "iaload"
+
+[[forms]]
+mnemonic = "laload"
+size = 1
+endian = "big"
+mask = "0xff"
+value = "0x2f"
+feature = "base"
+syntax = "laload"
+
+[[forms]]
+mnemonic = "faload"
+size = 1
+endian = "big"
+mask = "0xff"
+value = "0x30"
+feature = "base"
+syntax = "faload"
+
+[[forms]]
+mnemonic = "daload"
+size = 1
+endian = "big"
+mask = "0xff"
+value = "0x31"
+feature = "base"
+syntax = "daload"
+
+[[forms]]
+mnemonic = "aaload"
+size = 1
+endian = "big"
+mask = "0xff"
+value = "0x32"
+feature = "base"
+syntax = "aaload"
+
+[[forms]]
+mnemonic = "baload"
+size = 1
+endian = "big"
+mask = "0xff"
+value = "0x33"
+feature = "base"
+syntax = "baload"
+
+[[forms]]
+mnemonic = "caload"
+size = 1
+endian = "big"
+mask = "0xff"
+value = "0x34"
+feature = "base"
+syntax = "caload"
+
+[[forms]]
+mnemonic = "saload"
+size = 1
+endian = "big"
+mask = "0xff"
+value = "0x35"
+feature = "base"
+syntax = "saload"
+
+[[forms]]
+mnemonic = "istore"
+size = 2
+endian = "big"
+mask = "0xff00"
+value = "0x3600"
+feature = "base"
+syntax = "istore <imm8>"
+[[forms.operands]]
+name = "imm8"
+kind = "immediate"
+bits = "7:0"
+signed = false
+minimum = 0
+maximum = 255
+
+[[forms]]
+mnemonic = "lstore"
+size = 2
+endian = "big"
+mask = "0xff00"
+value = "0x3700"
+feature = "base"
+syntax = "lstore <imm8>"
+[[forms.operands]]
+name = "imm8"
+kind = "immediate"
+bits = "7:0"
+signed = false
+minimum = 0
+maximum = 255
+
+[[forms]]
+mnemonic = "fstore"
+size = 2
+endian = "big"
+mask = "0xff00"
+value = "0x3800"
+feature = "base"
+syntax = "fstore <imm8>"
+[[forms.operands]]
+name = "imm8"
+kind = "immediate"
+bits = "7:0"
+signed = false
+minimum = 0
+maximum = 255
+
+[[forms]]
+mnemonic = "dstore"
+size = 2
+endian = "big"
+mask = "0xff00"
+value = "0x3900"
+feature = "base"
+syntax = "dstore <imm8>"
+[[forms.operands]]
+name = "imm8"
+kind = "immediate"
+bits = "7:0"
+signed = false
+minimum = 0
+maximum = 255
+
+[[forms]]
+mnemonic = "astore"
+size = 2
+endian = "big"
+mask = "0xff00"
+value = "0x3a00"
+feature = "base"
+syntax = "astore <imm8>"
+[[forms.operands]]
+name = "imm8"
+kind = "immediate"
+bits = "7:0"
+signed = false
+minimum = 0
+maximum = 255
+
+[[forms]]
+mnemonic = "istore_0"
+size = 1
+endian = "big"
+mask = "0xff"
+value = "0x3b"
+feature = "base"
+syntax = "istore_0"
+
+[[forms]]
+mnemonic = "istore_1"
+size = 1
+endian = "big"
+mask = "0xff"
+value = "0x3c"
+feature = "base"
+syntax = "istore_1"
+
+[[forms]]
+mnemonic = "istore_2"
+size = 1
+endian = "big"
+mask = "0xff"
+value = "0x3d"
+feature = "base"
+syntax = "istore_2"
+
+[[forms]]
+mnemonic = "istore_3"
+size = 1
+endian = "big"
+mask = "0xff"
+value = "0x3e"
+feature = "base"
+syntax = "istore_3"
+
+[[forms]]
+mnemonic = "lstore_0"
+size = 1
+endian = "big"
+mask = "0xff"
+value = "0x3f"
+feature = "base"
+syntax = "lstore_0"
+
+[[forms]]
+mnemonic = "lstore_1"
+size = 1
+endian = "big"
+mask = "0xff"
+value = "0x40"
+feature = "base"
+syntax = "lstore_1"
+
+[[forms]]
+mnemonic = "lstore_2"
+size = 1
+endian = "big"
+mask = "0xff"
+value = "0x41"
+feature = "base"
+syntax = "lstore_2"
+
+[[forms]]
+mnemonic = "lstore_3"
+size = 1
+endian = "big"
+mask = "0xff"
+value = "0x42"
+feature = "base"
+syntax = "lstore_3"
+
+[[forms]]
+mnemonic = "fstore_0"
+size = 1
+endian = "big"
+mask = "0xff"
+value = "0x43"
+feature = "base"
+syntax = "fstore_0"
+
+[[forms]]
+mnemonic = "fstore_1"
+size = 1
+endian = "big"
+mask = "0xff"
+value = "0x44"
+feature = "base"
+syntax = "fstore_1"
+
+[[forms]]
+mnemonic = "fstore_2"
+size = 1
+endian = "big"
+mask = "0xff"
+value = "0x45"
+feature = "base"
+syntax = "fstore_2"
+
+[[forms]]
+mnemonic = "fstore_3"
+size = 1
+endian = "big"
+mask = "0xff"
+value = "0x46"
+feature = "base"
+syntax = "fstore_3"
+
+[[forms]]
+mnemonic = "dstore_0"
+size = 1
+endian = "big"
+mask = "0xff"
+value = "0x47"
+feature = "base"
+syntax = "dstore_0"
+
+[[forms]]
+mnemonic = "dstore_1"
+size = 1
+endian = "big"
+mask = "0xff"
+value = "0x48"
+feature = "base"
+syntax = "dstore_1"
+
+[[forms]]
+mnemonic = "dstore_2"
+size = 1
+endian = "big"
+mask = "0xff"
+value = "0x49"
+feature = "base"
+syntax = "dstore_2"
+
+[[forms]]
+mnemonic = "dstore_3"
+size = 1
+endian = "big"
+mask = "0xff"
+value = "0x4a"
+feature = "base"
+syntax = "dstore_3"
+
+[[forms]]
+mnemonic = "astore_0"
+size = 1
+endian = "big"
+mask = "0xff"
+value = "0x4b"
+feature = "base"
+syntax = "astore_0"
+
+[[forms]]
+mnemonic = "astore_1"
+size = 1
+endian = "big"
+mask = "0xff"
+value = "0x4c"
+feature = "base"
+syntax = "astore_1"
+
+[[forms]]
+mnemonic = "astore_2"
+size = 1
+endian = "big"
+mask = "0xff"
+value = "0x4d"
+feature = "base"
+syntax = "astore_2"
+
+[[forms]]
+mnemonic = "astore_3"
+size = 1
+endian = "big"
+mask = "0xff"
+value = "0x4e"
+feature = "base"
+syntax = "astore_3"
+
+[[forms]]
+mnemonic = "iastore"
+size = 1
+endian = "big"
+mask = "0xff"
+value = "0x4f"
+feature = "base"
+syntax = "iastore"
+
+[[forms]]
+mnemonic = "lastore"
+size = 1
+endian = "big"
+mask = "0xff"
+value = "0x50"
+feature = "base"
+syntax = "lastore"
+
+[[forms]]
+mnemonic = "fastore"
+size = 1
+endian = "big"
+mask = "0xff"
+value = "0x51"
+feature = "base"
+syntax = "fastore"
+
+[[forms]]
+mnemonic = "dastore"
+size = 1
+endian = "big"
+mask = "0xff"
+value = "0x52"
+feature = "base"
+syntax = "dastore"
+
+[[forms]]
+mnemonic = "aastore"
+size = 1
+endian = "big"
+mask = "0xff"
+value = "0x53"
+feature = "base"
+syntax = "aastore"
+
+[[forms]]
+mnemonic = "bastore"
+size = 1
+endian = "big"
+mask = "0xff"
+value = "0x54"
+feature = "base"
+syntax = "bastore"
+
+[[forms]]
+mnemonic = "castore"
+size = 1
+endian = "big"
+mask = "0xff"
+value = "0x55"
+feature = "base"
+syntax = "castore"
+
+[[forms]]
+mnemonic = "sastore"
+size = 1
+endian = "big"
+mask = "0xff"
+value = "0x56"
+feature = "base"
+syntax = "sastore"
+
+[[forms]]
+mnemonic = "pop"
+size = 1
+endian = "big"
+mask = "0xff"
+value = "0x57"
+feature = "base"
+syntax = "pop"
+
+[[forms]]
+mnemonic = "pop2"
+size = 1
+endian = "big"
+mask = "0xff"
+value = "0x58"
+feature = "base"
+syntax = "pop2"
+
+[[forms]]
+mnemonic = "dup"
+size = 1
+endian = "big"
+mask = "0xff"
+value = "0x59"
+feature = "base"
+syntax = "dup"
+
+[[forms]]
+mnemonic = "dup_x1"
+size = 1
+endian = "big"
+mask = "0xff"
+value = "0x5a"
+feature = "base"
+syntax = "dup_x1"
+
+[[forms]]
+mnemonic = "dup_x2"
+size = 1
+endian = "big"
+mask = "0xff"
+value = "0x5b"
+feature = "base"
+syntax = "dup_x2"
+
+[[forms]]
+mnemonic = "dup2"
+size = 1
+endian = "big"
+mask = "0xff"
+value = "0x5c"
+feature = "base"
+syntax = "dup2"
+
+[[forms]]
+mnemonic = "dup2_x1"
+size = 1
+endian = "big"
+mask = "0xff"
+value = "0x5d"
+feature = "base"
+syntax = "dup2_x1"
+
+[[forms]]
+mnemonic = "dup2_x2"
+size = 1
+endian = "big"
+mask = "0xff"
+value = "0x5e"
+feature = "base"
+syntax = "dup2_x2"
+
+[[forms]]
+mnemonic = "swap"
+size = 1
+endian = "big"
+mask = "0xff"
+value = "0x5f"
+feature = "base"
+syntax = "swap"
+
+[[forms]]
+mnemonic = "iadd"
+size = 1
+endian = "big"
+mask = "0xff"
+value = "0x60"
+feature = "base"
+syntax = "iadd"
+
+[[forms]]
+mnemonic = "ladd"
+size = 1
+endian = "big"
+mask = "0xff"
+value = "0x61"
+feature = "base"
+syntax = "ladd"
+
+[[forms]]
+mnemonic = "fadd"
+size = 1
+endian = "big"
+mask = "0xff"
+value = "0x62"
+feature = "base"
+syntax = "fadd"
+
+[[forms]]
+mnemonic = "dadd"
+size = 1
+endian = "big"
+mask = "0xff"
+value = "0x63"
+feature = "base"
+syntax = "dadd"
+
+[[forms]]
+mnemonic = "isub"
+size = 1
+endian = "big"
+mask = "0xff"
+value = "0x64"
+feature = "base"
+syntax = "isub"
+
+[[forms]]
+mnemonic = "lsub"
+size = 1
+endian = "big"
+mask = "0xff"
+value = "0x65"
+feature = "base"
+syntax = "lsub"
+
+[[forms]]
+mnemonic = "fsub"
+size = 1
+endian = "big"
+mask = "0xff"
+value = "0x66"
+feature = "base"
+syntax = "fsub"
+
+[[forms]]
+mnemonic = "dsub"
+size = 1
+endian = "big"
+mask = "0xff"
+value = "0x67"
+feature = "base"
+syntax = "dsub"
+
+[[forms]]
+mnemonic = "imul"
+size = 1
+endian = "big"
+mask = "0xff"
+value = "0x68"
+feature = "base"
+syntax = "imul"
+
+[[forms]]
+mnemonic = "lmul"
+size = 1
+endian = "big"
+mask = "0xff"
+value = "0x69"
+feature = "base"
+syntax = "lmul"
+
+[[forms]]
+mnemonic = "fmul"
+size = 1
+endian = "big"
+mask = "0xff"
+value = "0x6a"
+feature = "base"
+syntax = "fmul"
+
+[[forms]]
+mnemonic = "dmul"
+size = 1
+endian = "big"
+mask = "0xff"
+value = "0x6b"
+feature = "base"
+syntax = "dmul"
+
+[[forms]]
+mnemonic = "idiv"
+size = 1
+endian = "big"
+mask = "0xff"
+value = "0x6c"
+feature = "base"
+syntax = "idiv"
+
+[[forms]]
+mnemonic = "ldiv"
+size = 1
+endian = "big"
+mask = "0xff"
+value = "0x6d"
+feature = "base"
+syntax = "ldiv"
+
+[[forms]]
+mnemonic = "fdiv"
+size = 1
+endian = "big"
+mask = "0xff"
+value = "0x6e"
+feature = "base"
+syntax = "fdiv"
+
+[[forms]]
+mnemonic = "ddiv"
+size = 1
+endian = "big"
+mask = "0xff"
+value = "0x6f"
+feature = "base"
+syntax = "ddiv"
+
+[[forms]]
+mnemonic = "irem"
+size = 1
+endian = "big"
+mask = "0xff"
+value = "0x70"
+feature = "base"
+syntax = "irem"
+
+[[forms]]
+mnemonic = "lrem"
+size = 1
+endian = "big"
+mask = "0xff"
+value = "0x71"
+feature = "base"
+syntax = "lrem"
+
+[[forms]]
+mnemonic = "frem"
+size = 1
+endian = "big"
+mask = "0xff"
+value = "0x72"
+feature = "base"
+syntax = "frem"
+
+[[forms]]
+mnemonic = "drem"
+size = 1
+endian = "big"
+mask = "0xff"
+value = "0x73"
+feature = "base"
+syntax = "drem"
+
+[[forms]]
+mnemonic = "ineg"
+size = 1
+endian = "big"
+mask = "0xff"
+value = "0x74"
+feature = "base"
+syntax = "ineg"
+
+[[forms]]
+mnemonic = "lneg"
+size = 1
+endian = "big"
+mask = "0xff"
+value = "0x75"
+feature = "base"
+syntax = "lneg"
+
+[[forms]]
+mnemonic = "fneg"
+size = 1
+endian = "big"
+mask = "0xff"
+value = "0x76"
+feature = "base"
+syntax = "fneg"
+
+[[forms]]
+mnemonic = "dneg"
+size = 1
+endian = "big"
+mask = "0xff"
+value = "0x77"
+feature = "base"
+syntax = "dneg"
+
+[[forms]]
+mnemonic = "ishl"
+size = 1
+endian = "big"
+mask = "0xff"
+value = "0x78"
+feature = "base"
+syntax = "ishl"
+
+[[forms]]
+mnemonic = "lshl"
+size = 1
+endian = "big"
+mask = "0xff"
+value = "0x79"
+feature = "base"
+syntax = "lshl"
+
+[[forms]]
+mnemonic = "ishr"
+size = 1
+endian = "big"
+mask = "0xff"
+value = "0x7a"
+feature = "base"
+syntax = "ishr"
+
+[[forms]]
+mnemonic = "lshr"
+size = 1
+endian = "big"
+mask = "0xff"
+value = "0x7b"
+feature = "base"
+syntax = "lshr"
+
+[[forms]]
+mnemonic = "iushr"
+size = 1
+endian = "big"
+mask = "0xff"
+value = "0x7c"
+feature = "base"
+syntax = "iushr"
+
+[[forms]]
+mnemonic = "lushr"
+size = 1
+endian = "big"
+mask = "0xff"
+value = "0x7d"
+feature = "base"
+syntax = "lushr"
+
+[[forms]]
+mnemonic = "iand"
+size = 1
+endian = "big"
+mask = "0xff"
+value = "0x7e"
+feature = "base"
+syntax = "iand"
+
+[[forms]]
+mnemonic = "land"
+size = 1
+endian = "big"
+mask = "0xff"
+value = "0x7f"
+feature = "base"
+syntax = "land"
+
+[[forms]]
+mnemonic = "ior"
+size = 1
+endian = "big"
+mask = "0xff"
+value = "0x80"
+feature = "base"
+syntax = "ior"
+
+[[forms]]
+mnemonic = "lor"
+size = 1
+endian = "big"
+mask = "0xff"
+value = "0x81"
+feature = "base"
+syntax = "lor"
+
+[[forms]]
+mnemonic = "ixor"
+size = 1
+endian = "big"
+mask = "0xff"
+value = "0x82"
+feature = "base"
+syntax = "ixor"
+
+[[forms]]
+mnemonic = "lxor"
+size = 1
+endian = "big"
+mask = "0xff"
+value = "0x83"
+feature = "base"
+syntax = "lxor"
+
+[[forms]]
+mnemonic = "iinc"
+size = 3
+endian = "big"
+mask = "0xff0000"
+value = "0x840000"
+feature = "base"
+syntax = "iinc <index>,<const>"
+[[forms.operands]]
+name = "index"
+kind = "immediate"
+bits = "15:8"
+signed = false
+minimum = 0
+maximum = 255
+[[forms.operands]]
+name = "const"
+kind = "immediate"
+bits = "7:0"
+signed = true
+minimum = -128
+maximum = 127
+
+[[forms]]
+mnemonic = "i2l"
+size = 1
+endian = "big"
+mask = "0xff"
+value = "0x85"
+feature = "base"
+syntax = "i2l"
+
+[[forms]]
+mnemonic = "i2f"
+size = 1
+endian = "big"
+mask = "0xff"
+value = "0x86"
+feature = "base"
+syntax = "i2f"
+
+[[forms]]
+mnemonic = "i2d"
+size = 1
+endian = "big"
+mask = "0xff"
+value = "0x87"
+feature = "base"
+syntax = "i2d"
+
+[[forms]]
+mnemonic = "l2i"
+size = 1
+endian = "big"
+mask = "0xff"
+value = "0x88"
+feature = "base"
+syntax = "l2i"
+
+[[forms]]
+mnemonic = "l2f"
+size = 1
+endian = "big"
+mask = "0xff"
+value = "0x89"
+feature = "base"
+syntax = "l2f"
+
+[[forms]]
+mnemonic = "l2d"
+size = 1
+endian = "big"
+mask = "0xff"
+value = "0x8a"
+feature = "base"
+syntax = "l2d"
+
+[[forms]]
+mnemonic = "f2i"
+size = 1
+endian = "big"
+mask = "0xff"
+value = "0x8b"
+feature = "base"
+syntax = "f2i"
+
+[[forms]]
+mnemonic = "f2l"
+size = 1
+endian = "big"
+mask = "0xff"
+value = "0x8c"
+feature = "base"
+syntax = "f2l"
+
+[[forms]]
+mnemonic = "f2d"
+size = 1
+endian = "big"
+mask = "0xff"
+value = "0x8d"
+feature = "base"
+syntax = "f2d"
+
+[[forms]]
+mnemonic = "d2i"
+size = 1
+endian = "big"
+mask = "0xff"
+value = "0x8e"
+feature = "base"
+syntax = "d2i"
+
+[[forms]]
+mnemonic = "d2l"
+size = 1
+endian = "big"
+mask = "0xff"
+value = "0x8f"
+feature = "base"
+syntax = "d2l"
+
+[[forms]]
+mnemonic = "d2f"
+size = 1
+endian = "big"
+mask = "0xff"
+value = "0x90"
+feature = "base"
+syntax = "d2f"
+
+[[forms]]
+mnemonic = "i2b"
+size = 1
+endian = "big"
+mask = "0xff"
+value = "0x91"
+feature = "base"
+syntax = "i2b"
+
+[[forms]]
+mnemonic = "i2c"
+size = 1
+endian = "big"
+mask = "0xff"
+value = "0x92"
+feature = "base"
+syntax = "i2c"
+
+[[forms]]
+mnemonic = "i2s"
+size = 1
+endian = "big"
+mask = "0xff"
+value = "0x93"
+feature = "base"
+syntax = "i2s"
+
+[[forms]]
+mnemonic = "lcmp"
+size = 1
+endian = "big"
+mask = "0xff"
+value = "0x94"
+feature = "base"
+syntax = "lcmp"
+
+[[forms]]
+mnemonic = "fcmpl"
+size = 1
+endian = "big"
+mask = "0xff"
+value = "0x95"
+feature = "base"
+syntax = "fcmpl"
+
+[[forms]]
+mnemonic = "fcmpg"
+size = 1
+endian = "big"
+mask = "0xff"
+value = "0x96"
+feature = "base"
+syntax = "fcmpg"
+
+[[forms]]
+mnemonic = "dcmpl"
+size = 1
+endian = "big"
+mask = "0xff"
+value = "0x97"
+feature = "base"
+syntax = "dcmpl"
+
+[[forms]]
+mnemonic = "dcmpg"
+size = 1
+endian = "big"
+mask = "0xff"
+value = "0x98"
+feature = "base"
+syntax = "dcmpg"
+
+[[forms]]
+mnemonic = "ifeq"
+size = 3
+endian = "big"
+mask = "0xff0000"
+value = "0x990000"
+feature = "base"
+syntax = "ifeq <target>"
+[[forms.operands]]
+name = "target"
+kind = "branch"
+bits = "15:0"
+signed = true
+constraints = "Signed 16-bit big-endian PC-relative offset from instruction start"
+
+[[forms]]
+mnemonic = "ifne"
+size = 3
+endian = "big"
+mask = "0xff0000"
+value = "0x9a0000"
+feature = "base"
+syntax = "ifne <target>"
+[[forms.operands]]
+name = "target"
+kind = "branch"
+bits = "15:0"
+signed = true
+constraints = "Signed 16-bit big-endian PC-relative offset from instruction start"
+
+[[forms]]
+mnemonic = "iflt"
+size = 3
+endian = "big"
+mask = "0xff0000"
+value = "0x9b0000"
+feature = "base"
+syntax = "iflt <target>"
+[[forms.operands]]
+name = "target"
+kind = "branch"
+bits = "15:0"
+signed = true
+constraints = "Signed 16-bit big-endian PC-relative offset from instruction start"
+
+[[forms]]
+mnemonic = "ifge"
+size = 3
+endian = "big"
+mask = "0xff0000"
+value = "0x9c0000"
+feature = "base"
+syntax = "ifge <target>"
+[[forms.operands]]
+name = "target"
+kind = "branch"
+bits = "15:0"
+signed = true
+constraints = "Signed 16-bit big-endian PC-relative offset from instruction start"
+
+[[forms]]
+mnemonic = "ifgt"
+size = 3
+endian = "big"
+mask = "0xff0000"
+value = "0x9d0000"
+feature = "base"
+syntax = "ifgt <target>"
+[[forms.operands]]
+name = "target"
+kind = "branch"
+bits = "15:0"
+signed = true
+constraints = "Signed 16-bit big-endian PC-relative offset from instruction start"
+
+[[forms]]
+mnemonic = "ifle"
+size = 3
+endian = "big"
+mask = "0xff0000"
+value = "0x9e0000"
+feature = "base"
+syntax = "ifle <target>"
+[[forms.operands]]
+name = "target"
+kind = "branch"
+bits = "15:0"
+signed = true
+constraints = "Signed 16-bit big-endian PC-relative offset from instruction start"
+
+[[forms]]
+mnemonic = "if_icmpeq"
+size = 3
+endian = "big"
+mask = "0xff0000"
+value = "0x9f0000"
+feature = "base"
+syntax = "if_icmpeq <target>"
+[[forms.operands]]
+name = "target"
+kind = "branch"
+bits = "15:0"
+signed = true
+constraints = "Signed 16-bit big-endian PC-relative offset from instruction start"
+
+[[forms]]
+mnemonic = "if_icmpne"
+size = 3
+endian = "big"
+mask = "0xff0000"
+value = "0xa00000"
+feature = "base"
+syntax = "if_icmpne <target>"
+[[forms.operands]]
+name = "target"
+kind = "branch"
+bits = "15:0"
+signed = true
+constraints = "Signed 16-bit big-endian PC-relative offset from instruction start"
+
+[[forms]]
+mnemonic = "if_icmplt"
+size = 3
+endian = "big"
+mask = "0xff0000"
+value = "0xa10000"
+feature = "base"
+syntax = "if_icmplt <target>"
+[[forms.operands]]
+name = "target"
+kind = "branch"
+bits = "15:0"
+signed = true
+constraints = "Signed 16-bit big-endian PC-relative offset from instruction start"
+
+[[forms]]
+mnemonic = "if_icmpge"
+size = 3
+endian = "big"
+mask = "0xff0000"
+value = "0xa20000"
+feature = "base"
+syntax = "if_icmpge <target>"
+[[forms.operands]]
+name = "target"
+kind = "branch"
+bits = "15:0"
+signed = true
+constraints = "Signed 16-bit big-endian PC-relative offset from instruction start"
+
+[[forms]]
+mnemonic = "if_icmpgt"
+size = 3
+endian = "big"
+mask = "0xff0000"
+value = "0xa30000"
+feature = "base"
+syntax = "if_icmpgt <target>"
+[[forms.operands]]
+name = "target"
+kind = "branch"
+bits = "15:0"
+signed = true
+constraints = "Signed 16-bit big-endian PC-relative offset from instruction start"
+
+[[forms]]
+mnemonic = "if_icmple"
+size = 3
+endian = "big"
+mask = "0xff0000"
+value = "0xa40000"
+feature = "base"
+syntax = "if_icmple <target>"
+[[forms.operands]]
+name = "target"
+kind = "branch"
+bits = "15:0"
+signed = true
+constraints = "Signed 16-bit big-endian PC-relative offset from instruction start"
+
+[[forms]]
+mnemonic = "if_acmpeq"
+size = 3
+endian = "big"
+mask = "0xff0000"
+value = "0xa50000"
+feature = "base"
+syntax = "if_acmpeq <target>"
+[[forms.operands]]
+name = "target"
+kind = "branch"
+bits = "15:0"
+signed = true
+constraints = "Signed 16-bit big-endian PC-relative offset from instruction start"
+
+[[forms]]
+mnemonic = "if_acmpne"
+size = 3
+endian = "big"
+mask = "0xff0000"
+value = "0xa60000"
+feature = "base"
+syntax = "if_acmpne <target>"
+[[forms.operands]]
+name = "target"
+kind = "branch"
+bits = "15:0"
+signed = true
+constraints = "Signed 16-bit big-endian PC-relative offset from instruction start"
+
+[[forms]]
+mnemonic = "goto"
+size = 3
+endian = "big"
+mask = "0xff0000"
+value = "0xa70000"
+feature = "base"
+syntax = "goto <target>"
+[[forms.operands]]
+name = "target"
+kind = "branch"
+bits = "15:0"
+signed = true
+constraints = "Signed 16-bit big-endian PC-relative offset from instruction start"
+
+[[forms]]
+mnemonic = "jsr"
+size = 3
+endian = "big"
+mask = "0xff0000"
+value = "0xa80000"
+feature = "base"
+syntax = "jsr <target>"
+[[forms.operands]]
+name = "target"
+kind = "branch"
+bits = "15:0"
+signed = true
+constraints = "Signed 16-bit big-endian PC-relative offset from instruction start"
+
+[[forms]]
+mnemonic = "ret"
+size = 2
+endian = "big"
+mask = "0xff00"
+value = "0xa900"
+feature = "base"
+syntax = "ret <imm8>"
+[[forms.operands]]
+name = "imm8"
+kind = "immediate"
+bits = "7:0"
+signed = false
+minimum = 0
+maximum = 255
+
+[[forms]]
+mnemonic = "tableswitch"
+size = 1
+endian = "big"
+mask = "0xff"
+value = "0xaa"
+feature = "base"
+syntax = "tableswitch"
+
+[[forms]]
+mnemonic = "lookupswitch"
+size = 1
+endian = "big"
+mask = "0xff"
+value = "0xab"
+feature = "base"
+syntax = "lookupswitch"
+
+[[forms]]
+mnemonic = "ireturn"
+size = 1
+endian = "big"
+mask = "0xff"
+value = "0xac"
+feature = "base"
+syntax = "ireturn"
+
+[[forms]]
+mnemonic = "lreturn"
+size = 1
+endian = "big"
+mask = "0xff"
+value = "0xad"
+feature = "base"
+syntax = "lreturn"
+
+[[forms]]
+mnemonic = "freturn"
+size = 1
+endian = "big"
+mask = "0xff"
+value = "0xae"
+feature = "base"
+syntax = "freturn"
+
+[[forms]]
+mnemonic = "dreturn"
+size = 1
+endian = "big"
+mask = "0xff"
+value = "0xaf"
+feature = "base"
+syntax = "dreturn"
+
+[[forms]]
+mnemonic = "areturn"
+size = 1
+endian = "big"
+mask = "0xff"
+value = "0xb0"
+feature = "base"
+syntax = "areturn"
+
+[[forms]]
+mnemonic = "return"
+size = 1
+endian = "big"
+mask = "0xff"
+value = "0xb1"
+feature = "base"
+syntax = "return"
+
+[[forms]]
+mnemonic = "getstatic"
+size = 3
+endian = "big"
+mask = "0xff0000"
+value = "0xb20000"
+feature = "base"
+syntax = "getstatic <imm16>"
+[[forms.operands]]
+name = "imm16"
+kind = "immediate"
+bits = "15:0"
+signed = false
+minimum = 0
+maximum = 65535
+
+[[forms]]
+mnemonic = "putstatic"
+size = 3
+endian = "big"
+mask = "0xff0000"
+value = "0xb30000"
+feature = "base"
+syntax = "putstatic <imm16>"
+[[forms.operands]]
+name = "imm16"
+kind = "immediate"
+bits = "15:0"
+signed = false
+minimum = 0
+maximum = 65535
+
+[[forms]]
+mnemonic = "getfield"
+size = 3
+endian = "big"
+mask = "0xff0000"
+value = "0xb40000"
+feature = "base"
+syntax = "getfield <imm16>"
+[[forms.operands]]
+name = "imm16"
+kind = "immediate"
+bits = "15:0"
+signed = false
+minimum = 0
+maximum = 65535
+
+[[forms]]
+mnemonic = "putfield"
+size = 3
+endian = "big"
+mask = "0xff0000"
+value = "0xb50000"
+feature = "base"
+syntax = "putfield <imm16>"
+[[forms.operands]]
+name = "imm16"
+kind = "immediate"
+bits = "15:0"
+signed = false
+minimum = 0
+maximum = 65535
+
+[[forms]]
+mnemonic = "invokevirtual"
+size = 3
+endian = "big"
+mask = "0xff0000"
+value = "0xb60000"
+feature = "base"
+syntax = "invokevirtual <imm16>"
+[[forms.operands]]
+name = "imm16"
+kind = "immediate"
+bits = "15:0"
+signed = false
+minimum = 0
+maximum = 65535
+
+[[forms]]
+mnemonic = "invokespecial"
+size = 3
+endian = "big"
+mask = "0xff0000"
+value = "0xb70000"
+feature = "base"
+syntax = "invokespecial <imm16>"
+[[forms.operands]]
+name = "imm16"
+kind = "immediate"
+bits = "15:0"
+signed = false
+minimum = 0
+maximum = 65535
+
+[[forms]]
+mnemonic = "invokestatic"
+size = 3
+endian = "big"
+mask = "0xff0000"
+value = "0xb80000"
+feature = "base"
+syntax = "invokestatic <imm16>"
+[[forms.operands]]
+name = "imm16"
+kind = "immediate"
+bits = "15:0"
+signed = false
+minimum = 0
+maximum = 65535
+
+[[forms]]
+mnemonic = "invokeinterface"
+size = 4
+endian = "big"
+mask = "0xff000000"
+value = "0xb9000000"
+feature = "base"
+syntax = "invokeinterface <index>,<count>"
+[[forms.operands]]
+name = "index"
+kind = "immediate"
+bits = "31:16"
+signed = false
+minimum = 0
+maximum = 65535
+[[forms.operands]]
+name = "count"
+kind = "immediate"
+bits = "15:8"
+signed = false
+minimum = 0
+maximum = 255
+[[forms.operands]]
+name = "zero_pad"
+kind = "immediate"
+bits = "7:0"
+constant = 0
+
+[[forms]]
+mnemonic = "new"
+size = 3
+endian = "big"
+mask = "0xffffff"
+value = "0xbb0000"
+feature = "base"
+syntax = "new"
+note = "pj-elf-as accepts 0 operands for new and emits 2 zero payload byte(s); see synthetic-operandized form for architectural operand layout."
+
+[[forms]]
+mnemonic = "newarray"
+size = 2
+endian = "big"
+mask = "0xffff"
+value = "0xbc00"
+feature = "base"
+syntax = "newarray"
+note = "pj-elf-as accepts 0 operands for newarray and emits 1 zero payload byte(s); see synthetic-operandized form for architectural operand layout."
+
+[[forms]]
+mnemonic = "anewarray"
+size = 3
+endian = "big"
+mask = "0xffffff"
+value = "0xbd0000"
+feature = "base"
+syntax = "anewarray"
+note = "pj-elf-as accepts 0 operands for anewarray and emits 2 zero payload byte(s); see synthetic-operandized form for architectural operand layout."
+
+[[forms]]
+mnemonic = "arraylength"
+size = 1
+endian = "big"
+mask = "0xff"
+value = "0xbe"
+feature = "base"
+syntax = "arraylength"
+
+[[forms]]
+mnemonic = "athrow"
+size = 1
+endian = "big"
+mask = "0xff"
+value = "0xbf"
+feature = "base"
+syntax = "athrow"
+
+[[forms]]
+mnemonic = "checkcast"
+size = 3
+endian = "big"
+mask = "0xffffff"
+value = "0xc00000"
+feature = "base"
+syntax = "checkcast"
+note = "pj-elf-as accepts 0 operands for checkcast and emits 2 zero payload byte(s); see synthetic-operandized form for architectural operand layout."
+
+[[forms]]
+mnemonic = "instanceof"
+size = 3
+endian = "big"
+mask = "0xffffff"
+value = "0xc10000"
+feature = "base"
+syntax = "instanceof"
+note = "pj-elf-as accepts 0 operands for instanceof and emits 2 zero payload byte(s); see synthetic-operandized form for architectural operand layout."
+
+[[forms]]
+mnemonic = "monitorenter"
+size = 1
+endian = "big"
+mask = "0xff"
+value = "0xc2"
+feature = "base"
+syntax = "monitorenter"
+
+[[forms]]
+mnemonic = "monitorexit"
+size = 1
+endian = "big"
+mask = "0xff"
+value = "0xc3"
+feature = "base"
+syntax = "monitorexit"
+
+[[forms]]
+mnemonic = "wide"
+size = 1
+endian = "big"
+mask = "0xff"
+value = "0xc4"
+feature = "base"
+syntax = "wide"
+
+[[forms]]
+mnemonic = "multianewarray"
+size = 4
+endian = "big"
+mask = "0xffffffff"
+value = "0xc5000000"
+feature = "base"
+syntax = "multianewarray"
+note = "pj-elf-as accepts 0 operands for multianewarray and emits 3 zero payload byte(s); see synthetic-operandized form for architectural operand layout."
+
+[[forms]]
+mnemonic = "ifnull"
+size = 3
+endian = "big"
+mask = "0xffffff"
+value = "0xc60000"
+feature = "base"
+syntax = "ifnull"
+note = "pj-elf-as accepts 0 operands for ifnull and emits 2 zero payload byte(s); see synthetic-operandized form for architectural operand layout."
+
+[[forms]]
+mnemonic = "ifnonnull"
+size = 3
+endian = "big"
+mask = "0xffffff"
+value = "0xc70000"
+feature = "base"
+syntax = "ifnonnull"
+note = "pj-elf-as accepts 0 operands for ifnonnull and emits 2 zero payload byte(s); see synthetic-operandized form for architectural operand layout."
+
+[[forms]]
+mnemonic = "goto_w"
+size = 4
+endian = "big"
+mask = "0xff000000"
+value = "0xc8000000"
+feature = "base"
+syntax = "goto_w <target>"
+[[forms.operands]]
+name = "target"
+kind = "branch"
+bits = "31:0"
+signed = true
+constraints = "Signed 32-bit big-endian PC-relative offset from instruction start"
+
+[[forms]]
+mnemonic = "jsr_w"
+size = 4
+endian = "big"
+mask = "0xff000000"
+value = "0xc9000000"
+feature = "base"
+syntax = "jsr_w <target>"
+[[forms.operands]]
+name = "target"
+kind = "branch"
+bits = "31:0"
+signed = true
+constraints = "Signed 32-bit big-endian PC-relative offset from instruction start"
+
+[[forms]]
+mnemonic = "breakpoint"
+size = 3
+endian = "big"
+mask = "0xffffff"
+value = "0xca0000"
+feature = "base"
+syntax = "breakpoint"
+note = "pj-elf-as accepts 0 operands for breakpoint and emits 2 zero payload byte(s); see synthetic-operandized form for architectural operand layout."
+
+[[forms]]
+mnemonic = "ldc_quick"
+size = 2
+endian = "big"
+mask = "0xff00"
+value = "0xcb00"
+feature = "quick"
+syntax = "ldc_quick <imm8>"
+[[forms.operands]]
+name = "imm8"
+kind = "immediate"
+bits = "7:0"
+signed = false
+minimum = 0
+maximum = 255
+
+[[forms]]
+mnemonic = "ldc_w_quick"
+size = 3
+endian = "big"
+mask = "0xff0000"
+value = "0xcc0000"
+feature = "quick"
+syntax = "ldc_w_quick <imm16>"
+[[forms.operands]]
+name = "imm16"
+kind = "immediate"
+bits = "15:0"
+signed = false
+minimum = 0
+maximum = 65535
+
+[[forms]]
+mnemonic = "ldc2_w_quick"
+size = 3
+endian = "big"
+mask = "0xff0000"
+value = "0xcd0000"
+feature = "quick"
+syntax = "ldc2_w_quick <imm16>"
+[[forms.operands]]
+name = "imm16"
+kind = "immediate"
+bits = "15:0"
+signed = false
+minimum = 0
+maximum = 65535
+
+[[forms]]
+mnemonic = "getfield_quick"
+size = 3
+endian = "big"
+mask = "0xff0000"
+value = "0xce0000"
+feature = "quick"
+syntax = "getfield_quick <imm16>"
+[[forms.operands]]
+name = "imm16"
+kind = "immediate"
+bits = "15:0"
+signed = false
+minimum = 0
+maximum = 65535
+
+[[forms]]
+mnemonic = "putfield_quick"
+size = 3
+endian = "big"
+mask = "0xff0000"
+value = "0xcf0000"
+feature = "quick"
+syntax = "putfield_quick <imm16>"
+[[forms.operands]]
+name = "imm16"
+kind = "immediate"
+bits = "15:0"
+signed = false
+minimum = 0
+maximum = 65535
+
+[[forms]]
+mnemonic = "getfield2_quick"
+size = 3
+endian = "big"
+mask = "0xff0000"
+value = "0xd00000"
+feature = "quick"
+syntax = "getfield2_quick <imm16>"
+[[forms.operands]]
+name = "imm16"
+kind = "immediate"
+bits = "15:0"
+signed = false
+minimum = 0
+maximum = 65535
+
+[[forms]]
+mnemonic = "putfield2_quick"
+size = 3
+endian = "big"
+mask = "0xff0000"
+value = "0xd10000"
+feature = "quick"
+syntax = "putfield2_quick <imm16>"
+[[forms.operands]]
+name = "imm16"
+kind = "immediate"
+bits = "15:0"
+signed = false
+minimum = 0
+maximum = 65535
+
+[[forms]]
+mnemonic = "getstatic_quick"
+size = 3
+endian = "big"
+mask = "0xff0000"
+value = "0xd20000"
+feature = "quick"
+syntax = "getstatic_quick <imm16>"
+[[forms.operands]]
+name = "imm16"
+kind = "immediate"
+bits = "15:0"
+signed = false
+minimum = 0
+maximum = 65535
+
+[[forms]]
+mnemonic = "putstatic_quick"
+size = 3
+endian = "big"
+mask = "0xff0000"
+value = "0xd30000"
+feature = "quick"
+syntax = "putstatic_quick <imm16>"
+[[forms.operands]]
+name = "imm16"
+kind = "immediate"
+bits = "15:0"
+signed = false
+minimum = 0
+maximum = 65535
+
+[[forms]]
+mnemonic = "getstatic2_quick"
+size = 3
+endian = "big"
+mask = "0xff0000"
+value = "0xd40000"
+feature = "quick"
+syntax = "getstatic2_quick <imm16>"
+[[forms.operands]]
+name = "imm16"
+kind = "immediate"
+bits = "15:0"
+signed = false
+minimum = 0
+maximum = 65535
+
+[[forms]]
+mnemonic = "putstatic2_quick"
+size = 3
+endian = "big"
+mask = "0xff0000"
+value = "0xd50000"
+feature = "quick"
+syntax = "putstatic2_quick <imm16>"
+[[forms.operands]]
+name = "imm16"
+kind = "immediate"
+bits = "15:0"
+signed = false
+minimum = 0
+maximum = 65535
+
+[[forms]]
+mnemonic = "invokevirtual_quick"
+size = 3
+endian = "big"
+mask = "0xff0000"
+value = "0xd60000"
+feature = "quick"
+syntax = "invokevirtual_quick <imm16>"
+[[forms.operands]]
+name = "imm16"
+kind = "immediate"
+bits = "15:0"
+signed = false
+minimum = 0
+maximum = 65535
+
+[[forms]]
+mnemonic = "invokenonvirtual_quick"
+size = 3
+endian = "big"
+mask = "0xff0000"
+value = "0xd70000"
+feature = "quick"
+syntax = "invokenonvirtual_quick <imm16>"
+[[forms.operands]]
+name = "imm16"
+kind = "immediate"
+bits = "15:0"
+signed = false
+minimum = 0
+maximum = 65535
+
+[[forms]]
+mnemonic = "invokesuper_quick"
+size = 3
+endian = "big"
+mask = "0xff0000"
+value = "0xd80000"
+feature = "quick"
+syntax = "invokesuper_quick <imm16>"
+[[forms.operands]]
+name = "imm16"
+kind = "immediate"
+bits = "15:0"
+signed = false
+minimum = 0
+maximum = 65535
+
+[[forms]]
+mnemonic = "invokestatic_quick"
+size = 3
+endian = "big"
+mask = "0xff0000"
+value = "0xd90000"
+feature = "quick"
+syntax = "invokestatic_quick <imm16>"
+[[forms.operands]]
+name = "imm16"
+kind = "immediate"
+bits = "15:0"
+signed = false
+minimum = 0
+maximum = 65535
+
+[[forms]]
+mnemonic = "invokeinterface_quick"
+size = 3
+endian = "big"
+mask = "0xff0000"
+value = "0xda0000"
+feature = "quick"
+syntax = "invokeinterface_quick <imm16>"
+[[forms.operands]]
+name = "imm16"
+kind = "immediate"
+bits = "15:0"
+signed = false
+minimum = 0
+maximum = 65535
+
+[[forms]]
+mnemonic = "aastore_quick"
+size = 1
+endian = "big"
+mask = "0xff"
+value = "0xdc"
+feature = "quick"
+syntax = "aastore_quick"
+
+[[forms]]
+mnemonic = "new_quick"
+size = 3
+endian = "big"
+mask = "0xff0000"
+value = "0xdd0000"
+feature = "quick"
+syntax = "new_quick <imm16>"
+[[forms.operands]]
+name = "imm16"
+kind = "immediate"
+bits = "15:0"
+signed = false
+minimum = 0
+maximum = 65535
+
+[[forms]]
+mnemonic = "anewarray_quick"
+size = 3
+endian = "big"
+mask = "0xff0000"
+value = "0xde0000"
+feature = "quick"
+syntax = "anewarray_quick <imm16>"
+[[forms.operands]]
+name = "imm16"
+kind = "immediate"
+bits = "15:0"
+signed = false
+minimum = 0
+maximum = 65535
+
+[[forms]]
+mnemonic = "multianewarray_quick"
+size = 3
+endian = "big"
+mask = "0xff0000"
+value = "0xdf0000"
+feature = "quick"
+syntax = "multianewarray_quick <imm16>"
+[[forms.operands]]
+name = "imm16"
+kind = "immediate"
+bits = "15:0"
+signed = false
+minimum = 0
+maximum = 65535
+
+[[forms]]
+mnemonic = "checkcast_quick"
+size = 3
+endian = "big"
+mask = "0xff0000"
+value = "0xe00000"
+feature = "quick"
+syntax = "checkcast_quick <imm16>"
+[[forms.operands]]
+name = "imm16"
+kind = "immediate"
+bits = "15:0"
+signed = false
+minimum = 0
+maximum = 65535
+
+[[forms]]
+mnemonic = "instanceof_quick"
+size = 3
+endian = "big"
+mask = "0xff0000"
+value = "0xe10000"
+feature = "quick"
+syntax = "instanceof_quick <imm16>"
+[[forms.operands]]
+name = "imm16"
+kind = "immediate"
+bits = "15:0"
+signed = false
+minimum = 0
+maximum = 65535
+
+[[forms]]
+mnemonic = "getfield_quick_w"
+size = 3
+endian = "big"
+mask = "0xff0000"
+value = "0xe30000"
+feature = "quick"
+syntax = "getfield_quick_w <imm16>"
+[[forms.operands]]
+name = "imm16"
+kind = "immediate"
+bits = "15:0"
+signed = false
+minimum = 0
+maximum = 65535
+
+[[forms]]
+mnemonic = "putfield_quick_w"
+size = 3
+endian = "big"
+mask = "0xff0000"
+value = "0xe40000"
+feature = "quick"
+syntax = "putfield_quick_w <imm16>"
+[[forms.operands]]
+name = "imm16"
+kind = "immediate"
+bits = "15:0"
+signed = false
+minimum = 0
+maximum = 65535
+
+[[forms]]
+mnemonic = "nonnull_quick"
+size = 1
+endian = "big"
+mask = "0xff"
+value = "0xe5"
+feature = "quick"
+syntax = "nonnull_quick"
+
+[[forms]]
+mnemonic = "agetfield_quick"
+size = 3
+endian = "big"
+mask = "0xff0000"
+value = "0xe60000"
+feature = "quick"
+syntax = "agetfield_quick <imm16>"
+[[forms.operands]]
+name = "imm16"
+kind = "immediate"
+bits = "15:0"
+signed = false
+minimum = 0
+maximum = 65535
+
+[[forms]]
+mnemonic = "aputfield_quick"
+size = 3
+endian = "big"
+mask = "0xff0000"
+value = "0xe70000"
+feature = "quick"
+syntax = "aputfield_quick <imm16>"
+[[forms.operands]]
+name = "imm16"
+kind = "immediate"
+bits = "15:0"
+signed = false
+minimum = 0
+maximum = 65535
+
+[[forms]]
+mnemonic = "agetstatic_quick"
+size = 3
+endian = "big"
+mask = "0xff0000"
+value = "0xe80000"
+feature = "quick"
+syntax = "agetstatic_quick <imm16>"
+[[forms.operands]]
+name = "imm16"
+kind = "immediate"
+bits = "15:0"
+signed = false
+minimum = 0
+maximum = 65535
+
+[[forms]]
+mnemonic = "aputstatic_quick"
+size = 3
+endian = "big"
+mask = "0xff0000"
+value = "0xe90000"
+feature = "quick"
+syntax = "aputstatic_quick <imm16>"
+[[forms.operands]]
+name = "imm16"
+kind = "immediate"
+bits = "15:0"
+signed = false
+minimum = 0
+maximum = 65535
+
+[[forms]]
+mnemonic = "exit_sync_method"
+size = 1
+endian = "big"
+mask = "0xff"
+value = "0xec"
+feature = "picojava"
+syntax = "exit_sync_method"
+
+[[forms]]
+mnemonic = "sethi"
+size = 3
+endian = "big"
+mask = "0xff0000"
+value = "0xed0000"
+feature = "picojava"
+syntax = "sethi <imm16>"
+[[forms.operands]]
+name = "imm16"
+kind = "immediate"
+bits = "15:0"
+signed = false
+minimum = 0
+maximum = 65535
+
+[[forms]]
+mnemonic = "load_word_index"
+size = 3
+endian = "big"
+mask = "0xff0000"
+value = "0xee0000"
+feature = "picojava"
+syntax = "load_word_index <index>,<offset>"
+[[forms.operands]]
+name = "index"
+kind = "immediate"
+bits = "15:8"
+signed = false
+minimum = 0
+maximum = 255
+[[forms.operands]]
+name = "offset"
+kind = "immediate"
+bits = "7:0"
+signed = true
+minimum = -128
+maximum = 127
+
+[[forms]]
+mnemonic = "load_short_index"
+size = 3
+endian = "big"
+mask = "0xff0000"
+value = "0xef0000"
+feature = "picojava"
+syntax = "load_short_index <index>,<offset>"
+[[forms.operands]]
+name = "index"
+kind = "immediate"
+bits = "15:8"
+signed = false
+minimum = 0
+maximum = 255
+[[forms.operands]]
+name = "offset"
+kind = "immediate"
+bits = "7:0"
+signed = true
+minimum = -128
+maximum = 127
+
+[[forms]]
+mnemonic = "load_char_index"
+size = 3
+endian = "big"
+mask = "0xff0000"
+value = "0xf00000"
+feature = "picojava"
+syntax = "load_char_index <index>,<offset>"
+[[forms.operands]]
+name = "index"
+kind = "immediate"
+bits = "15:8"
+signed = false
+minimum = 0
+maximum = 255
+[[forms.operands]]
+name = "offset"
+kind = "immediate"
+bits = "7:0"
+signed = true
+minimum = -128
+maximum = 127
+
+[[forms]]
+mnemonic = "load_byte_index"
+size = 3
+endian = "big"
+mask = "0xff0000"
+value = "0xf10000"
+feature = "picojava"
+syntax = "load_byte_index <index>,<offset>"
+[[forms.operands]]
+name = "index"
+kind = "immediate"
+bits = "15:8"
+signed = false
+minimum = 0
+maximum = 255
+[[forms.operands]]
+name = "offset"
+kind = "immediate"
+bits = "7:0"
+signed = true
+minimum = -128
+maximum = 127
+
+[[forms]]
+mnemonic = "load_ubyte_index"
+size = 3
+endian = "big"
+mask = "0xff0000"
+value = "0xf20000"
+feature = "picojava"
+syntax = "load_ubyte_index <index>,<offset>"
+[[forms.operands]]
+name = "index"
+kind = "immediate"
+bits = "15:8"
+signed = false
+minimum = 0
+maximum = 255
+[[forms.operands]]
+name = "offset"
+kind = "immediate"
+bits = "7:0"
+signed = true
+minimum = -128
+maximum = 127
+
+[[forms]]
+mnemonic = "store_word_index"
+size = 3
+endian = "big"
+mask = "0xff0000"
+value = "0xf30000"
+feature = "picojava"
+syntax = "store_word_index <index>,<offset>"
+[[forms.operands]]
+name = "index"
+kind = "immediate"
+bits = "15:8"
+signed = false
+minimum = 0
+maximum = 255
+[[forms.operands]]
+name = "offset"
+kind = "immediate"
+bits = "7:0"
+signed = true
+minimum = -128
+maximum = 127
+
+[[forms]]
+mnemonic = "na_store_word_index"
+size = 3
+endian = "big"
+mask = "0xff0000"
+value = "0xf40000"
+feature = "picojava"
+syntax = "na_store_word_index <index>,<offset>"
+[[forms.operands]]
+name = "index"
+kind = "immediate"
+bits = "15:8"
+signed = false
+minimum = 0
+maximum = 255
+[[forms.operands]]
+name = "offset"
+kind = "immediate"
+bits = "7:0"
+signed = true
+minimum = -128
+maximum = 127
+
+[[forms]]
+mnemonic = "store_short_index"
+size = 3
+endian = "big"
+mask = "0xff0000"
+value = "0xf50000"
+feature = "picojava"
+syntax = "store_short_index <index>,<offset>"
+[[forms.operands]]
+name = "index"
+kind = "immediate"
+bits = "15:8"
+signed = false
+minimum = 0
+maximum = 255
+[[forms.operands]]
+name = "offset"
+kind = "immediate"
+bits = "7:0"
+signed = true
+minimum = -128
+maximum = 127
+
+[[forms]]
+mnemonic = "store_byte_index"
+size = 3
+endian = "big"
+mask = "0xff0000"
+value = "0xf60000"
+feature = "picojava"
+syntax = "store_byte_index <index>,<offset>"
+[[forms.operands]]
+name = "index"
+kind = "immediate"
+bits = "15:8"
+signed = false
+minimum = 0
+maximum = 255
+[[forms.operands]]
+name = "offset"
+kind = "immediate"
+bits = "7:0"
+signed = true
+minimum = -128
+maximum = 127
+
+[[forms]]
+mnemonic = "load_ubyte"
+size = 2
+endian = "big"
+mask = "0xffff"
+value = "0xff00"
+feature = "extended"
+syntax = "load_ubyte"
+
+[[forms]]
+mnemonic = "load_byte"
+size = 2
+endian = "big"
+mask = "0xffff"
+value = "0xff01"
+feature = "extended"
+syntax = "load_byte"
+
+[[forms]]
+mnemonic = "load_char"
+size = 2
+endian = "big"
+mask = "0xffff"
+value = "0xff02"
+feature = "extended"
+syntax = "load_char"
+
+[[forms]]
+mnemonic = "load_short"
+size = 2
+endian = "big"
+mask = "0xffff"
+value = "0xff03"
+feature = "extended"
+syntax = "load_short"
+
+[[forms]]
+mnemonic = "load_word"
+size = 2
+endian = "big"
+mask = "0xffff"
+value = "0xff04"
+feature = "extended"
+syntax = "load_word"
+
+[[forms]]
+mnemonic = "priv_ret_from_trap"
+size = 2
+endian = "big"
+mask = "0xffff"
+value = "0xff05"
+feature = "extended"
+syntax = "priv_ret_from_trap"
+
+[[forms]]
+mnemonic = "priv_read_dcache_tag"
+size = 2
+endian = "big"
+mask = "0xffff"
+value = "0xff06"
+feature = "extended"
+syntax = "priv_read_dcache_tag"
+
+[[forms]]
+mnemonic = "priv_read_dcache_data"
+size = 2
+endian = "big"
+mask = "0xffff"
+value = "0xff07"
+feature = "extended"
+syntax = "priv_read_dcache_data"
+
+[[forms]]
+mnemonic = "load_char_oe"
+size = 2
+endian = "big"
+mask = "0xffff"
+value = "0xff0a"
+feature = "extended"
+syntax = "load_char_oe"
+
+[[forms]]
+mnemonic = "load_short_oe"
+size = 2
+endian = "big"
+mask = "0xffff"
+value = "0xff0b"
+feature = "extended"
+syntax = "load_short_oe"
+
+[[forms]]
+mnemonic = "load_word_oe"
+size = 2
+endian = "big"
+mask = "0xffff"
+value = "0xff0c"
+feature = "extended"
+syntax = "load_word_oe"
+
+[[forms]]
+mnemonic = "return0"
+size = 2
+endian = "big"
+mask = "0xffff"
+value = "0xff0d"
+feature = "extended"
+syntax = "return0"
+
+[[forms]]
+mnemonic = "priv_read_icache_tag"
+size = 2
+endian = "big"
+mask = "0xffff"
+value = "0xff0e"
+feature = "extended"
+syntax = "priv_read_icache_tag"
+
+[[forms]]
+mnemonic = "priv_read_icache_data"
+size = 2
+endian = "big"
+mask = "0xffff"
+value = "0xff0f"
+feature = "extended"
+syntax = "priv_read_icache_data"
+
+[[forms]]
+mnemonic = "ncload_ubyte"
+size = 2
+endian = "big"
+mask = "0xffff"
+value = "0xff10"
+feature = "extended"
+syntax = "ncload_ubyte"
+
+[[forms]]
+mnemonic = "ncload_byte"
+size = 2
+endian = "big"
+mask = "0xffff"
+value = "0xff11"
+feature = "extended"
+syntax = "ncload_byte"
+
+[[forms]]
+mnemonic = "ncload_char"
+size = 2
+endian = "big"
+mask = "0xffff"
+value = "0xff12"
+feature = "extended"
+syntax = "ncload_char"
+
+[[forms]]
+mnemonic = "ncload_short"
+size = 2
+endian = "big"
+mask = "0xffff"
+value = "0xff13"
+feature = "extended"
+syntax = "ncload_short"
+
+[[forms]]
+mnemonic = "ncload_word"
+size = 2
+endian = "big"
+mask = "0xffff"
+value = "0xff14"
+feature = "extended"
+syntax = "ncload_word"
+
+[[forms]]
+mnemonic = "iucmp"
+size = 2
+endian = "big"
+mask = "0xffff"
+value = "0xff15"
+feature = "extended"
+syntax = "iucmp"
+
+[[forms]]
+mnemonic = "priv_powerdown"
+size = 2
+endian = "big"
+mask = "0xffff"
+value = "0xff16"
+feature = "extended"
+syntax = "priv_powerdown"
+
+[[forms]]
+mnemonic = "cache_invalidate"
+size = 2
+endian = "big"
+mask = "0xffff"
+value = "0xff17"
+feature = "extended"
+syntax = "cache_invalidate"
+
+[[forms]]
+mnemonic = "ncload_char_oe"
+size = 2
+endian = "big"
+mask = "0xffff"
+value = "0xff1a"
+feature = "extended"
+syntax = "ncload_char_oe"
+
+[[forms]]
+mnemonic = "ncload_short_oe"
+size = 2
+endian = "big"
+mask = "0xffff"
+value = "0xff1b"
+feature = "extended"
+syntax = "ncload_short_oe"
+
+[[forms]]
+mnemonic = "ncload_word_oe"
+size = 2
+endian = "big"
+mask = "0xffff"
+value = "0xff1c"
+feature = "extended"
+syntax = "ncload_word_oe"
+
+[[forms]]
+mnemonic = "return1"
+size = 2
+endian = "big"
+mask = "0xffff"
+value = "0xff1d"
+feature = "extended"
+syntax = "return1"
+
+[[forms]]
+mnemonic = "cache_flush"
+size = 2
+endian = "big"
+mask = "0xffff"
+value = "0xff1e"
+feature = "extended"
+syntax = "cache_flush"
+
+[[forms]]
+mnemonic = "cache_index_flush"
+size = 2
+endian = "big"
+mask = "0xffff"
+value = "0xff1f"
+feature = "extended"
+syntax = "cache_index_flush"
+
+[[forms]]
+mnemonic = "store_byte"
+size = 2
+endian = "big"
+mask = "0xffff"
+value = "0xff20"
+feature = "extended"
+syntax = "store_byte"
+
+[[forms]]
+mnemonic = "store_short"
+size = 2
+endian = "big"
+mask = "0xffff"
+value = "0xff22"
+feature = "extended"
+syntax = "store_short"
+
+[[forms]]
+mnemonic = "store_word"
+size = 2
+endian = "big"
+mask = "0xffff"
+value = "0xff24"
+feature = "extended"
+syntax = "store_word"
+
+[[forms]]
+mnemonic = "soft_trap"
+size = 2
+endian = "big"
+mask = "0xffff"
+value = "0xff25"
+feature = "extended"
+syntax = "soft_trap"
+
+[[forms]]
+mnemonic = "priv_write_dcache_tag"
+size = 2
+endian = "big"
+mask = "0xffff"
+value = "0xff26"
+feature = "extended"
+syntax = "priv_write_dcache_tag"
+
+[[forms]]
+mnemonic = "priv_write_dcache_data"
+size = 2
+endian = "big"
+mask = "0xffff"
+value = "0xff27"
+feature = "extended"
+syntax = "priv_write_dcache_data"
+
+[[forms]]
+mnemonic = "store_short_oe"
+size = 2
+endian = "big"
+mask = "0xffff"
+value = "0xff2a"
+feature = "extended"
+syntax = "store_short_oe"
+
+[[forms]]
+mnemonic = "store_word_oe"
+size = 2
+endian = "big"
+mask = "0xffff"
+value = "0xff2c"
+feature = "extended"
+syntax = "store_word_oe"
+
+[[forms]]
+mnemonic = "return2"
+size = 2
+endian = "big"
+mask = "0xffff"
+value = "0xff2d"
+feature = "extended"
+syntax = "return2"
+
+[[forms]]
+mnemonic = "priv_write_icache_tag"
+size = 2
+endian = "big"
+mask = "0xffff"
+value = "0xff2e"
+feature = "extended"
+syntax = "priv_write_icache_tag"
+
+[[forms]]
+mnemonic = "priv_write_icache_data"
+size = 2
+endian = "big"
+mask = "0xffff"
+value = "0xff2f"
+feature = "extended"
+syntax = "priv_write_icache_data"
+
+[[forms]]
+mnemonic = "ncstore_byte"
+size = 2
+endian = "big"
+mask = "0xffff"
+value = "0xff30"
+feature = "extended"
+syntax = "ncstore_byte"
+
+[[forms]]
+mnemonic = "ncstore_short"
+size = 2
+endian = "big"
+mask = "0xffff"
+value = "0xff32"
+feature = "extended"
+syntax = "ncstore_short"
+
+[[forms]]
+mnemonic = "ncstore_word"
+size = 2
+endian = "big"
+mask = "0xffff"
+value = "0xff34"
+feature = "extended"
+syntax = "ncstore_word"
+
+[[forms]]
+mnemonic = "priv_reset"
+size = 2
+endian = "big"
+mask = "0xffff"
+value = "0xff36"
+feature = "extended"
+syntax = "priv_reset"
+
+[[forms]]
+mnemonic = "get_current_class"
+size = 2
+endian = "big"
+mask = "0xffff"
+value = "0xff37"
+feature = "extended"
+syntax = "get_current_class"
+
+[[forms]]
+mnemonic = "ncstore_short_oe"
+size = 2
+endian = "big"
+mask = "0xffff"
+value = "0xff3a"
+feature = "extended"
+syntax = "ncstore_short_oe"
+
+[[forms]]
+mnemonic = "ncstore_word_oe"
+size = 2
+endian = "big"
+mask = "0xffff"
+value = "0xff3c"
+feature = "extended"
+syntax = "ncstore_word_oe"
+
+[[forms]]
+mnemonic = "call"
+size = 2
+endian = "big"
+mask = "0xffff"
+value = "0xff3d"
+feature = "extended"
+syntax = "call"
+
+[[forms]]
+mnemonic = "zero_line"
+size = 2
+endian = "big"
+mask = "0xffff"
+value = "0xff3e"
+feature = "extended"
+syntax = "zero_line"
+
+[[forms]]
+mnemonic = "priv_update_optop"
+size = 2
+endian = "big"
+mask = "0xffff"
+value = "0xff3f"
+feature = "extended"
+syntax = "priv_update_optop"
+
+[[forms]]
+mnemonic = "read_pc"
+size = 2
+endian = "big"
+mask = "0xffff"
+value = "0xff40"
+feature = "extended"
+syntax = "read_pc"
+
+[[forms]]
+mnemonic = "read_vars"
+size = 2
+endian = "big"
+mask = "0xffff"
+value = "0xff41"
+feature = "extended"
+syntax = "read_vars"
+
+[[forms]]
+mnemonic = "read_frame"
+size = 2
+endian = "big"
+mask = "0xffff"
+value = "0xff42"
+feature = "extended"
+syntax = "read_frame"
+
+[[forms]]
+mnemonic = "read_optop"
+size = 2
+endian = "big"
+mask = "0xffff"
+value = "0xff43"
+feature = "extended"
+syntax = "read_optop"
+
+[[forms]]
+mnemonic = "priv_read_oplim"
+size = 2
+endian = "big"
+mask = "0xffff"
+value = "0xff44"
+feature = "extended"
+syntax = "priv_read_oplim"
+
+[[forms]]
+mnemonic = "read_const_pool"
+size = 2
+endian = "big"
+mask = "0xffff"
+value = "0xff45"
+feature = "extended"
+syntax = "read_const_pool"
+
+[[forms]]
+mnemonic = "priv_read_psr"
+size = 2
+endian = "big"
+mask = "0xffff"
+value = "0xff46"
+feature = "extended"
+syntax = "priv_read_psr"
+
+[[forms]]
+mnemonic = "priv_read_trapbase"
+size = 2
+endian = "big"
+mask = "0xffff"
+value = "0xff47"
+feature = "extended"
+syntax = "priv_read_trapbase"
+
+[[forms]]
+mnemonic = "priv_read_lockcount0"
+size = 2
+endian = "big"
+mask = "0xffff"
+value = "0xff48"
+feature = "extended"
+syntax = "priv_read_lockcount0"
+
+[[forms]]
+mnemonic = "priv_read_lockcount1"
+size = 2
+endian = "big"
+mask = "0xffff"
+value = "0xff49"
+feature = "extended"
+syntax = "priv_read_lockcount1"
+
+[[forms]]
+mnemonic = "priv_read_lockaddr0"
+size = 2
+endian = "big"
+mask = "0xffff"
+value = "0xff4c"
+feature = "extended"
+syntax = "priv_read_lockaddr0"
+
+[[forms]]
+mnemonic = "priv_read_lockaddr1"
+size = 2
+endian = "big"
+mask = "0xffff"
+value = "0xff4d"
+feature = "extended"
+syntax = "priv_read_lockaddr1"
+
+[[forms]]
+mnemonic = "priv_read_userrange1"
+size = 2
+endian = "big"
+mask = "0xffff"
+value = "0xff50"
+feature = "extended"
+syntax = "priv_read_userrange1"
+
+[[forms]]
+mnemonic = "priv_read_gc_config"
+size = 2
+endian = "big"
+mask = "0xffff"
+value = "0xff51"
+feature = "extended"
+syntax = "priv_read_gc_config"
+
+[[forms]]
+mnemonic = "priv_read_brk1a"
+size = 2
+endian = "big"
+mask = "0xffff"
+value = "0xff52"
+feature = "extended"
+syntax = "priv_read_brk1a"
+
+[[forms]]
+mnemonic = "priv_read_brk2a"
+size = 2
+endian = "big"
+mask = "0xffff"
+value = "0xff53"
+feature = "extended"
+syntax = "priv_read_brk2a"
+
+[[forms]]
+mnemonic = "priv_read_brk12c"
+size = 2
+endian = "big"
+mask = "0xffff"
+value = "0xff54"
+feature = "extended"
+syntax = "priv_read_brk12c"
+
+[[forms]]
+mnemonic = "priv_read_userrange2"
+size = 2
+endian = "big"
+mask = "0xffff"
+value = "0xff55"
+feature = "extended"
+syntax = "priv_read_userrange2"
+
+[[forms]]
+mnemonic = "priv_read_versionid"
+size = 2
+endian = "big"
+mask = "0xffff"
+value = "0xff57"
+feature = "extended"
+syntax = "priv_read_versionid"
+
+[[forms]]
+mnemonic = "priv_read_hcr"
+size = 2
+endian = "big"
+mask = "0xffff"
+value = "0xff58"
+feature = "extended"
+syntax = "priv_read_hcr"
+
+[[forms]]
+mnemonic = "priv_read_sc_bottom"
+size = 2
+endian = "big"
+mask = "0xffff"
+value = "0xff59"
+feature = "extended"
+syntax = "priv_read_sc_bottom"
+
+[[forms]]
+mnemonic = "read_global0"
+size = 2
+endian = "big"
+mask = "0xffff"
+value = "0xff5a"
+feature = "extended"
+syntax = "read_global0"
+
+[[forms]]
+mnemonic = "read_global1"
+size = 2
+endian = "big"
+mask = "0xffff"
+value = "0xff5b"
+feature = "extended"
+syntax = "read_global1"
+
+[[forms]]
+mnemonic = "read_global2"
+size = 2
+endian = "big"
+mask = "0xffff"
+value = "0xff5c"
+feature = "extended"
+syntax = "read_global2"
+
+[[forms]]
+mnemonic = "read_global3"
+size = 2
+endian = "big"
+mask = "0xffff"
+value = "0xff5d"
+feature = "extended"
+syntax = "read_global3"
+
+[[forms]]
+mnemonic = "write_pc"
+size = 2
+endian = "big"
+mask = "0xffff"
+value = "0xff60"
+feature = "extended"
+syntax = "write_pc"
+
+[[forms]]
+mnemonic = "write_vars"
+size = 2
+endian = "big"
+mask = "0xffff"
+value = "0xff61"
+feature = "extended"
+syntax = "write_vars"
+
+[[forms]]
+mnemonic = "write_frame"
+size = 2
+endian = "big"
+mask = "0xffff"
+value = "0xff62"
+feature = "extended"
+syntax = "write_frame"
+
+[[forms]]
+mnemonic = "write_optop"
+size = 2
+endian = "big"
+mask = "0xffff"
+value = "0xff63"
+feature = "extended"
+syntax = "write_optop"
+
+[[forms]]
+mnemonic = "priv_write_oplim"
+size = 2
+endian = "big"
+mask = "0xffff"
+value = "0xff64"
+feature = "extended"
+syntax = "priv_write_oplim"
+
+[[forms]]
+mnemonic = "write_const_pool"
+size = 2
+endian = "big"
+mask = "0xffff"
+value = "0xff65"
+feature = "extended"
+syntax = "write_const_pool"
+
+[[forms]]
+mnemonic = "priv_write_psr"
+size = 2
+endian = "big"
+mask = "0xffff"
+value = "0xff66"
+feature = "extended"
+syntax = "priv_write_psr"
+
+[[forms]]
+mnemonic = "priv_write_trapbase"
+size = 2
+endian = "big"
+mask = "0xffff"
+value = "0xff67"
+feature = "extended"
+syntax = "priv_write_trapbase"
+
+[[forms]]
+mnemonic = "priv_write_lockcount0"
+size = 2
+endian = "big"
+mask = "0xffff"
+value = "0xff68"
+feature = "extended"
+syntax = "priv_write_lockcount0"
+
+[[forms]]
+mnemonic = "priv_write_lockcount1"
+size = 2
+endian = "big"
+mask = "0xffff"
+value = "0xff69"
+feature = "extended"
+syntax = "priv_write_lockcount1"
+
+[[forms]]
+mnemonic = "priv_write_lockaddr0"
+size = 2
+endian = "big"
+mask = "0xffff"
+value = "0xff6c"
+feature = "extended"
+syntax = "priv_write_lockaddr0"
+
+[[forms]]
+mnemonic = "priv_write_lockaddr1"
+size = 2
+endian = "big"
+mask = "0xffff"
+value = "0xff6d"
+feature = "extended"
+syntax = "priv_write_lockaddr1"
+
+[[forms]]
+mnemonic = "priv_write_userrange1"
+size = 2
+endian = "big"
+mask = "0xffff"
+value = "0xff70"
+feature = "extended"
+syntax = "priv_write_userrange1"
+
+[[forms]]
+mnemonic = "priv_write_gc_config"
+size = 2
+endian = "big"
+mask = "0xffff"
+value = "0xff71"
+feature = "extended"
+syntax = "priv_write_gc_config"
+
+[[forms]]
+mnemonic = "priv_write_brk1a"
+size = 2
+endian = "big"
+mask = "0xffff"
+value = "0xff72"
+feature = "extended"
+syntax = "priv_write_brk1a"
+
+[[forms]]
+mnemonic = "priv_write_brk2a"
+size = 2
+endian = "big"
+mask = "0xffff"
+value = "0xff73"
+feature = "extended"
+syntax = "priv_write_brk2a"
+
+[[forms]]
+mnemonic = "priv_write_brk12c"
+size = 2
+endian = "big"
+mask = "0xffff"
+value = "0xff74"
+feature = "extended"
+syntax = "priv_write_brk12c"
+
+[[forms]]
+mnemonic = "priv_write_userrange2"
+size = 2
+endian = "big"
+mask = "0xffff"
+value = "0xff75"
+feature = "extended"
+syntax = "priv_write_userrange2"
+
+[[forms]]
+mnemonic = "priv_write_sc_bottom"
+size = 2
+endian = "big"
+mask = "0xffff"
+value = "0xff79"
+feature = "extended"
+syntax = "priv_write_sc_bottom"
+
+[[forms]]
+mnemonic = "write_global0"
+size = 2
+endian = "big"
+mask = "0xffff"
+value = "0xff7a"
+feature = "extended"
+syntax = "write_global0"
+
+[[forms]]
+mnemonic = "write_global1"
+size = 2
+endian = "big"
+mask = "0xffff"
+value = "0xff7b"
+feature = "extended"
+syntax = "write_global1"
+
+[[forms]]
+mnemonic = "write_global2"
+size = 2
+endian = "big"
+mask = "0xffff"
+value = "0xff7c"
+feature = "extended"
+syntax = "write_global2"
+
+[[forms]]
+mnemonic = "write_global3"
+size = 2
+endian = "big"
+mask = "0xffff"
+value = "0xff7d"
+feature = "extended"
+syntax = "write_global3"
+
+[[forms]]
+mnemonic = "ldc"
+size = 2
+endian = "big"
+mask = "0xff00"
+value = "0x1200"
+feature = "synthetic-operandized"
+syntax = "ldc <index8>"
+note = "Architectural 1-byte constant-pool index form (pj-elf-as emits 0x12 0x00 with 0 operands)"
+[[forms.operands]]
+name = "index8"
+kind = "immediate"
+bits = "7:0"
+signed = false
+minimum = 0
+maximum = 255
+
+[[forms]]
+mnemonic = "ldc_w"
+size = 3
+endian = "big"
+mask = "0xff0000"
+value = "0x130000"
+feature = "synthetic-operandized"
+syntax = "ldc_w <index16>"
+note = "Architectural 2-byte constant-pool index form (pj-elf-as emits 0x13 0x00 0x00 with 0 operands)"
+[[forms.operands]]
+name = "index16"
+kind = "immediate"
+bits = "15:0"
+signed = false
+minimum = 0
+maximum = 65535
+
+[[forms]]
+mnemonic = "ldc2_w"
+size = 3
+endian = "big"
+mask = "0xff0000"
+value = "0x140000"
+feature = "synthetic-operandized"
+syntax = "ldc2_w <index16>"
+note = "Architectural 2-byte wide constant-pool index form"
+[[forms.operands]]
+name = "index16"
+kind = "immediate"
+bits = "15:0"
+signed = false
+minimum = 0
+maximum = 65535
+
+[[forms]]
+mnemonic = "new"
+size = 3
+endian = "big"
+mask = "0xff0000"
+value = "0xbb0000"
+feature = "synthetic-operandized"
+syntax = "new <index16>"
+note = "Architectural 2-byte class index form"
+[[forms.operands]]
+name = "index16"
+kind = "immediate"
+bits = "15:0"
+signed = false
+minimum = 0
+maximum = 65535
+
+[[forms]]
+mnemonic = "newarray"
+size = 2
+endian = "big"
+mask = "0xff00"
+value = "0xbc00"
+feature = "synthetic-operandized"
+syntax = "newarray <atype>"
+note = "Architectural 1-byte array primitive type code form"
+[[forms.operands]]
+name = "atype"
+kind = "immediate"
+bits = "7:0"
+signed = false
+minimum = 0
+maximum = 255
+
+[[forms]]
+mnemonic = "anewarray"
+size = 3
+endian = "big"
+mask = "0xff0000"
+value = "0xbd0000"
+feature = "synthetic-operandized"
+syntax = "anewarray <index16>"
+note = "Architectural 2-byte class index form"
+[[forms.operands]]
+name = "index16"
+kind = "immediate"
+bits = "15:0"
+signed = false
+minimum = 0
+maximum = 65535
+
+[[forms]]
+mnemonic = "checkcast"
+size = 3
+endian = "big"
+mask = "0xff0000"
+value = "0xc00000"
+feature = "synthetic-operandized"
+syntax = "checkcast <index16>"
+note = "Architectural 2-byte class index form"
+[[forms.operands]]
+name = "index16"
+kind = "immediate"
+bits = "15:0"
+signed = false
+minimum = 0
+maximum = 65535
+
+[[forms]]
+mnemonic = "instanceof"
+size = 3
+endian = "big"
+mask = "0xff0000"
+value = "0xc10000"
+feature = "synthetic-operandized"
+syntax = "instanceof <index16>"
+note = "Architectural 2-byte class index form"
+[[forms.operands]]
+name = "index16"
+kind = "immediate"
+bits = "15:0"
+signed = false
+minimum = 0
+maximum = 65535
+
+[[forms]]
+mnemonic = "multianewarray"
+size = 4
+endian = "big"
+mask = "0xff000000"
+value = "0xc5000000"
+feature = "synthetic-operandized"
+syntax = "multianewarray <index16>,<dimensions>"
+note = "Architectural 2-byte class index + 1-byte dimensions form"
+[[forms.operands]]
+name = "index16"
+kind = "immediate"
+bits = "23:8"
+signed = false
+minimum = 0
+maximum = 65535
+[[forms.operands]]
+name = "dimensions"
+kind = "immediate"
+bits = "7:0"
+signed = false
+minimum = 1
+maximum = 255
+
+[[forms]]
+mnemonic = "ifnull"
+size = 3
+endian = "big"
+mask = "0xff0000"
+value = "0xc60000"
+feature = "synthetic-operandized"
+syntax = "ifnull <target>"
+note = "Architectural 16-bit PC-relative branch form"
+[[forms.operands]]
+name = "target"
+kind = "branch"
+bits = "15:0"
+signed = true
+
+[[forms]]
+mnemonic = "ifnonnull"
+size = 3
+endian = "big"
+mask = "0xff0000"
+value = "0xc70000"
+feature = "synthetic-operandized"
+syntax = "ifnonnull <target>"
+note = "Architectural 16-bit PC-relative branch form"
+[[forms.operands]]
+name = "target"
+kind = "branch"
+bits = "15:0"
+signed = true
+
+[[forms]]
+mnemonic = "wide"
+size = 4
+endian = "big"
+mask = "0xff000000"
+value = "0xc4000000"
+feature = "synthetic-operandized"
+syntax = "wide <subop>,<index16>"
+note = "Architectural wide prefix with 16-bit local index (6 bytes for wide iinc)"
+[[forms.operands]]
+name = "subop"
+kind = "immediate"
+bits = "23:16"
+signed = false
+minimum = 0
+maximum = 255
+[[forms.operands]]
+name = "index16"
+kind = "immediate"
+bits = "15:0"
+signed = false
+minimum = 0
+maximum = 65535

@@ -1,0 +1,60 @@
+family = "fr30"
+status = "approval-required"
+implementation_usable = false
+retrieved = "2026-07-02"
+notes = "Live official Infineon/Fujitsu FR30 hardware/application documents were found, but they defer detailed instruction facts to the separate FR Instruction Manual / FR Family 32-BIT MICROCONTROLLER Instruction Manual. The opcode-level instruction manual was located only through public mirror pages or historical Fujitsu URLs that now redirect or no longer resolve."
+
+[[sources]]
+title = "FR30 32-BIT MICROCONTROLLER MB91F127/128 Hardware Manual"
+publisher = "Fujitsu / Infineon"
+version = "CM71-10115-1E, June 2003"
+url = "https://www.infineon.com/assets/row/public/documents/10/57/infineon-fr30-mb91f127-128-hardware-manual-additionaltechnicalinformation-en.pdf"
+access = "official"
+rights = "Public Infineon-hosted Fujitsu/Cypress product PDF; copyright retained by publisher."
+opcode_level = false
+use_for_implementation = false
+notes = "Official architecture and CPU overview source for FR30, but it explicitly directs readers to the separate Instruction Manual for detailed instructions."
+
+[[sources]]
+title = "FR FAMILY 32-BIT MICROCONTROLLER MB91100 Emulator Setup Application Note"
+publisher = "Fujitsu Microelectronics Europe / Infineon Technologies"
+version = "MCU-AN-391012-E-V13, 1999-07-30"
+url = "https://www.infineon.com/dgdl/Infineon-EMULATOR_SETUP_MB91100-ApplicationNotes-v01_00-EN.pdf?fileId=8ac78c8c7cdc391c017d0d5a62946f43"
+access = "official"
+rights = "Public Infineon-hosted Fujitsu application note; copyright retained by publisher."
+opcode_level = false
+use_for_implementation = false
+notes = "Officially names the missing opcode source as 'FR Instruction Manual (CM71-00101-2E)' and the related FR Assembler Manual. It is setup guidance only, not an instruction reference."
+
+[[sources]]
+title = "FR Family 32-BIT MICROCONTROLLER Instruction Manual"
+publisher = "Fujitsu"
+version = "CM71-00101-5E, December 2007 fifth edition"
+url = "https://www.manualslib.com/manual/479084/Fujitsu-Fr-Family.html"
+access = "mirror"
+rights = "Public manual mirror; copyright retained by Fujitsu. Mirror requires project approval before implementation use."
+opcode_level = true
+use_for_implementation = false
+notes = "Appears to contain detailed FR-family execution instruction pages and instruction overview. Not implementation-usable until mirror rights/source approval."
+
+[[sources]]
+title = "FR Family instruction manual historical Fujitsu URL"
+publisher = "Fujitsu"
+version = "CM71-00101-5E, URL cited as 2007-12-28 publication"
+url = "http://www.fujitsu.com/downloads/CN/fss/services/mcu/32bit/progfr-cm71-00101-5e.pdf"
+access = "official"
+rights = "Historical vendor URL metadata only; current request redirects to Fujitsu global home page instead of the PDF."
+opcode_level = false
+use_for_implementation = false
+notes = "Credible former official location found in public references. Checked on 2026-07-02; it redirects to https://global.fujitsu/en-global and does not retrieve the manual PDF."
+
+[[sources]]
+title = "FR Family instruction manual historical Fujitsu eDevice URL"
+publisher = "Fujitsu"
+version = "CM71-00101-5E, historical eDevice manual path"
+url = "http://edevice.fujitsu.com/fj/MANUAL/MANUALp/en-pdf/CM71-00101-5E.pdf"
+access = "official"
+rights = "Historical vendor URL metadata only; host no longer resolves."
+opcode_level = false
+use_for_implementation = false
+notes = "Former official Fujitsu manual URL cited by public references. Checked on 2026-07-02; edevice.fujitsu.com does not resolve, so no usable publisher-hosted copy was obtained."

@@ -30,7 +30,11 @@ pub struct FuncEntry {
     pub name: String,
 }
 
-/// The neutral debug table: line provenance plus a function table.
+/// The neutral debug table: address-to-source [`LineEntry`] rows plus a [`FuncEntry`] table.
+///
+/// Encode and decode as a `CodeView` `C13` blob with [`crate::encode`] and [`crate::decode`], or
+/// bridge to and from an [`stratum_oir::ObjectModule`] with [`crate::from_object`] and
+/// [`crate::apply_to_object`].
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct DebugTable {
     /// Address↔source line rows, in insertion order.

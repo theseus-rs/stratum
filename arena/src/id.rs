@@ -99,8 +99,8 @@ impl<T> Hash for Id<T> {
 mod tests {
     use super::Id;
     use crate::alloc_prelude::*;
+    use core::hash::{Hash, Hasher};
     use std::collections::hash_map::DefaultHasher;
-    use std::hash::{Hash, Hasher};
 
     #[test]
     fn raw_round_trips() {
@@ -115,6 +115,9 @@ mod tests {
         let b = a;
         assert_eq!(a, b);
         assert_ne!(a, Id::<u8>::from_raw(2));
+
+        let clone = core::hint::black_box(<Id<u8> as Clone>::clone as fn(&Id<u8>) -> Id<u8>);
+        assert_eq!(clone(&a), a);
     }
 
     #[test]

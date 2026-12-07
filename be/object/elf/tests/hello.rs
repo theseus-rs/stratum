@@ -2,8 +2,13 @@
 
 mod support;
 
+use stratum_elf::{read, samples, write};
+
+#[cfg(any(
+    all(target_os = "linux", target_arch = "x86_64"),
+    all(target_os = "linux", target_arch = "aarch64")
+))]
 use std::path::PathBuf;
-use stratum_elf::{samples, write};
 
 #[test]
 fn public_api_surface_is_covered() {
@@ -25,9 +30,12 @@ fn read_u64(bytes: &[u8], offset: usize) -> Option<u64> {
     Some(u64::from_le_bytes(bytes.get(offset..end)?.try_into().ok()?))
 }
 
+#[cfg(any(
+    all(target_os = "linux", target_arch = "x86_64"),
+    all(target_os = "linux", target_arch = "aarch64")
+))]
 fn artifact_path(name: &str) -> std::io::Result<PathBuf> {
-    let mut path = std::env::current_dir()?;
-    path.push("target");
+    let mut path = std::env::current_dir()?.join("target");
     std::fs::create_dir_all(&path)?;
     path.push(format!("stratum_{name}_{}.elf", std::process::id()));
     Ok(path)
@@ -72,26 +80,14 @@ fn aarch64_elf_is_structurally_valid() {
 }
 
 #[test]
-fn llvm_readobj_accepts_hello_fixtures_when_available() {
-    let tool = std::path::Path::new("/opt/homebrew/opt/llvm/bin/llvm-readobj");
-    if !tool.exists() {
-        return;
-    }
+fn native_reader_accepts_hello_fixtures() {
     for (name, bytes) in [
         ("x86_64", x86_64_bytes().unwrap()),
         ("aarch64", aarch64_bytes().unwrap()),
     ] {
-        let path = artifact_path(name).unwrap();
-        std::fs::write(&path, bytes).unwrap();
-        let output = std::process::Command::new(tool)
-            .arg("--file-headers")
-            .arg("--program-headers")
-            .arg("--section-headers")
-            .arg(&path)
-            .output()
-            .unwrap();
-        let _ = std::fs::remove_file(&path);
-        assert!(output.status.success(), "llvm-readobj rejected {name}");
+        let parsed = read(&bytes).unwrap();
+        assert_eq!(parsed.entry(), Some(0x40_1000), "{name}: entry");
+        assert_eq!(write(&parsed).unwrap(), bytes, "{name}: write/read/write");
     }
 }
 
@@ -104,6 +100,10 @@ fn x86_64_elf_runs_and_prints_hello() {
     std::fs::write(&path, x86_64_bytes().unwrap()).unwrap();
     std::fs::set_permissions(&path, std::fs::Permissions::from_mode(0o755)).unwrap();
     let output = std::process::Command::new(&path).output().unwrap();
+    #[expect(
+        clippy::let_underscore_must_use,
+        reason = "best-effort temporary file cleanup"
+    )]
     let _ = std::fs::remove_file(&path);
     assert!(
         output.status.success(),
@@ -125,6 +125,10 @@ fn aarch64_elf_runs_and_prints_hello() {
     std::fs::write(&path, aarch64_bytes().unwrap()).unwrap();
     std::fs::set_permissions(&path, std::fs::Permissions::from_mode(0o755)).unwrap();
     let output = std::process::Command::new(&path).output().unwrap();
+    #[expect(
+        clippy::let_underscore_must_use,
+        reason = "best-effort temporary file cleanup"
+    )]
     let _ = std::fs::remove_file(&path);
     assert!(
         output.status.success(),

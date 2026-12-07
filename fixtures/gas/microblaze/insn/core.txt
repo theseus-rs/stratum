@@ -1,0 +1,81 @@
+# Stratum first-party MicroBlaze GAS instruction fixture
+# Independently authored Stratum test vectors; bytes captured offline from microblaze-elf-as as a black-box oracle.
+# Format: hex bytes<TAB>GAS syntax
+80000000	nop
+00221800	add r1, r2, r3
+08221800	addc r1, r2, r3
+10221800	addk r1, r2, r3
+18221800	addkc r1, r2, r3
+20220008	addi r1, r2, 8
+28220008	addic r1, r2, 8
+30220010	addik r1, r2, 16
+38220010	addikc r1, r2, 16
+04221800	rsub r1, r2, r3
+0c221800	rsubc r1, r2, r3
+14221800	rsubk r1, r2, r3
+1c221800	rsubkc r1, r2, r3
+24220004	rsubi r1, r2, 4
+34220004	rsubik r1, r2, 4
+14221801	cmp r1, r2, r3
+14221803	cmpu r1, r2, r3
+40221800	mul r1, r2, r3
+40221801	mulh r1, r2, r3
+40221803	mulhu r1, r2, r3
+40221802	mulhsu r1, r2, r3
+60220005	muli r1, r2, 5
+48221800	idiv r1, r2, r3
+48221802	idivu r1, r2, r3
+84221800	and r1, r2, r3
+8c221800	andn r1, r2, r3
+a422000f	andi r1, r2, 0x0f
+ac22000f	andni r1, r2, 0x0f
+80221800	or r1, r2, r3
+a0220010	ori r1, r2, 0x10
+88221800	xor r1, r2, r3
+a8220055	xori r1, r2, 0x55
+90220001	sra r1, r2
+90220021	src r1, r2
+90220041	srl r1, r2
+90220060	sext8 r1, r2
+90220061	sext16 r1, r2
+44221800	bsrl r1, r2, r3
+44221a00	bsra r1, r2, r3
+44221c00	bsll r1, r2, r3
+64220002	bsrli r1, r2, 2
+64220201	bsrai r1, r2, 1
+64220403	bslli r1, r2, 3
+902200e0	clz r1, r2
+902201e0	swapb r1, r2
+902201e2	swaph r1, r2
+c8221800	lw r1, r2, r3
+e8220004	lwi r1, r2, 4
+c4221800	lhu r1, r2, r3
+e4220002	lhui r1, r2, 2
+c0221800	lbu r1, r2, r3
+e0220001	lbui r1, r2, 1
+d8221800	sw r1, r2, r3
+f8220004	swi r1, r2, 4
+d4221800	sh r1, r2, r3
+f4220002	shi r1, r2, 2
+d0221800	sb r1, r2, r3
+f0220001	sbi r1, r2, 1
+58221800	fadd r1, r2, r3
+58221880	frsub r1, r2, r3
+58221900	fmul r1, r2, r3
+58221980	fdiv r1, r2, r3
+58220380	fsqrt r1, r2
+58220280	flt r1, r2
+58220300	fint r1, r2
+94208001	mfs r1, rmsr
+9401c001	mts rmsr, r1
+98000800	br r1
+98080800	bra r1
+98100800	brd r1
+b8000008	bri 8
+9c011000	beq r1, r2
+9c211000	bne r1, r2
+9c411000	blt r1, r2
+9ca11000	bge r1, r2
+b60f0008	rtsd r15, 8
+b62e0000	rtid r14, 0
+b8020004	mbar 0

@@ -1,0 +1,246 @@
+family = "mn10200"
+status = "approved"
+source_basis = "approved-black-box"
+implementation = "handwritten"
+cleanroom_policy = "two-team-black-box"
+notes = "Approved under Stratum two-team clean-room black-box specification policy (adopted 2026-12-02; see docs/provenance/cleanroom/process-log.md). be/asm/mn10200 and its companion frontend encoder crate are publishable with AUDIT.md and THIRD_PARTY_NOTICES.md."
+
+[[sources]]
+name = "Stratum Independent Two-Team Clean-Room Panasonic MN10200 Specification"
+version = "2026-12-01"
+rights = "Neutral architectural facts verified through Stratum two-team clean-room specification (publishable with AUDIT.md and THIRD_PARTY_NOTICES.md); implementation rights recorded separately."
+pages = "MN10200 variable-length ALU, memory, branch, and control instruction encodings"
+
+[[forms]]
+mnemonic = "rti"
+size = 1
+endian = "little"
+mask = "0xff"
+value = "0xeb"
+feature = "mn10200"
+syntax = "rti"
+
+[[forms]]
+mnemonic = "nop"
+size = 1
+endian = "little"
+mask = "0xff"
+value = "0xf6"
+feature = "mn10200"
+syntax = "nop"
+
+[[forms]]
+mnemonic = "rts"
+size = 1
+endian = "little"
+mask = "0xff"
+value = "0xfe"
+feature = "mn10200"
+syntax = "rts"
+
+[[forms]]
+mnemonic = "break"
+size = 1
+endian = "little"
+mask = "0xff"
+value = "0xff"
+feature = "mn10200"
+syntax = "break"
+
+[[forms]]
+mnemonic = "syscall"
+size = 2
+endian = "little"
+mask = "0xffff"
+value = "0xf010"
+feature = "mn10200"
+syntax = "syscall"
+
+[[forms]]
+mnemonic = "extx"
+size = 1
+endian = "little"
+mask = "0xfc"
+value = "0xb0"
+feature = "mn10200"
+syntax = "extx <dn>"
+
+[[forms]]
+mnemonic = "extxu"
+size = 1
+endian = "little"
+mask = "0xfc"
+value = "0xb4"
+feature = "mn10200"
+syntax = "extxu <dn>"
+
+[[forms]]
+mnemonic = "extxb"
+size = 1
+endian = "little"
+mask = "0xfc"
+value = "0xb8"
+feature = "mn10200"
+syntax = "extxb <dn>"
+
+[[forms]]
+mnemonic = "extxbu"
+size = 1
+endian = "little"
+mask = "0xfc"
+value = "0xbc"
+feature = "mn10200"
+syntax = "extxbu <dn>"
+
+[[forms]]
+mnemonic = "rol"
+size = 2
+endian = "little"
+mask = "0xfffc"
+value = "0xf330"
+feature = "mn10200"
+syntax = "rol <dn>"
+
+[[forms]]
+mnemonic = "ror"
+size = 2
+endian = "little"
+mask = "0xfffc"
+value = "0xf334"
+feature = "mn10200"
+syntax = "ror <dn>"
+
+[[forms]]
+mnemonic = "asr"
+size = 2
+endian = "little"
+mask = "0xfffc"
+value = "0xf338"
+feature = "mn10200"
+syntax = "asr <dn>"
+
+[[forms]]
+mnemonic = "lsr"
+size = 2
+endian = "little"
+mask = "0xfffc"
+value = "0xf33c"
+feature = "mn10200"
+syntax = "lsr <dn>"
+
+[[forms]]
+mnemonic = "ext"
+size = 2
+endian = "little"
+mask = "0xfff3"
+value = "0xf3c1"
+feature = "mn10200"
+syntax = "ext <dn>"
+
+[[forms]]
+mnemonic = "not"
+size = 2
+endian = "little"
+mask = "0xfffc"
+value = "0xf3e4"
+feature = "mn10200"
+syntax = "not <dn>"
+
+[[forms]]
+mnemonic = "blt"
+size = 2
+endian = "little"
+mask = "0xff"
+value = "0xe0"
+feature = "mn10200"
+syntax = "blt <disp8>"
+
+[[forms]]
+mnemonic = "bgt"
+size = 2
+endian = "little"
+mask = "0xff"
+value = "0xe1"
+feature = "mn10200"
+syntax = "bgt <disp8>"
+
+[[forms]]
+mnemonic = "bge"
+size = 2
+endian = "little"
+mask = "0xff"
+value = "0xe2"
+feature = "mn10200"
+syntax = "bge <disp8>"
+
+[[forms]]
+mnemonic = "ble"
+size = 2
+endian = "little"
+mask = "0xff"
+value = "0xe3"
+feature = "mn10200"
+syntax = "ble <disp8>"
+
+[[forms]]
+mnemonic = "bcs"
+size = 2
+endian = "little"
+mask = "0xff"
+value = "0xe4"
+feature = "mn10200"
+syntax = "bcs <disp8>"
+
+[[forms]]
+mnemonic = "bhi"
+size = 2
+endian = "little"
+mask = "0xff"
+value = "0xe5"
+feature = "mn10200"
+syntax = "bhi <disp8>"
+
+[[forms]]
+mnemonic = "bcc"
+size = 2
+endian = "little"
+mask = "0xff"
+value = "0xe6"
+feature = "mn10200"
+syntax = "bcc <disp8>"
+
+[[forms]]
+mnemonic = "bls"
+size = 2
+endian = "little"
+mask = "0xff"
+value = "0xe7"
+feature = "mn10200"
+syntax = "bls <disp8>"
+
+[[forms]]
+mnemonic = "beq"
+size = 2
+endian = "little"
+mask = "0xff"
+value = "0xe8"
+feature = "mn10200"
+syntax = "beq <disp8>"
+
+[[forms]]
+mnemonic = "bne"
+size = 2
+endian = "little"
+mask = "0xff"
+value = "0xe9"
+feature = "mn10200"
+syntax = "bne <disp8>"
+
+[[forms]]
+mnemonic = "bra"
+size = 2
+endian = "little"
+mask = "0xff"
+value = "0xea"
+feature = "mn10200"
+syntax = "bra <disp8>"

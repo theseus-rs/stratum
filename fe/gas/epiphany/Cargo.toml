@@ -1,0 +1,21 @@
+[package]
+name = "stratum_gas_epiphany"
+description = "GNU Assembler (GAS) Adapteva Epiphany operand and instruction adapter for Stratum"
+version.workspace = true
+authors.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+categories = ["compilers", "parsing", "no-std"]
+keywords = ["gas", "assembler", "assembly", "epiphany", "stratum"]
+rust-version.workspace = true
+readme = "README.md"
+documentation = "https://docs.rs/stratum_gas_epiphany"
+
+[dependencies]
+stratum_asm.workspace = true
+stratum_asm_epiphany.workspace = true
+stratum_oir.workspace = true
+
+[lints]
+workspace = true

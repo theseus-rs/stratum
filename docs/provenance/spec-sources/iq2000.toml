@@ -1,0 +1,71 @@
+family = "iq2000"
+status = "unlocated"
+implementation_usable = false
+retrieved = "2026-07-02"
+notes = "No public official IQ2000 ISA manual, programmer reference, opcode table, or operand encoding table was located. Available sources are architecture context only and indicate a modified MIPS-I/MIPS32-like core with packet-processing extensions. A mirrored VSC2100 product brief points to an IQ2000 Design Manual, but not a public opcode-level source."
+
+[[sources]]
+title = "Sitera Samples Its First NPU"
+publisher = "Microprocessor Report"
+version = "May 29, 2000"
+url = "https://www.cecs.uci.edu/~papers/mpr/MPR/2000/20000529/142202.PDF"
+access = "article"
+rights = "Public article mirror; context only."
+opcode_level = false
+use_for_implementation = false
+notes = "Identifies PRISM IQ2000 as using R3000-like CPU cores patterned after MIPS-I, with additional byte-manipulation and bit-extraction instructions, but gives no opcode encodings."
+
+[[sources]]
+title = "How Network Processors Work"
+publisher = "Barr Group"
+version = "Embedded Systems Programming article mirror, November 2000"
+url = "https://barrgroup.com/blog/how-network-processors-work"
+access = "article"
+rights = "Public web article; context only."
+opcode_level = false
+use_for_implementation = false
+notes = "Describes PRISM IQ2000 as four RISC cores with a modified MIPS instruction set and hardware contexts; no opcode-level facts."
+
+[[sources]]
+title = "Vitesse Network Processors (Sitera's PRISM IQ2000 NPU Family)"
+publisher = "Vitesse Semiconductor / Hot Chips"
+version = "Hot Chips 12 presentation, 2000"
+url = "https://old.hotchips.org/wp-content/uploads/hc_archives/hc12/hc12pres_pdf/vitesse.PDF"
+access = "archive"
+rights = "Public conference presentation mirror; context only."
+opcode_level = false
+use_for_implementation = false
+notes = "Shows IQ2000/FACET CPU architecture blocks and packet-processing function overview; no ISA encoding tables."
+
+[[sources]]
+title = "IQ2000 Packet Processor VSC2100 Product Brief"
+publisher = "Vitesse Semiconductor; mirrored by Octopart"
+version = "G52385-0, Rev 4.1, 2001-12-14"
+url = "https://datasheet.octopart.com/VSC2100-08UQ-Microsemi-datasheet-180663130.pdf"
+access = "mirror"
+rights = "Third-party mirror of Vitesse/Microsemi product brief; copyright retained by publisher."
+opcode_level = false
+use_for_implementation = false
+notes = "Corroborates FACET as the IQ2000 processor core with a standards-based instruction set plus packet-processing additions, and names an IQ2000 Design Manual for pin, electrical, and thermal detail. The brief is not opcode-level and the design manual was not located."
+
+[[sources]]
+title = "ELEC 528 Network Processor System Design"
+publisher = "Rice University ECE"
+version = "Course page"
+url = "https://www.ece.rice.edu/~sheafor/elec528"
+access = "academic"
+rights = "Public course page; context only."
+opcode_level = false
+use_for_implementation = false
+notes = "States that Vitesse IQ2000 complete documentation was provided for the course and that the processor is based on MIPS-32, but the documentation itself is not public on the page."
+
+[[sources]]
+title = "Search record: IQ2000 ISA and programmer manual"
+publisher = "Web search"
+version = "Searched 2026-07-02"
+url = "https://www.google.com/search?q=Sitera+PRISM+IQ2000+hardware+user%27s+manual+instruction+set+opcode"
+access = "snippet"
+rights = "Search metadata only."
+opcode_level = false
+use_for_implementation = false
+notes = "Searches for IQ2000 processor instruction set, Sitera PRISM hardware user's manual, and Vitesse IQ2000 programmer reference did not locate an opcode-level public specification."

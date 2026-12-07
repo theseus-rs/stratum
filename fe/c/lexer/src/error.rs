@@ -1,8 +1,11 @@
 use core::fmt;
 
+/// Errors returned by the C lexer.
 #[derive(Debug)]
 pub enum Error {
+    /// An underlying arena or interner capacity error.
     Arena(stratum_arena::Error),
+    /// A source-map lookup or registration error.
     Diagnostics(stratum_diagnostics::Error),
 }
 
@@ -36,13 +39,14 @@ impl From<stratum_diagnostics::Error> for Error {
     }
 }
 
+/// Convenience result alias for `stratum_c_lexer` operations.
 pub type Result<T> = core::result::Result<T, Error>;
 
 #[cfg(test)]
 mod tests {
     use super::Error;
     use crate::alloc_prelude::*;
-    use std::error::Error as _;
+    use core::error::Error as _;
 
     #[test]
     fn display_and_source_forward_inner_errors() {

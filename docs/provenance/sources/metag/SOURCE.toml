@@ -1,0 +1,8 @@
+family = "metag"
+status = "resolved-cleanroom"
+required_for_resolution = false
+redistribution = "first-party-cleanroom"
+derivation_allowed = "approved-cleanroom-specification"
+source_material = "Completed via two-team clean-room derivation covering MetaG GP, FPU, and DSP encodings (approved policy record in docs/provenance/cleanroom/metag.toml and audited handwritten codec in be/asm/metag/AUDIT.md)."
+implementation_state = "handwritten-cleanroom"
+publish_policy = "be/asm/metag and fe/gas/metag are publishable under Stratum's two-team clean-room black-box policy with AUDIT.md and THIRD_PARTY_NOTICES.md."

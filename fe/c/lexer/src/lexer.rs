@@ -7,13 +7,13 @@ use stratum_diagnostics::{Diagnostic, FileId, Label, Span};
 
 type TokenCtor = fn(stratum_arena::Symbol) -> PpTokenKind;
 
-/// The result of lexing a source file into preprocessing tokens.
+/// The result of lexing a source file into preprocessing tokens via [`lex`].
 #[derive(Debug, Default)]
 pub struct LexResult {
     /// The preprocessing tokens, in source order. Newlines are retained as
     /// [`PpTokenKind::Newline`].
     pub tokens: Vec<PpToken>,
-    /// Diagnostics produced while lexing (e.g. unterminated literals).
+    /// [`Diagnostic`]s produced while lexing (for example, unterminated literals).
     pub diagnostics: Vec<Diagnostic>,
 }
 
@@ -27,17 +27,18 @@ impl LexResult {
     }
 }
 
-/// Lexes `source` (the text of `file`) into preprocessing tokens.
+/// Lexes `source` (the text of `file`) into preprocessing tokens ([`PpToken`]).
 ///
 /// Line splicing (a backslash immediately followed by a newline) and comments are handled
 /// here, in [phases 1 and 2][phases] of translation; both are treated as if they were
 /// whitespace. Spans always refer to offsets in the original, unspliced source.
 ///
-/// Identifiers, numbers, and literal spellings are interned into `interner`.
+/// Identifiers, numbers, and literal spellings are interned into `interner`. Returns a
+/// [`LexResult`] containing the token stream and any non-fatal lexing diagnostics.
 ///
 /// # Errors
 ///
-/// Returns an error if string interning fails.
+/// Returns an [`Error`](crate::Error) if string interning fails.
 ///
 /// # Examples
 ///

@@ -1,0 +1,20 @@
+[package]
+name = "stratum_gas_mep"
+description = "GNU as-compatible MeP adapter for Stratum"
+authors.workspace = true
+categories = ["compilers", "parsing", "no-std"]
+edition.workspace = true
+keywords = ["gas", "assembler", "assembly", "mep", "stratum"]
+license.workspace = true
+repository.workspace = true
+rust-version.workspace = true
+version.workspace = true
+readme = "README.md"
+documentation = "https://docs.rs/stratum_gas_mep"
+
+[dependencies]
+stratum_asm.workspace = true
+stratum_asm_mep.workspace = true
+
+[lints]
+workspace = true

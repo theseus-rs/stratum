@@ -1,3 +1,5 @@
+//! Integration tests (`dump`) for `stratum_c_ast`.
+
 use core::fmt;
 use stratum_c_ast::{
     AssignOp, BinaryOp, CAst, CNode, DeclSpecifiers, Declarator, Designator, GenericAssociation,
@@ -24,7 +26,7 @@ impl fmt::Display for DumpTestError {
     }
 }
 
-impl std::error::Error for DumpTestError {}
+impl core::error::Error for DumpTestError {}
 
 impl From<stratum_c_ast::Error> for DumpTestError {
     fn from(err: stratum_c_ast::Error) -> Self {

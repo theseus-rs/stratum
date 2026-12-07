@@ -1,0 +1,21 @@
+[package]
+name = "stratum_gas_fr30"
+description = "GNU Assembler (GAS) Fujitsu FR30 operand and instruction adapter for Stratum"
+version.workspace = true
+authors.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+categories = ["compilers", "parsing", "no-std"]
+keywords = ["gas", "assembler", "assembly", "fr30", "stratum"]
+rust-version.workspace = true
+readme = "README.md"
+documentation = "https://docs.rs/stratum_gas_fr30"
+
+[dependencies]
+stratum_asm.workspace = true
+stratum_asm_fr30.workspace = true
+stratum_oir.workspace = true
+
+[lints]
+workspace = true

@@ -1,0 +1,7 @@
+# Neutral machine facts from Qualcomm Hexagon V68 Programmer's Reference Manual,
+# document 80-N2040-46 Rev. B (June 2020). Canonical standalone words fix Parse=0b11.
+# opcode	mnemonic	mask	value	operand	printed_pages	source_syntax
+1	nop	0xffffffff	0x7f00c000	none	175	nop
+2	trap0	0xffffe0e3	0x5400c000	uimm8_split	389	trap0(#u8)
+3	jumpr	0xffe0ffff	0x5280c000	gpr_s5	225	jumpr Rs
+4	dealloc_return	0xffffffff	0x961ec01e	none	272-273	dealloc_return alias

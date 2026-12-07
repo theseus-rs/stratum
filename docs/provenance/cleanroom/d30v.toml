@@ -1,0 +1,975 @@
+family = "d30v"
+status = "approved"
+source_basis = "approved-black-box"
+implementation = "handwritten"
+cleanroom_policy = "two-team-black-box"
+notes = "Approved under Stratum two-team clean-room black-box specification policy (adopted 2026-12-02; see docs/provenance/cleanroom/process-log.md). be/asm/d30v and its companion frontend encoder crate are publishable with AUDIT.md and THIRD_PARTY_NOTICES.md."
+
+[[sources]]
+name = "Stratum Independent Two-Team Clean-Room D30V Specification"
+version = "2026-12-01"
+rights = "Neutral architectural facts verified through Stratum two-team clean-room specification (publishable with AUDIT.md and THIRD_PARTY_NOTICES.md); implementation rights recorded separately."
+pages = "64-bit VLIW packet formats, short 31-bit MU/IU/Either sub-instructions, execution predicates, SIMD halfword forms, and long 64-bit split-immediate forms"
+
+[[forms]]
+mnemonic = "nop"
+size = 4
+endian = "big"
+mask = "0x0fffffff"
+value = "0x00f00000"
+feature = "d30v"
+syntax = "nop"
+
+[[forms]]
+mnemonic = "add"
+size = 4
+endian = "big"
+mask = "0x0ff00000"
+value = "0x08000000"
+feature = "d30v"
+syntax = "add <ra>,<rb>,<rc_or_imm>"
+
+[[forms]]
+mnemonic = "add2h"
+size = 4
+endian = "big"
+mask = "0x0ff00000"
+value = "0x08100000"
+feature = "d30v"
+syntax = "add2h <ra>,<rb>,<rc_or_imm>"
+
+[[forms]]
+mnemonic = "sub"
+size = 4
+endian = "big"
+mask = "0x0ff00000"
+value = "0x08200000"
+feature = "d30v"
+syntax = "sub <ra>,<rb>,<rc_or_imm>"
+
+[[forms]]
+mnemonic = "sub2h"
+size = 4
+endian = "big"
+mask = "0x0ff00000"
+value = "0x08300000"
+feature = "d30v"
+syntax = "sub2h <ra>,<rb>,<rc_or_imm>"
+
+[[forms]]
+mnemonic = "addc"
+size = 4
+endian = "big"
+mask = "0x0ff00000"
+value = "0x08400000"
+feature = "d30v"
+syntax = "addc <ra>,<rb>,<rc_or_imm>"
+
+[[forms]]
+mnemonic = "subb"
+size = 4
+endian = "big"
+mask = "0x0ff00000"
+value = "0x08500000"
+feature = "d30v"
+syntax = "subb <ra>,<rb>,<rc_or_imm>"
+
+[[forms]]
+mnemonic = "adds"
+size = 4
+endian = "big"
+mask = "0x0ff00000"
+value = "0x08600000"
+feature = "d30v"
+syntax = "adds <ra>,<rb>,<rc_or_imm>"
+
+[[forms]]
+mnemonic = "adds2h"
+size = 4
+endian = "big"
+mask = "0x0ff00000"
+value = "0x08700000"
+feature = "d30v"
+syntax = "adds2h <ra>,<rb>,<rc_or_imm>"
+
+[[forms]]
+mnemonic = "avg"
+size = 4
+endian = "big"
+mask = "0x0ff00000"
+value = "0x08a00000"
+feature = "d30v"
+syntax = "avg <ra>,<rb>,<rc_or_imm>"
+
+[[forms]]
+mnemonic = "avg2h"
+size = 4
+endian = "big"
+mask = "0x0ff00000"
+value = "0x08b00000"
+feature = "d30v"
+syntax = "avg2h <ra>,<rb>,<rc_or_imm>"
+
+[[forms]]
+mnemonic = "joinll"
+size = 4
+endian = "big"
+mask = "0x0ff00000"
+value = "0x08c00000"
+feature = "d30v"
+syntax = "joinll <ra>,<rb>,<rc_or_imm>"
+
+[[forms]]
+mnemonic = "joinlh"
+size = 4
+endian = "big"
+mask = "0x0ff00000"
+value = "0x08d00000"
+feature = "d30v"
+syntax = "joinlh <ra>,<rb>,<rc_or_imm>"
+
+[[forms]]
+mnemonic = "joinhl"
+size = 4
+endian = "big"
+mask = "0x0ff00000"
+value = "0x08e00000"
+feature = "d30v"
+syntax = "joinhl <ra>,<rb>,<rc_or_imm>"
+
+[[forms]]
+mnemonic = "joinhh"
+size = 4
+endian = "big"
+mask = "0x0ff00000"
+value = "0x08f00000"
+feature = "d30v"
+syntax = "joinhh <ra>,<rb>,<rc_or_imm>"
+
+[[forms]]
+mnemonic = "addhlll"
+size = 4
+endian = "big"
+mask = "0x0ff00000"
+value = "0x09000000"
+feature = "d30v"
+syntax = "addhlll <ra>,<rb>,<rc_or_imm>"
+
+[[forms]]
+mnemonic = "addhllh"
+size = 4
+endian = "big"
+mask = "0x0ff00000"
+value = "0x09100000"
+feature = "d30v"
+syntax = "addhllh <ra>,<rb>,<rc_or_imm>"
+
+[[forms]]
+mnemonic = "addhlhl"
+size = 4
+endian = "big"
+mask = "0x0ff00000"
+value = "0x09200000"
+feature = "d30v"
+syntax = "addhlhl <ra>,<rb>,<rc_or_imm>"
+
+[[forms]]
+mnemonic = "addhlhh"
+size = 4
+endian = "big"
+mask = "0x0ff00000"
+value = "0x09300000"
+feature = "d30v"
+syntax = "addhlhh <ra>,<rb>,<rc_or_imm>"
+
+[[forms]]
+mnemonic = "addhhll"
+size = 4
+endian = "big"
+mask = "0x0ff00000"
+value = "0x09400000"
+feature = "d30v"
+syntax = "addhhll <ra>,<rb>,<rc_or_imm>"
+
+[[forms]]
+mnemonic = "addhhlh"
+size = 4
+endian = "big"
+mask = "0x0ff00000"
+value = "0x09500000"
+feature = "d30v"
+syntax = "addhhlh <ra>,<rb>,<rc_or_imm>"
+
+[[forms]]
+mnemonic = "addhhhl"
+size = 4
+endian = "big"
+mask = "0x0ff00000"
+value = "0x09600000"
+feature = "d30v"
+syntax = "addhhhl <ra>,<rb>,<rc_or_imm>"
+
+[[forms]]
+mnemonic = "addhhhh"
+size = 4
+endian = "big"
+mask = "0x0ff00000"
+value = "0x09700000"
+feature = "d30v"
+syntax = "addhhhh <ra>,<rb>,<rc_or_imm>"
+
+[[forms]]
+mnemonic = "subhlll"
+size = 4
+endian = "big"
+mask = "0x0ff00000"
+value = "0x09800000"
+feature = "d30v"
+syntax = "subhlll <ra>,<rb>,<rc_or_imm>"
+
+[[forms]]
+mnemonic = "subhllh"
+size = 4
+endian = "big"
+mask = "0x0ff00000"
+value = "0x09900000"
+feature = "d30v"
+syntax = "subhllh <ra>,<rb>,<rc_or_imm>"
+
+[[forms]]
+mnemonic = "subhlhl"
+size = 4
+endian = "big"
+mask = "0x0ff00000"
+value = "0x09a00000"
+feature = "d30v"
+syntax = "subhlhl <ra>,<rb>,<rc_or_imm>"
+
+[[forms]]
+mnemonic = "subhlhh"
+size = 4
+endian = "big"
+mask = "0x0ff00000"
+value = "0x09b00000"
+feature = "d30v"
+syntax = "subhlhh <ra>,<rb>,<rc_or_imm>"
+
+[[forms]]
+mnemonic = "subhhll"
+size = 4
+endian = "big"
+mask = "0x0ff00000"
+value = "0x09c00000"
+feature = "d30v"
+syntax = "subhhll <ra>,<rb>,<rc_or_imm>"
+
+[[forms]]
+mnemonic = "subhhlh"
+size = 4
+endian = "big"
+mask = "0x0ff00000"
+value = "0x09d00000"
+feature = "d30v"
+syntax = "subhhlh <ra>,<rb>,<rc_or_imm>"
+
+[[forms]]
+mnemonic = "subhhhl"
+size = 4
+endian = "big"
+mask = "0x0ff00000"
+value = "0x09e00000"
+feature = "d30v"
+syntax = "subhhhl <ra>,<rb>,<rc_or_imm>"
+
+[[forms]]
+mnemonic = "subhhhh"
+size = 4
+endian = "big"
+mask = "0x0ff00000"
+value = "0x09f00000"
+feature = "d30v"
+syntax = "subhhhh <ra>,<rb>,<rc_or_imm>"
+
+[[forms]]
+mnemonic = "and"
+size = 4
+endian = "big"
+mask = "0x0ff00000"
+value = "0x03800000"
+feature = "d30v"
+syntax = "and <ra>,<rb>,<rc_or_imm>"
+
+[[forms]]
+mnemonic = "or"
+size = 4
+endian = "big"
+mask = "0x0ff00000"
+value = "0x03a00000"
+feature = "d30v"
+syntax = "or <ra>,<rb>,<rc_or_imm>"
+
+[[forms]]
+mnemonic = "xor"
+size = 4
+endian = "big"
+mask = "0x0ff00000"
+value = "0x03b00000"
+feature = "d30v"
+syntax = "xor <ra>,<rb>,<rc_or_imm>"
+
+[[forms]]
+mnemonic = "sra"
+size = 4
+endian = "big"
+mask = "0x0ff00000"
+value = "0x03000000"
+feature = "d30v"
+syntax = "sra <ra>,<rb>,<rc_or_imm5>"
+
+[[forms]]
+mnemonic = "sra2h"
+size = 4
+endian = "big"
+mask = "0x0ff00000"
+value = "0x03100000"
+feature = "d30v"
+syntax = "sra2h <ra>,<rb>,<rc_or_imm5>"
+
+[[forms]]
+mnemonic = "srl"
+size = 4
+endian = "big"
+mask = "0x0ff00000"
+value = "0x03200000"
+feature = "d30v"
+syntax = "srl <ra>,<rb>,<rc_or_imm5>"
+
+[[forms]]
+mnemonic = "srl2h"
+size = 4
+endian = "big"
+mask = "0x0ff00000"
+value = "0x03300000"
+feature = "d30v"
+syntax = "srl2h <ra>,<rb>,<rc_or_imm5>"
+
+[[forms]]
+mnemonic = "rot"
+size = 4
+endian = "big"
+mask = "0x0ff00000"
+value = "0x03400000"
+feature = "d30v"
+syntax = "rot <ra>,<rb>,<rc_or_imm5>"
+
+[[forms]]
+mnemonic = "rot2h"
+size = 4
+endian = "big"
+mask = "0x0ff00000"
+value = "0x03500000"
+feature = "d30v"
+syntax = "rot2h <ra>,<rb>,<rc_or_imm5>"
+
+[[forms]]
+mnemonic = "src"
+size = 4
+endian = "big"
+mask = "0x0ff00000"
+value = "0x03600000"
+feature = "d30v"
+syntax = "src <ra>,<rb>,<rc_or_imm5>"
+
+[[forms]]
+mnemonic = "andfg"
+size = 4
+endian = "big"
+mask = "0x0ff00000"
+value = "0x02800000"
+feature = "d30v"
+syntax = "andfg <fa>,<fb>,<fc>"
+
+[[forms]]
+mnemonic = "orfg"
+size = 4
+endian = "big"
+mask = "0x0ff00000"
+value = "0x02a00000"
+feature = "d30v"
+syntax = "orfg <fa>,<fb>,<fc>"
+
+[[forms]]
+mnemonic = "xorfg"
+size = 4
+endian = "big"
+mask = "0x0ff00000"
+value = "0x02b00000"
+feature = "d30v"
+syntax = "xorfg <fa>,<fb>,<fc>"
+
+[[forms]]
+mnemonic = "bra"
+size = 4
+endian = "big"
+mask = "0x0ff00000"
+value = "0x00000000"
+feature = "d30v"
+syntax = "bra <target>"
+
+[[forms]]
+mnemonic = "jmp"
+size = 4
+endian = "big"
+mask = "0x0ff00000"
+value = "0x00100000"
+feature = "d30v"
+syntax = "jmp <target>"
+
+[[forms]]
+mnemonic = "bsr"
+size = 4
+endian = "big"
+mask = "0x0ff00000"
+value = "0x00200000"
+feature = "d30v"
+syntax = "bsr <target>"
+
+[[forms]]
+mnemonic = "jsr"
+size = 4
+endian = "big"
+mask = "0x0ff00000"
+value = "0x00300000"
+feature = "d30v"
+syntax = "jsr <target>"
+
+[[forms]]
+mnemonic = "bratzr"
+size = 4
+endian = "big"
+mask = "0x0ff00000"
+value = "0x00400000"
+feature = "d30v"
+syntax = "bratzr <ra>,<rb>"
+
+[[forms]]
+mnemonic = "bratnz"
+size = 4
+endian = "big"
+mask = "0x0ff40000"
+value = "0x00440000"
+feature = "d30v"
+syntax = "bratnz <ra>,<rb>"
+
+[[forms]]
+mnemonic = "jmptzr"
+size = 4
+endian = "big"
+mask = "0x0ff00000"
+value = "0x00500000"
+feature = "d30v"
+syntax = "jmptzr <ra>,<rb>"
+
+[[forms]]
+mnemonic = "jmptnz"
+size = 4
+endian = "big"
+mask = "0x0ff40000"
+value = "0x00540000"
+feature = "d30v"
+syntax = "jmptnz <ra>,<rb>"
+
+[[forms]]
+mnemonic = "bsrtzr"
+size = 4
+endian = "big"
+mask = "0x0ff00000"
+value = "0x00600000"
+feature = "d30v"
+syntax = "bsrtzr <ra>,<rb>"
+
+[[forms]]
+mnemonic = "bsrtnz"
+size = 4
+endian = "big"
+mask = "0x0ff40000"
+value = "0x00640000"
+feature = "d30v"
+syntax = "bsrtnz <ra>,<rb>"
+
+[[forms]]
+mnemonic = "jsrtzr"
+size = 4
+endian = "big"
+mask = "0x0ff00000"
+value = "0x00700000"
+feature = "d30v"
+syntax = "jsrtzr <ra>,<rb>"
+
+[[forms]]
+mnemonic = "jsrtnz"
+size = 4
+endian = "big"
+mask = "0x0ff40000"
+value = "0x00740000"
+feature = "d30v"
+syntax = "jsrtnz <ra>,<rb>"
+
+[[forms]]
+mnemonic = "dbra"
+size = 4
+endian = "big"
+mask = "0x0ff00000"
+value = "0x01000000"
+feature = "d30v"
+syntax = "dbra <ra>,<rb>"
+
+[[forms]]
+mnemonic = "djmp"
+size = 4
+endian = "big"
+mask = "0x0ff00000"
+value = "0x01100000"
+feature = "d30v"
+syntax = "djmp <ra>,<rb>"
+
+[[forms]]
+mnemonic = "dbsr"
+size = 4
+endian = "big"
+mask = "0x0ff00000"
+value = "0x01200000"
+feature = "d30v"
+syntax = "dbsr <ra>,<rb>"
+
+[[forms]]
+mnemonic = "djsr"
+size = 4
+endian = "big"
+mask = "0x0ff00000"
+value = "0x01300000"
+feature = "d30v"
+syntax = "djsr <ra>,<rb>"
+
+[[forms]]
+mnemonic = "repeat"
+size = 4
+endian = "big"
+mask = "0x0ff00000"
+value = "0x01800000"
+feature = "d30v"
+syntax = "repeat <ra>,<rb>"
+
+[[forms]]
+mnemonic = "dbrai"
+size = 4
+endian = "big"
+mask = "0x0ff00000"
+value = "0x01400000"
+feature = "d30v"
+syntax = "dbrai <ra>,<disp6>"
+
+[[forms]]
+mnemonic = "djmpi"
+size = 4
+endian = "big"
+mask = "0x0ff00000"
+value = "0x01500000"
+feature = "d30v"
+syntax = "djmpi <ra>,<disp6>"
+
+[[forms]]
+mnemonic = "dbsri"
+size = 4
+endian = "big"
+mask = "0x0ff00000"
+value = "0x01600000"
+feature = "d30v"
+syntax = "dbsri <ra>,<disp6>"
+
+[[forms]]
+mnemonic = "djsri"
+size = 4
+endian = "big"
+mask = "0x0ff00000"
+value = "0x01700000"
+feature = "d30v"
+syntax = "djsri <ra>,<disp6>"
+
+[[forms]]
+mnemonic = "btst"
+size = 4
+endian = "big"
+mask = "0x0ff00000"
+value = "0x02000000"
+feature = "d30v"
+syntax = "btst <ra>,<rb>,<rc_or_imm5>"
+
+[[forms]]
+mnemonic = "bnot"
+size = 4
+endian = "big"
+mask = "0x0ff00000"
+value = "0x02100000"
+feature = "d30v"
+syntax = "bnot <ra>,<rb>,<rc_or_imm5>"
+
+[[forms]]
+mnemonic = "bset"
+size = 4
+endian = "big"
+mask = "0x0ff00000"
+value = "0x02200000"
+feature = "d30v"
+syntax = "bset <ra>,<rb>,<rc_or_imm5>"
+
+[[forms]]
+mnemonic = "bclr"
+size = 4
+endian = "big"
+mask = "0x0ff00000"
+value = "0x02300000"
+feature = "d30v"
+syntax = "bclr <ra>,<rb>,<rc_or_imm5>"
+
+[[forms]]
+mnemonic = "ldb"
+size = 4
+endian = "big"
+mask = "0x0ff00000"
+value = "0x04000000"
+feature = "d30v"
+syntax = "ldb <ra>,<mem>"
+
+[[forms]]
+mnemonic = "ldhh"
+size = 4
+endian = "big"
+mask = "0x0ff00000"
+value = "0x04100000"
+feature = "d30v"
+syntax = "ldhh <ra>,<mem>"
+
+[[forms]]
+mnemonic = "ldh"
+size = 4
+endian = "big"
+mask = "0x0ff00000"
+value = "0x04200000"
+feature = "d30v"
+syntax = "ldh <ra>,<mem>"
+
+[[forms]]
+mnemonic = "ld2h"
+size = 4
+endian = "big"
+mask = "0x0ff00000"
+value = "0x04300000"
+feature = "d30v"
+syntax = "ld2h <ra>,<mem>"
+
+[[forms]]
+mnemonic = "ldw"
+size = 4
+endian = "big"
+mask = "0x0ff00000"
+value = "0x04400000"
+feature = "d30v"
+syntax = "ldw <ra>,<mem>"
+
+[[forms]]
+mnemonic = "ld4bh"
+size = 4
+endian = "big"
+mask = "0x0ff00000"
+value = "0x04500000"
+feature = "d30v"
+syntax = "ld4bh <ra>,<mem>"
+
+[[forms]]
+mnemonic = "ld2w"
+size = 4
+endian = "big"
+mask = "0x0ff00000"
+value = "0x04600000"
+feature = "d30v"
+syntax = "ld2w <ra>,<mem>"
+
+[[forms]]
+mnemonic = "ldbu"
+size = 4
+endian = "big"
+mask = "0x0ff00000"
+value = "0x04900000"
+feature = "d30v"
+syntax = "ldbu <ra>,<mem>"
+
+[[forms]]
+mnemonic = "ldhu"
+size = 4
+endian = "big"
+mask = "0x0ff00000"
+value = "0x04a00000"
+feature = "d30v"
+syntax = "ldhu <ra>,<mem>"
+
+[[forms]]
+mnemonic = "ld4bhu"
+size = 4
+endian = "big"
+mask = "0x0ff00000"
+value = "0x04d00000"
+feature = "d30v"
+syntax = "ld4bhu <ra>,<mem>"
+
+[[forms]]
+mnemonic = "stb"
+size = 4
+endian = "big"
+mask = "0x0ff00000"
+value = "0x05000000"
+feature = "d30v"
+syntax = "stb <ra>,<mem>"
+
+[[forms]]
+mnemonic = "sthh"
+size = 4
+endian = "big"
+mask = "0x0ff00000"
+value = "0x05100000"
+feature = "d30v"
+syntax = "sthh <ra>,<mem>"
+
+[[forms]]
+mnemonic = "sth"
+size = 4
+endian = "big"
+mask = "0x0ff00000"
+value = "0x05200000"
+feature = "d30v"
+syntax = "sth <ra>,<mem>"
+
+[[forms]]
+mnemonic = "st2h"
+size = 4
+endian = "big"
+mask = "0x0ff00000"
+value = "0x05300000"
+feature = "d30v"
+syntax = "st2h <ra>,<mem>"
+
+[[forms]]
+mnemonic = "stw"
+size = 4
+endian = "big"
+mask = "0x0ff00000"
+value = "0x05400000"
+feature = "d30v"
+syntax = "stw <ra>,<mem>"
+
+[[forms]]
+mnemonic = "st4hb"
+size = 4
+endian = "big"
+mask = "0x0ff00000"
+value = "0x05500000"
+feature = "d30v"
+syntax = "st4hb <ra>,<mem>"
+
+[[forms]]
+mnemonic = "st2w"
+size = 4
+endian = "big"
+mask = "0x0ff00000"
+value = "0x05600000"
+feature = "d30v"
+syntax = "st2w <ra>,<mem>"
+
+[[forms]]
+mnemonic = "mul2h"
+size = 4
+endian = "big"
+mask = "0x0ff00000"
+value = "0x0a000000"
+feature = "d30v"
+syntax = "mul2h <ra>,<rb>,<rc>"
+
+[[forms]]
+mnemonic = "mulx2h"
+size = 4
+endian = "big"
+mask = "0x0ff00000"
+value = "0x0a100000"
+feature = "d30v"
+syntax = "mulx2h <ra>,<rb>,<rc>"
+
+[[forms]]
+mnemonic = "mulhxll"
+size = 4
+endian = "big"
+mask = "0x0ff00000"
+value = "0x0a400000"
+feature = "d30v"
+syntax = "mulhxll <ra>,<rb>,<rc>"
+
+[[forms]]
+mnemonic = "mulhxlh"
+size = 4
+endian = "big"
+mask = "0x0ff00000"
+value = "0x0a500000"
+feature = "d30v"
+syntax = "mulhxlh <ra>,<rb>,<rc>"
+
+[[forms]]
+mnemonic = "mulhxhl"
+size = 4
+endian = "big"
+mask = "0x0ff00000"
+value = "0x0a600000"
+feature = "d30v"
+syntax = "mulhxhl <ra>,<rb>,<rc>"
+
+[[forms]]
+mnemonic = "mulhxhh"
+size = 4
+endian = "big"
+mask = "0x0ff00000"
+value = "0x0a700000"
+feature = "d30v"
+syntax = "mulhxhh <ra>,<rb>,<rc>"
+
+[[forms]]
+mnemonic = "sat"
+size = 4
+endian = "big"
+mask = "0x0ff00000"
+value = "0x0a800000"
+feature = "d30v"
+syntax = "sat <ra>,<rb>,<rc>"
+
+[[forms]]
+mnemonic = "sat2h"
+size = 4
+endian = "big"
+mask = "0x0ff00000"
+value = "0x0a900000"
+feature = "d30v"
+syntax = "sat2h <ra>,<rb>,<rc>"
+
+[[forms]]
+mnemonic = "satz"
+size = 4
+endian = "big"
+mask = "0x0ff00000"
+value = "0x0aa00000"
+feature = "d30v"
+syntax = "satz <ra>,<rb>,<rc>"
+
+[[forms]]
+mnemonic = "satz2h"
+size = 4
+endian = "big"
+mask = "0x0ff00000"
+value = "0x0ab00000"
+feature = "d30v"
+syntax = "satz2h <ra>,<rb>,<rc>"
+
+[[forms]]
+mnemonic = "mul"
+size = 4
+endian = "big"
+mask = "0x0ff00000"
+value = "0x0b000000"
+feature = "d30v"
+syntax = "mul <ra>,<rb>,<rc>"
+
+[[forms]]
+mnemonic = "mac0"
+size = 4
+endian = "big"
+mask = "0x0ff00000"
+value = "0x0b400000"
+feature = "d30v"
+syntax = "mac0 <ra>,<rb>,<rc>"
+
+[[forms]]
+mnemonic = "mac1"
+size = 4
+endian = "big"
+mask = "0x0ff40000"
+value = "0x0b440000"
+feature = "d30v"
+syntax = "mac1 <ra>,<rb>,<rc>"
+
+[[forms]]
+mnemonic = "macs0"
+size = 4
+endian = "big"
+mask = "0x0ff00000"
+value = "0x0b500000"
+feature = "d30v"
+syntax = "macs0 <ra>,<rb>,<rc>"
+
+[[forms]]
+mnemonic = "macs1"
+size = 4
+endian = "big"
+mask = "0x0ff40000"
+value = "0x0b540000"
+feature = "d30v"
+syntax = "macs1 <ra>,<rb>,<rc>"
+
+[[forms]]
+mnemonic = "msub0"
+size = 4
+endian = "big"
+mask = "0x0ff00000"
+value = "0x0b600000"
+feature = "d30v"
+syntax = "msub0 <ra>,<rb>,<rc>"
+
+[[forms]]
+mnemonic = "msub1"
+size = 4
+endian = "big"
+mask = "0x0ff40000"
+value = "0x0b640000"
+feature = "d30v"
+syntax = "msub1 <ra>,<rb>,<rc>"
+
+[[forms]]
+mnemonic = "msubs0"
+size = 4
+endian = "big"
+mask = "0x0ff00000"
+value = "0x0b700000"
+feature = "d30v"
+syntax = "msubs0 <ra>,<rb>,<rc>"
+
+[[forms]]
+mnemonic = "msubs1"
+size = 4
+endian = "big"
+mask = "0x0ff40000"
+value = "0x0b740000"
+feature = "d30v"
+syntax = "msubs1 <ra>,<rb>,<rc>"
+
+[[forms]]
+mnemonic = "sathl"
+size = 4
+endian = "big"
+mask = "0x0ff00000"
+value = "0x0bc00000"
+feature = "d30v"
+syntax = "sathl <ra>,<rb>,<rc>"
+
+[[forms]]
+mnemonic = "sathh"
+size = 4
+endian = "big"
+mask = "0x0ff00000"
+value = "0x0bd00000"
+feature = "d30v"
+syntax = "sathh <ra>,<rb>,<rc>"

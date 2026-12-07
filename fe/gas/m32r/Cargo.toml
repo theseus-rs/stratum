@@ -1,0 +1,21 @@
+[package]
+name = "stratum_gas_m32r"
+description = "GNU as-compatible M32R adapter for Stratum"
+authors.workspace = true
+categories = ["compilers", "parsing", "no-std"]
+edition.workspace = true
+keywords = ["gas", "assembler", "assembly", "m32r", "stratum"]
+license.workspace = true
+repository.workspace = true
+rust-version.workspace = true
+version.workspace = true
+readme = "README.md"
+documentation = "https://docs.rs/stratum_gas_m32r"
+
+[dependencies]
+stratum_asm.workspace = true
+stratum_asm_m32r.workspace = true
+stratum_oir.workspace = true
+
+[lints]
+workspace = true

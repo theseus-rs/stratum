@@ -1,0 +1,23 @@
+[package]
+name = "stratum_emu_mos6502"
+description = "NMOS 6502 8-bit CPU emulator for Stratum"
+authors.workspace = true
+categories = ["emulators", "no-std"]
+edition.workspace = true
+keywords = ["emulator", "cpu", "mos6502", "no-std", "stratum"]
+license.workspace = true
+repository.workspace = true
+rust-version.workspace = true
+version.workspace = true
+readme = "README.md"
+documentation = "https://docs.rs/stratum_emu_mos6502"
+
+[dependencies]
+stratum_emu.workspace = true
+
+[dev-dependencies]
+stratum_asm.workspace = true
+stratum_asm_mos6502.workspace = true
+
+[lints]
+workspace = true

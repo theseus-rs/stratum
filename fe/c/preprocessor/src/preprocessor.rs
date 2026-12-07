@@ -18,12 +18,12 @@ use stratum_utils::{HashMap, HashSet};
 /// The maximum `#include` nesting depth before bailing out.
 const MAX_INCLUDE_DEPTH: usize = 200;
 
-/// The result of preprocessing a translation unit.
+/// The result of preprocessing a translation unit via [`preprocess`].
 #[derive(Debug, Default)]
 pub struct PreprocessResult {
     /// The fully expanded preprocessing-token stream (newlines removed).
     pub tokens: Vec<PpToken>,
-    /// Diagnostics produced during preprocessing.
+    /// [`Diagnostic`]s produced during preprocessing.
     pub diagnostics: Vec<Diagnostic>,
 }
 
@@ -56,11 +56,30 @@ struct Cond {
     seen_else: bool,
 }
 
-/// Preprocesses `source` (the text of `file`).
+/// Preprocesses `source` (the text of `file`), returning a [`PreprocessResult`].
 ///
 /// `file` must already be registered in `source_map` (typically via
-/// [`SourceMap::add_root`]). Includes are pulled in through `resolver` and registered in the
-/// source map with full provenance.
+/// [`SourceMap::add_root`]). Includes are resolved through `resolver` (an
+/// [`IncludeResolver`] such as [`MapIncludeResolver`](crate::MapIncludeResolver)) and
+/// registered in `source_map` with full provenance. Identifiers and synthesized tokens are
+/// interned into `interner`.
+///
+/// # Examples
+///
+/// ```
+/// use stratum_arena::Interner;
+/// use stratum_c_preprocessor::{MapIncludeResolver, preprocess};
+/// use stratum_diagnostics::SourceMap;
+///
+/// let src = "#define VAL 42\nint x = VAL;\n";
+/// let mut map = SourceMap::new();
+/// let file = map.add_root("main.c", src).unwrap();
+/// let mut interner = Interner::new();
+/// let mut resolver = MapIncludeResolver::new();
+///
+/// let result = preprocess(file, src, &mut interner, &mut map, &mut resolver);
+/// assert!(!result.has_errors());
+/// ```
 #[must_use]
 pub fn preprocess<R: IncludeResolver>(
     file: FileId,
@@ -103,12 +122,21 @@ impl<R: IncludeResolver> Preprocessor<'_, R> {
     fn run(&mut self, file: FileId, source: &str) {
         let cond_base = self.conds.len();
         self.cond_bases.push(cond_base);
-        if let Ok(lexed) = lex(source, file, self.interner) {
+        let lexed = lex(source, file, self.interner);
+        self.process_lexed(file, lexed);
+        self.close_unterminated_conditionals(cond_base);
+        self.cond_bases.pop();
+    }
+
+    fn process_lexed(
+        &mut self,
+        file: FileId,
+        lexed: stratum_c_lexer::Result<stratum_c_lexer::LexResult>,
+    ) {
+        if let Ok(lexed) = lexed {
             self.diagnostics.extend(lexed.diagnostics);
             self.process_lines(file, &lexed.tokens);
         }
-        self.close_unterminated_conditionals(cond_base);
-        self.cond_bases.pop();
     }
 
     fn active(&self) -> bool {
@@ -265,9 +293,11 @@ impl<R: IncludeResolver> Preprocessor<'_, R> {
     }
 
     fn do_endif(&mut self, hash: Span) {
-        if self.conds.len() <= self.cond_base() || self.conds.pop().is_none() {
+        if self.conds.len() <= self.cond_base() {
             self.error(hash, "`#endif` without `#if`");
+            return;
         }
+        let _ = self.conds.pop();
     }
 
     fn cond_base(&self) -> usize {
@@ -579,7 +609,7 @@ impl<R: IncludeResolver> Preprocessor<'_, R> {
             let arg = args.get(index).cloned().unwrap_or_default();
             return if raw { arg } else { self.expand(arg) };
         }
-        vec![WToken::bare(PpToken { ..tok })]
+        vec![WToken::bare(tok)]
     }
 
     fn wrap_macro_expansion(
@@ -598,10 +628,11 @@ impl<R: IncludeResolver> Preprocessor<'_, R> {
             .resolve(def.name)
             .unwrap_or("<invalid>")
             .to_string();
+        let fallback = call_site.file();
         let file = self
             .source_map
             .add_expansion(format!("<macro:{name}>"), text, call_site, definition)
-            .unwrap_or(call_site.file());
+            .unwrap_or(fallback);
         for (token, (start, end)) in tokens.iter_mut().zip(spans) {
             token.tok.span = Span::new(file, start, end);
         }
@@ -648,8 +679,8 @@ impl<R: IncludeResolver> Preprocessor<'_, R> {
     }
 
     /// Pastes the trailing token of `os` with the first token of `rhs` (the `##` operator).
-    fn paste(&mut self, os: &mut Vec<WToken>, mut rhs: Vec<WToken>, span: Span) {
-        let mut iter = rhs.drain(..);
+    fn paste(&mut self, os: &mut Vec<WToken>, rhs: Vec<WToken>, span: Span) {
+        let mut iter = rhs.into_iter();
         let Some(right) = iter.next() else {
             return; // placemarker: nothing to paste
         };
@@ -887,7 +918,7 @@ mod tests {
     use crate::util::spelling;
     use stratum_arena::{Interner, Symbol};
     use stratum_c_lexer::{PpToken, PpTokenKind, Punctuator, lex};
-    use stratum_diagnostics::{Diagnostic, FileId, Origin, SourceMap, Span};
+    use stratum_diagnostics::{Diagnostic, FileId, SourceMap, Span};
 
     fn lex_tokens(src: &str, interner: &mut Interner) -> Vec<PpToken> {
         lex(src, FileId::from_raw(0), interner)
@@ -1187,9 +1218,12 @@ mod tests {
         );
 
         assert!(!result.has_errors());
-        assert!(result.tokens.iter().any(|tok| {
-            matches!(tok.kind, PpTokenKind::Identifier(sym) if interner.resolve(sym).unwrap_or("") == "x")
-        }));
+        let rendered: Vec<_> = result
+            .tokens
+            .iter()
+            .map(|tok| spelling(tok, &interner))
+            .collect();
+        assert_eq!(rendered, vec!["x"]);
     }
 
     #[test]
@@ -1272,13 +1306,14 @@ mod tests {
             map.file(token.span.file())
                 .map(stratum_diagnostics::SourceFile::origin)
         });
-        assert!(matches!(
-            expansion_origin,
-            Some(Origin::Expansion {
-                call_site,
-                definition,
-            }) if call_site.file() == file && definition.file() == file
-        ));
+        assert_eq!(
+            format!("{expansion_origin:?}"),
+            format!(
+                "Some(Expansion {{ call_site: {:?}, definition: {:?} }})",
+                Span::new(file, 12, 13),
+                Span::new(file, 10, 11),
+            )
+        );
     }
 
     #[test]
@@ -1459,5 +1494,115 @@ mod tests {
         let normalized = normalize_args(args, 1, true);
         assert_eq!(normalized.len(), 2);
         assert!(normalized.get(1).is_some_and(Vec::is_empty));
+        assert_eq!(normalize_args(vec![Vec::new()], 1, false).len(), 1);
+    }
+
+    #[test]
+    fn nested_elif_respects_parent_conditional_and_lex_error_is_ignored() {
+        let src = "\
+#if 1
+#if 0
+int skipped;
+#elif 1
+int kept;
+#endif
+#endif
+#if 0
+#if 0
+#elif 1
+int also_skipped;
+#endif
+#endif
+";
+        let mut map = SourceMap::new();
+        let file = map.add_root("nested.c", src).unwrap();
+        let mut interner = Interner::new();
+        let mut resolver = MapIncludeResolver::new();
+        let result = preprocess(file, src, &mut interner, &mut map, &mut resolver);
+        assert!(!result.has_errors());
+        let names: Vec<_> = result
+            .tokens
+            .iter()
+            .filter_map(|tok| match tok.kind {
+                PpTokenKind::Identifier(sym) => interner.resolve(sym).ok(),
+                _ => None,
+            })
+            .collect();
+        assert_eq!(names, vec!["int", "kept"]);
+
+        let mut pp = with_preprocessor(&mut interner, &mut map, &mut resolver);
+        pp.process_lexed(
+            file,
+            Err(stratum_c_lexer::Error::Arena(
+                stratum_arena::Error::InternerFull,
+            )),
+        );
+        assert_eq!(pp.output.len(), 0);
+        assert_eq!(pp.diagnostics.len(), 0);
+    }
+
+    #[test]
+    fn covers_inactive_ifdef_else_variadic_redef_angle_space_and_non_bol_hash() {
+        let mut map = SourceMap::new();
+        let file = map.add_root("edge.c", "").unwrap();
+        let mut interner = Interner::new();
+        let mut resolver = MapIncludeResolver::new().with_file("hdr.h", "int ok;\n");
+
+        // Inactive `#ifdef` and inactive nested `#else`, leading space after `<` in `#include`,
+        // and trailing empty variadic argument (`V(1, )`).
+        let src = "\
+#if 0
+#ifdef FOO
+skipped_ifdef
+#endif
+#if 0
+a
+#else
+b
+#endif
+#endif
+#include < hdr.h>
+#define V(...) __VA_ARGS__
+V(1, )
+";
+        let result = preprocess(file, src, &mut interner, &mut map, &mut resolver);
+        assert!(!result.has_errors());
+        let rendered: Vec<_> = result
+            .tokens
+            .iter()
+            .map(|tok| spelling(tok, &interner))
+            .collect();
+        assert_eq!(rendered, vec!["int", "ok", ";", "1"]);
+
+        // Variadic macro called with too few fixed arguments.
+        let too_few = preprocess(
+            file,
+            "#define VF(a, b, ...) a\nVF(1)\n",
+            &mut interner,
+            &mut map,
+            &mut resolver,
+        );
+        assert!(too_few.has_errors());
+
+        // Conflicting macro redefinitions: different params, different variadic flag, different body len.
+        for bad_redef in [
+            "#define M(a) a\n#define M(b) b\n",
+            "#define M(a) a\n#define M(a, ...) a\n",
+            "#define M 1\n#define M 1 + 2\n",
+        ] {
+            let redef = preprocess(file, bad_redef, &mut interner, &mut map, &mut resolver);
+            assert!(redef.has_errors());
+        }
+
+        // A `#` token not at beginning-of-line is emitted as text rather than parsed as a directive.
+        let mut pp = with_preprocessor(&mut interner, &mut map, &mut resolver);
+        let non_bol_hash = PpToken {
+            kind: PpTokenKind::Punct(Punctuator::Hash),
+            span: Span::point(file, 0),
+            leading_whitespace: false,
+            at_bol: false,
+        };
+        pp.process_lines(file, &[non_bol_hash]);
+        assert_eq!(pp.output.len(), 1);
     }
 }

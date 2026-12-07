@@ -2,13 +2,15 @@
 name = "stratum_utils"
 description = "Shared utilities for the Stratum compiler"
 authors.workspace = true
-categories.workspace = true
+categories = ["compilers", "development-tools", "no-std"]
 edition.workspace = true
-keywords.workspace = true
+keywords = ["compiler", "utilities", "no-std", "stratum"]
 license.workspace = true
 repository.workspace = true
 rust-version.workspace = true
 version.workspace = true
+readme = "README.md"
+documentation = "https://docs.rs/stratum_utils"
 
 [dependencies]
 hashbrown.workspace = true

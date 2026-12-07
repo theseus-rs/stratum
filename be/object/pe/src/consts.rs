@@ -22,7 +22,6 @@ pub const IMAGE_FILE_EXECUTABLE_IMAGE: u16 = 0x0002;
 pub const IMAGE_FILE_32BIT_MACHINE: u16 = 0x0100;
 /// `IMAGE_FILE_LARGE_ADDRESS_AWARE`.
 pub const IMAGE_FILE_LARGE_ADDRESS_AWARE: u16 = 0x0020;
-
 /// `IMAGE_NT_OPTIONAL_HDR32_MAGIC` (PE32).
 pub const OPTIONAL_MAGIC_PE32: u16 = 0x010B;
 /// `IMAGE_NT_OPTIONAL_HDR64_MAGIC` (PE32+).
@@ -62,6 +61,13 @@ pub const SYM_CLASS_STATIC: u8 = 3;
 /// COFF function derived type.
 pub const SYM_DTYPE_FUNCTION: u16 = 0x20;
 
+/// COFF symbol is undefined, or common when its value is nonzero.
+pub const SYM_SECTION_UNDEFINED: u16 = 0;
+/// COFF symbol has an absolute, non-relocatable value (`-1` as a signed section number).
+pub const SYM_SECTION_ABSOLUTE: u16 = u16::MAX;
+/// COFF symbol carries debugging metadata (`-2` as a signed section number).
+pub const SYM_SECTION_DEBUG: u16 = u16::MAX - 1;
+
 /// `IMAGE_REL_I386_DIR32`.
 pub const PE_RELOC_I386_DIR32: u16 = 0x0006;
 /// `IMAGE_REL_I386_REL32`.
@@ -72,6 +78,16 @@ pub const PE_RELOC_AMD64_ADDR64: u16 = 0x0001;
 pub const PE_RELOC_AMD64_ADDR32: u16 = 0x0002;
 /// `IMAGE_REL_AMD64_REL32`.
 pub const PE_RELOC_AMD64_REL32: u16 = 0x0004;
+/// `IMAGE_REL_AMD64_REL32_1`.
+pub const PE_RELOC_AMD64_REL32_1: u16 = 0x0005;
+/// `IMAGE_REL_AMD64_REL32_2`.
+pub const PE_RELOC_AMD64_REL32_2: u16 = 0x0006;
+/// `IMAGE_REL_AMD64_REL32_3`.
+pub const PE_RELOC_AMD64_REL32_3: u16 = 0x0007;
+/// `IMAGE_REL_AMD64_REL32_4`.
+pub const PE_RELOC_AMD64_REL32_4: u16 = 0x0008;
+/// `IMAGE_REL_AMD64_REL32_5`.
+pub const PE_RELOC_AMD64_REL32_5: u16 = 0x0009;
 /// `IMAGE_REL_ARM_ADDR32`.
 pub const PE_RELOC_ARM_ADDR32: u16 = 0x0001;
 /// `IMAGE_REL_ARM_REL32`.
@@ -82,6 +98,53 @@ pub const PE_RELOC_ARM64_ADDR32: u16 = 0x0001;
 pub const PE_RELOC_ARM64_ADDR64: u16 = 0x0002;
 /// `IMAGE_REL_ARM64_REL32`.
 pub const PE_RELOC_ARM64_REL32: u16 = 0x0011;
+
+/// Returns the encoded byte width for the relocation forms this codec can round-trip exactly.
+#[must_use]
+pub(crate) const fn coff_reloc_width(machine: u16, raw: u16) -> Option<u8> {
+    match (machine, raw) {
+        (IMAGE_FILE_MACHINE_AMD64, PE_RELOC_AMD64_ADDR64)
+        | (IMAGE_FILE_MACHINE_ARM64, PE_RELOC_ARM64_ADDR64) => Some(8),
+        (
+            IMAGE_FILE_MACHINE_AMD64,
+            PE_RELOC_AMD64_ADDR32
+            | PE_RELOC_AMD64_REL32
+            | PE_RELOC_AMD64_REL32_1
+            | PE_RELOC_AMD64_REL32_2
+            | PE_RELOC_AMD64_REL32_3
+            | PE_RELOC_AMD64_REL32_4
+            | PE_RELOC_AMD64_REL32_5,
+        )
+        | (IMAGE_FILE_MACHINE_I386, PE_RELOC_I386_DIR32 | PE_RELOC_I386_REL32)
+        | (IMAGE_FILE_MACHINE_ARMNT, PE_RELOC_ARM_ADDR32 | PE_RELOC_ARM_REL32)
+        | (IMAGE_FILE_MACHINE_ARM64, PE_RELOC_ARM64_ADDR32 | PE_RELOC_ARM64_REL32) => Some(4),
+        _ => None,
+    }
+}
+
+/// Returns whether a supported COFF relocation encodes a PC-relative reference.
+#[must_use]
+pub(crate) const fn coff_reloc_pc_relative(machine: u16, raw: u16) -> Option<bool> {
+    match (machine, raw) {
+        (
+            IMAGE_FILE_MACHINE_AMD64,
+            PE_RELOC_AMD64_REL32
+            | PE_RELOC_AMD64_REL32_1
+            | PE_RELOC_AMD64_REL32_2
+            | PE_RELOC_AMD64_REL32_3
+            | PE_RELOC_AMD64_REL32_4
+            | PE_RELOC_AMD64_REL32_5,
+        )
+        | (IMAGE_FILE_MACHINE_I386, PE_RELOC_I386_REL32)
+        | (IMAGE_FILE_MACHINE_ARMNT, PE_RELOC_ARM_REL32)
+        | (IMAGE_FILE_MACHINE_ARM64, PE_RELOC_ARM64_REL32) => Some(true),
+        (IMAGE_FILE_MACHINE_AMD64, PE_RELOC_AMD64_ADDR32 | PE_RELOC_AMD64_ADDR64)
+        | (IMAGE_FILE_MACHINE_I386, PE_RELOC_I386_DIR32)
+        | (IMAGE_FILE_MACHINE_ARMNT, PE_RELOC_ARM_ADDR32)
+        | (IMAGE_FILE_MACHINE_ARM64, PE_RELOC_ARM64_ADDR32 | PE_RELOC_ARM64_ADDR64) => Some(false),
+        _ => None,
+    }
+}
 
 /// COFF header size in bytes.
 pub const COFF_HEADER_SIZE: u32 = 20;

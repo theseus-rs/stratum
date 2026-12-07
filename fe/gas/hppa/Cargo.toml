@@ -1,0 +1,21 @@
+[package]
+name = "stratum_gas_hppa"
+description = "GNU Assembler (GAS) compatible HPPA/PA-RISC instruction adapter for Stratum"
+authors.workspace = true
+categories = ["compilers", "parsing", "no-std"]
+edition.workspace = true
+keywords = ["gas", "assembler", "assembly", "hppa", "stratum"]
+license.workspace = true
+repository.workspace = true
+rust-version.workspace = true
+version.workspace = true
+readme = "README.md"
+documentation = "https://docs.rs/stratum_gas_hppa"
+
+[dependencies]
+stratum_asm.workspace = true
+stratum_asm_parisc.workspace = true
+stratum_oir.workspace = true
+
+[lints]
+workspace = true

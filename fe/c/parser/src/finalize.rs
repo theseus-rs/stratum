@@ -11,22 +11,24 @@ use stratum_c_ast::{decode_char_literal, decode_string_literal, parse_integer};
 use stratum_c_lexer::{Dialect, Keyword, PpToken, PpTokenKind, Token, TokenKind};
 use stratum_diagnostics::{Diagnostic, FileId, Label, Span};
 
-/// The outcome of finalising a preprocessing-token stream.
+/// The outcome of finalizing a preprocessing-token stream via [`finalize`] or
+/// [`finalize_with_dialect`].
 #[derive(Debug, Default)]
 pub struct FinalizeResult {
-    /// The finalized tokens, terminated by [`TokenKind::Eof`].
+    /// The finalized [`Token`]s, terminated by [`TokenKind::Eof`].
     pub tokens: Vec<Token>,
-    /// Diagnostics produced during finalisation.
+    /// [`Diagnostic`]s produced during finalization.
     pub diagnostics: Vec<Diagnostic>,
 }
 
-/// finalizes `tokens`, interning any decoded string contents into `interner`.
+/// Finalizes preprocessing `tokens` under [`Dialect::DEFAULT`], interning any decoded string
+/// contents into `interner`.
 #[must_use]
 pub fn finalize(tokens: &[PpToken], interner: &mut Interner) -> FinalizeResult {
     finalize_with_dialect(tokens, interner, Dialect::DEFAULT)
 }
 
-/// finalizes `tokens` using the keyword set from `dialect`.
+/// Finalizes preprocessing `tokens` using the keyword set from `dialect` ([`Dialect`]).
 #[must_use]
 pub fn finalize_with_dialect(
     tokens: &[PpToken],
@@ -279,9 +281,10 @@ mod tests {
 
     #[test]
     fn floats_are_detected() {
-        let (kinds, _) = finalize_src("3.14 1e9");
+        let (kinds, _) = finalize_src("3.14 1e9 0x1p4");
         assert!(matches!(kind(&kinds, 0), Some(TokenKind::Float(_))));
         assert!(matches!(kind(&kinds, 1), Some(TokenKind::Float(_))));
+        assert!(matches!(kind(&kinds, 2), Some(TokenKind::Float(_))));
     }
 
     #[test]
@@ -294,9 +297,8 @@ mod tests {
     #[test]
     fn adjacent_strings_concatenate() {
         let (kinds, interner) = finalize_src("\"ab\" \"cd\"");
-        assert!(
-            matches!(kind(&kinds, 0), Some(TokenKind::String(sym)) if interner.resolve(sym).unwrap_or("") == "abcd")
-        );
+        let expected = interner.get("abcd").unwrap();
+        assert_eq!(kind(&kinds, 0), Some(TokenKind::String(expected)));
         assert_eq!(kind(&kinds, 1), Some(TokenKind::Eof));
     }
 

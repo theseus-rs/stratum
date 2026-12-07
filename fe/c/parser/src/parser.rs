@@ -17,12 +17,12 @@ pub(crate) enum NameClass {
     Ordinary,
 }
 
-/// The result of parsing a translation unit.
+/// The result of parsing a translation unit via [`parse`] or [`parse_with_dialect`].
 #[derive(Debug)]
 pub struct ParseResult {
-    /// The parsed AST (its root is the translation unit, if parsing produced one).
+    /// The parsed [`CAst`] (its root is the translation unit, if parsing produced one).
     pub ast: CAst,
-    /// Diagnostics produced during parsing.
+    /// [`Diagnostic`]s produced during parsing.
     pub diagnostics: Vec<Diagnostic>,
 }
 
@@ -39,23 +39,45 @@ pub(crate) struct ParseError;
 
 pub(crate) type PResult<T> = Result<T, ParseError>;
 
-/// Parses a finalized token stream into a [`CAst`].
+/// Parses a finalized [`Token`] stream into a [`CAst`] using [`Dialect::DEFAULT`].
 ///
-/// `interner` must be the interner that produced the token symbols; it is moved into the
-/// resulting AST so symbols resolve consistently.
+/// `interner` must be the [`Interner`] that produced the token symbols; it is moved into the
+/// resulting [`CAst`] so symbols resolve consistently. Returns a [`ParseResult`] containing the
+/// AST and any syntax diagnostics.
 ///
 /// # Errors
 ///
-/// Returns an error if the parser cannot allocate the translation-unit root in the AST.
+/// Returns an [`Error`](crate::Error) if the parser cannot allocate the translation-unit root
+/// in the AST.
+///
+/// # Examples
+///
+/// ```
+/// use stratum_arena::Interner;
+/// use stratum_c_lexer::lex;
+/// use stratum_c_parser::{finalize, parse};
+/// use stratum_diagnostics::SourceMap;
+///
+/// let src = "int add(int a, int b) { return a + b; }";
+/// let mut map = SourceMap::new();
+/// let file = map.add_root("add.c", src).unwrap();
+/// let mut interner = Interner::new();
+///
+/// let lexed = lex(src, file, &mut interner).unwrap();
+/// let finalized = finalize(&lexed.tokens, &mut interner);
+/// let parsed = parse(&finalized.tokens, interner).unwrap();
+/// assert!(!parsed.has_errors());
+/// ```
 pub fn parse(tokens: &[Token], interner: Interner) -> crate::Result<ParseResult> {
     parse_with_dialect(tokens, interner, Dialect::DEFAULT)
 }
 
-/// Parses a finalized token stream under a specific ISO C dialect.
+/// Parses a finalized [`Token`] stream into a [`CAst`] under an explicit ISO C [`Dialect`].
 ///
 /// # Errors
 ///
-/// Returns an error if the parser cannot allocate the translation-unit root in the AST.
+/// Returns an [`Error`](crate::Error) if the parser cannot allocate the translation-unit root
+/// in the AST.
 pub fn parse_with_dialect(
     tokens: &[Token],
     interner: Interner,
@@ -442,7 +464,7 @@ impl<'a> Parser<'a> {
         }
     }
 
-    /// Parses an initialiser: an assignment expression or a braced initialiser list.
+    /// Parses an initializer: an assignment expression or a braced initializer list.
     fn parse_initializer(&mut self) -> PResult<CNodeId> {
         if self.is_punct(Punctuator::LBrace) {
             self.parse_brace_initializer()
@@ -467,8 +489,8 @@ impl<'a> Parser<'a> {
         self.alloc_node(CNode::InitList(items), start.to(end))
     }
 
-    /// Parses one initialiser-list entry: an optional designator list (terminated by `=`)
-    /// followed by an initialiser value.
+    /// Parses one initializer-list entry: an optional designator list (terminated by `=`)
+    /// followed by an initializer value.
     fn parse_init_item(&mut self) -> PResult<InitItem> {
         let designators = self.parse_designators()?;
         let value = self.parse_initializer()?;
@@ -504,7 +526,7 @@ impl<'a> Parser<'a> {
 #[cfg(test)]
 mod tests {
     use super::Parser;
-    use std::vec::Vec;
+    use alloc::vec::Vec;
     use stratum_arena::{Interner, Symbol};
     use stratum_c_ast::Declarator;
     use stratum_c_lexer::{Dialect, Keyword, Punctuator, Token, TokenKind};
@@ -546,6 +568,13 @@ mod tests {
         }];
         let mut parser = Parser::new(&tokens, Interner::new());
         assert!(parser.parse_static_assert().is_err());
+
+        let kw_tokens = [Token {
+            kind: TokenKind::Keyword(Keyword::Int),
+            span: span(),
+        }];
+        let mut parser = Parser::new(&kw_tokens, Interner::new());
+        assert!(parser.parse_static_assert().is_err());
     }
 
     #[test]
@@ -586,10 +615,13 @@ mod tests {
                 .is_ok()
         );
 
-        assert!(matches!(
-            declarators.as_slice(),
-            [declarator] if declarator.declarator.name.is_none() && declarator.init.is_none()
-        ));
+        assert_eq!(
+            declarators,
+            crate::alloc_prelude::vec![stratum_c_ast::InitDeclarator {
+                declarator: Declarator::default(),
+                init: None,
+            }]
+        );
     }
 
     #[test]
@@ -771,5 +803,36 @@ mod tests {
         let mut parser = Parser::new(&static_assert_with_bad_message, Interner::new());
         parser.dialect = Dialect::C11;
         assert!(parser.parse_static_assert().is_err());
+    }
+
+    #[test]
+    fn finish_function_def_handles_nameless_declarator_and_unnamed_parameter() {
+        use crate::alloc_prelude::vec;
+        let body = [
+            Token {
+                kind: TokenKind::Punct(Punctuator::LBrace),
+                span: span(),
+            },
+            Token {
+                kind: TokenKind::Punct(Punctuator::RBrace),
+                span: span(),
+            },
+        ];
+        let mut parser = Parser::new(&body, Interner::new());
+        let declarator = Declarator {
+            name: None,
+            derivations: vec![stratum_c_ast::Derivation::Function {
+                params: vec![stratum_c_ast::ParamDecl {
+                    specifiers: stratum_c_ast::DeclSpecifiers::default(),
+                    declarator: Declarator::default(),
+                }],
+                variadic: false,
+            }],
+        };
+        assert!(
+            parser
+                .finish_function_def(stratum_c_ast::DeclSpecifiers::default(), declarator, span())
+                .is_ok()
+        );
     }
 }

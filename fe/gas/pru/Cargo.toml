@@ -1,0 +1,18 @@
+[package]
+name = "stratum_gas_pru"
+description = "GNU Assembler (GAS) compatible PRU operand adapter and byte-identical instruction encoder for the Stratum assembly frontend"
+authors.workspace = true
+categories = ["compilers", "parsing", "no-std"]
+edition.workspace = true
+keywords = ["gas", "assembler", "assembly", "pru", "stratum"]
+license.workspace = true
+repository.workspace = true
+rust-version.workspace = true
+version.workspace = true
+readme = "README.md"
+documentation = "https://docs.rs/stratum_gas_pru"
+
+[dependencies]
+
+[lints]
+workspace = true

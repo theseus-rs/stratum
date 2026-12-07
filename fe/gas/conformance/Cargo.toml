@@ -1,0 +1,19 @@
+[package]
+name = "stratum_gas_conformance"
+description = "Backend-agnostic GAS instruction-byte conformance fixture parser, operand enumerator, and replay harness"
+authors.workspace = true
+categories = ["compilers", "development-tools::testing", "no-std"]
+edition.workspace = true
+keywords = ["gas", "assembler", "testing", "conformance", "stratum"]
+license.workspace = true
+repository.workspace = true
+rust-version.workspace = true
+version.workspace = true
+readme = "README.md"
+documentation = "https://docs.rs/stratum_gas_conformance"
+
+[dependencies]
+stratum_gas_golden = { workspace = true }
+
+[lints]
+workspace = true

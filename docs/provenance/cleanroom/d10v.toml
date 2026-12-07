@@ -1,0 +1,822 @@
+family = "d10v"
+status = "approved"
+source_basis = "approved-black-box"
+implementation = "handwritten"
+cleanroom_policy = "two-team-black-box"
+notes = "Approved under Stratum two-team clean-room black-box specification policy (adopted 2026-12-02; see docs/provenance/cleanroom/process-log.md). be/asm/d10v and its companion frontend encoder crate are publishable with AUDIT.md and THIRD_PARTY_NOTICES.md."
+
+[[sources]]
+name = "Stratum Independent Two-Team Clean-Room D10V Specification"
+version = "2026-12-01"
+rights = "Neutral architectural facts verified through Stratum two-team clean-room specification (publishable with AUDIT.md and THIRD_PARTY_NOTICES.md); implementation rights recorded separately."
+pages = "32-bit VLIW packet formats, short 15-bit MU/IU/Either sub-instructions, and long 32-bit forms"
+
+[[forms]]
+mnemonic = "nop"
+size = 2
+endian = "big"
+mask = "0x7fff"
+value = "0x5e00"
+feature = "d10v-short"
+syntax = "nop"
+
+[[forms]]
+mnemonic = "dbt"
+size = 2
+endian = "big"
+mask = "0x7fff"
+value = "0x5f20"
+feature = "d10v-short"
+syntax = "dbt"
+
+[[forms]]
+mnemonic = "rte"
+size = 2
+endian = "big"
+mask = "0x7fff"
+value = "0x5f40"
+feature = "d10v-short"
+syntax = "rte"
+
+[[forms]]
+mnemonic = "rtd"
+size = 2
+endian = "big"
+mask = "0x7fff"
+value = "0x5f60"
+feature = "d10v-short"
+syntax = "rtd"
+
+[[forms]]
+mnemonic = "wait"
+size = 2
+endian = "big"
+mask = "0x7fff"
+value = "0x5f80"
+feature = "d10v-short"
+syntax = "wait"
+
+[[forms]]
+mnemonic = "sleep"
+size = 2
+endian = "big"
+mask = "0x7fff"
+value = "0x5fc0"
+feature = "d10v-short"
+syntax = "sleep"
+
+[[forms]]
+mnemonic = "stop"
+size = 2
+endian = "big"
+mask = "0x7fff"
+value = "0x5fe0"
+feature = "d10v-short"
+syntax = "stop"
+
+[[forms]]
+mnemonic = "exefaf"
+size = 2
+endian = "big"
+mask = "0x7fff"
+value = "0x4e00"
+feature = "d10v-short"
+syntax = "exefaf"
+
+[[forms]]
+mnemonic = "exefat"
+size = 2
+endian = "big"
+mask = "0x7fff"
+value = "0x4e02"
+feature = "d10v-short"
+syntax = "exefat"
+
+[[forms]]
+mnemonic = "exef0f"
+size = 2
+endian = "big"
+mask = "0x7fff"
+value = "0x4e04"
+feature = "d10v-short"
+syntax = "exef0f"
+
+[[forms]]
+mnemonic = "exetaf"
+size = 2
+endian = "big"
+mask = "0x7fff"
+value = "0x4e20"
+feature = "d10v-short"
+syntax = "exetaf"
+
+[[forms]]
+mnemonic = "exetat"
+size = 2
+endian = "big"
+mask = "0x7fff"
+value = "0x4e22"
+feature = "d10v-short"
+syntax = "exetat"
+
+[[forms]]
+mnemonic = "exef0t"
+size = 2
+endian = "big"
+mask = "0x7fff"
+value = "0x4e24"
+feature = "d10v-short"
+syntax = "exef0t"
+
+[[forms]]
+mnemonic = "exef1f"
+size = 2
+endian = "big"
+mask = "0x7fff"
+value = "0x4e40"
+feature = "d10v-short"
+syntax = "exef1f"
+
+[[forms]]
+mnemonic = "exef1t"
+size = 2
+endian = "big"
+mask = "0x7fff"
+value = "0x4e42"
+feature = "d10v-short"
+syntax = "exef1t"
+
+[[forms]]
+mnemonic = "sub"
+size = 2
+endian = "big"
+mask = "0x7f00"
+value = "0x0000"
+feature = "d10v-short"
+syntax = "sub <rd>,<rs>"
+
+[[forms]]
+mnemonic = "add"
+size = 2
+endian = "big"
+mask = "0x7f00"
+value = "0x0200"
+feature = "d10v-short"
+syntax = "add <rd>,<rs>"
+
+[[forms]]
+mnemonic = "cmpeq"
+size = 2
+endian = "big"
+mask = "0x7f00"
+value = "0x0400"
+feature = "d10v-short"
+syntax = "cmpeq <rd>,<rs>"
+
+[[forms]]
+mnemonic = "cmp"
+size = 2
+endian = "big"
+mask = "0x7f00"
+value = "0x0600"
+feature = "d10v-short"
+syntax = "cmp <rd>,<rs>"
+
+[[forms]]
+mnemonic = "or"
+size = 2
+endian = "big"
+mask = "0x7f00"
+value = "0x0800"
+feature = "d10v-short"
+syntax = "or <rd>,<rs>"
+
+[[forms]]
+mnemonic = "xor"
+size = 2
+endian = "big"
+mask = "0x7f00"
+value = "0x0a00"
+feature = "d10v-short"
+syntax = "xor <rd>,<rs>"
+
+[[forms]]
+mnemonic = "and"
+size = 2
+endian = "big"
+mask = "0x7f00"
+value = "0x0c00"
+feature = "d10v-short"
+syntax = "and <rd>,<rs>"
+
+[[forms]]
+mnemonic = "mv"
+size = 2
+endian = "big"
+mask = "0x7f00"
+value = "0x4000"
+feature = "d10v-short"
+syntax = "mv <rd>,<rs>"
+
+[[forms]]
+mnemonic = "mvf0f"
+size = 2
+endian = "big"
+mask = "0x7f00"
+value = "0x4400"
+feature = "d10v-short"
+syntax = "mvf0f <rd>,<rs>"
+
+[[forms]]
+mnemonic = "mvf0t"
+size = 2
+endian = "big"
+mask = "0x7f01"
+value = "0x4401"
+feature = "d10v-short"
+syntax = "mvf0t <rd>,<rs>"
+
+[[forms]]
+mnemonic = "cmpu"
+size = 2
+endian = "big"
+mask = "0x7f00"
+value = "0x4600"
+feature = "d10v-short"
+syntax = "cmpu <rd>,<rs>"
+
+[[forms]]
+mnemonic = "srl"
+size = 2
+endian = "big"
+mask = "0x7f00"
+value = "0x2000"
+feature = "d10v-short"
+syntax = "srl <rd>,<rs>"
+
+[[forms]]
+mnemonic = "sll"
+size = 2
+endian = "big"
+mask = "0x7f00"
+value = "0x2200"
+feature = "d10v-short"
+syntax = "sll <rd>,<rs>"
+
+[[forms]]
+mnemonic = "sra"
+size = 2
+endian = "big"
+mask = "0x7f00"
+value = "0x2400"
+feature = "d10v-short"
+syntax = "sra <rd>,<rs>"
+
+[[forms]]
+mnemonic = "max"
+size = 2
+endian = "big"
+mask = "0x7f00"
+value = "0x2600"
+feature = "d10v-short"
+syntax = "max <rd>,<rs>"
+
+[[forms]]
+mnemonic = "min"
+size = 2
+endian = "big"
+mask = "0x7f01"
+value = "0x2601"
+feature = "d10v-short"
+syntax = "min <rd>,<rs>"
+
+[[forms]]
+mnemonic = "mul"
+size = 2
+endian = "big"
+mask = "0x7f00"
+value = "0x2e00"
+feature = "d10v-short"
+syntax = "mul <rd>,<rs>"
+
+[[forms]]
+mnemonic = "mvb"
+size = 2
+endian = "big"
+mask = "0x7f00"
+value = "0x5400"
+feature = "d10v-short"
+syntax = "mvb <rd>,<rs>"
+
+[[forms]]
+mnemonic = "mvub"
+size = 2
+endian = "big"
+mask = "0x7f01"
+value = "0x5401"
+feature = "d10v-short"
+syntax = "mvub <rd>,<rs>"
+
+[[forms]]
+mnemonic = "bseti"
+size = 2
+endian = "big"
+mask = "0x7f01"
+value = "0x0801"
+feature = "d10v-short"
+syntax = "bseti <rd>,<uimm4>"
+
+[[forms]]
+mnemonic = "bnoti"
+size = 2
+endian = "big"
+mask = "0x7f01"
+value = "0x0a01"
+feature = "d10v-short"
+syntax = "bnoti <rd>,<uimm4>"
+
+[[forms]]
+mnemonic = "bclri"
+size = 2
+endian = "big"
+mask = "0x7f01"
+value = "0x0c01"
+feature = "d10v-short"
+syntax = "bclri <rd>,<uimm4>"
+
+[[forms]]
+mnemonic = "btsti"
+size = 2
+endian = "big"
+mask = "0x7f01"
+value = "0x0e01"
+feature = "d10v-short"
+syntax = "btsti <rd>,<uimm4>"
+
+[[forms]]
+mnemonic = "srli"
+size = 2
+endian = "big"
+mask = "0x7f01"
+value = "0x2001"
+feature = "d10v-short"
+syntax = "srli <rd>,<uimm4>"
+
+[[forms]]
+mnemonic = "slli"
+size = 2
+endian = "big"
+mask = "0x7f01"
+value = "0x2201"
+feature = "d10v-short"
+syntax = "slli <rd>,<uimm4>"
+
+[[forms]]
+mnemonic = "srai"
+size = 2
+endian = "big"
+mask = "0x7f01"
+value = "0x2401"
+feature = "d10v-short"
+syntax = "srai <rd>,<uimm4>"
+
+[[forms]]
+mnemonic = "msbsu"
+size = 2
+endian = "big"
+mask = "0x7f00"
+value = "0x1800"
+feature = "d10v-short"
+syntax = "msbsu <acc>,<rs1>,<rs2>"
+
+[[forms]]
+mnemonic = "macsu"
+size = 2
+endian = "big"
+mask = "0x7f00"
+value = "0x1a00"
+feature = "d10v-short"
+syntax = "macsu <acc>,<rs1>,<rs2>"
+
+[[forms]]
+mnemonic = "mulxsu"
+size = 2
+endian = "big"
+mask = "0x7f00"
+value = "0x1c00"
+feature = "d10v-short"
+syntax = "mulxsu <acc>,<rs1>,<rs2>"
+
+[[forms]]
+mnemonic = "msb"
+size = 2
+endian = "big"
+mask = "0x7f00"
+value = "0x2800"
+feature = "d10v-short"
+syntax = "msb <acc>,<rs1>,<rs2>"
+
+[[forms]]
+mnemonic = "mac"
+size = 2
+endian = "big"
+mask = "0x7f00"
+value = "0x2a00"
+feature = "d10v-short"
+syntax = "mac <acc>,<rs1>,<rs2>"
+
+[[forms]]
+mnemonic = "mulx"
+size = 2
+endian = "big"
+mask = "0x7f00"
+value = "0x2c00"
+feature = "d10v-short"
+syntax = "mulx <acc>,<rs1>,<rs2>"
+
+[[forms]]
+mnemonic = "msbu"
+size = 2
+endian = "big"
+mask = "0x7f00"
+value = "0x3800"
+feature = "d10v-short"
+syntax = "msbu <acc>,<rs1>,<rs2>"
+
+[[forms]]
+mnemonic = "macu"
+size = 2
+endian = "big"
+mask = "0x7f00"
+value = "0x3a00"
+feature = "d10v-short"
+syntax = "macu <acc>,<rs1>,<rs2>"
+
+[[forms]]
+mnemonic = "mulxu"
+size = 2
+endian = "big"
+mask = "0x7f00"
+value = "0x3c00"
+feature = "d10v-short"
+syntax = "mulxu <acc>,<rs1>,<rs2>"
+
+[[forms]]
+mnemonic = "not"
+size = 2
+endian = "big"
+mask = "0x7ff3"
+value = "0x4603"
+feature = "d10v-short"
+syntax = "not <rn>"
+
+[[forms]]
+mnemonic = "neg"
+size = 2
+endian = "big"
+mask = "0x7ff5"
+value = "0x4605"
+feature = "d10v-short"
+syntax = "neg <rn>"
+
+[[forms]]
+mnemonic = "abs"
+size = 2
+endian = "big"
+mask = "0x7ff7"
+value = "0x4607"
+feature = "d10v-short"
+syntax = "abs <rn>"
+
+[[forms]]
+mnemonic = "setf0f"
+size = 2
+endian = "big"
+mask = "0x7ff1"
+value = "0x4611"
+feature = "d10v-short"
+syntax = "setf0f <rn>"
+
+[[forms]]
+mnemonic = "setf0t"
+size = 2
+endian = "big"
+mask = "0x7ff3"
+value = "0x4613"
+feature = "d10v-short"
+syntax = "setf0t <rn>"
+
+[[forms]]
+mnemonic = "srx"
+size = 2
+endian = "big"
+mask = "0x7ff9"
+value = "0x4609"
+feature = "d10v-short"
+syntax = "srx <rn>"
+
+[[forms]]
+mnemonic = "slx"
+size = 2
+endian = "big"
+mask = "0x7ffb"
+value = "0x460b"
+feature = "d10v-short"
+syntax = "slx <rn>"
+
+[[forms]]
+mnemonic = "bra.s"
+size = 2
+endian = "big"
+mask = "0x7f00"
+value = "0x4800"
+feature = "d10v-short"
+syntax = "bra.s <disp8>"
+
+[[forms]]
+mnemonic = "bl.s"
+size = 2
+endian = "big"
+mask = "0x7f00"
+value = "0x4900"
+feature = "d10v-short"
+syntax = "bl.s <disp8>"
+
+[[forms]]
+mnemonic = "brf0f.s"
+size = 2
+endian = "big"
+mask = "0x7f00"
+value = "0x4a00"
+feature = "d10v-short"
+syntax = "brf0f.s <disp8>"
+
+[[forms]]
+mnemonic = "brf0t.s"
+size = 2
+endian = "big"
+mask = "0x7f00"
+value = "0x4b00"
+feature = "d10v-short"
+syntax = "brf0t.s <disp8>"
+
+[[forms]]
+mnemonic = "add3"
+size = 4
+endian = "big"
+mask = "0xff000000"
+value = "0xc1000000"
+feature = "d10v-long"
+syntax = "add3 <rd>,<rs>,<imm16>"
+
+[[forms]]
+mnemonic = "or3"
+size = 4
+endian = "big"
+mask = "0xff000000"
+value = "0xc4000000"
+feature = "d10v-long"
+syntax = "or3 <rd>,<rs>,<imm16>"
+
+[[forms]]
+mnemonic = "xor3"
+size = 4
+endian = "big"
+mask = "0xff000000"
+value = "0xc5000000"
+feature = "d10v-long"
+syntax = "xor3 <rd>,<rs>,<imm16>"
+
+[[forms]]
+mnemonic = "and3"
+size = 4
+endian = "big"
+mask = "0xff000000"
+value = "0xc6000000"
+feature = "d10v-long"
+syntax = "and3 <rd>,<rs>,<imm16>"
+
+[[forms]]
+mnemonic = "cmpeqi.l"
+size = 4
+endian = "big"
+mask = "0xff000000"
+value = "0xc2000000"
+feature = "d10v-long"
+syntax = "cmpeqi.l <rn>,<imm16>"
+
+[[forms]]
+mnemonic = "cmpi.l"
+size = 4
+endian = "big"
+mask = "0xff000000"
+value = "0xc3000000"
+feature = "d10v-long"
+syntax = "cmpi.l <rn>,<imm16>"
+
+[[forms]]
+mnemonic = "tst0i"
+size = 4
+endian = "big"
+mask = "0xff000000"
+value = "0xc7000000"
+feature = "d10v-long"
+syntax = "tst0i <rn>,<imm16>"
+
+[[forms]]
+mnemonic = "tst1i"
+size = 4
+endian = "big"
+mask = "0xff000000"
+value = "0xcf000000"
+feature = "d10v-long"
+syntax = "tst1i <rn>,<imm16>"
+
+[[forms]]
+mnemonic = "ldi.l"
+size = 4
+endian = "big"
+mask = "0xff000000"
+value = "0xe0000000"
+feature = "d10v-long"
+syntax = "ldi.l <rn>,<imm16>"
+
+[[forms]]
+mnemonic = "cmpui"
+size = 4
+endian = "big"
+mask = "0xff000000"
+value = "0xe3000000"
+feature = "d10v-long"
+syntax = "cmpui <rn>,<imm16>"
+
+[[forms]]
+mnemonic = "bra.l"
+size = 4
+endian = "big"
+mask = "0xfffc0000"
+value = "0xe4000000"
+feature = "d10v-long"
+syntax = "bra.l <disp18>"
+
+[[forms]]
+mnemonic = "bl.l"
+size = 4
+endian = "big"
+mask = "0xfffc0000"
+value = "0xe4800000"
+feature = "d10v-long"
+syntax = "bl.l <disp18>"
+
+[[forms]]
+mnemonic = "brf0f.l"
+size = 4
+endian = "big"
+mask = "0xfffc0000"
+value = "0xe5000000"
+feature = "d10v-long"
+syntax = "brf0f.l <disp18>"
+
+[[forms]]
+mnemonic = "brf0t.l"
+size = 4
+endian = "big"
+mask = "0xfffc0000"
+value = "0xe5800000"
+feature = "d10v-long"
+syntax = "brf0t.l <disp18>"
+
+[[forms]]
+mnemonic = "subac3"
+size = 4
+endian = "big"
+mask = "0xff000000"
+value = "0xd7000000"
+feature = "d10v-long"
+syntax = "subac3 <acc>,<rs>,<imm16>"
+
+[[forms]]
+mnemonic = "subac3s"
+size = 4
+endian = "big"
+mask = "0xff001000"
+value = "0xd7001000"
+feature = "d10v-long"
+syntax = "subac3s <acc>,<rs>,<imm16>"
+
+[[forms]]
+mnemonic = "addac3"
+size = 4
+endian = "big"
+mask = "0xff000200"
+value = "0xd7000200"
+feature = "d10v-long"
+syntax = "addac3 <acc>,<rs>,<imm16>"
+
+[[forms]]
+mnemonic = "addac3s"
+size = 4
+endian = "big"
+mask = "0xff001200"
+value = "0xd7001200"
+feature = "d10v-long"
+syntax = "addac3s <acc>,<rs>,<imm16>"
+
+[[forms]]
+mnemonic = "ld"
+size = 4
+endian = "big"
+mask = "0xff000000"
+value = "0xf0000000"
+feature = "d10v-long"
+syntax = "ld <reg>,<mem>"
+
+[[forms]]
+mnemonic = "ld2w"
+size = 4
+endian = "big"
+mask = "0xff000000"
+value = "0xf1000000"
+feature = "d10v-long"
+syntax = "ld2w <reg>,<mem>"
+
+[[forms]]
+mnemonic = "st"
+size = 4
+endian = "big"
+mask = "0xff000000"
+value = "0xf4000000"
+feature = "d10v-long"
+syntax = "st <reg>,<mem>"
+
+[[forms]]
+mnemonic = "st2w"
+size = 4
+endian = "big"
+mask = "0xff000000"
+value = "0xf5000000"
+feature = "d10v-long"
+syntax = "st2w <reg>,<mem>"
+
+[[forms]]
+mnemonic = "ldb"
+size = 4
+endian = "big"
+mask = "0xff000000"
+value = "0xf8000000"
+feature = "d10v-long"
+syntax = "ldb <reg>,<mem>"
+
+[[forms]]
+mnemonic = "ldub"
+size = 4
+endian = "big"
+mask = "0xff000000"
+value = "0xf9000000"
+feature = "d10v-long"
+syntax = "ldub <reg>,<mem>"
+
+[[forms]]
+mnemonic = "stb"
+size = 4
+endian = "big"
+mask = "0xff000000"
+value = "0xfc000000"
+feature = "d10v-long"
+syntax = "stb <reg>,<mem>"
+
+[[forms]]
+mnemonic = "ld"
+size = 4
+endian = "big"
+mask = "0xff010000"
+value = "0xf2010000"
+feature = "d10v-long"
+syntax = "ld <reg>,<mem>"
+
+[[forms]]
+mnemonic = "ld2w"
+size = 4
+endian = "big"
+mask = "0xff010000"
+value = "0xf3010000"
+feature = "d10v-long"
+syntax = "ld2w <reg>,<mem>"
+
+[[forms]]
+mnemonic = "st"
+size = 4
+endian = "big"
+mask = "0xff010000"
+value = "0xf6010000"
+feature = "d10v-long"
+syntax = "st <reg>,<mem>"
+
+[[forms]]
+mnemonic = "st2w"
+size = 4
+endian = "big"
+mask = "0xff010000"
+value = "0xf7010000"
+feature = "d10v-long"
+syntax = "st2w <reg>,<mem>"

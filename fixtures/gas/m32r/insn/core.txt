@@ -1,0 +1,76 @@
+# Stratum first-party M32R GAS instruction fixture
+# Independently authored Stratum test vectors; bytes captured offline from m32r-elf-as as a black-box oracle.
+# Format: hex bytes<TAB>GAS syntax
+7000f000	nop
+10d6f000	rte
+5090f000	rac
+5080f000	rach
+00a1f000	add r0, r1
+80a10008	add3 r0, r1, #8
+4004f000	addi r0, #4
+41fcf000	addi r1, #-4
+0091f000	addx r0, r1
+0021f000	sub r0, r1
+0011f000	subx r0, r1
+0031f000	neg r0, r1
+00c1f000	and r0, r1
+80c100ff	and3 r0, r1, #0x00ff
+00e1f000	or r0, r1
+80e10100	or3 r0, r1, #0x0100
+00d1f000	xor r0, r1
+80d10055	xor3 r0, r1, #0x0055
+00b1f000	not r0, r1
+0041f000	cmp r0, r1
+80400004	cmpi r0, #4
+0051f000	cmpu r0, r1
+80500008	cmpui r0, #8
+0061f000	cmpeq r0, r1
+1081f000	mv r0, r1
+602af000	ldi r0, #42
+91f01234	ldi r1, #0x1234
+e0010203	ld24 r0, #0x010203
+d0c01234	seth r0, #0x1234
+1041f000	sll r0, r1
+5042f000	slli r0, #2
+90c10004	sll3 r0, r1, #4
+1001f000	srl r0, r1
+5003f000	srli r0, #3
+90810004	srl3 r0, r1, #4
+1021f000	sra r0, r1
+5021f000	srai r0, #1
+90a10002	sra3 r0, r1, #2
+1061f000	mul r0, r1
+90010000	div r0, r1
+90110000	divu r0, r1
+90210000	rem r0, r1
+90310000	remu r0, r1
+3001f000	mulhi r0, r1
+3011f000	mullo r0, r1
+3041f000	machi r0, r1
+3051f000	maclo r0, r1
+50f0f000	mvfachi r0
+50f1f000	mvfaclo r0
+5070f000	mvtachi r0
+5071f000	mvtaclo r0
+20c1f000	ld r0, @r1
+20e1f000	ld r0, @r1+
+a0c10004	ld r0, @(4, r1)
+2081f000	ldb r0, @r1
+2091f000	ldub r0, @r1
+20a1f000	ldh r0, @r1
+20b1f000	lduh r0, @r1
+2041f000	st r0, @r1
+2061f000	st r0, @+r1
+2071f000	st r0, @-r1
+a0410004	st r0, @(4, r1)
+2001f000	stb r0, @r1
+2021f000	sth r0, @r1
+20d1f000	lock r0, @r1
+2051f000	unlock r0, @r1
+207ff000	push r0
+20eff000	pop r0
+1090f000	mvfc r0, psw
+10a0f000	mvtc r0, psw
+1fc1f000	jmp r1
+1ec1f000	jl r1
+10f1f000	trap #1

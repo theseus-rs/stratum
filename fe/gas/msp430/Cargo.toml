@@ -1,0 +1,21 @@
+[package]
+name = "stratum_gas_msp430"
+description = "GNU Assembler (GAS) compatible MSP430 instruction adapter for Stratum"
+authors.workspace = true
+categories = ["compilers", "parsing", "no-std"]
+edition.workspace = true
+keywords = ["gas", "assembler", "assembly", "msp430", "stratum"]
+license.workspace = true
+repository.workspace = true
+rust-version.workspace = true
+version.workspace = true
+readme = "README.md"
+documentation = "https://docs.rs/stratum_gas_msp430"
+
+[dependencies]
+stratum_asm.workspace = true
+stratum_asm_msp430.workspace = true
+stratum_oir.workspace = true
+
+[lints]
+workspace = true

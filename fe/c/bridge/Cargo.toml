@@ -2,13 +2,15 @@
 name = "stratum_c_bridge"
 description = "Bidirectional bridge between the C AST and Stratum HIR"
 authors.workspace = true
-categories.workspace = true
+categories = ["compilers", "parsing", "no-std"]
 edition.workspace = true
-keywords.workspace = true
+keywords = ["c", "hir", "lowering", "compiler", "stratum"]
 license.workspace = true
 repository.workspace = true
 rust-version.workspace = true
 version.workspace = true
+readme = "README.md"
+documentation = "https://docs.rs/stratum_c_bridge"
 
 [dependencies]
 stratum_arena.workspace = true

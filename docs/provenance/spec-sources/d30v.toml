@@ -1,0 +1,49 @@
+family = "d30v"
+status = "unlocated"
+implementation_usable = false
+retrieved = "2026-07-02"
+notes = "Searches located references to the Mitsubishi Electric D30V architecture manual and official/high-level architecture articles, but no public vendor copy or independently licensed opcode-level ISA specification."
+
+[[sources]]
+title = "Multimedia Processor D30V"
+publisher = "Mitsubishi Electric Corporation"
+version = "Mitsubishi Electric Technical Reports, Vol. 72, No. 3, 1998"
+url = "https://www.giho.mitsubishielectric.co.jp/giho/pdf/1998/9803116.pdf"
+access = "official"
+rights = "Public publisher-hosted Mitsubishi Electric technical article; copyright retained by Mitsubishi Electric Corporation."
+opcode_level = false
+use_for_implementation = false
+notes = "Official one-page product/architecture article. It confirms the D30V media processor, VLIW/SIMD architecture, two execution units, on-chip instruction/data memory, and target applications, but does not provide opcode tables, instruction encodings, or operand-field definitions."
+
+[[sources]]
+title = "D30V-Opcodes (Using as)"
+publisher = "GNU Binutils / Sourceware"
+version = "Online GNU assembler documentation"
+url = "https://sourceware.org/binutils/docs/as/D30V_002dOpcodes.html"
+access = "article"
+rights = "GNU documentation under the GNU Free Documentation License; not a vendor ISA specification and not clean-room implementation input."
+opcode_level = false
+use_for_implementation = false
+notes = "Blocker source: cites 'D30V Architecture: A VLIW Microprocessor for Multimedia Applications' by Mitsubishi Electric Corp., but does not expose the manual or opcode encodings."
+
+[[sources]]
+title = "Mitsubishi Designs DVD Decoder"
+publisher = "Microprocessor Report"
+version = "Volume 10, Number 16, December 9, 1996"
+url = "https://www.cecs.uci.edu/~papers/mpr/MPR/ARTICLES/101601.PDF"
+access = "article"
+rights = "Public university-hosted article copy; copyright retained by MicroDesign Resources."
+opcode_level = false
+use_for_implementation = false
+notes = "High-level D30V architecture article with instruction-word layout and feature descriptions, but no opcode tables or full ISA reference."
+
+[[sources]]
+title = "Appendix A: Assigned Machine Values"
+publisher = "Xinuos / generic System V ABI registry"
+version = "ELF Object File Format 4.2 online registry"
+url = "https://gabi.xinuos.com/v42/elf/a-emachine.html"
+access = "official"
+rights = "Public ABI registry page; copyright retained by publisher."
+opcode_level = false
+use_for_implementation = false
+notes = "Confirms EM_D30V as Mitsubishi D30V, but provides no instruction facts."

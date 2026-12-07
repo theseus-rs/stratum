@@ -2,10 +2,13 @@
 //!
 //! These drive [`preprocess`](stratum_c_preprocessor::preprocess) over an in-memory source
 //! (optionally with virtual header files) and render the expanded preprocessing-token stream
-//! to a normalised, whitespace-insensitive string so test groups can assert precisely on the
+//! to a normalized, whitespace-insensitive string so test groups can assert precisely on the
 //! result of macro expansion, conditional inclusion, and directive handling.
 
-#![allow(dead_code)]
+#![allow(
+    dead_code,
+    reason = "shared integration test helper module; not every test binary uses every helper"
+)]
 
 use stratum_arena::Interner;
 use stratum_c_lexer::{PpTokenKind, Punctuator};

@@ -1,0 +1,1371 @@
+family = "mos6502"
+status = "approved"
+source_basis = "approved-black-box"
+implementation = "handwritten"
+cleanroom_policy = "two-team-black-box"
+notes = "Approved under Stratum two-team clean-room black-box specification policy (Tier 2). Neutral NMOS 6502 instruction encodings, addressing modes, and little-endian operand widths were verified against compiled external black-box oracle tools (Macroassembler AS `asl` cpu=6502 + `p2bin`, `ca65`/`ld65`, `sim65`, and `ucsim_mos6502`)."
+
+[[sources]]
+name = "Stratum Independent Two-Team Clean-Room MOS 6502 Specification"
+version = "2026-12-04"
+rights = "Neutral architectural facts verified through Stratum two-team clean-room black-box oracle observation (publishable with AUDIT.md and THIRD_PARTY_NOTICES.md); implementation rights recorded separately."
+pages = "NMOS 6502 little-endian 256-slot opcode matrix: 151 structured forms across implied, accumulator, immediate, zero-page, absolute, indexed, indirect, and relative addressing modes plus 105 raw preservation byte slots"
+
+[[forms]]
+mnemonic = "brk"
+size = 1
+endian = "little"
+mask = "0xff"
+value = "0x00"
+feature = "mos6502"
+syntax = "brk"
+
+[[forms]]
+mnemonic = "ora"
+size = 2
+endian = "little"
+mask = "0xff"
+value = "0x01"
+feature = "mos6502"
+syntax = "ora (<zp8>,x)"
+
+[[forms]]
+mnemonic = "ora"
+size = 2
+endian = "little"
+mask = "0xff"
+value = "0x05"
+feature = "mos6502"
+syntax = "ora <zp8>"
+
+[[forms]]
+mnemonic = "asl"
+size = 2
+endian = "little"
+mask = "0xff"
+value = "0x06"
+feature = "mos6502"
+syntax = "asl <zp8>"
+
+[[forms]]
+mnemonic = "php"
+size = 1
+endian = "little"
+mask = "0xff"
+value = "0x08"
+feature = "mos6502"
+syntax = "php"
+
+[[forms]]
+mnemonic = "ora"
+size = 2
+endian = "little"
+mask = "0xff"
+value = "0x09"
+feature = "mos6502"
+syntax = "ora #<imm8>"
+
+[[forms]]
+mnemonic = "asl"
+size = 1
+endian = "little"
+mask = "0xff"
+value = "0x0a"
+feature = "mos6502"
+syntax = "asl a"
+
+[[forms]]
+mnemonic = "ora"
+size = 3
+endian = "little"
+mask = "0xff"
+value = "0x0d"
+feature = "mos6502"
+syntax = "ora <abs16>"
+
+[[forms]]
+mnemonic = "asl"
+size = 3
+endian = "little"
+mask = "0xff"
+value = "0x0e"
+feature = "mos6502"
+syntax = "asl <abs16>"
+
+[[forms]]
+mnemonic = "bpl"
+size = 2
+endian = "little"
+mask = "0xff"
+value = "0x10"
+feature = "mos6502"
+syntax = "bpl <rel8>"
+
+[[forms]]
+mnemonic = "ora"
+size = 2
+endian = "little"
+mask = "0xff"
+value = "0x11"
+feature = "mos6502"
+syntax = "ora (<zp8>),y"
+
+[[forms]]
+mnemonic = "ora"
+size = 2
+endian = "little"
+mask = "0xff"
+value = "0x15"
+feature = "mos6502"
+syntax = "ora <zp8>,x"
+
+[[forms]]
+mnemonic = "asl"
+size = 2
+endian = "little"
+mask = "0xff"
+value = "0x16"
+feature = "mos6502"
+syntax = "asl <zp8>,x"
+
+[[forms]]
+mnemonic = "clc"
+size = 1
+endian = "little"
+mask = "0xff"
+value = "0x18"
+feature = "mos6502"
+syntax = "clc"
+
+[[forms]]
+mnemonic = "ora"
+size = 3
+endian = "little"
+mask = "0xff"
+value = "0x19"
+feature = "mos6502"
+syntax = "ora <abs16>,y"
+
+[[forms]]
+mnemonic = "ora"
+size = 3
+endian = "little"
+mask = "0xff"
+value = "0x1d"
+feature = "mos6502"
+syntax = "ora <abs16>,x"
+
+[[forms]]
+mnemonic = "asl"
+size = 3
+endian = "little"
+mask = "0xff"
+value = "0x1e"
+feature = "mos6502"
+syntax = "asl <abs16>,x"
+
+[[forms]]
+mnemonic = "jsr"
+size = 3
+endian = "little"
+mask = "0xff"
+value = "0x20"
+feature = "mos6502"
+syntax = "jsr <abs16>"
+
+[[forms]]
+mnemonic = "and"
+size = 2
+endian = "little"
+mask = "0xff"
+value = "0x21"
+feature = "mos6502"
+syntax = "and (<zp8>,x)"
+
+[[forms]]
+mnemonic = "bit"
+size = 2
+endian = "little"
+mask = "0xff"
+value = "0x24"
+feature = "mos6502"
+syntax = "bit <zp8>"
+
+[[forms]]
+mnemonic = "and"
+size = 2
+endian = "little"
+mask = "0xff"
+value = "0x25"
+feature = "mos6502"
+syntax = "and <zp8>"
+
+[[forms]]
+mnemonic = "rol"
+size = 2
+endian = "little"
+mask = "0xff"
+value = "0x26"
+feature = "mos6502"
+syntax = "rol <zp8>"
+
+[[forms]]
+mnemonic = "plp"
+size = 1
+endian = "little"
+mask = "0xff"
+value = "0x28"
+feature = "mos6502"
+syntax = "plp"
+
+[[forms]]
+mnemonic = "and"
+size = 2
+endian = "little"
+mask = "0xff"
+value = "0x29"
+feature = "mos6502"
+syntax = "and #<imm8>"
+
+[[forms]]
+mnemonic = "rol"
+size = 1
+endian = "little"
+mask = "0xff"
+value = "0x2a"
+feature = "mos6502"
+syntax = "rol a"
+
+[[forms]]
+mnemonic = "bit"
+size = 3
+endian = "little"
+mask = "0xff"
+value = "0x2c"
+feature = "mos6502"
+syntax = "bit <abs16>"
+
+[[forms]]
+mnemonic = "and"
+size = 3
+endian = "little"
+mask = "0xff"
+value = "0x2d"
+feature = "mos6502"
+syntax = "and <abs16>"
+
+[[forms]]
+mnemonic = "rol"
+size = 3
+endian = "little"
+mask = "0xff"
+value = "0x2e"
+feature = "mos6502"
+syntax = "rol <abs16>"
+
+[[forms]]
+mnemonic = "bmi"
+size = 2
+endian = "little"
+mask = "0xff"
+value = "0x30"
+feature = "mos6502"
+syntax = "bmi <rel8>"
+
+[[forms]]
+mnemonic = "and"
+size = 2
+endian = "little"
+mask = "0xff"
+value = "0x31"
+feature = "mos6502"
+syntax = "and (<zp8>),y"
+
+[[forms]]
+mnemonic = "and"
+size = 2
+endian = "little"
+mask = "0xff"
+value = "0x35"
+feature = "mos6502"
+syntax = "and <zp8>,x"
+
+[[forms]]
+mnemonic = "rol"
+size = 2
+endian = "little"
+mask = "0xff"
+value = "0x36"
+feature = "mos6502"
+syntax = "rol <zp8>,x"
+
+[[forms]]
+mnemonic = "sec"
+size = 1
+endian = "little"
+mask = "0xff"
+value = "0x38"
+feature = "mos6502"
+syntax = "sec"
+
+[[forms]]
+mnemonic = "and"
+size = 3
+endian = "little"
+mask = "0xff"
+value = "0x39"
+feature = "mos6502"
+syntax = "and <abs16>,y"
+
+[[forms]]
+mnemonic = "and"
+size = 3
+endian = "little"
+mask = "0xff"
+value = "0x3d"
+feature = "mos6502"
+syntax = "and <abs16>,x"
+
+[[forms]]
+mnemonic = "rol"
+size = 3
+endian = "little"
+mask = "0xff"
+value = "0x3e"
+feature = "mos6502"
+syntax = "rol <abs16>,x"
+
+[[forms]]
+mnemonic = "rti"
+size = 1
+endian = "little"
+mask = "0xff"
+value = "0x40"
+feature = "mos6502"
+syntax = "rti"
+
+[[forms]]
+mnemonic = "eor"
+size = 2
+endian = "little"
+mask = "0xff"
+value = "0x41"
+feature = "mos6502"
+syntax = "eor (<zp8>,x)"
+
+[[forms]]
+mnemonic = "eor"
+size = 2
+endian = "little"
+mask = "0xff"
+value = "0x45"
+feature = "mos6502"
+syntax = "eor <zp8>"
+
+[[forms]]
+mnemonic = "lsr"
+size = 2
+endian = "little"
+mask = "0xff"
+value = "0x46"
+feature = "mos6502"
+syntax = "lsr <zp8>"
+
+[[forms]]
+mnemonic = "pha"
+size = 1
+endian = "little"
+mask = "0xff"
+value = "0x48"
+feature = "mos6502"
+syntax = "pha"
+
+[[forms]]
+mnemonic = "eor"
+size = 2
+endian = "little"
+mask = "0xff"
+value = "0x49"
+feature = "mos6502"
+syntax = "eor #<imm8>"
+
+[[forms]]
+mnemonic = "lsr"
+size = 1
+endian = "little"
+mask = "0xff"
+value = "0x4a"
+feature = "mos6502"
+syntax = "lsr a"
+
+[[forms]]
+mnemonic = "jmp"
+size = 3
+endian = "little"
+mask = "0xff"
+value = "0x4c"
+feature = "mos6502"
+syntax = "jmp <abs16>"
+
+[[forms]]
+mnemonic = "eor"
+size = 3
+endian = "little"
+mask = "0xff"
+value = "0x4d"
+feature = "mos6502"
+syntax = "eor <abs16>"
+
+[[forms]]
+mnemonic = "lsr"
+size = 3
+endian = "little"
+mask = "0xff"
+value = "0x4e"
+feature = "mos6502"
+syntax = "lsr <abs16>"
+
+[[forms]]
+mnemonic = "bvc"
+size = 2
+endian = "little"
+mask = "0xff"
+value = "0x50"
+feature = "mos6502"
+syntax = "bvc <rel8>"
+
+[[forms]]
+mnemonic = "eor"
+size = 2
+endian = "little"
+mask = "0xff"
+value = "0x51"
+feature = "mos6502"
+syntax = "eor (<zp8>),y"
+
+[[forms]]
+mnemonic = "eor"
+size = 2
+endian = "little"
+mask = "0xff"
+value = "0x55"
+feature = "mos6502"
+syntax = "eor <zp8>,x"
+
+[[forms]]
+mnemonic = "lsr"
+size = 2
+endian = "little"
+mask = "0xff"
+value = "0x56"
+feature = "mos6502"
+syntax = "lsr <zp8>,x"
+
+[[forms]]
+mnemonic = "cli"
+size = 1
+endian = "little"
+mask = "0xff"
+value = "0x58"
+feature = "mos6502"
+syntax = "cli"
+
+[[forms]]
+mnemonic = "eor"
+size = 3
+endian = "little"
+mask = "0xff"
+value = "0x59"
+feature = "mos6502"
+syntax = "eor <abs16>,y"
+
+[[forms]]
+mnemonic = "eor"
+size = 3
+endian = "little"
+mask = "0xff"
+value = "0x5d"
+feature = "mos6502"
+syntax = "eor <abs16>,x"
+
+[[forms]]
+mnemonic = "lsr"
+size = 3
+endian = "little"
+mask = "0xff"
+value = "0x5e"
+feature = "mos6502"
+syntax = "lsr <abs16>,x"
+
+[[forms]]
+mnemonic = "rts"
+size = 1
+endian = "little"
+mask = "0xff"
+value = "0x60"
+feature = "mos6502"
+syntax = "rts"
+
+[[forms]]
+mnemonic = "adc"
+size = 2
+endian = "little"
+mask = "0xff"
+value = "0x61"
+feature = "mos6502"
+syntax = "adc (<zp8>,x)"
+
+[[forms]]
+mnemonic = "adc"
+size = 2
+endian = "little"
+mask = "0xff"
+value = "0x65"
+feature = "mos6502"
+syntax = "adc <zp8>"
+
+[[forms]]
+mnemonic = "ror"
+size = 2
+endian = "little"
+mask = "0xff"
+value = "0x66"
+feature = "mos6502"
+syntax = "ror <zp8>"
+
+[[forms]]
+mnemonic = "pla"
+size = 1
+endian = "little"
+mask = "0xff"
+value = "0x68"
+feature = "mos6502"
+syntax = "pla"
+
+[[forms]]
+mnemonic = "adc"
+size = 2
+endian = "little"
+mask = "0xff"
+value = "0x69"
+feature = "mos6502"
+syntax = "adc #<imm8>"
+
+[[forms]]
+mnemonic = "ror"
+size = 1
+endian = "little"
+mask = "0xff"
+value = "0x6a"
+feature = "mos6502"
+syntax = "ror a"
+
+[[forms]]
+mnemonic = "jmp"
+size = 3
+endian = "little"
+mask = "0xff"
+value = "0x6c"
+feature = "mos6502"
+syntax = "jmp (<abs16>)"
+
+[[forms]]
+mnemonic = "adc"
+size = 3
+endian = "little"
+mask = "0xff"
+value = "0x6d"
+feature = "mos6502"
+syntax = "adc <abs16>"
+
+[[forms]]
+mnemonic = "ror"
+size = 3
+endian = "little"
+mask = "0xff"
+value = "0x6e"
+feature = "mos6502"
+syntax = "ror <abs16>"
+
+[[forms]]
+mnemonic = "bvs"
+size = 2
+endian = "little"
+mask = "0xff"
+value = "0x70"
+feature = "mos6502"
+syntax = "bvs <rel8>"
+
+[[forms]]
+mnemonic = "adc"
+size = 2
+endian = "little"
+mask = "0xff"
+value = "0x71"
+feature = "mos6502"
+syntax = "adc (<zp8>),y"
+
+[[forms]]
+mnemonic = "adc"
+size = 2
+endian = "little"
+mask = "0xff"
+value = "0x75"
+feature = "mos6502"
+syntax = "adc <zp8>,x"
+
+[[forms]]
+mnemonic = "ror"
+size = 2
+endian = "little"
+mask = "0xff"
+value = "0x76"
+feature = "mos6502"
+syntax = "ror <zp8>,x"
+
+[[forms]]
+mnemonic = "sei"
+size = 1
+endian = "little"
+mask = "0xff"
+value = "0x78"
+feature = "mos6502"
+syntax = "sei"
+
+[[forms]]
+mnemonic = "adc"
+size = 3
+endian = "little"
+mask = "0xff"
+value = "0x79"
+feature = "mos6502"
+syntax = "adc <abs16>,y"
+
+[[forms]]
+mnemonic = "adc"
+size = 3
+endian = "little"
+mask = "0xff"
+value = "0x7d"
+feature = "mos6502"
+syntax = "adc <abs16>,x"
+
+[[forms]]
+mnemonic = "ror"
+size = 3
+endian = "little"
+mask = "0xff"
+value = "0x7e"
+feature = "mos6502"
+syntax = "ror <abs16>,x"
+
+[[forms]]
+mnemonic = "sta"
+size = 2
+endian = "little"
+mask = "0xff"
+value = "0x81"
+feature = "mos6502"
+syntax = "sta (<zp8>,x)"
+
+[[forms]]
+mnemonic = "sty"
+size = 2
+endian = "little"
+mask = "0xff"
+value = "0x84"
+feature = "mos6502"
+syntax = "sty <zp8>"
+
+[[forms]]
+mnemonic = "sta"
+size = 2
+endian = "little"
+mask = "0xff"
+value = "0x85"
+feature = "mos6502"
+syntax = "sta <zp8>"
+
+[[forms]]
+mnemonic = "stx"
+size = 2
+endian = "little"
+mask = "0xff"
+value = "0x86"
+feature = "mos6502"
+syntax = "stx <zp8>"
+
+[[forms]]
+mnemonic = "dey"
+size = 1
+endian = "little"
+mask = "0xff"
+value = "0x88"
+feature = "mos6502"
+syntax = "dey"
+
+[[forms]]
+mnemonic = "txa"
+size = 1
+endian = "little"
+mask = "0xff"
+value = "0x8a"
+feature = "mos6502"
+syntax = "txa"
+
+[[forms]]
+mnemonic = "sty"
+size = 3
+endian = "little"
+mask = "0xff"
+value = "0x8c"
+feature = "mos6502"
+syntax = "sty <abs16>"
+
+[[forms]]
+mnemonic = "sta"
+size = 3
+endian = "little"
+mask = "0xff"
+value = "0x8d"
+feature = "mos6502"
+syntax = "sta <abs16>"
+
+[[forms]]
+mnemonic = "stx"
+size = 3
+endian = "little"
+mask = "0xff"
+value = "0x8e"
+feature = "mos6502"
+syntax = "stx <abs16>"
+
+[[forms]]
+mnemonic = "bcc"
+size = 2
+endian = "little"
+mask = "0xff"
+value = "0x90"
+feature = "mos6502"
+syntax = "bcc <rel8>"
+
+[[forms]]
+mnemonic = "sta"
+size = 2
+endian = "little"
+mask = "0xff"
+value = "0x91"
+feature = "mos6502"
+syntax = "sta (<zp8>),y"
+
+[[forms]]
+mnemonic = "sty"
+size = 2
+endian = "little"
+mask = "0xff"
+value = "0x94"
+feature = "mos6502"
+syntax = "sty <zp8>,x"
+
+[[forms]]
+mnemonic = "sta"
+size = 2
+endian = "little"
+mask = "0xff"
+value = "0x95"
+feature = "mos6502"
+syntax = "sta <zp8>,x"
+
+[[forms]]
+mnemonic = "stx"
+size = 2
+endian = "little"
+mask = "0xff"
+value = "0x96"
+feature = "mos6502"
+syntax = "stx <zp8>,y"
+
+[[forms]]
+mnemonic = "tya"
+size = 1
+endian = "little"
+mask = "0xff"
+value = "0x98"
+feature = "mos6502"
+syntax = "tya"
+
+[[forms]]
+mnemonic = "sta"
+size = 3
+endian = "little"
+mask = "0xff"
+value = "0x99"
+feature = "mos6502"
+syntax = "sta <abs16>,y"
+
+[[forms]]
+mnemonic = "txs"
+size = 1
+endian = "little"
+mask = "0xff"
+value = "0x9a"
+feature = "mos6502"
+syntax = "txs"
+
+[[forms]]
+mnemonic = "sta"
+size = 3
+endian = "little"
+mask = "0xff"
+value = "0x9d"
+feature = "mos6502"
+syntax = "sta <abs16>,x"
+
+[[forms]]
+mnemonic = "ldy"
+size = 2
+endian = "little"
+mask = "0xff"
+value = "0xa0"
+feature = "mos6502"
+syntax = "ldy #<imm8>"
+
+[[forms]]
+mnemonic = "lda"
+size = 2
+endian = "little"
+mask = "0xff"
+value = "0xa1"
+feature = "mos6502"
+syntax = "lda (<zp8>,x)"
+
+[[forms]]
+mnemonic = "ldx"
+size = 2
+endian = "little"
+mask = "0xff"
+value = "0xa2"
+feature = "mos6502"
+syntax = "ldx #<imm8>"
+
+[[forms]]
+mnemonic = "ldy"
+size = 2
+endian = "little"
+mask = "0xff"
+value = "0xa4"
+feature = "mos6502"
+syntax = "ldy <zp8>"
+
+[[forms]]
+mnemonic = "lda"
+size = 2
+endian = "little"
+mask = "0xff"
+value = "0xa5"
+feature = "mos6502"
+syntax = "lda <zp8>"
+
+[[forms]]
+mnemonic = "ldx"
+size = 2
+endian = "little"
+mask = "0xff"
+value = "0xa6"
+feature = "mos6502"
+syntax = "ldx <zp8>"
+
+[[forms]]
+mnemonic = "tay"
+size = 1
+endian = "little"
+mask = "0xff"
+value = "0xa8"
+feature = "mos6502"
+syntax = "tay"
+
+[[forms]]
+mnemonic = "lda"
+size = 2
+endian = "little"
+mask = "0xff"
+value = "0xa9"
+feature = "mos6502"
+syntax = "lda #<imm8>"
+
+[[forms]]
+mnemonic = "tax"
+size = 1
+endian = "little"
+mask = "0xff"
+value = "0xaa"
+feature = "mos6502"
+syntax = "tax"
+
+[[forms]]
+mnemonic = "ldy"
+size = 3
+endian = "little"
+mask = "0xff"
+value = "0xac"
+feature = "mos6502"
+syntax = "ldy <abs16>"
+
+[[forms]]
+mnemonic = "lda"
+size = 3
+endian = "little"
+mask = "0xff"
+value = "0xad"
+feature = "mos6502"
+syntax = "lda <abs16>"
+
+[[forms]]
+mnemonic = "ldx"
+size = 3
+endian = "little"
+mask = "0xff"
+value = "0xae"
+feature = "mos6502"
+syntax = "ldx <abs16>"
+
+[[forms]]
+mnemonic = "bcs"
+size = 2
+endian = "little"
+mask = "0xff"
+value = "0xb0"
+feature = "mos6502"
+syntax = "bcs <rel8>"
+
+[[forms]]
+mnemonic = "lda"
+size = 2
+endian = "little"
+mask = "0xff"
+value = "0xb1"
+feature = "mos6502"
+syntax = "lda (<zp8>),y"
+
+[[forms]]
+mnemonic = "ldy"
+size = 2
+endian = "little"
+mask = "0xff"
+value = "0xb4"
+feature = "mos6502"
+syntax = "ldy <zp8>,x"
+
+[[forms]]
+mnemonic = "lda"
+size = 2
+endian = "little"
+mask = "0xff"
+value = "0xb5"
+feature = "mos6502"
+syntax = "lda <zp8>,x"
+
+[[forms]]
+mnemonic = "ldx"
+size = 2
+endian = "little"
+mask = "0xff"
+value = "0xb6"
+feature = "mos6502"
+syntax = "ldx <zp8>,y"
+
+[[forms]]
+mnemonic = "clv"
+size = 1
+endian = "little"
+mask = "0xff"
+value = "0xb8"
+feature = "mos6502"
+syntax = "clv"
+
+[[forms]]
+mnemonic = "lda"
+size = 3
+endian = "little"
+mask = "0xff"
+value = "0xb9"
+feature = "mos6502"
+syntax = "lda <abs16>,y"
+
+[[forms]]
+mnemonic = "tsx"
+size = 1
+endian = "little"
+mask = "0xff"
+value = "0xba"
+feature = "mos6502"
+syntax = "tsx"
+
+[[forms]]
+mnemonic = "ldy"
+size = 3
+endian = "little"
+mask = "0xff"
+value = "0xbc"
+feature = "mos6502"
+syntax = "ldy <abs16>,x"
+
+[[forms]]
+mnemonic = "lda"
+size = 3
+endian = "little"
+mask = "0xff"
+value = "0xbd"
+feature = "mos6502"
+syntax = "lda <abs16>,x"
+
+[[forms]]
+mnemonic = "ldx"
+size = 3
+endian = "little"
+mask = "0xff"
+value = "0xbe"
+feature = "mos6502"
+syntax = "ldx <abs16>,y"
+
+[[forms]]
+mnemonic = "cpy"
+size = 2
+endian = "little"
+mask = "0xff"
+value = "0xc0"
+feature = "mos6502"
+syntax = "cpy #<imm8>"
+
+[[forms]]
+mnemonic = "cmp"
+size = 2
+endian = "little"
+mask = "0xff"
+value = "0xc1"
+feature = "mos6502"
+syntax = "cmp (<zp8>,x)"
+
+[[forms]]
+mnemonic = "cpy"
+size = 2
+endian = "little"
+mask = "0xff"
+value = "0xc4"
+feature = "mos6502"
+syntax = "cpy <zp8>"
+
+[[forms]]
+mnemonic = "cmp"
+size = 2
+endian = "little"
+mask = "0xff"
+value = "0xc5"
+feature = "mos6502"
+syntax = "cmp <zp8>"
+
+[[forms]]
+mnemonic = "dec"
+size = 2
+endian = "little"
+mask = "0xff"
+value = "0xc6"
+feature = "mos6502"
+syntax = "dec <zp8>"
+
+[[forms]]
+mnemonic = "iny"
+size = 1
+endian = "little"
+mask = "0xff"
+value = "0xc8"
+feature = "mos6502"
+syntax = "iny"
+
+[[forms]]
+mnemonic = "cmp"
+size = 2
+endian = "little"
+mask = "0xff"
+value = "0xc9"
+feature = "mos6502"
+syntax = "cmp #<imm8>"
+
+[[forms]]
+mnemonic = "dex"
+size = 1
+endian = "little"
+mask = "0xff"
+value = "0xca"
+feature = "mos6502"
+syntax = "dex"
+
+[[forms]]
+mnemonic = "cpy"
+size = 3
+endian = "little"
+mask = "0xff"
+value = "0xcc"
+feature = "mos6502"
+syntax = "cpy <abs16>"
+
+[[forms]]
+mnemonic = "cmp"
+size = 3
+endian = "little"
+mask = "0xff"
+value = "0xcd"
+feature = "mos6502"
+syntax = "cmp <abs16>"
+
+[[forms]]
+mnemonic = "dec"
+size = 3
+endian = "little"
+mask = "0xff"
+value = "0xce"
+feature = "mos6502"
+syntax = "dec <abs16>"
+
+[[forms]]
+mnemonic = "bne"
+size = 2
+endian = "little"
+mask = "0xff"
+value = "0xd0"
+feature = "mos6502"
+syntax = "bne <rel8>"
+
+[[forms]]
+mnemonic = "cmp"
+size = 2
+endian = "little"
+mask = "0xff"
+value = "0xd1"
+feature = "mos6502"
+syntax = "cmp (<zp8>),y"
+
+[[forms]]
+mnemonic = "cmp"
+size = 2
+endian = "little"
+mask = "0xff"
+value = "0xd5"
+feature = "mos6502"
+syntax = "cmp <zp8>,x"
+
+[[forms]]
+mnemonic = "dec"
+size = 2
+endian = "little"
+mask = "0xff"
+value = "0xd6"
+feature = "mos6502"
+syntax = "dec <zp8>,x"
+
+[[forms]]
+mnemonic = "cld"
+size = 1
+endian = "little"
+mask = "0xff"
+value = "0xd8"
+feature = "mos6502"
+syntax = "cld"
+
+[[forms]]
+mnemonic = "cmp"
+size = 3
+endian = "little"
+mask = "0xff"
+value = "0xd9"
+feature = "mos6502"
+syntax = "cmp <abs16>,y"
+
+[[forms]]
+mnemonic = "cmp"
+size = 3
+endian = "little"
+mask = "0xff"
+value = "0xdd"
+feature = "mos6502"
+syntax = "cmp <abs16>,x"
+
+[[forms]]
+mnemonic = "dec"
+size = 3
+endian = "little"
+mask = "0xff"
+value = "0xde"
+feature = "mos6502"
+syntax = "dec <abs16>,x"
+
+[[forms]]
+mnemonic = "cpx"
+size = 2
+endian = "little"
+mask = "0xff"
+value = "0xe0"
+feature = "mos6502"
+syntax = "cpx #<imm8>"
+
+[[forms]]
+mnemonic = "sbc"
+size = 2
+endian = "little"
+mask = "0xff"
+value = "0xe1"
+feature = "mos6502"
+syntax = "sbc (<zp8>,x)"
+
+[[forms]]
+mnemonic = "cpx"
+size = 2
+endian = "little"
+mask = "0xff"
+value = "0xe4"
+feature = "mos6502"
+syntax = "cpx <zp8>"
+
+[[forms]]
+mnemonic = "sbc"
+size = 2
+endian = "little"
+mask = "0xff"
+value = "0xe5"
+feature = "mos6502"
+syntax = "sbc <zp8>"
+
+[[forms]]
+mnemonic = "inc"
+size = 2
+endian = "little"
+mask = "0xff"
+value = "0xe6"
+feature = "mos6502"
+syntax = "inc <zp8>"
+
+[[forms]]
+mnemonic = "inx"
+size = 1
+endian = "little"
+mask = "0xff"
+value = "0xe8"
+feature = "mos6502"
+syntax = "inx"
+
+[[forms]]
+mnemonic = "sbc"
+size = 2
+endian = "little"
+mask = "0xff"
+value = "0xe9"
+feature = "mos6502"
+syntax = "sbc #<imm8>"
+
+[[forms]]
+mnemonic = "nop"
+size = 1
+endian = "little"
+mask = "0xff"
+value = "0xea"
+feature = "mos6502"
+syntax = "nop"
+
+[[forms]]
+mnemonic = "cpx"
+size = 3
+endian = "little"
+mask = "0xff"
+value = "0xec"
+feature = "mos6502"
+syntax = "cpx <abs16>"
+
+[[forms]]
+mnemonic = "sbc"
+size = 3
+endian = "little"
+mask = "0xff"
+value = "0xed"
+feature = "mos6502"
+syntax = "sbc <abs16>"
+
+[[forms]]
+mnemonic = "inc"
+size = 3
+endian = "little"
+mask = "0xff"
+value = "0xee"
+feature = "mos6502"
+syntax = "inc <abs16>"
+
+[[forms]]
+mnemonic = "beq"
+size = 2
+endian = "little"
+mask = "0xff"
+value = "0xf0"
+feature = "mos6502"
+syntax = "beq <rel8>"
+
+[[forms]]
+mnemonic = "sbc"
+size = 2
+endian = "little"
+mask = "0xff"
+value = "0xf1"
+feature = "mos6502"
+syntax = "sbc (<zp8>),y"
+
+[[forms]]
+mnemonic = "sbc"
+size = 2
+endian = "little"
+mask = "0xff"
+value = "0xf5"
+feature = "mos6502"
+syntax = "sbc <zp8>,x"
+
+[[forms]]
+mnemonic = "inc"
+size = 2
+endian = "little"
+mask = "0xff"
+value = "0xf6"
+feature = "mos6502"
+syntax = "inc <zp8>,x"
+
+[[forms]]
+mnemonic = "sed"
+size = 1
+endian = "little"
+mask = "0xff"
+value = "0xf8"
+feature = "mos6502"
+syntax = "sed"
+
+[[forms]]
+mnemonic = "sbc"
+size = 3
+endian = "little"
+mask = "0xff"
+value = "0xf9"
+feature = "mos6502"
+syntax = "sbc <abs16>,y"
+
+[[forms]]
+mnemonic = "sbc"
+size = 3
+endian = "little"
+mask = "0xff"
+value = "0xfd"
+feature = "mos6502"
+syntax = "sbc <abs16>,x"
+
+[[forms]]
+mnemonic = "inc"
+size = 3
+endian = "little"
+mask = "0xff"
+value = "0xfe"
+feature = "mos6502"
+syntax = "inc <abs16>,x"

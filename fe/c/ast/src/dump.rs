@@ -9,7 +9,7 @@ use crate::node::{CNode, Designator, InitItem};
 use crate::tree::CAst;
 
 impl CAst {
-    /// Renders the translation-unit root to a stable S-expression string.
+    /// Renders the translation-unit [`root`](Self::root) to a stable S-expression string.
     ///
     /// Returns `"<empty>"` when no root has been set.
     #[must_use]
@@ -20,7 +20,7 @@ impl CAst {
         }
     }
 
-    /// Renders the subtree rooted at `id` to a compact S-expression.
+    /// Renders the subtree rooted at `id` ([`CNodeId`]) to a compact S-expression.
     #[must_use]
     pub fn dump(&self, id: CNodeId) -> String {
         match self.node(id) {
@@ -50,8 +50,7 @@ impl CAst {
             }
             CNode::StaticAssert { cond, message } => {
                 let message = message
-                    .map(|m| format!(" {:?}", self.resolve(m).unwrap_or("<invalid>")))
-                    .unwrap_or_default();
+                    .map_or_default(|m| format!(" {:?}", self.resolve(m).unwrap_or("<invalid>")));
                 format!("(static-assert {}{})", self.dump(*cond), message)
             }
             CNode::Compound(items) => self.sexpr("block", items),
@@ -189,7 +188,7 @@ impl CAst {
         }
     }
 
-    /// Renders a braced initialiser list, including any C99 designators.
+    /// Renders a braced initializer list, including any C99 designators.
     fn dump_init_list(&self, items: &[InitItem]) -> String {
         let mut parts = Vec::new();
         for item in items {

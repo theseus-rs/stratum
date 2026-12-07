@@ -20,10 +20,10 @@ pub enum SymbolKind {
     EnumConstant(i64),
 }
 
-/// Information recorded for a declared name.
+/// Information recorded for a declared name in a [`SymbolTable`].
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct SymbolInfo {
-    /// What the name denotes.
+    /// What the name denotes ([`SymbolKind`]).
     pub kind: SymbolKind,
 }
 

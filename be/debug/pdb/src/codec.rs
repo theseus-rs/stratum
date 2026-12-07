@@ -45,6 +45,55 @@ fn usize_from_u32(value: u32, what: &'static str) -> Result<usize> {
     usize::try_from(value).map_err(|_| Error::ValueOutOfRange(what))
 }
 
+fn reserve_records<T>(
+    out: &mut Vec<T>,
+    count: usize,
+    minimum_record_size: usize,
+    reader: &ByteReader<'_>,
+    what: &'static str,
+) -> Result<()> {
+    let needed = count
+        .checked_mul(minimum_record_size)
+        .ok_or(Error::ValueOutOfRange(what))?;
+    if needed > reader.remaining() {
+        return Err(Error::UnexpectedEof {
+            offset: reader.position(),
+            needed,
+            len: reader.position().saturating_add(reader.remaining()),
+        });
+    }
+    out.try_reserve_exact(count)
+        .ok()
+        .ok_or(Error::ValueOutOfRange(what))
+}
+
+fn copy_bytes(bytes: &[u8], what: &'static str) -> Result<Vec<u8>> {
+    let mut out = Vec::new();
+    reserve_bytes(&mut out, bytes.len(), what)?;
+    out.extend_from_slice(bytes);
+    Ok(out)
+}
+
+fn copy_string(bytes: &[u8], what: &'static str) -> Result<String> {
+    let text = core::str::from_utf8(bytes).map_err(|_| Error::Malformed("utf8 string"))?;
+    let mut out = String::new();
+    reserve_string(&mut out, text.len(), what)?;
+    out.push_str(text);
+    Ok(out)
+}
+
+fn reserve_bytes(value: &mut Vec<u8>, additional: usize, what: &'static str) -> Result<()> {
+    value
+        .try_reserve_exact(additional)
+        .map_err(|_| Error::ValueOutOfRange(what))
+}
+
+fn reserve_string(value: &mut String, additional: usize, what: &'static str) -> Result<()> {
+    value
+        .try_reserve_exact(additional)
+        .map_err(|_| Error::ValueOutOfRange(what))
+}
+
 fn get_stream(streams: &[Vec<u8>], index: u32) -> Result<&[u8]> {
     streams
         .get(usize_from_u32(index, "PDB stream index")?)
@@ -65,7 +114,7 @@ fn write_len_string(w: &mut ByteWriter, text: &str) -> Result<()> {
 fn read_len_string(r: &mut ByteReader<'_>) -> Result<String> {
     let len = usize_from_u32(r.read_u32()?, "string length")?;
     let bytes = r.read_bytes(len)?;
-    String::from_utf8(bytes.to_vec()).map_err(|_| Error::Malformed("utf8 string"))
+    copy_string(bytes, "string")
 }
 
 fn read_c_string(bytes: &[u8], offset: u32) -> Result<String> {
@@ -80,14 +129,20 @@ fn read_c_string(bytes: &[u8], offset: u32) -> Result<String> {
         .position(|byte| *byte == 0)
         .ok_or(Error::Malformed("unterminated string"))?;
     let raw = tail.get(0..len).ok_or(Error::Malformed("string slice"))?;
-    String::from_utf8(raw.to_vec()).map_err(|_| Error::Malformed("utf8 string"))
+    copy_string(raw, "string")
 }
 
-/// Reads native PDB/MSF bytes into a [`PdbFile`].
+/// Reads modern MSF 7 PDB bytes into a [`PdbFile`].
+///
+/// Accepts standard MSF block sizes, reconstructs discontiguous streams through the stream
+/// directory, parses the fixed PDB, TPI, DBI, and IPI streams plus named streams, and preserves
+/// unrecognized streams in [`PdbFile::raw_streams`]. Pair with [`write()`] for deterministic
+/// round-trips.
 ///
 /// # Errors
 ///
-/// Returns an error if the MSF container or one of the required modern PDB streams is malformed.
+/// Returns an error if the MSF container or one of the required modern PDB streams is malformed,
+/// or if a FASTLINK/minimal or obsolete pre-MSF7 variant is encountered.
 pub fn read(bytes: &[u8]) -> Result<PdbFile> {
     let msf = MsfFile::read(bytes)?;
     let info = read_pdb_stream(get_stream(&msf.streams, STREAM_PDB)?)?;
@@ -118,7 +173,11 @@ pub fn read(bytes: &[u8]) -> Result<PdbFile> {
     })
 }
 
-/// Writes a [`PdbFile`] into deterministic MSF/PDB bytes.
+/// Writes a [`PdbFile`] into deterministic 4096-byte-block MSF 7 PDB bytes.
+///
+/// Emits fixed PDB, TPI, DBI, and IPI streams alongside named streams (`/names`, `/globals`,
+/// `/publics`, and `/stratum/dbi`) while preserving any entries in [`PdbFile::raw_streams`]. Pair
+/// with [`read`] for round-trips.
 ///
 /// # Errors
 ///
@@ -134,15 +193,12 @@ pub fn write(file: &PdbFile) -> Result<Vec<u8>> {
     let publics_stream = add_stream(&mut streams, &reserved, publics_bytes, "publics")?;
 
     let mut modules = file.modules.clone();
-    let mut generated_streams = alloc::vec![names_stream, globals_stream, publics_stream];
     for module in &mut modules {
         let module_bytes = build_module_stream(module)?;
         module.stream = add_stream(&mut streams, &reserved, module_bytes, "module stream index")?;
-        generated_streams.push(module.stream);
     }
     let dbi_bytes = build_stratum_dbi_stream(&modules, globals_stream, publics_stream)?;
     let dbi_stream = add_stream(&mut streams, &reserved, dbi_bytes, "DBI")?;
-    generated_streams.push(dbi_stream);
 
     let mut info = file.info.clone();
     info.named_streams = canonical_named_streams(
@@ -162,7 +218,9 @@ pub fn write(file: &PdbFile) -> Result<Vec<u8>> {
     set_stream(&mut streams, STREAM_IPI, build_type_stream(&file.ids)?)?;
 
     for raw in &file.raw_streams {
-        if is_fixed_stream(raw.index) || generated_streams.contains(&raw.index) {
+        // Non-fixed raw stream indices were already reserved before generated streams were
+        // allocated, so only fixed stream indices need to be skipped here.
+        if is_fixed_stream(raw.index) {
             continue;
         }
         ensure_stream_len(&mut streams, raw.index)?;
@@ -278,7 +336,7 @@ fn read_pdb_stream(bytes: &[u8]) -> Result<PdbInfo> {
     let mut guid = [0u8; 16];
     guid.copy_from_slice(r.read_bytes(16)?);
     let string_len = usize_from_u32(r.read_u32()?, "named stream strings")?;
-    let strings = r.read_bytes(string_len)?.to_vec();
+    let strings = copy_bytes(r.read_bytes(string_len)?, "named stream strings")?;
     let named_streams = read_serialized_hash_table(&mut r, &strings)?;
     let path = if r.is_empty() {
         "stratum.pdb".to_string()
@@ -291,10 +349,15 @@ fn read_pdb_stream(bytes: &[u8]) -> Result<PdbInfo> {
         usize_from_u32(r.read_u32()?, "PDB feature count")?
     };
     let mut features = Vec::new();
+    reserve_records(&mut features, feature_count, 4, &r, "PDB feature count")?;
     for _ in 0..feature_count {
         features.push(r.read_u32()?);
     }
     while !r.is_empty() {
+        features
+            .try_reserve(1)
+            .ok()
+            .ok_or(Error::ValueOutOfRange("PDB feature count"))?;
         features.push(r.read_u32()?);
     }
     Ok(PdbInfo {
@@ -364,11 +427,27 @@ fn write_bit_vector(w: &mut ByteWriter, words: usize, set_bits: usize) -> Result
 }
 
 fn read_serialized_hash_table(r: &mut ByteReader<'_>, strings: &[u8]) -> Result<Vec<NamedStream>> {
-    let _size = r.read_u32()?;
+    let size = usize_from_u32(r.read_u32()?, "hash size")?;
     let capacity = usize_from_u32(r.read_u32()?, "hash capacity")?;
+    if size > capacity {
+        return Err(Error::Malformed("hash size exceeds capacity"));
+    }
     let present = read_bit_vector(r)?;
     let deleted = read_bit_vector(r)?;
+    let bucket_bytes = capacity
+        .checked_mul(8)
+        .ok_or(Error::ValueOutOfRange("hash capacity"))?;
+    if bucket_bytes > r.remaining() {
+        return Err(Error::UnexpectedEof {
+            offset: r.position(),
+            needed: bucket_bytes,
+            len: r.position().saturating_add(r.remaining()),
+        });
+    }
     let mut out = Vec::new();
+    out.try_reserve_exact(size)
+        .ok()
+        .ok_or(Error::ValueOutOfRange("hash size"))?;
     for bucket in 0..capacity {
         let key = r.read_u32()?;
         let value = r.read_u32()?;
@@ -379,12 +458,16 @@ fn read_serialized_hash_table(r: &mut ByteReader<'_>, strings: &[u8]) -> Result<
             });
         }
     }
+    if out.len() != size {
+        return Err(Error::Malformed("hash size mismatch"));
+    }
     Ok(out)
 }
 
 fn read_bit_vector(r: &mut ByteReader<'_>) -> Result<Vec<u32>> {
     let words = usize_from_u32(r.read_u32()?, "bit vector words")?;
-    let mut out = Vec::with_capacity(words);
+    let mut out = Vec::new();
+    reserve_records(&mut out, words, 4, r, "bit vector words")?;
     for _ in 0..words {
         out.push(r.read_u32()?);
     }
@@ -493,8 +576,12 @@ fn read_type_stream(bytes: &[u8]) -> Result<Vec<PdbTypeRecord>> {
             return Err(Error::Malformed("type record length"));
         }
         let raw_kind = body.read_u16()?;
-        let payload = body.read_bytes(len - 2)?.to_vec();
-        records.push(decode_type_record(index, raw_kind, &payload)?);
+        let payload = body.read_bytes(len - 2)?;
+        records
+            .try_reserve(1)
+            .ok()
+            .ok_or(Error::ValueOutOfRange("type record count"))?;
+        records.push(decode_type_record(index, raw_kind, payload)?);
         index = index.saturating_add(1);
     }
     Ok(records)
@@ -511,19 +598,21 @@ fn decode_type_record(index: u32, raw_kind: u16, payload: &[u8]) -> Result<PdbTy
             size: 0,
             references: Vec::new(),
             fields: Vec::new(),
-            raw: payload.to_vec(),
+            raw: copy_bytes(payload, "type record")?,
         });
     }
     let kind = raw_to_kind(r.read_u32()?);
     let size = r.read_u64()?;
     let ref_count = usize_from_u32(r.read_u32()?, "type reference count")?;
-    let mut references = Vec::with_capacity(ref_count);
+    let mut references = Vec::new();
+    reserve_records(&mut references, ref_count, 4, &r, "type reference count")?;
     for _ in 0..ref_count {
         references.push(r.read_u32()?);
     }
     let name = read_len_string(&mut r)?;
     let field_count = usize_from_u32(r.read_u32()?, "type field count")?;
-    let mut fields = Vec::with_capacity(field_count);
+    let mut fields = Vec::new();
+    reserve_records(&mut fields, field_count, 16, &r, "type field count")?;
     for _ in 0..field_count {
         fields.push(PdbFieldRecord {
             type_index: r.read_u32()?,
@@ -532,7 +621,7 @@ fn decode_type_record(index: u32, raw_kind: u16, payload: &[u8]) -> Result<PdbTy
         });
     }
     let raw_len = usize_from_u32(r.read_u32()?, "type raw length")?;
-    let raw = r.read_bytes(raw_len)?.to_vec();
+    let raw = copy_bytes(r.read_bytes(raw_len)?, "type raw")?;
     Ok(PdbTypeRecord {
         index,
         raw_kind,
@@ -661,18 +750,20 @@ fn read_stratum_dbi_stream(
     let globals = r.read_u32()?;
     let publics = r.read_u32()?;
     let count = usize_from_u32(r.read_u32()?, "module count")?;
-    let mut modules = Vec::with_capacity(count);
+    let mut modules = Vec::new();
+    reserve_records(&mut modules, count, 16, &r, "module count")?;
     for _ in 0..count {
         let stream = r.read_u32()?;
         let name = read_len_string(&mut r)?;
         let object = read_len_string(&mut r)?;
         let source_count = usize_from_u32(r.read_u32()?, "source count")?;
-        let mut sources = Vec::with_capacity(source_count);
+        let mut sources = Vec::new();
+        reserve_records(&mut sources, source_count, 13, &r, "source count")?;
         for _ in 0..source_count {
             let file = r.read_u32()?;
             let checksum_kind = r.read_u8()?;
             let checksum_len = usize_from_u32(r.read_u32()?, "source checksum")?;
-            let checksum = r.read_bytes(checksum_len)?.to_vec();
+            let checksum = copy_bytes(r.read_bytes(checksum_len)?, "source checksum")?;
             let path = read_len_string(&mut r)?;
             sources.push(PdbSourceRecord {
                 file,
@@ -739,7 +830,8 @@ fn read_module_stream(
         return Err(Error::Unsupported("non-Stratum module stream"));
     }
     let count = usize_from_u32(r.read_u32()?, "line count")?;
-    let mut lines = Vec::with_capacity(count);
+    let mut lines = Vec::new();
+    reserve_records(&mut lines, count, 28, &r, "line count")?;
     for _ in 0..count {
         lines.push(PdbLineRecord {
             address: r.read_u64()?,
@@ -756,7 +848,7 @@ fn read_module_stream(
         return Ok((lines, symbols, scopes));
     }
     let scope_count = usize_from_u32(r.read_u32()?, "scope count")?;
-    scopes = Vec::with_capacity(scope_count);
+    reserve_records(&mut scopes, scope_count, 28, &r, "scope count")?;
     for _ in 0..scope_count {
         let id = r.read_u32()?;
         let parent = match r.read_u32()? {
@@ -766,7 +858,8 @@ fn read_module_stream(
         let address = r.read_u64()?;
         let length = r.read_u64()?;
         let variable_count = usize_from_u32(r.read_u32()?, "variable count")?;
-        let mut variables = Vec::with_capacity(variable_count);
+        let mut variables = Vec::new();
+        reserve_records(&mut variables, variable_count, 20, &r, "variable count")?;
         for _ in 0..variable_count {
             let name = read_len_string(&mut r)?;
             let type_index = match r.read_u32()? {
@@ -775,7 +868,7 @@ fn read_module_stream(
             };
             let location = i64::from_ne_bytes(r.read_u64()?.to_ne_bytes());
             let raw_len = usize_from_u32(r.read_u32()?, "raw location")?;
-            let raw_location = r.read_bytes(raw_len)?.to_vec();
+            let raw_location = copy_bytes(r.read_bytes(raw_len)?, "raw location")?;
             variables.push(PdbVariableRecord {
                 name,
                 type_index,
@@ -817,7 +910,8 @@ fn read_symbol_stream(bytes: &[u8]) -> Result<Vec<PdbSymbolRecord>> {
         return Err(Error::Unsupported("non-Stratum symbol stream"));
     }
     let count = usize_from_u32(r.read_u32()?, "symbol count")?;
-    let mut symbols = Vec::with_capacity(count);
+    let mut symbols = Vec::new();
+    reserve_records(&mut symbols, count, 34, &r, "symbol count")?;
     for _ in 0..count {
         let raw_kind = r.read_u16()?;
         let kind = raw_to_symbol_kind(r.read_u32()?);
@@ -829,7 +923,7 @@ fn read_symbol_stream(bytes: &[u8]) -> Result<Vec<PdbSymbolRecord>> {
         };
         let name = read_len_string(&mut r)?;
         let raw_len = usize_from_u32(r.read_u32()?, "symbol raw")?;
-        let raw = r.read_bytes(raw_len)?.to_vec();
+        let raw = copy_bytes(r.read_bytes(raw_len)?, "symbol raw")?;
         symbols.push(PdbSymbolRecord {
             raw_kind,
             kind,
@@ -903,19 +997,23 @@ mod tests {
     use super::{
         STRATUM_DBI_STREAM_NAME, bit_is_set, build_dbi_stream, build_module_stream,
         build_stratum_dbi_stream, build_symbol_stream, build_type_stream, decode_type_record,
-        read_dbi_stream, read_module_stream, read_pdb_stream, read_stratum_dbi_stream,
-        read_symbol_stream, read_type_stream, u32_len, write, write_len_string,
+        read_bit_vector, read_dbi_stream, read_module_stream, read_pdb_stream,
+        read_serialized_hash_table, read_stratum_dbi_stream, read_symbol_stream, read_type_stream,
+        reserve_bytes, reserve_records, reserve_string, u32_len, write, write_len_string,
     };
-    use crate::consts::{FEATURE_MINIMAL_DEBUG_INFO, STRATUM_DBI_MAGIC, STREAM_DBI};
+    use crate::consts::{
+        FEATURE_MINIMAL_DEBUG_INFO, STRATUM_DBI_MAGIC, STRATUM_MODULE_MAGIC, STRATUM_SYMBOL_MAGIC,
+        STREAM_DBI,
+    };
     use crate::model::{
         NamedStream, PdbFieldRecord, PdbFile, PdbInfo, PdbLineRecord, PdbModule, PdbRawStream,
         PdbScopeRecord, PdbSourceRecord, PdbSymbolKind, PdbSymbolRecord, PdbTypeKind,
         PdbTypeRecord, PdbVariableRecord,
     };
-    use alloc::string::ToString;
+    use alloc::string::{String, ToString};
     use alloc::vec;
     use alloc::vec::Vec;
-    use stratum_oir::{ByteWriter, Endianness};
+    use stratum_oir::{ByteReader, ByteWriter, Endianness, Error};
 
     fn symbol(kind: PdbSymbolKind, raw_kind: u16) -> PdbSymbolRecord {
         PdbSymbolRecord {
@@ -927,6 +1025,15 @@ mod tests {
             type_index: raw_kind.is_multiple_of(2).then_some(0x1000),
             raw: vec![u8::try_from(raw_kind).unwrap()],
         }
+    }
+
+    #[test]
+    fn record_reservation_rejects_impossible_capacity() {
+        let reader = ByteReader::new(&[], Endianness::Little);
+        let mut records: Vec<PdbModule> = Vec::new();
+        assert!(reserve_records(&mut records, usize::MAX, 0, &reader, "records").is_err());
+        assert!(reserve_bytes(&mut Vec::new(), usize::MAX, "bytes").is_err());
+        assert!(reserve_string(&mut String::new(), usize::MAX, "string").is_err());
     }
 
     fn ty(kind: PdbTypeKind, index: u32) -> PdbTypeRecord {
@@ -1069,12 +1176,12 @@ mod tests {
                 .location,
             -16
         );
-        assert!(
-            parsed
-                .raw_streams
-                .iter()
-                .any(|stream| stream.index == 9 && stream.data == vec![9, 9])
-        );
+        let custom = parsed
+            .raw_streams
+            .iter()
+            .find(|stream| stream.index == 9)
+            .unwrap();
+        assert_eq!(custom.data, vec![9, 9]);
     }
 
     #[test]
@@ -1087,6 +1194,54 @@ mod tests {
     #[test]
     fn rejects_oversized_u32_lengths() {
         assert!(u32_len(usize::MAX, "oversized length").is_err());
+    }
+
+    #[test]
+    fn source_counts_are_bounded_before_reserving() {
+        let mut bit_vector = ByteWriter::new(Endianness::Little);
+        bit_vector.write_u32(u32::MAX);
+        let bit_vector = bit_vector.finish().unwrap();
+        let mut bit_reader = ByteReader::new(&bit_vector, Endianness::Little);
+        assert!(matches!(
+            read_bit_vector(&mut bit_reader),
+            Err(Error::UnexpectedEof { .. })
+        ));
+
+        let mut type_record = ByteWriter::new(Endianness::Little);
+        type_record.write_u32(0);
+        type_record.write_u64(0);
+        type_record.write_u32(u32::MAX);
+        type_record.write_u32(0);
+        assert!(matches!(
+            decode_type_record(0x1000, 0, &type_record.finish().unwrap()),
+            Err(Error::UnexpectedEof { .. })
+        ));
+
+        let mut dbi = ByteWriter::new(Endianness::Little);
+        dbi.write_bytes(STRATUM_DBI_MAGIC);
+        dbi.write_u32(0);
+        dbi.write_u32(0);
+        dbi.write_u32(u32::MAX);
+        assert!(matches!(
+            read_stratum_dbi_stream(&dbi.finish().unwrap(), &[]),
+            Err(Error::UnexpectedEof { .. })
+        ));
+
+        let mut module = ByteWriter::new(Endianness::Little);
+        module.write_bytes(STRATUM_MODULE_MAGIC);
+        module.write_u32(u32::MAX);
+        assert!(matches!(
+            read_module_stream(&module.finish().unwrap()),
+            Err(Error::UnexpectedEof { .. })
+        ));
+
+        let mut symbols = ByteWriter::new(Endianness::Little);
+        symbols.write_bytes(STRATUM_SYMBOL_MAGIC);
+        symbols.write_u32(u32::MAX);
+        assert!(matches!(
+            read_symbol_stream(&symbols.finish().unwrap()),
+            Err(Error::UnexpectedEof { .. })
+        ));
     }
 
     #[test]
@@ -1128,7 +1283,7 @@ mod tests {
         w.write_u32(0x1000);
         w.write_u32(0x1001);
         w.write_u32(2);
-        w.write_zeros(36);
+        w.write_zeros(36).unwrap();
         w.write_u16(1);
         assert!(read_type_stream(&w.finish().unwrap()).is_err());
 
@@ -1139,17 +1294,47 @@ mod tests {
         assert!(read_stratum_dbi_stream(b"BAD!", &[]).is_err());
         assert!(read_module_stream(b"BAD!").is_err());
         assert!(read_symbol_stream(b"BAD!").is_err());
+
+        let hash = |size: u32, capacity: u32, bucket: bool| {
+            let mut w = ByteWriter::new(Endianness::Little);
+            w.write_u32(size);
+            w.write_u32(capacity);
+            w.write_u32(0);
+            w.write_u32(0);
+            if bucket {
+                w.write_u32(0);
+                w.write_u32(0);
+            }
+            w.finish().unwrap()
+        };
+        assert!(
+            read_serialized_hash_table(
+                &mut ByteReader::new(&hash(2, 1, true), Endianness::Little),
+                b"\0",
+            )
+            .is_err()
+        );
+        assert!(
+            read_serialized_hash_table(
+                &mut ByteReader::new(&hash(1, 1, false), Endianness::Little),
+                b"\0",
+            )
+            .is_err()
+        );
+        assert!(
+            read_serialized_hash_table(
+                &mut ByteReader::new(&hash(1, 1, true), Endianness::Little),
+                b"\0",
+            )
+            .is_err()
+        );
     }
 
     #[test]
     fn direct_stream_builders_cover_empty_and_module_paths() {
-        assert!(read_type_stream(&[]).unwrap().is_empty());
-        assert!(!build_type_stream(&rich_file().types).unwrap().is_empty());
-        assert!(
-            !build_symbol_stream(&rich_file().globals)
-                .unwrap()
-                .is_empty()
-        );
+        assert_eq!(read_type_stream(&[]).unwrap(), []);
+        assert_ne!(build_type_stream(&rich_file().types).unwrap(), []);
+        assert_ne!(build_symbol_stream(&rich_file().globals).unwrap(), []);
 
         let mut module = rich_file().modules.remove(0);
         module.stream = 7;
@@ -1166,7 +1351,7 @@ mod tests {
         legacy_module.write_u32(u32::try_from(empty_symbols.len()).unwrap());
         legacy_module.write_bytes(&empty_symbols);
         let (_, _, legacy_scopes) = read_module_stream(&legacy_module.finish().unwrap()).unwrap();
-        assert!(legacy_scopes.is_empty());
+        assert_eq!(legacy_scopes, []);
 
         let dbi = build_dbi_stream(5, 6).unwrap();
         assert!(!dbi.starts_with(STRATUM_DBI_MAGIC));
@@ -1191,6 +1376,44 @@ mod tests {
         assert_eq!(legacy_modules.len(), 1);
         assert_eq!(legacy_globals, 5);
         assert_eq!(legacy_publics, 6);
+
+        // Truncated named /stratum/dbi stream propagates an error through `read_dbi_stream`.
+        let mut bad_streams = streams;
+        *bad_streams.get_mut(8).unwrap() = STRATUM_DBI_MAGIC.to_vec();
+        assert!(read_dbi_stream(&dbi, &bad_streams, &info).is_err());
+
+        // Oversized type record, invalid UTF-8 symbol name, and out-of-range DBI stream indices.
+        let mut oversized_type = ty(PdbTypeKind::Primitive, 0x1000);
+        oversized_type.raw = vec![0; usize::from(u16::MAX) + 1];
+        assert!(matches!(
+            build_type_stream(&[oversized_type]),
+            Err(Error::ValueOutOfRange("type record length"))
+        ));
+
+        assert!(matches!(
+            build_dbi_stream(u32::from(u16::MAX) + 1, 0),
+            Err(Error::ValueOutOfRange("global stream"))
+        ));
+        assert!(matches!(
+            build_dbi_stream(0, u32::from(u16::MAX) + 1),
+            Err(Error::ValueOutOfRange("public stream"))
+        ));
+
+        let mut bad_utf8_sym = ByteWriter::new(Endianness::Little);
+        bad_utf8_sym.write_bytes(STRATUM_SYMBOL_MAGIC);
+        bad_utf8_sym.write_u32(1);
+        bad_utf8_sym.write_u16(0);
+        bad_utf8_sym.write_u32(0);
+        bad_utf8_sym.write_u64(0);
+        bad_utf8_sym.write_u64(0);
+        bad_utf8_sym.write_u32(u32::MAX);
+        bad_utf8_sym.write_u32(1);
+        bad_utf8_sym.write_u8(0xff);
+        bad_utf8_sym.write_u32(0);
+        assert!(matches!(
+            read_symbol_stream(&bad_utf8_sym.finish().unwrap()),
+            Err(Error::Malformed("utf8 string"))
+        ));
     }
 
     #[test]
@@ -1214,5 +1437,36 @@ mod tests {
             .get(usize::try_from(stratum_entry.stream).unwrap())
             .unwrap();
         assert!(stratum_dbi.starts_with(STRATUM_DBI_MAGIC));
+    }
+
+    #[test]
+    fn hash_table_skips_present_buckets_marked_deleted() {
+        let strings = b"live\0dead\0";
+        let mut table = ByteWriter::new(Endianness::Little);
+        table.write_u32(1); // size: 1 live entry
+        table.write_u32(2); // capacity: 2 buckets
+        // present bit vector: 1 word, bits 0 and 1 set (0b11)
+        table.write_u32(1);
+        table.write_u32(0b11);
+        // deleted bit vector: 1 word, bit 1 set (0b10)
+        table.write_u32(1);
+        table.write_u32(0b10);
+        // bucket 0: live -> stream 7
+        table.write_u32(0);
+        table.write_u32(7);
+        // bucket 1: dead -> stream 8 (present & deleted -> skipped)
+        table.write_u32(5);
+        table.write_u32(8);
+
+        let bytes = table.finish().unwrap();
+        let mut reader = ByteReader::new(&bytes, Endianness::Little);
+        let entries = read_serialized_hash_table(&mut reader, strings).unwrap();
+        assert_eq!(
+            entries,
+            vec![NamedStream {
+                name: "live".to_string(),
+                stream: 7,
+            }]
+        );
     }
 }

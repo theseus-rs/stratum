@@ -4,11 +4,13 @@
 //! To regenerate snapshots after an intentional change, run the test binary with the environment
 //! variable `UPDATE_SNAPSHOT=1` set; the snapshots are rewritten and the test passes.
 
+#![cfg(feature = "std")]
+
 use std::path::{Path, PathBuf};
 
 use stratum_c_driver::{Emit, compile_source};
 
-type TestResult<T = ()> = Result<T, Box<dyn std::error::Error>>;
+type TestResult<T = ()> = Result<T, Box<dyn core::error::Error>>;
 
 fn normalize_newlines(text: &str) -> String {
     text.replace("\r\n", "\n").replace('\r', "\n")

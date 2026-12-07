@@ -1,0 +1,62 @@
+# Stratum first-party MeP GAS instruction fixture
+# Independently authored Stratum test vectors; bytes captured offline from mep-elf-as as a black-box oracle.
+# Format: hex bytes<TAB>GAS syntax
+0000	nop
+0270	ret
+1270	reti
+2270	halt
+1170	syncm
+3270	break
+1061	add $1, 4
+20c11000	add3 $1, $2, 16
+3192	add3 $1, $2, $3
+2401	sub $1, $2
+2101	neg $1, $2
+2111	and $1, $2
+25c10f00	and3 $1, $2, 0x0f
+2011	or $1, $2
+24c11000	or3 $1, $2, 0x10
+2211	xor $1, $2
+26c15500	xor3 $1, $2, 0x55
+2311	nor $1, $2
+2001	mov $1, $2
+2a51	mov $1, 42
+01c13412	mov $1, 0x1234
+34d11200	movu $1, 0x1234
+21c13412	movh $1, 0x1234
+2201	slt3 $0, $1, $2
+2301	sltu3 $0, $1, $2
+4161	slt3 $0, $1, 8
+4561	sltu3 $0, $1, 8
+2621	sl1ad3 $0, $1, $2
+2721	sl2ad3 $0, $1, $2
+2e21	sll $1, $2
+1661	sll $1, 2
+1f61	sll3 $0, $1, 3
+2c21	srl $1, $2
+1261	srl $1, 2
+2d21	sra $1, $2
+0b61	sra $1, 1
+0d11	extb $1
+2d11	exth $1
+8d11	extub $1
+ad11	extuh $1
+2411	mul $1, $2
+2511	mulu $1, $2
+2811	div $1, $2
+2911	divu $1, $2
+2e01	lw $1, ($2)
+2ec10400	lw $1, 4($2)
+2d01	lh $1, ($2)
+2f01	lhu $1, ($2)
+2c01	lb $1, ($2)
+2b01	lbu $1, ($2)
+2a01	sw $1, ($2)
+2ac10400	sw $1, 4($2)
+2901	sh $1, ($2)
+2801	sb $1, ($2)
+1a71	ldc $1, $lp
+1871	stc $1, $lp
+1e10	jmp $1
+1f10	jsr $1
+0670	swi 0

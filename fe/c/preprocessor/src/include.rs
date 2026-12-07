@@ -138,9 +138,9 @@ impl IncludeResolver for FsIncludeResolver {
 mod tests {
     use super::{FsIncludeResolver, IncludeResolver, MapIncludeResolver};
     use crate::alloc_prelude::*;
+    use core::sync::atomic::{AtomicU64, Ordering};
     use std::fs;
     use std::path::PathBuf;
-    use std::sync::atomic::{AtomicU64, Ordering};
 
     static FIXTURE_COUNTER: AtomicU64 = AtomicU64::new(0);
 
@@ -195,6 +195,10 @@ mod tests {
             .unwrap();
         assert_eq!(found.contents, "int local;");
 
+        #[expect(
+            clippy::let_underscore_must_use,
+            reason = "best-effort temporary file cleanup"
+        )]
         let _ = fs::remove_dir_all(dir);
     }
 
@@ -208,8 +212,14 @@ mod tests {
         resolver.push_search_path(&dir);
         let found = resolver.resolve("system.h", true, None).unwrap();
         assert_eq!(found.contents, "int system;");
+        let quoted_no_current = resolver.resolve("system.h", false, None).unwrap();
+        assert_eq!(quoted_no_current.contents, "int system;");
         assert!(resolver.resolve("missing.h", true, None).is_none());
 
+        #[expect(
+            clippy::let_underscore_must_use,
+            reason = "best-effort temporary file cleanup"
+        )]
         let _ = fs::remove_dir_all(dir);
     }
 
@@ -225,12 +235,16 @@ mod tests {
         fs::write(&current, "").unwrap();
         fs::write(&header, "int fallback;").unwrap();
 
-        let mut resolver = FsIncludeResolver::new(vec![search_dir.clone()]);
+        let mut resolver = FsIncludeResolver::new(vec![search_dir]);
         let found = resolver
             .resolve("fallback.h", false, current.to_str())
             .unwrap();
         assert_eq!(found.contents, "int fallback;");
 
+        #[expect(
+            clippy::let_underscore_must_use,
+            reason = "best-effort temporary file cleanup"
+        )]
         let _ = fs::remove_dir_all(root);
     }
 }

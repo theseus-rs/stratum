@@ -68,6 +68,10 @@ fn wasm_tools_validates_self_emitted_samples_when_available() {
             .arg(&path)
             .output()
             .unwrap();
+        #[expect(
+            clippy::let_underscore_must_use,
+            reason = "best-effort temporary file cleanup"
+        )]
         let _ = std::fs::remove_file(&path);
         assert!(
             output.status.success(),
@@ -96,7 +100,15 @@ fn wasmtime_compiles_self_emitted_samples_when_available() {
             .arg(&wasm_path)
             .output()
             .unwrap();
+        #[expect(
+            clippy::let_underscore_must_use,
+            reason = "best-effort temporary file cleanup"
+        )]
         let _ = std::fs::remove_file(&wasm_path);
+        #[expect(
+            clippy::let_underscore_must_use,
+            reason = "best-effort temporary file cleanup"
+        )]
         let _ = std::fs::remove_file(&cwasm_path);
         assert!(
             output.status.success(),
@@ -120,6 +132,10 @@ fn wasm_runs_and_prints_hello() {
         .arg(&path)
         .output()
         .unwrap();
+    #[expect(
+        clippy::let_underscore_must_use,
+        reason = "best-effort temporary file cleanup"
+    )]
     let _ = std::fs::remove_file(&path);
 
     assert!(

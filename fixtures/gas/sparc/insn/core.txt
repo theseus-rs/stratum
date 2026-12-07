@@ -1,0 +1,37 @@
+# SPARC instruction -> machine-code byte fixtures.
+# Captured offline from sparc-elf-as as a black-box byte oracle.
+# Each line: HEXBYTES<TAB>INSTRUCTION.
+01000000	nop
+81c3e008	retl
+81c7e008	ret
+81e80000	restore
+86004002	add %g1,%g2,%g3
+86006005	add %g1,5,%g3
+8c090005	and %g4,%g5,%g6
+86104002	or %g1,%g2,%g3
+941a0009	xor %o0,%o1,%o2
+a4240011	sub %l0,%l1,%l2
+b42e0019	andn %i0,%i1,%i2
+86304002	orn %g1,%g2,%g3
+86384002	xnor %g1,%g2,%g3
+86404002	addx %g1,%g2,%g3
+86604002	subx %g1,%g2,%g3
+86504002	umul %g1,%g2,%g3
+86584002	smul %g1,%g2,%g3
+86704002	udiv %g1,%g2,%g3
+86784002	sdiv %g1,%g2,%g3
+86804002	addcc %g1,%g2,%g3
+86884002	andcc %g1,%g2,%g3
+86904002	orcc %g1,%g2,%g3
+86984002	xorcc %g1,%g2,%g3
+86a04002	subcc %g1,%g2,%g3
+85286003	sll %g1,3,%g2
+85306004	srl %g1,4,%g2
+85386005	sra %g1,5,%g2
+87284002	sll %g1,%g2,%g3
+9de3bfa0	save %sp,-96,%sp
+84100001	mov %g1,%g2
+84102007	mov 7,%g2
+80a04002	cmp %g1,%g2
+80a06007	cmp %g1,7
+03012345	sethi 0x12345,%g1

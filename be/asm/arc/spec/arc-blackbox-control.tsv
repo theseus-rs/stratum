@@ -1,0 +1,16 @@
+id	mnemonic	width	mask	value	operand
+1	nop	32	ffffffff	264a7000	none
+2	nop_s	16	ffff	78e0	none
+3	brk	32	ffffffff	256f003f	none
+4	brk_s	16	ffff	7fff	none
+5	rtie	32	ffffffff	246f003f	none
+6	sync	32	ffffffff	236f003f	none
+7	sleep	32	fffff03f	212f003f	gpr6
+8	sleep	32	fffff03f	216f003f	u6
+9	j	32	fffff03f	20200000	gpr6
+10	j	32	fffff03f	20600000	u6
+11	jl	32	fffff03f	20220000	gpr6
+12	jl	32	fffff03f	20620000	u6
+13	j_s	16	f8ff	7800	compact_gpr3
+14	j_s	16	ffff	7ee0	blink
+15	jl_s	16	f8ff	7840	compact_gpr3

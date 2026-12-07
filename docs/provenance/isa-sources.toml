@@ -1,0 +1,150 @@
+# Historical clean-room ISA source tracker (synced 2026-12-02).
+# Authoritative 83-family inventory lives in docs/provenance/backends/families.json.
+#
+# status values:
+# - "approved-source": verified external public specification with URL/version.
+# - "approved-cleanroom": approved under Stratum's 2026-12-02 two-team
+#   clean-room black-box policy; publishable under Apache-2.0 OR MIT with AUDIT.md
+#   and THIRD_PARTY_NOTICES.md.
+#
+# implementation values:
+# - "spec-derived": production code is derived from a pinned public specification.
+# - "cleanroom-handwritten": production code is handwritten under cleanroom-black-box policy.
+
+[[family]]
+name = "crx"
+status = "approved-cleanroom"
+implementation = "cleanroom-handwritten"
+source = "Stratum two-team clean-room specification (be/asm/crx/AUDIT.md)"
+
+[[family]]
+name = "csky"
+status = "approved-cleanroom"
+implementation = "cleanroom-handwritten"
+source = "Stratum two-team clean-room specification (be/asm/csky/AUDIT.md)"
+
+[[family]]
+name = "d10v"
+status = "approved-cleanroom"
+implementation = "cleanroom-handwritten"
+source = "Stratum two-team clean-room specification (be/asm/d10v/AUDIT.md)"
+
+[[family]]
+name = "d30v"
+status = "approved-cleanroom"
+implementation = "cleanroom-handwritten"
+source = "Stratum two-team clean-room specification (be/asm/d30v/AUDIT.md)"
+
+[[family]]
+name = "dlx"
+status = "approved-cleanroom"
+implementation = "cleanroom-handwritten"
+source = "Stratum two-team clean-room specification (be/asm/dlx/AUDIT.md)"
+
+[[family]]
+name = "epiphany"
+status = "approved-cleanroom"
+implementation = "cleanroom-handwritten"
+source = "Adapteva Epiphany Architecture Reference + two-team clean-room resolution (be/asm/epiphany/AUDIT.md)"
+
+[[family]]
+name = "fr30"
+status = "approved-cleanroom"
+implementation = "cleanroom-handwritten"
+source = "Stratum two-team clean-room specification (be/asm/fr30/AUDIT.md)"
+
+[[family]]
+name = "frv"
+status = "approved-cleanroom"
+implementation = "cleanroom-handwritten"
+source = "Stratum two-team clean-room specification (be/asm/frv/AUDIT.md)"
+
+[[family]]
+name = "h8300"
+status = "approved-source"
+implementation = "spec-derived"
+source = "Hitachi/Renesas H8/300 Series Programming Manual ADE-602-025 (docs/provenance/cleanroom/h8300.toml)"
+
+[[family]]
+name = "ip2k"
+status = "approved-cleanroom"
+implementation = "cleanroom-handwritten"
+source = "Stratum two-team clean-room specification (be/asm/ip2k/AUDIT.md)"
+
+[[family]]
+name = "iq2000"
+status = "approved-cleanroom"
+implementation = "cleanroom-handwritten"
+source = "Stratum two-team clean-room specification (be/asm/iq2000/AUDIT.md)"
+
+[[family]]
+name = "kvx"
+status = "approved-cleanroom"
+implementation = "cleanroom-handwritten"
+source = "Stratum two-team clean-room specification (be/asm/kvx/AUDIT.md)"
+
+[[family]]
+name = "loongarch"
+status = "approved-cleanroom"
+implementation = "cleanroom-handwritten"
+source = "Stratum two-team clean-room specification (be/asm/loongarch/AUDIT.md)"
+
+[[family]]
+name = "m32c"
+status = "approved-source"
+implementation = "spec-derived"
+source = "Renesas M32C/80 Series Software Manual REJ09B0319-0100 (docs/provenance/cleanroom/m32c.toml)"
+
+[[family]]
+name = "m32r"
+status = "approved-source"
+implementation = "spec-derived"
+source = "Renesas M32R Family Software Manual (docs/provenance/cleanroom/m32r.toml)"
+
+[[family]]
+name = "m68hc11"
+status = "approved-source"
+implementation = "spec-derived"
+source = "NXP/Freescale M68HC11 Reference Manual (docs/provenance/cleanroom/m68hc11.toml)"
+
+[[family]]
+name = "mcore"
+status = "approved-cleanroom"
+implementation = "cleanroom-handwritten"
+source = "Stratum two-team clean-room specification (be/asm/mcore/AUDIT.md)"
+
+[[family]]
+name = "mep"
+status = "approved-cleanroom"
+implementation = "cleanroom-handwritten"
+source = "Stratum two-team clean-room specification (be/asm/mep/AUDIT.md)"
+
+[[family]]
+name = "metag"
+status = "approved-cleanroom"
+implementation = "cleanroom-handwritten"
+source = "Stratum two-team clean-room specification (be/asm/metag/AUDIT.md)"
+
+[[family]]
+name = "microblaze"
+status = "approved-source"
+implementation = "spec-derived"
+source = "AMD MicroBlaze Processor Reference Guide UG984 (docs/provenance/cleanroom/microblaze.toml)"
+
+[[family]]
+name = "mn10200"
+status = "approved-cleanroom"
+implementation = "cleanroom-handwritten"
+source = "Stratum two-team clean-room specification (be/asm/mn10200/AUDIT.md)"
+
+[[family]]
+name = "mn10300"
+status = "approved-cleanroom"
+implementation = "cleanroom-handwritten"
+source = "Stratum two-team clean-room specification (be/asm/mn10300/AUDIT.md)"
+
+[[family]]
+name = "mt"
+status = "approved-cleanroom"
+implementation = "cleanroom-handwritten"
+source = "Stratum two-team clean-room specification (be/asm/mt/AUDIT.md)"

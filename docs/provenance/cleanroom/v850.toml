@@ -1,0 +1,90 @@
+family = "v850"
+status = "approved"
+source_basis = "approved-black-box"
+implementation = "handwritten"
+cleanroom_policy = "two-team-black-box"
+notes = "Approved under Stratum two-team clean-room black-box specification policy (see docs/provenance/cleanroom/process-log.md). be/asm/v850 and its companion frontend encoder crate are publishable with AUDIT.md and THIRD_PARTY_NOTICES.md."
+
+[[sources]]
+name = "Stratum Independent Two-Team Clean-Room NEC/Renesas V850 Specification"
+version = "2026-12-04"
+rights = "Neutral architectural facts verified through Stratum two-team clean-room specification (publishable with AUDIT.md and THIRD_PARTY_NOTICES.md); implementation rights recorded separately."
+pages = "V850 16-bit and 32-bit little-endian instruction encodings covering register/immediate ALU, shifts, short element-pointer loads/stores, 16-bit displacement memory, branches, and system forms"
+
+[[sources]]
+name = "Compiled External v850-elf-as Black-Box Oracle"
+version = "2.47.20260726"
+rights = "External compiled black-box assembler oracle used solely via deliberate machine-code output probing across the clean-room boundary; zero oracle source code read or incorporated."
+pages = "Black-box byte-emission probing of v850 instruction encodings, widths, endianness, and operand field masks via v850-elf-as"
+
+[[forms]]
+mnemonic = "nop"
+size = 2
+endian = "little"
+mask = "0xffff"
+value = "0x0000"
+feature = "base"
+syntax = "nop"
+
+[[forms]]
+mnemonic = "jmp"
+size = 2
+endian = "little"
+mask = "0xffe0"
+value = "0x0060"
+feature = "base"
+syntax = "jmp [<r1>]"
+
+[[forms]]
+mnemonic = "add"
+size = 2
+endian = "little"
+mask = "0x07e0"
+value = "0x01c0"
+feature = "base"
+syntax = "add <r1>,<r2>"
+
+[[forms]]
+mnemonic = "sub"
+size = 2
+endian = "little"
+mask = "0x07e0"
+value = "0x01a0"
+feature = "base"
+syntax = "sub <r1>,<r2>"
+
+[[forms]]
+mnemonic = "mov"
+size = 2
+endian = "little"
+mask = "0x0fe0"
+value = "0x0a00"
+feature = "base"
+syntax = "mov <imm5>,<r2>"
+
+[[forms]]
+mnemonic = "addi"
+size = 4
+endian = "little"
+mask = "0x000007e0"
+value = "0x00000600"
+feature = "base"
+syntax = "addi <imm16>,<r1>,<r2>"
+
+[[forms]]
+mnemonic = "ld.w"
+size = 4
+endian = "little"
+mask = "0x000107e0"
+value = "0x00010720"
+feature = "base"
+syntax = "ld.w <disp16>[<r1>],<r2>"
+
+[[forms]]
+mnemonic = "st.w"
+size = 4
+endian = "little"
+mask = "0x000107e0"
+value = "0x00010760"
+feature = "base"
+syntax = "st.w <r2>,<disp16>[<r1>]"

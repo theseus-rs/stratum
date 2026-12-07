@@ -1,0 +1,2307 @@
+family = "mcs51"
+status = "approved"
+source_basis = "approved-black-box"
+implementation = "handwritten"
+cleanroom_policy = "two-team-black-box"
+notes = "Approved under Stratum two-team clean-room black-box specification policy (Tier 2). Neutral 8051/MCS-51 instruction encodings, addressing modes, and operand widths were verified against compiled external black-box oracle tools (Macroassembler AS `asl` cpu=8051 + `p2bin` and `s51`)."
+
+[[sources]]
+name = "Stratum Independent Two-Team Clean-Room MCS-51 Specification"
+version = "2026-12-04"
+rights = "Neutral architectural facts verified through Stratum two-team clean-room black-box oracle observation (publishable with AUDIT.md and THIRD_PARTY_NOTICES.md); implementation rights recorded separately."
+pages = "MCS-51/8051 256-slot opcode matrix: 255 structured forms across accumulator, carry, register, indirect-register, direct, bit, relative, 11-bit absolute, 16-bit absolute, MOVX, and MOVC modes plus 1 raw preservation byte slot (0xA5)"
+
+[[forms]]
+mnemonic = "nop"
+size = 1
+endian = "big"
+mask = "0xff"
+value = "0x00"
+feature = "mcs51"
+syntax = "nop"
+
+[[forms]]
+mnemonic = "ajmp"
+size = 2
+endian = "big"
+mask = "0xff"
+value = "0x01"
+feature = "mcs51"
+syntax = "ajmp <operands>"
+
+[[forms]]
+mnemonic = "ljmp"
+size = 3
+endian = "big"
+mask = "0xff"
+value = "0x02"
+feature = "mcs51"
+syntax = "ljmp <operands>"
+
+[[forms]]
+mnemonic = "rr"
+size = 1
+endian = "big"
+mask = "0xff"
+value = "0x03"
+feature = "mcs51"
+syntax = "rr <operands>"
+
+[[forms]]
+mnemonic = "inc"
+size = 1
+endian = "big"
+mask = "0xff"
+value = "0x04"
+feature = "mcs51"
+syntax = "inc <operands>"
+
+[[forms]]
+mnemonic = "inc"
+size = 2
+endian = "big"
+mask = "0xff"
+value = "0x05"
+feature = "mcs51"
+syntax = "inc <operands>"
+
+[[forms]]
+mnemonic = "inc"
+size = 1
+endian = "big"
+mask = "0xff"
+value = "0x06"
+feature = "mcs51"
+syntax = "inc <operands>"
+
+[[forms]]
+mnemonic = "inc"
+size = 1
+endian = "big"
+mask = "0xff"
+value = "0x07"
+feature = "mcs51"
+syntax = "inc <operands>"
+
+[[forms]]
+mnemonic = "inc"
+size = 1
+endian = "big"
+mask = "0xff"
+value = "0x08"
+feature = "mcs51"
+syntax = "inc <operands>"
+
+[[forms]]
+mnemonic = "inc"
+size = 1
+endian = "big"
+mask = "0xff"
+value = "0x09"
+feature = "mcs51"
+syntax = "inc <operands>"
+
+[[forms]]
+mnemonic = "inc"
+size = 1
+endian = "big"
+mask = "0xff"
+value = "0x0a"
+feature = "mcs51"
+syntax = "inc <operands>"
+
+[[forms]]
+mnemonic = "inc"
+size = 1
+endian = "big"
+mask = "0xff"
+value = "0x0b"
+feature = "mcs51"
+syntax = "inc <operands>"
+
+[[forms]]
+mnemonic = "inc"
+size = 1
+endian = "big"
+mask = "0xff"
+value = "0x0c"
+feature = "mcs51"
+syntax = "inc <operands>"
+
+[[forms]]
+mnemonic = "inc"
+size = 1
+endian = "big"
+mask = "0xff"
+value = "0x0d"
+feature = "mcs51"
+syntax = "inc <operands>"
+
+[[forms]]
+mnemonic = "inc"
+size = 1
+endian = "big"
+mask = "0xff"
+value = "0x0e"
+feature = "mcs51"
+syntax = "inc <operands>"
+
+[[forms]]
+mnemonic = "inc"
+size = 1
+endian = "big"
+mask = "0xff"
+value = "0x0f"
+feature = "mcs51"
+syntax = "inc <operands>"
+
+[[forms]]
+mnemonic = "jbc"
+size = 3
+endian = "big"
+mask = "0xff"
+value = "0x10"
+feature = "mcs51"
+syntax = "jbc <operands>"
+
+[[forms]]
+mnemonic = "acall"
+size = 2
+endian = "big"
+mask = "0xff"
+value = "0x11"
+feature = "mcs51"
+syntax = "acall <operands>"
+
+[[forms]]
+mnemonic = "lcall"
+size = 3
+endian = "big"
+mask = "0xff"
+value = "0x12"
+feature = "mcs51"
+syntax = "lcall <operands>"
+
+[[forms]]
+mnemonic = "rrc"
+size = 1
+endian = "big"
+mask = "0xff"
+value = "0x13"
+feature = "mcs51"
+syntax = "rrc <operands>"
+
+[[forms]]
+mnemonic = "dec"
+size = 1
+endian = "big"
+mask = "0xff"
+value = "0x14"
+feature = "mcs51"
+syntax = "dec <operands>"
+
+[[forms]]
+mnemonic = "dec"
+size = 2
+endian = "big"
+mask = "0xff"
+value = "0x15"
+feature = "mcs51"
+syntax = "dec <operands>"
+
+[[forms]]
+mnemonic = "dec"
+size = 1
+endian = "big"
+mask = "0xff"
+value = "0x16"
+feature = "mcs51"
+syntax = "dec <operands>"
+
+[[forms]]
+mnemonic = "dec"
+size = 1
+endian = "big"
+mask = "0xff"
+value = "0x17"
+feature = "mcs51"
+syntax = "dec <operands>"
+
+[[forms]]
+mnemonic = "dec"
+size = 1
+endian = "big"
+mask = "0xff"
+value = "0x18"
+feature = "mcs51"
+syntax = "dec <operands>"
+
+[[forms]]
+mnemonic = "dec"
+size = 1
+endian = "big"
+mask = "0xff"
+value = "0x19"
+feature = "mcs51"
+syntax = "dec <operands>"
+
+[[forms]]
+mnemonic = "dec"
+size = 1
+endian = "big"
+mask = "0xff"
+value = "0x1a"
+feature = "mcs51"
+syntax = "dec <operands>"
+
+[[forms]]
+mnemonic = "dec"
+size = 1
+endian = "big"
+mask = "0xff"
+value = "0x1b"
+feature = "mcs51"
+syntax = "dec <operands>"
+
+[[forms]]
+mnemonic = "dec"
+size = 1
+endian = "big"
+mask = "0xff"
+value = "0x1c"
+feature = "mcs51"
+syntax = "dec <operands>"
+
+[[forms]]
+mnemonic = "dec"
+size = 1
+endian = "big"
+mask = "0xff"
+value = "0x1d"
+feature = "mcs51"
+syntax = "dec <operands>"
+
+[[forms]]
+mnemonic = "dec"
+size = 1
+endian = "big"
+mask = "0xff"
+value = "0x1e"
+feature = "mcs51"
+syntax = "dec <operands>"
+
+[[forms]]
+mnemonic = "dec"
+size = 1
+endian = "big"
+mask = "0xff"
+value = "0x1f"
+feature = "mcs51"
+syntax = "dec <operands>"
+
+[[forms]]
+mnemonic = "jb"
+size = 3
+endian = "big"
+mask = "0xff"
+value = "0x20"
+feature = "mcs51"
+syntax = "jb <operands>"
+
+[[forms]]
+mnemonic = "ajmp"
+size = 2
+endian = "big"
+mask = "0xff"
+value = "0x21"
+feature = "mcs51"
+syntax = "ajmp <operands>"
+
+[[forms]]
+mnemonic = "ret"
+size = 1
+endian = "big"
+mask = "0xff"
+value = "0x22"
+feature = "mcs51"
+syntax = "ret"
+
+[[forms]]
+mnemonic = "rl"
+size = 1
+endian = "big"
+mask = "0xff"
+value = "0x23"
+feature = "mcs51"
+syntax = "rl <operands>"
+
+[[forms]]
+mnemonic = "add"
+size = 2
+endian = "big"
+mask = "0xff"
+value = "0x24"
+feature = "mcs51"
+syntax = "add <operands>"
+
+[[forms]]
+mnemonic = "add"
+size = 2
+endian = "big"
+mask = "0xff"
+value = "0x25"
+feature = "mcs51"
+syntax = "add <operands>"
+
+[[forms]]
+mnemonic = "add"
+size = 1
+endian = "big"
+mask = "0xff"
+value = "0x26"
+feature = "mcs51"
+syntax = "add <operands>"
+
+[[forms]]
+mnemonic = "add"
+size = 1
+endian = "big"
+mask = "0xff"
+value = "0x27"
+feature = "mcs51"
+syntax = "add <operands>"
+
+[[forms]]
+mnemonic = "add"
+size = 1
+endian = "big"
+mask = "0xff"
+value = "0x28"
+feature = "mcs51"
+syntax = "add <operands>"
+
+[[forms]]
+mnemonic = "add"
+size = 1
+endian = "big"
+mask = "0xff"
+value = "0x29"
+feature = "mcs51"
+syntax = "add <operands>"
+
+[[forms]]
+mnemonic = "add"
+size = 1
+endian = "big"
+mask = "0xff"
+value = "0x2a"
+feature = "mcs51"
+syntax = "add <operands>"
+
+[[forms]]
+mnemonic = "add"
+size = 1
+endian = "big"
+mask = "0xff"
+value = "0x2b"
+feature = "mcs51"
+syntax = "add <operands>"
+
+[[forms]]
+mnemonic = "add"
+size = 1
+endian = "big"
+mask = "0xff"
+value = "0x2c"
+feature = "mcs51"
+syntax = "add <operands>"
+
+[[forms]]
+mnemonic = "add"
+size = 1
+endian = "big"
+mask = "0xff"
+value = "0x2d"
+feature = "mcs51"
+syntax = "add <operands>"
+
+[[forms]]
+mnemonic = "add"
+size = 1
+endian = "big"
+mask = "0xff"
+value = "0x2e"
+feature = "mcs51"
+syntax = "add <operands>"
+
+[[forms]]
+mnemonic = "add"
+size = 1
+endian = "big"
+mask = "0xff"
+value = "0x2f"
+feature = "mcs51"
+syntax = "add <operands>"
+
+[[forms]]
+mnemonic = "jnb"
+size = 3
+endian = "big"
+mask = "0xff"
+value = "0x30"
+feature = "mcs51"
+syntax = "jnb <operands>"
+
+[[forms]]
+mnemonic = "acall"
+size = 2
+endian = "big"
+mask = "0xff"
+value = "0x31"
+feature = "mcs51"
+syntax = "acall <operands>"
+
+[[forms]]
+mnemonic = "reti"
+size = 1
+endian = "big"
+mask = "0xff"
+value = "0x32"
+feature = "mcs51"
+syntax = "reti"
+
+[[forms]]
+mnemonic = "rlc"
+size = 1
+endian = "big"
+mask = "0xff"
+value = "0x33"
+feature = "mcs51"
+syntax = "rlc <operands>"
+
+[[forms]]
+mnemonic = "addc"
+size = 2
+endian = "big"
+mask = "0xff"
+value = "0x34"
+feature = "mcs51"
+syntax = "addc <operands>"
+
+[[forms]]
+mnemonic = "addc"
+size = 2
+endian = "big"
+mask = "0xff"
+value = "0x35"
+feature = "mcs51"
+syntax = "addc <operands>"
+
+[[forms]]
+mnemonic = "addc"
+size = 1
+endian = "big"
+mask = "0xff"
+value = "0x36"
+feature = "mcs51"
+syntax = "addc <operands>"
+
+[[forms]]
+mnemonic = "addc"
+size = 1
+endian = "big"
+mask = "0xff"
+value = "0x37"
+feature = "mcs51"
+syntax = "addc <operands>"
+
+[[forms]]
+mnemonic = "addc"
+size = 1
+endian = "big"
+mask = "0xff"
+value = "0x38"
+feature = "mcs51"
+syntax = "addc <operands>"
+
+[[forms]]
+mnemonic = "addc"
+size = 1
+endian = "big"
+mask = "0xff"
+value = "0x39"
+feature = "mcs51"
+syntax = "addc <operands>"
+
+[[forms]]
+mnemonic = "addc"
+size = 1
+endian = "big"
+mask = "0xff"
+value = "0x3a"
+feature = "mcs51"
+syntax = "addc <operands>"
+
+[[forms]]
+mnemonic = "addc"
+size = 1
+endian = "big"
+mask = "0xff"
+value = "0x3b"
+feature = "mcs51"
+syntax = "addc <operands>"
+
+[[forms]]
+mnemonic = "addc"
+size = 1
+endian = "big"
+mask = "0xff"
+value = "0x3c"
+feature = "mcs51"
+syntax = "addc <operands>"
+
+[[forms]]
+mnemonic = "addc"
+size = 1
+endian = "big"
+mask = "0xff"
+value = "0x3d"
+feature = "mcs51"
+syntax = "addc <operands>"
+
+[[forms]]
+mnemonic = "addc"
+size = 1
+endian = "big"
+mask = "0xff"
+value = "0x3e"
+feature = "mcs51"
+syntax = "addc <operands>"
+
+[[forms]]
+mnemonic = "addc"
+size = 1
+endian = "big"
+mask = "0xff"
+value = "0x3f"
+feature = "mcs51"
+syntax = "addc <operands>"
+
+[[forms]]
+mnemonic = "jc"
+size = 2
+endian = "big"
+mask = "0xff"
+value = "0x40"
+feature = "mcs51"
+syntax = "jc <operands>"
+
+[[forms]]
+mnemonic = "ajmp"
+size = 2
+endian = "big"
+mask = "0xff"
+value = "0x41"
+feature = "mcs51"
+syntax = "ajmp <operands>"
+
+[[forms]]
+mnemonic = "orl"
+size = 2
+endian = "big"
+mask = "0xff"
+value = "0x42"
+feature = "mcs51"
+syntax = "orl <operands>"
+
+[[forms]]
+mnemonic = "orl"
+size = 3
+endian = "big"
+mask = "0xff"
+value = "0x43"
+feature = "mcs51"
+syntax = "orl <operands>"
+
+[[forms]]
+mnemonic = "orl"
+size = 2
+endian = "big"
+mask = "0xff"
+value = "0x44"
+feature = "mcs51"
+syntax = "orl <operands>"
+
+[[forms]]
+mnemonic = "orl"
+size = 2
+endian = "big"
+mask = "0xff"
+value = "0x45"
+feature = "mcs51"
+syntax = "orl <operands>"
+
+[[forms]]
+mnemonic = "orl"
+size = 1
+endian = "big"
+mask = "0xff"
+value = "0x46"
+feature = "mcs51"
+syntax = "orl <operands>"
+
+[[forms]]
+mnemonic = "orl"
+size = 1
+endian = "big"
+mask = "0xff"
+value = "0x47"
+feature = "mcs51"
+syntax = "orl <operands>"
+
+[[forms]]
+mnemonic = "orl"
+size = 1
+endian = "big"
+mask = "0xff"
+value = "0x48"
+feature = "mcs51"
+syntax = "orl <operands>"
+
+[[forms]]
+mnemonic = "orl"
+size = 1
+endian = "big"
+mask = "0xff"
+value = "0x49"
+feature = "mcs51"
+syntax = "orl <operands>"
+
+[[forms]]
+mnemonic = "orl"
+size = 1
+endian = "big"
+mask = "0xff"
+value = "0x4a"
+feature = "mcs51"
+syntax = "orl <operands>"
+
+[[forms]]
+mnemonic = "orl"
+size = 1
+endian = "big"
+mask = "0xff"
+value = "0x4b"
+feature = "mcs51"
+syntax = "orl <operands>"
+
+[[forms]]
+mnemonic = "orl"
+size = 1
+endian = "big"
+mask = "0xff"
+value = "0x4c"
+feature = "mcs51"
+syntax = "orl <operands>"
+
+[[forms]]
+mnemonic = "orl"
+size = 1
+endian = "big"
+mask = "0xff"
+value = "0x4d"
+feature = "mcs51"
+syntax = "orl <operands>"
+
+[[forms]]
+mnemonic = "orl"
+size = 1
+endian = "big"
+mask = "0xff"
+value = "0x4e"
+feature = "mcs51"
+syntax = "orl <operands>"
+
+[[forms]]
+mnemonic = "orl"
+size = 1
+endian = "big"
+mask = "0xff"
+value = "0x4f"
+feature = "mcs51"
+syntax = "orl <operands>"
+
+[[forms]]
+mnemonic = "jnc"
+size = 2
+endian = "big"
+mask = "0xff"
+value = "0x50"
+feature = "mcs51"
+syntax = "jnc <operands>"
+
+[[forms]]
+mnemonic = "acall"
+size = 2
+endian = "big"
+mask = "0xff"
+value = "0x51"
+feature = "mcs51"
+syntax = "acall <operands>"
+
+[[forms]]
+mnemonic = "anl"
+size = 2
+endian = "big"
+mask = "0xff"
+value = "0x52"
+feature = "mcs51"
+syntax = "anl <operands>"
+
+[[forms]]
+mnemonic = "anl"
+size = 3
+endian = "big"
+mask = "0xff"
+value = "0x53"
+feature = "mcs51"
+syntax = "anl <operands>"
+
+[[forms]]
+mnemonic = "anl"
+size = 2
+endian = "big"
+mask = "0xff"
+value = "0x54"
+feature = "mcs51"
+syntax = "anl <operands>"
+
+[[forms]]
+mnemonic = "anl"
+size = 2
+endian = "big"
+mask = "0xff"
+value = "0x55"
+feature = "mcs51"
+syntax = "anl <operands>"
+
+[[forms]]
+mnemonic = "anl"
+size = 1
+endian = "big"
+mask = "0xff"
+value = "0x56"
+feature = "mcs51"
+syntax = "anl <operands>"
+
+[[forms]]
+mnemonic = "anl"
+size = 1
+endian = "big"
+mask = "0xff"
+value = "0x57"
+feature = "mcs51"
+syntax = "anl <operands>"
+
+[[forms]]
+mnemonic = "anl"
+size = 1
+endian = "big"
+mask = "0xff"
+value = "0x58"
+feature = "mcs51"
+syntax = "anl <operands>"
+
+[[forms]]
+mnemonic = "anl"
+size = 1
+endian = "big"
+mask = "0xff"
+value = "0x59"
+feature = "mcs51"
+syntax = "anl <operands>"
+
+[[forms]]
+mnemonic = "anl"
+size = 1
+endian = "big"
+mask = "0xff"
+value = "0x5a"
+feature = "mcs51"
+syntax = "anl <operands>"
+
+[[forms]]
+mnemonic = "anl"
+size = 1
+endian = "big"
+mask = "0xff"
+value = "0x5b"
+feature = "mcs51"
+syntax = "anl <operands>"
+
+[[forms]]
+mnemonic = "anl"
+size = 1
+endian = "big"
+mask = "0xff"
+value = "0x5c"
+feature = "mcs51"
+syntax = "anl <operands>"
+
+[[forms]]
+mnemonic = "anl"
+size = 1
+endian = "big"
+mask = "0xff"
+value = "0x5d"
+feature = "mcs51"
+syntax = "anl <operands>"
+
+[[forms]]
+mnemonic = "anl"
+size = 1
+endian = "big"
+mask = "0xff"
+value = "0x5e"
+feature = "mcs51"
+syntax = "anl <operands>"
+
+[[forms]]
+mnemonic = "anl"
+size = 1
+endian = "big"
+mask = "0xff"
+value = "0x5f"
+feature = "mcs51"
+syntax = "anl <operands>"
+
+[[forms]]
+mnemonic = "jz"
+size = 2
+endian = "big"
+mask = "0xff"
+value = "0x60"
+feature = "mcs51"
+syntax = "jz <operands>"
+
+[[forms]]
+mnemonic = "ajmp"
+size = 2
+endian = "big"
+mask = "0xff"
+value = "0x61"
+feature = "mcs51"
+syntax = "ajmp <operands>"
+
+[[forms]]
+mnemonic = "xrl"
+size = 2
+endian = "big"
+mask = "0xff"
+value = "0x62"
+feature = "mcs51"
+syntax = "xrl <operands>"
+
+[[forms]]
+mnemonic = "xrl"
+size = 3
+endian = "big"
+mask = "0xff"
+value = "0x63"
+feature = "mcs51"
+syntax = "xrl <operands>"
+
+[[forms]]
+mnemonic = "xrl"
+size = 2
+endian = "big"
+mask = "0xff"
+value = "0x64"
+feature = "mcs51"
+syntax = "xrl <operands>"
+
+[[forms]]
+mnemonic = "xrl"
+size = 2
+endian = "big"
+mask = "0xff"
+value = "0x65"
+feature = "mcs51"
+syntax = "xrl <operands>"
+
+[[forms]]
+mnemonic = "xrl"
+size = 1
+endian = "big"
+mask = "0xff"
+value = "0x66"
+feature = "mcs51"
+syntax = "xrl <operands>"
+
+[[forms]]
+mnemonic = "xrl"
+size = 1
+endian = "big"
+mask = "0xff"
+value = "0x67"
+feature = "mcs51"
+syntax = "xrl <operands>"
+
+[[forms]]
+mnemonic = "xrl"
+size = 1
+endian = "big"
+mask = "0xff"
+value = "0x68"
+feature = "mcs51"
+syntax = "xrl <operands>"
+
+[[forms]]
+mnemonic = "xrl"
+size = 1
+endian = "big"
+mask = "0xff"
+value = "0x69"
+feature = "mcs51"
+syntax = "xrl <operands>"
+
+[[forms]]
+mnemonic = "xrl"
+size = 1
+endian = "big"
+mask = "0xff"
+value = "0x6a"
+feature = "mcs51"
+syntax = "xrl <operands>"
+
+[[forms]]
+mnemonic = "xrl"
+size = 1
+endian = "big"
+mask = "0xff"
+value = "0x6b"
+feature = "mcs51"
+syntax = "xrl <operands>"
+
+[[forms]]
+mnemonic = "xrl"
+size = 1
+endian = "big"
+mask = "0xff"
+value = "0x6c"
+feature = "mcs51"
+syntax = "xrl <operands>"
+
+[[forms]]
+mnemonic = "xrl"
+size = 1
+endian = "big"
+mask = "0xff"
+value = "0x6d"
+feature = "mcs51"
+syntax = "xrl <operands>"
+
+[[forms]]
+mnemonic = "xrl"
+size = 1
+endian = "big"
+mask = "0xff"
+value = "0x6e"
+feature = "mcs51"
+syntax = "xrl <operands>"
+
+[[forms]]
+mnemonic = "xrl"
+size = 1
+endian = "big"
+mask = "0xff"
+value = "0x6f"
+feature = "mcs51"
+syntax = "xrl <operands>"
+
+[[forms]]
+mnemonic = "jnz"
+size = 2
+endian = "big"
+mask = "0xff"
+value = "0x70"
+feature = "mcs51"
+syntax = "jnz <operands>"
+
+[[forms]]
+mnemonic = "acall"
+size = 2
+endian = "big"
+mask = "0xff"
+value = "0x71"
+feature = "mcs51"
+syntax = "acall <operands>"
+
+[[forms]]
+mnemonic = "orl"
+size = 2
+endian = "big"
+mask = "0xff"
+value = "0x72"
+feature = "mcs51"
+syntax = "orl <operands>"
+
+[[forms]]
+mnemonic = "jmp"
+size = 1
+endian = "big"
+mask = "0xff"
+value = "0x73"
+feature = "mcs51"
+syntax = "jmp <operands>"
+
+[[forms]]
+mnemonic = "mov"
+size = 2
+endian = "big"
+mask = "0xff"
+value = "0x74"
+feature = "mcs51"
+syntax = "mov <operands>"
+
+[[forms]]
+mnemonic = "mov"
+size = 3
+endian = "big"
+mask = "0xff"
+value = "0x75"
+feature = "mcs51"
+syntax = "mov <operands>"
+
+[[forms]]
+mnemonic = "mov"
+size = 2
+endian = "big"
+mask = "0xff"
+value = "0x76"
+feature = "mcs51"
+syntax = "mov <operands>"
+
+[[forms]]
+mnemonic = "mov"
+size = 2
+endian = "big"
+mask = "0xff"
+value = "0x77"
+feature = "mcs51"
+syntax = "mov <operands>"
+
+[[forms]]
+mnemonic = "mov"
+size = 2
+endian = "big"
+mask = "0xff"
+value = "0x78"
+feature = "mcs51"
+syntax = "mov <operands>"
+
+[[forms]]
+mnemonic = "mov"
+size = 2
+endian = "big"
+mask = "0xff"
+value = "0x79"
+feature = "mcs51"
+syntax = "mov <operands>"
+
+[[forms]]
+mnemonic = "mov"
+size = 2
+endian = "big"
+mask = "0xff"
+value = "0x7a"
+feature = "mcs51"
+syntax = "mov <operands>"
+
+[[forms]]
+mnemonic = "mov"
+size = 2
+endian = "big"
+mask = "0xff"
+value = "0x7b"
+feature = "mcs51"
+syntax = "mov <operands>"
+
+[[forms]]
+mnemonic = "mov"
+size = 2
+endian = "big"
+mask = "0xff"
+value = "0x7c"
+feature = "mcs51"
+syntax = "mov <operands>"
+
+[[forms]]
+mnemonic = "mov"
+size = 2
+endian = "big"
+mask = "0xff"
+value = "0x7d"
+feature = "mcs51"
+syntax = "mov <operands>"
+
+[[forms]]
+mnemonic = "mov"
+size = 2
+endian = "big"
+mask = "0xff"
+value = "0x7e"
+feature = "mcs51"
+syntax = "mov <operands>"
+
+[[forms]]
+mnemonic = "mov"
+size = 2
+endian = "big"
+mask = "0xff"
+value = "0x7f"
+feature = "mcs51"
+syntax = "mov <operands>"
+
+[[forms]]
+mnemonic = "sjmp"
+size = 2
+endian = "big"
+mask = "0xff"
+value = "0x80"
+feature = "mcs51"
+syntax = "sjmp <operands>"
+
+[[forms]]
+mnemonic = "ajmp"
+size = 2
+endian = "big"
+mask = "0xff"
+value = "0x81"
+feature = "mcs51"
+syntax = "ajmp <operands>"
+
+[[forms]]
+mnemonic = "anl"
+size = 2
+endian = "big"
+mask = "0xff"
+value = "0x82"
+feature = "mcs51"
+syntax = "anl <operands>"
+
+[[forms]]
+mnemonic = "movc"
+size = 1
+endian = "big"
+mask = "0xff"
+value = "0x83"
+feature = "mcs51"
+syntax = "movc <operands>"
+
+[[forms]]
+mnemonic = "div"
+size = 1
+endian = "big"
+mask = "0xff"
+value = "0x84"
+feature = "mcs51"
+syntax = "div <operands>"
+
+[[forms]]
+mnemonic = "mov"
+size = 3
+endian = "big"
+mask = "0xff"
+value = "0x85"
+feature = "mcs51"
+syntax = "mov <operands>"
+
+[[forms]]
+mnemonic = "mov"
+size = 2
+endian = "big"
+mask = "0xff"
+value = "0x86"
+feature = "mcs51"
+syntax = "mov <operands>"
+
+[[forms]]
+mnemonic = "mov"
+size = 2
+endian = "big"
+mask = "0xff"
+value = "0x87"
+feature = "mcs51"
+syntax = "mov <operands>"
+
+[[forms]]
+mnemonic = "mov"
+size = 2
+endian = "big"
+mask = "0xff"
+value = "0x88"
+feature = "mcs51"
+syntax = "mov <operands>"
+
+[[forms]]
+mnemonic = "mov"
+size = 2
+endian = "big"
+mask = "0xff"
+value = "0x89"
+feature = "mcs51"
+syntax = "mov <operands>"
+
+[[forms]]
+mnemonic = "mov"
+size = 2
+endian = "big"
+mask = "0xff"
+value = "0x8a"
+feature = "mcs51"
+syntax = "mov <operands>"
+
+[[forms]]
+mnemonic = "mov"
+size = 2
+endian = "big"
+mask = "0xff"
+value = "0x8b"
+feature = "mcs51"
+syntax = "mov <operands>"
+
+[[forms]]
+mnemonic = "mov"
+size = 2
+endian = "big"
+mask = "0xff"
+value = "0x8c"
+feature = "mcs51"
+syntax = "mov <operands>"
+
+[[forms]]
+mnemonic = "mov"
+size = 2
+endian = "big"
+mask = "0xff"
+value = "0x8d"
+feature = "mcs51"
+syntax = "mov <operands>"
+
+[[forms]]
+mnemonic = "mov"
+size = 2
+endian = "big"
+mask = "0xff"
+value = "0x8e"
+feature = "mcs51"
+syntax = "mov <operands>"
+
+[[forms]]
+mnemonic = "mov"
+size = 2
+endian = "big"
+mask = "0xff"
+value = "0x8f"
+feature = "mcs51"
+syntax = "mov <operands>"
+
+[[forms]]
+mnemonic = "mov"
+size = 3
+endian = "big"
+mask = "0xff"
+value = "0x90"
+feature = "mcs51"
+syntax = "mov <operands>"
+
+[[forms]]
+mnemonic = "acall"
+size = 2
+endian = "big"
+mask = "0xff"
+value = "0x91"
+feature = "mcs51"
+syntax = "acall <operands>"
+
+[[forms]]
+mnemonic = "mov"
+size = 2
+endian = "big"
+mask = "0xff"
+value = "0x92"
+feature = "mcs51"
+syntax = "mov <operands>"
+
+[[forms]]
+mnemonic = "movc"
+size = 1
+endian = "big"
+mask = "0xff"
+value = "0x93"
+feature = "mcs51"
+syntax = "movc <operands>"
+
+[[forms]]
+mnemonic = "subb"
+size = 2
+endian = "big"
+mask = "0xff"
+value = "0x94"
+feature = "mcs51"
+syntax = "subb <operands>"
+
+[[forms]]
+mnemonic = "subb"
+size = 2
+endian = "big"
+mask = "0xff"
+value = "0x95"
+feature = "mcs51"
+syntax = "subb <operands>"
+
+[[forms]]
+mnemonic = "subb"
+size = 1
+endian = "big"
+mask = "0xff"
+value = "0x96"
+feature = "mcs51"
+syntax = "subb <operands>"
+
+[[forms]]
+mnemonic = "subb"
+size = 1
+endian = "big"
+mask = "0xff"
+value = "0x97"
+feature = "mcs51"
+syntax = "subb <operands>"
+
+[[forms]]
+mnemonic = "subb"
+size = 1
+endian = "big"
+mask = "0xff"
+value = "0x98"
+feature = "mcs51"
+syntax = "subb <operands>"
+
+[[forms]]
+mnemonic = "subb"
+size = 1
+endian = "big"
+mask = "0xff"
+value = "0x99"
+feature = "mcs51"
+syntax = "subb <operands>"
+
+[[forms]]
+mnemonic = "subb"
+size = 1
+endian = "big"
+mask = "0xff"
+value = "0x9a"
+feature = "mcs51"
+syntax = "subb <operands>"
+
+[[forms]]
+mnemonic = "subb"
+size = 1
+endian = "big"
+mask = "0xff"
+value = "0x9b"
+feature = "mcs51"
+syntax = "subb <operands>"
+
+[[forms]]
+mnemonic = "subb"
+size = 1
+endian = "big"
+mask = "0xff"
+value = "0x9c"
+feature = "mcs51"
+syntax = "subb <operands>"
+
+[[forms]]
+mnemonic = "subb"
+size = 1
+endian = "big"
+mask = "0xff"
+value = "0x9d"
+feature = "mcs51"
+syntax = "subb <operands>"
+
+[[forms]]
+mnemonic = "subb"
+size = 1
+endian = "big"
+mask = "0xff"
+value = "0x9e"
+feature = "mcs51"
+syntax = "subb <operands>"
+
+[[forms]]
+mnemonic = "subb"
+size = 1
+endian = "big"
+mask = "0xff"
+value = "0x9f"
+feature = "mcs51"
+syntax = "subb <operands>"
+
+[[forms]]
+mnemonic = "orl"
+size = 2
+endian = "big"
+mask = "0xff"
+value = "0xa0"
+feature = "mcs51"
+syntax = "orl <operands>"
+
+[[forms]]
+mnemonic = "ajmp"
+size = 2
+endian = "big"
+mask = "0xff"
+value = "0xa1"
+feature = "mcs51"
+syntax = "ajmp <operands>"
+
+[[forms]]
+mnemonic = "mov"
+size = 2
+endian = "big"
+mask = "0xff"
+value = "0xa2"
+feature = "mcs51"
+syntax = "mov <operands>"
+
+[[forms]]
+mnemonic = "inc"
+size = 1
+endian = "big"
+mask = "0xff"
+value = "0xa3"
+feature = "mcs51"
+syntax = "inc <operands>"
+
+[[forms]]
+mnemonic = "mul"
+size = 1
+endian = "big"
+mask = "0xff"
+value = "0xa4"
+feature = "mcs51"
+syntax = "mul <operands>"
+
+[[forms]]
+mnemonic = "mov"
+size = 2
+endian = "big"
+mask = "0xff"
+value = "0xa6"
+feature = "mcs51"
+syntax = "mov <operands>"
+
+[[forms]]
+mnemonic = "mov"
+size = 2
+endian = "big"
+mask = "0xff"
+value = "0xa7"
+feature = "mcs51"
+syntax = "mov <operands>"
+
+[[forms]]
+mnemonic = "mov"
+size = 2
+endian = "big"
+mask = "0xff"
+value = "0xa8"
+feature = "mcs51"
+syntax = "mov <operands>"
+
+[[forms]]
+mnemonic = "mov"
+size = 2
+endian = "big"
+mask = "0xff"
+value = "0xa9"
+feature = "mcs51"
+syntax = "mov <operands>"
+
+[[forms]]
+mnemonic = "mov"
+size = 2
+endian = "big"
+mask = "0xff"
+value = "0xaa"
+feature = "mcs51"
+syntax = "mov <operands>"
+
+[[forms]]
+mnemonic = "mov"
+size = 2
+endian = "big"
+mask = "0xff"
+value = "0xab"
+feature = "mcs51"
+syntax = "mov <operands>"
+
+[[forms]]
+mnemonic = "mov"
+size = 2
+endian = "big"
+mask = "0xff"
+value = "0xac"
+feature = "mcs51"
+syntax = "mov <operands>"
+
+[[forms]]
+mnemonic = "mov"
+size = 2
+endian = "big"
+mask = "0xff"
+value = "0xad"
+feature = "mcs51"
+syntax = "mov <operands>"
+
+[[forms]]
+mnemonic = "mov"
+size = 2
+endian = "big"
+mask = "0xff"
+value = "0xae"
+feature = "mcs51"
+syntax = "mov <operands>"
+
+[[forms]]
+mnemonic = "mov"
+size = 2
+endian = "big"
+mask = "0xff"
+value = "0xaf"
+feature = "mcs51"
+syntax = "mov <operands>"
+
+[[forms]]
+mnemonic = "anl"
+size = 2
+endian = "big"
+mask = "0xff"
+value = "0xb0"
+feature = "mcs51"
+syntax = "anl <operands>"
+
+[[forms]]
+mnemonic = "acall"
+size = 2
+endian = "big"
+mask = "0xff"
+value = "0xb1"
+feature = "mcs51"
+syntax = "acall <operands>"
+
+[[forms]]
+mnemonic = "cpl"
+size = 2
+endian = "big"
+mask = "0xff"
+value = "0xb2"
+feature = "mcs51"
+syntax = "cpl <operands>"
+
+[[forms]]
+mnemonic = "cpl"
+size = 1
+endian = "big"
+mask = "0xff"
+value = "0xb3"
+feature = "mcs51"
+syntax = "cpl <operands>"
+
+[[forms]]
+mnemonic = "cjne"
+size = 3
+endian = "big"
+mask = "0xff"
+value = "0xb4"
+feature = "mcs51"
+syntax = "cjne <operands>"
+
+[[forms]]
+mnemonic = "cjne"
+size = 3
+endian = "big"
+mask = "0xff"
+value = "0xb5"
+feature = "mcs51"
+syntax = "cjne <operands>"
+
+[[forms]]
+mnemonic = "cjne"
+size = 3
+endian = "big"
+mask = "0xff"
+value = "0xb6"
+feature = "mcs51"
+syntax = "cjne <operands>"
+
+[[forms]]
+mnemonic = "cjne"
+size = 3
+endian = "big"
+mask = "0xff"
+value = "0xb7"
+feature = "mcs51"
+syntax = "cjne <operands>"
+
+[[forms]]
+mnemonic = "cjne"
+size = 3
+endian = "big"
+mask = "0xff"
+value = "0xb8"
+feature = "mcs51"
+syntax = "cjne <operands>"
+
+[[forms]]
+mnemonic = "cjne"
+size = 3
+endian = "big"
+mask = "0xff"
+value = "0xb9"
+feature = "mcs51"
+syntax = "cjne <operands>"
+
+[[forms]]
+mnemonic = "cjne"
+size = 3
+endian = "big"
+mask = "0xff"
+value = "0xba"
+feature = "mcs51"
+syntax = "cjne <operands>"
+
+[[forms]]
+mnemonic = "cjne"
+size = 3
+endian = "big"
+mask = "0xff"
+value = "0xbb"
+feature = "mcs51"
+syntax = "cjne <operands>"
+
+[[forms]]
+mnemonic = "cjne"
+size = 3
+endian = "big"
+mask = "0xff"
+value = "0xbc"
+feature = "mcs51"
+syntax = "cjne <operands>"
+
+[[forms]]
+mnemonic = "cjne"
+size = 3
+endian = "big"
+mask = "0xff"
+value = "0xbd"
+feature = "mcs51"
+syntax = "cjne <operands>"
+
+[[forms]]
+mnemonic = "cjne"
+size = 3
+endian = "big"
+mask = "0xff"
+value = "0xbe"
+feature = "mcs51"
+syntax = "cjne <operands>"
+
+[[forms]]
+mnemonic = "cjne"
+size = 3
+endian = "big"
+mask = "0xff"
+value = "0xbf"
+feature = "mcs51"
+syntax = "cjne <operands>"
+
+[[forms]]
+mnemonic = "push"
+size = 2
+endian = "big"
+mask = "0xff"
+value = "0xc0"
+feature = "mcs51"
+syntax = "push <operands>"
+
+[[forms]]
+mnemonic = "ajmp"
+size = 2
+endian = "big"
+mask = "0xff"
+value = "0xc1"
+feature = "mcs51"
+syntax = "ajmp <operands>"
+
+[[forms]]
+mnemonic = "clr"
+size = 2
+endian = "big"
+mask = "0xff"
+value = "0xc2"
+feature = "mcs51"
+syntax = "clr <operands>"
+
+[[forms]]
+mnemonic = "clr"
+size = 1
+endian = "big"
+mask = "0xff"
+value = "0xc3"
+feature = "mcs51"
+syntax = "clr <operands>"
+
+[[forms]]
+mnemonic = "swap"
+size = 1
+endian = "big"
+mask = "0xff"
+value = "0xc4"
+feature = "mcs51"
+syntax = "swap <operands>"
+
+[[forms]]
+mnemonic = "xch"
+size = 2
+endian = "big"
+mask = "0xff"
+value = "0xc5"
+feature = "mcs51"
+syntax = "xch <operands>"
+
+[[forms]]
+mnemonic = "xch"
+size = 1
+endian = "big"
+mask = "0xff"
+value = "0xc6"
+feature = "mcs51"
+syntax = "xch <operands>"
+
+[[forms]]
+mnemonic = "xch"
+size = 1
+endian = "big"
+mask = "0xff"
+value = "0xc7"
+feature = "mcs51"
+syntax = "xch <operands>"
+
+[[forms]]
+mnemonic = "xch"
+size = 1
+endian = "big"
+mask = "0xff"
+value = "0xc8"
+feature = "mcs51"
+syntax = "xch <operands>"
+
+[[forms]]
+mnemonic = "xch"
+size = 1
+endian = "big"
+mask = "0xff"
+value = "0xc9"
+feature = "mcs51"
+syntax = "xch <operands>"
+
+[[forms]]
+mnemonic = "xch"
+size = 1
+endian = "big"
+mask = "0xff"
+value = "0xca"
+feature = "mcs51"
+syntax = "xch <operands>"
+
+[[forms]]
+mnemonic = "xch"
+size = 1
+endian = "big"
+mask = "0xff"
+value = "0xcb"
+feature = "mcs51"
+syntax = "xch <operands>"
+
+[[forms]]
+mnemonic = "xch"
+size = 1
+endian = "big"
+mask = "0xff"
+value = "0xcc"
+feature = "mcs51"
+syntax = "xch <operands>"
+
+[[forms]]
+mnemonic = "xch"
+size = 1
+endian = "big"
+mask = "0xff"
+value = "0xcd"
+feature = "mcs51"
+syntax = "xch <operands>"
+
+[[forms]]
+mnemonic = "xch"
+size = 1
+endian = "big"
+mask = "0xff"
+value = "0xce"
+feature = "mcs51"
+syntax = "xch <operands>"
+
+[[forms]]
+mnemonic = "xch"
+size = 1
+endian = "big"
+mask = "0xff"
+value = "0xcf"
+feature = "mcs51"
+syntax = "xch <operands>"
+
+[[forms]]
+mnemonic = "pop"
+size = 2
+endian = "big"
+mask = "0xff"
+value = "0xd0"
+feature = "mcs51"
+syntax = "pop <operands>"
+
+[[forms]]
+mnemonic = "acall"
+size = 2
+endian = "big"
+mask = "0xff"
+value = "0xd1"
+feature = "mcs51"
+syntax = "acall <operands>"
+
+[[forms]]
+mnemonic = "setb"
+size = 2
+endian = "big"
+mask = "0xff"
+value = "0xd2"
+feature = "mcs51"
+syntax = "setb <operands>"
+
+[[forms]]
+mnemonic = "setb"
+size = 1
+endian = "big"
+mask = "0xff"
+value = "0xd3"
+feature = "mcs51"
+syntax = "setb <operands>"
+
+[[forms]]
+mnemonic = "da"
+size = 1
+endian = "big"
+mask = "0xff"
+value = "0xd4"
+feature = "mcs51"
+syntax = "da <operands>"
+
+[[forms]]
+mnemonic = "djnz"
+size = 3
+endian = "big"
+mask = "0xff"
+value = "0xd5"
+feature = "mcs51"
+syntax = "djnz <operands>"
+
+[[forms]]
+mnemonic = "xchd"
+size = 1
+endian = "big"
+mask = "0xff"
+value = "0xd6"
+feature = "mcs51"
+syntax = "xchd <operands>"
+
+[[forms]]
+mnemonic = "xchd"
+size = 1
+endian = "big"
+mask = "0xff"
+value = "0xd7"
+feature = "mcs51"
+syntax = "xchd <operands>"
+
+[[forms]]
+mnemonic = "djnz"
+size = 2
+endian = "big"
+mask = "0xff"
+value = "0xd8"
+feature = "mcs51"
+syntax = "djnz <operands>"
+
+[[forms]]
+mnemonic = "djnz"
+size = 2
+endian = "big"
+mask = "0xff"
+value = "0xd9"
+feature = "mcs51"
+syntax = "djnz <operands>"
+
+[[forms]]
+mnemonic = "djnz"
+size = 2
+endian = "big"
+mask = "0xff"
+value = "0xda"
+feature = "mcs51"
+syntax = "djnz <operands>"
+
+[[forms]]
+mnemonic = "djnz"
+size = 2
+endian = "big"
+mask = "0xff"
+value = "0xdb"
+feature = "mcs51"
+syntax = "djnz <operands>"
+
+[[forms]]
+mnemonic = "djnz"
+size = 2
+endian = "big"
+mask = "0xff"
+value = "0xdc"
+feature = "mcs51"
+syntax = "djnz <operands>"
+
+[[forms]]
+mnemonic = "djnz"
+size = 2
+endian = "big"
+mask = "0xff"
+value = "0xdd"
+feature = "mcs51"
+syntax = "djnz <operands>"
+
+[[forms]]
+mnemonic = "djnz"
+size = 2
+endian = "big"
+mask = "0xff"
+value = "0xde"
+feature = "mcs51"
+syntax = "djnz <operands>"
+
+[[forms]]
+mnemonic = "djnz"
+size = 2
+endian = "big"
+mask = "0xff"
+value = "0xdf"
+feature = "mcs51"
+syntax = "djnz <operands>"
+
+[[forms]]
+mnemonic = "movx"
+size = 1
+endian = "big"
+mask = "0xff"
+value = "0xe0"
+feature = "mcs51"
+syntax = "movx <operands>"
+
+[[forms]]
+mnemonic = "ajmp"
+size = 2
+endian = "big"
+mask = "0xff"
+value = "0xe1"
+feature = "mcs51"
+syntax = "ajmp <operands>"
+
+[[forms]]
+mnemonic = "movx"
+size = 1
+endian = "big"
+mask = "0xff"
+value = "0xe2"
+feature = "mcs51"
+syntax = "movx <operands>"
+
+[[forms]]
+mnemonic = "movx"
+size = 1
+endian = "big"
+mask = "0xff"
+value = "0xe3"
+feature = "mcs51"
+syntax = "movx <operands>"
+
+[[forms]]
+mnemonic = "clr"
+size = 1
+endian = "big"
+mask = "0xff"
+value = "0xe4"
+feature = "mcs51"
+syntax = "clr <operands>"
+
+[[forms]]
+mnemonic = "mov"
+size = 2
+endian = "big"
+mask = "0xff"
+value = "0xe5"
+feature = "mcs51"
+syntax = "mov <operands>"
+
+[[forms]]
+mnemonic = "mov"
+size = 1
+endian = "big"
+mask = "0xff"
+value = "0xe6"
+feature = "mcs51"
+syntax = "mov <operands>"
+
+[[forms]]
+mnemonic = "mov"
+size = 1
+endian = "big"
+mask = "0xff"
+value = "0xe7"
+feature = "mcs51"
+syntax = "mov <operands>"
+
+[[forms]]
+mnemonic = "mov"
+size = 1
+endian = "big"
+mask = "0xff"
+value = "0xe8"
+feature = "mcs51"
+syntax = "mov <operands>"
+
+[[forms]]
+mnemonic = "mov"
+size = 1
+endian = "big"
+mask = "0xff"
+value = "0xe9"
+feature = "mcs51"
+syntax = "mov <operands>"
+
+[[forms]]
+mnemonic = "mov"
+size = 1
+endian = "big"
+mask = "0xff"
+value = "0xea"
+feature = "mcs51"
+syntax = "mov <operands>"
+
+[[forms]]
+mnemonic = "mov"
+size = 1
+endian = "big"
+mask = "0xff"
+value = "0xeb"
+feature = "mcs51"
+syntax = "mov <operands>"
+
+[[forms]]
+mnemonic = "mov"
+size = 1
+endian = "big"
+mask = "0xff"
+value = "0xec"
+feature = "mcs51"
+syntax = "mov <operands>"
+
+[[forms]]
+mnemonic = "mov"
+size = 1
+endian = "big"
+mask = "0xff"
+value = "0xed"
+feature = "mcs51"
+syntax = "mov <operands>"
+
+[[forms]]
+mnemonic = "mov"
+size = 1
+endian = "big"
+mask = "0xff"
+value = "0xee"
+feature = "mcs51"
+syntax = "mov <operands>"
+
+[[forms]]
+mnemonic = "mov"
+size = 1
+endian = "big"
+mask = "0xff"
+value = "0xef"
+feature = "mcs51"
+syntax = "mov <operands>"
+
+[[forms]]
+mnemonic = "movx"
+size = 1
+endian = "big"
+mask = "0xff"
+value = "0xf0"
+feature = "mcs51"
+syntax = "movx <operands>"
+
+[[forms]]
+mnemonic = "acall"
+size = 2
+endian = "big"
+mask = "0xff"
+value = "0xf1"
+feature = "mcs51"
+syntax = "acall <operands>"
+
+[[forms]]
+mnemonic = "movx"
+size = 1
+endian = "big"
+mask = "0xff"
+value = "0xf2"
+feature = "mcs51"
+syntax = "movx <operands>"
+
+[[forms]]
+mnemonic = "movx"
+size = 1
+endian = "big"
+mask = "0xff"
+value = "0xf3"
+feature = "mcs51"
+syntax = "movx <operands>"
+
+[[forms]]
+mnemonic = "cpl"
+size = 1
+endian = "big"
+mask = "0xff"
+value = "0xf4"
+feature = "mcs51"
+syntax = "cpl <operands>"
+
+[[forms]]
+mnemonic = "mov"
+size = 2
+endian = "big"
+mask = "0xff"
+value = "0xf5"
+feature = "mcs51"
+syntax = "mov <operands>"
+
+[[forms]]
+mnemonic = "mov"
+size = 1
+endian = "big"
+mask = "0xff"
+value = "0xf6"
+feature = "mcs51"
+syntax = "mov <operands>"
+
+[[forms]]
+mnemonic = "mov"
+size = 1
+endian = "big"
+mask = "0xff"
+value = "0xf7"
+feature = "mcs51"
+syntax = "mov <operands>"
+
+[[forms]]
+mnemonic = "mov"
+size = 1
+endian = "big"
+mask = "0xff"
+value = "0xf8"
+feature = "mcs51"
+syntax = "mov <operands>"
+
+[[forms]]
+mnemonic = "mov"
+size = 1
+endian = "big"
+mask = "0xff"
+value = "0xf9"
+feature = "mcs51"
+syntax = "mov <operands>"
+
+[[forms]]
+mnemonic = "mov"
+size = 1
+endian = "big"
+mask = "0xff"
+value = "0xfa"
+feature = "mcs51"
+syntax = "mov <operands>"
+
+[[forms]]
+mnemonic = "mov"
+size = 1
+endian = "big"
+mask = "0xff"
+value = "0xfb"
+feature = "mcs51"
+syntax = "mov <operands>"
+
+[[forms]]
+mnemonic = "mov"
+size = 1
+endian = "big"
+mask = "0xff"
+value = "0xfc"
+feature = "mcs51"
+syntax = "mov <operands>"
+
+[[forms]]
+mnemonic = "mov"
+size = 1
+endian = "big"
+mask = "0xff"
+value = "0xfd"
+feature = "mcs51"
+syntax = "mov <operands>"
+
+[[forms]]
+mnemonic = "mov"
+size = 1
+endian = "big"
+mask = "0xff"
+value = "0xfe"
+feature = "mcs51"
+syntax = "mov <operands>"
+
+[[forms]]
+mnemonic = "mov"
+size = 1
+endian = "big"
+mask = "0xff"
+value = "0xff"
+feature = "mcs51"
+syntax = "mov <operands>"

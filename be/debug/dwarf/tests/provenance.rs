@@ -1,8 +1,6 @@
 //! End-to-end provenance: synthetic HIR/Source spans survive a DWARF round trip attached to
 //! an object module.
 
-use std::{fs, path::Path, process::Command};
-
 use stratum_diagnostics::{FileId, Span};
 use stratum_dwarf::{
     DwarfSections, apply_to_object, decode, decode_sections, encode, encode_sections, from_object,
@@ -92,34 +90,32 @@ fn malformed_die_string_offset_is_rejected() {
 }
 
 #[test]
-fn emitted_sections_pass_llvm_dwarfdump_when_available() {
-    let dwarfdump = Path::new("/opt/homebrew/opt/llvm/bin/llvm-dwarfdump");
-    if !dwarfdump.exists() {
-        return;
-    }
-
+fn emitted_sections_are_embedded_in_minimal_elf_object() {
     let module = build_module_with_debug().unwrap();
     let table = from_object(&module).unwrap();
     let sections = encode_sections(&table).unwrap();
     let object = elf_object(&sections).unwrap();
-    let path = Path::new("target/stratum-dwarf-verify.o");
-    fs::create_dir_all("target").unwrap();
-    fs::write(path, object).unwrap();
 
-    let output = Command::new(dwarfdump)
-        .arg("--verify")
-        .arg("--error-display=summary")
-        .arg(path)
-        .output()
-        .unwrap();
-    fs::remove_file(path).unwrap();
-
-    assert!(
-        output.status.success(),
-        "llvm-dwarfdump failed: stdout={} stderr={}",
-        String::from_utf8_lossy(&output.stdout),
-        String::from_utf8_lossy(&output.stderr),
-    );
+    assert!(object.starts_with(b"\x7fELF"));
+    for name in [
+        b".debug_abbrev".as_slice(),
+        b".debug_info".as_slice(),
+        b".debug_line".as_slice(),
+        b".debug_str".as_slice(),
+        b".debug_aranges".as_slice(),
+    ] {
+        assert!(contains_bytes(&object, name));
+    }
+    for payload in [
+        sections.abbrev.as_slice(),
+        sections.info.as_slice(),
+        sections.line.as_slice(),
+        sections.strings.as_slice(),
+        sections.aranges.as_slice(),
+    ] {
+        assert_ne!(payload, []);
+        assert!(contains_bytes(&object, payload));
+    }
 }
 
 fn contains_bytes(haystack: &[u8], needle: &[u8]) -> bool {

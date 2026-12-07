@@ -1,9 +1,15 @@
+//! Error types for [`Arena`](crate::Arena) and [`Interner`](crate::Interner) operations.
+
 use core::fmt;
 
+/// Errors returned by [`Arena`](crate::Arena) and [`Interner`](crate::Interner) operations.
 #[derive(Debug)]
 pub enum Error {
+    /// The string interner has reached its `u32::MAX` symbol capacity.
     InternerFull,
+    /// The provided [`Symbol`](crate::Symbol) does not belong to this interner.
     UnknownSymbol,
+    /// The arena has reached its `u32::MAX` element capacity.
     ArenaFull,
 }
 
@@ -19,6 +25,7 @@ impl fmt::Display for Error {
 
 impl core::error::Error for Error {}
 
+/// Convenience result alias for `stratum_arena` operations.
 pub type Result<T> = core::result::Result<T, Error>;
 
 #[cfg(test)]

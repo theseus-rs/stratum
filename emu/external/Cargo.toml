@@ -1,0 +1,22 @@
+[package]
+name = "stratum_emu_external"
+description = "External host emulator runners (wasmtime, Docker QEMU user/system, SIMH, and GDB sim) for Stratum"
+authors.workspace = true
+categories = ["emulators", "development-tools::testing", "no-std"]
+edition.workspace = true
+keywords = ["emulator", "qemu", "wasmtime", "testing", "stratum"]
+license.workspace = true
+repository.workspace = true
+rust-version.workspace = true
+version.workspace = true
+readme = "README.md"
+documentation = "https://docs.rs/stratum_emu_external"
+
+[features]
+default = ["std"]
+std = []
+
+[dependencies]
+
+[lints]
+workspace = true

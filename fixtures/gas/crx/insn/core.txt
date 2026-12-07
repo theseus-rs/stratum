@@ -1,0 +1,62 @@
+# Stratum first-party CRX GAS instruction fixture
+# Independently authored Stratum test vectors; bytes captured offline from crx-elf-as as a black-box oracle.
+# Format: hex bytes<TAB>GAS syntax
+0230	nop
+0330	retx
+0430	di
+0530	ei
+0630	wait
+0730	eiwait
+f5ff	excp svc
+1101	addb $0x1, r1
+1241	addb r1, r2
+9211	addw $0x10, r2
+2351	addw r2, r3
+4121	addd $4, r1
+5221	addd $-4, r2
+1261	addd r1, r2
+1247	subb r1, r2
+2357	subw r2, r3
+3467	subd r3, r4
+1243	andb r1, r2
+2353	andw r2, r3
+3463	andd r3, r4
+1246	orb r1, r2
+2356	orw r2, r3
+3466	ord r3, r4
+1249	xorb r1, r2
+2359	xorw r2, r3
+3469	xord r3, r4
+2105	movb $0x2, r1
+a215	movw $0x20, r2
+e3254000	movd $0x40, r3
+1265	movd r1, r2
+1244	cmpb r1, r2
+2354	cmpw r2, r3
+3464	cmpd r3, r4
+21fc	sllb $2, r1
+32b6	sllw $3, r2
+43f0	slld $4, r3
+91fc	srlb $1, r1
+22f2	srld $2, r2
+13f4	srad $1, r3
+083052f0	rotd $5, r2
+2291	loadw 4(r2), r1
+22a3	loadd 8(r2), r3
+22d1	storw r1, 4(r2)
+65361020	stord $5, 16(r2)
+32fe	cbitb $3, (r2)
+083052f8	sbitd $5, r2
+0830123a	tbitd r1, r2
+b3ff	push r3
+c3ff	pop r3
+d3ff	popret r3
+e1ba	jump r1
+08301237	jal r1, r2
+087e	br *+16
+fc70	beq *-8
+0671	bne *+12
+08301270	cmoveqd r1, r2
+08301271	cmovned r1, r2
+126a	muld r1, r2
+51320500	loadma r1, {u0, u2}

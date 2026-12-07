@@ -1,0 +1,29 @@
+family = "x86"
+status = "official"
+implementation_usable = true
+retrieved = "2026-12-04"
+notes = "Official Intel 64 and IA-32 Architectures Software Developer's Manual Combined Volumes (325462-093US) and AMD64 Architecture Programmer's Manual Volume 3 (24594 Rev. 3.39) downloaded and SHA-256 verified for be/asm/x86 and fe/gas/x86 bare hardware encoding tables."
+
+[[sources]]
+title = "Intel 64 and IA-32 Architectures Software Developer's Manual Combined Volumes: 1, 2A, 2B, 2C, 2D, 3A, 3B, 3C, 3D, and 4"
+publisher = "Intel Corporation"
+version = "Order Number 325462-093US, September 2026; PDF SHA-256 a4a62e6a7ba11a76c7753a195b825087306812aac39b930973f9168ee599f321"
+url = "https://cdrdv2-public.intel.com/929349/325462-093-sdm-vol-1-2abcd-3abcd-4.pdf"
+sha256 = "a4a62e6a7ba11a76c7753a195b825087306812aac39b930973f9168ee599f321"
+access = "official"
+rights = "Copyrighted official vendor specification; copyright retained by Intel Corporation. Stratum records only uncopyrightable bare hardware encoding facts."
+opcode_level = true
+use_for_implementation = true
+notes = "Verified HTTP 200 application/pdf (26,664,929 bytes, 5,364 pages). Volume 2A-2D Instruction Set Reference and Appendix A opcode maps define legacy 1-byte/0F/0F38/0F3A, REX, ModRM/SIB, VEX, and EVEX bare hardware encodings."
+
+[[sources]]
+title = "AMD64 Architecture Programmer's Manual Volume 3: General-Purpose and System Instructions"
+publisher = "Advanced Micro Devices, Inc."
+version = "Publication No. 24594, Revision 3.39, October 2026 (release date 2026-10-28); PDF SHA-256 b598514b19f204d973040d9867a7ffc48c949009a8b3dc86b20c9188e721ee45"
+url = "https://docs.amd.com/api/khub/documents/BqEoC2FadIAgbrUdEzDJIg/content"
+sha256 = "b598514b19f204d973040d9867a7ffc48c949009a8b3dc86b20c9188e721ee45"
+access = "official"
+rights = "Copyrighted official vendor specification; copyright retained by Advanced Micro Devices, Inc. Stratum records only uncopyrightable bare hardware encoding facts."
+opcode_level = true
+use_for_implementation = true
+notes = "Verified HTTP 200 application/pdf (16,226,519 bytes, 725 pages; reader URL https://docs.amd.com/v/u/en-US/24594_3.39_APM_Vol3). Chapter 1 and Appendix A (Tables A-1 through A-45) define legacy, ModRM, VEX, and EVEX bare hardware encodings."

@@ -1,0 +1,20 @@
+[package]
+name = "stratum_gas_frv"
+description = "GNU Assembler (GAS) Fujitsu FR-V operand and instruction adapter for Stratum"
+version.workspace = true
+authors.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+categories = ["compilers", "parsing", "no-std"]
+keywords = ["gas", "assembler", "assembly", "frv", "stratum"]
+rust-version.workspace = true
+readme = "README.md"
+documentation = "https://docs.rs/stratum_gas_frv"
+
+[dependencies]
+stratum_asm.workspace = true
+stratum_asm_frv.workspace = true
+
+[lints]
+workspace = true

@@ -1,8 +1,11 @@
 use core::fmt;
 
+/// Errors returned by [`CAst`](crate::CAst) operations.
 #[derive(Debug)]
 pub enum Error {
+    /// An underlying arena or interner capacity error.
     Arena(stratum_arena::Error),
+    /// The C AST node arena and parallel span table fell out of sync.
     InconsistentNodeStorage,
 }
 
@@ -32,13 +35,14 @@ impl From<stratum_arena::Error> for Error {
     }
 }
 
+/// Convenience result alias for `stratum_c_ast` operations.
 pub type Result<T> = core::result::Result<T, Error>;
 
 #[cfg(test)]
 mod tests {
     use super::Error;
     use crate::alloc_prelude::*;
-    use std::error::Error as _;
+    use core::error::Error as _;
 
     #[test]
     fn display_and_sources_are_specific() {
