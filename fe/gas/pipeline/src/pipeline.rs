@@ -1936,7 +1936,10 @@ fn patch_x86_local(
             };
             *field = value.to_le_bytes()[0];
         }
-        [0xe8 | 0xe9, field @ ..] | [0x0f, 0x80..=0x8f, field @ ..] if field.len() == 4 => {
+        [0xe8 | 0xe9, field @ ..] | [0x0f, 0x80..=0x8f, field @ ..] => {
+            if field.len() != 4 {
+                return LocalFixupAction::Leave;
+            }
             let Ok(value) = i32::try_from(displacement) else {
                 return LocalFixupAction::Leave;
             };

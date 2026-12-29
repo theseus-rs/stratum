@@ -36,26 +36,7 @@ impl CLowering<'_> {
         specifiers: &DeclSpecifiers,
         derivations: &[Derivation],
     ) -> crate::error::Result<HirTypeId> {
-        self.lower_type_with_hoist(cx, specifiers, derivations, true)
-    }
-
-    pub(crate) fn lower_type_after_aggregate_defs(
-        &mut self,
-        cx: &mut HirContext,
-        specifiers: &DeclSpecifiers,
-        derivations: &[Derivation],
-    ) -> crate::error::Result<HirTypeId> {
-        self.lower_type_with_hoist(cx, specifiers, derivations, false)
-    }
-
-    fn lower_type_with_hoist(
-        &mut self,
-        cx: &mut HirContext,
-        specifiers: &DeclSpecifiers,
-        derivations: &[Derivation],
-        hoist_inline: bool,
-    ) -> crate::error::Result<HirTypeId> {
-        let base = self.lower_base_type(cx, specifiers, hoist_inline)?;
+        let base = self.lower_base_type(cx, specifiers, true)?;
         self.apply_derivations(cx, base, derivations)
     }
 
@@ -613,26 +594,8 @@ impl CLowering<'_> {
         if qualifiers.is_empty() {
             return Ok(inner);
         }
-        let mut base = inner;
-        let mut merged = qualifiers;
-        while let HirType::Qualified {
-            inner: next,
-            qualifiers: existing,
-        } = *cx.ty(base)
-        {
-            merged = Qualifiers {
-                is_const: existing.is_const || merged.is_const,
-                is_volatile: existing.is_volatile || merged.is_volatile,
-                is_restrict: existing.is_restrict || merged.is_restrict,
-                is_atomic: existing.is_atomic || merged.is_atomic,
-            };
-            base = next;
-        }
-        cx.alloc_type(HirType::Qualified {
-            inner: base,
-            qualifiers: merged,
-        })
-        .map_err(crate::error::Error::from)
+        cx.alloc_type(HirType::Qualified { inner, qualifiers })
+            .map_err(crate::error::Error::from)
     }
 
     fn integer_width(&self, specs: &[TypeSpecifier]) -> IntWidth {
@@ -1095,13 +1058,19 @@ mod tests {
                 &[],
             )
             .unwrap();
-        assert!(matches!(
+        let inner = stratum_hir::HirTypeId::from_raw(atomic_ty.raw() - 1);
+        assert_eq!(
             hir.ty(atomic_ty),
-            HirType::Qualified { inner, qualifiers }
-                if qualifiers.is_atomic
-                    && matches!(hir.ty(*inner), HirType::Int { .. })
-                    && hir.int_type_rank(*inner) == Some(stratum_hir::IntRank::Long)
-        ));
+            &HirType::Qualified {
+                inner,
+                qualifiers: stratum_hir::Qualifiers {
+                    is_atomic: true,
+                    ..stratum_hir::Qualifiers::default()
+                },
+            }
+        );
+        assert!(matches!(hir.ty(inner), HirType::Int { .. }));
+        assert_eq!(hir.int_type_rank(inner), Some(stratum_hir::IntRank::Long));
     }
 
     #[test]
@@ -1264,9 +1233,16 @@ mod tests {
                 lowered
                     .diagnostics
                     .iter()
-                    .any(|d| d.message().contains("not yet supported")
-                        && d.message().contains(needle)),
-                "R-5 expected `not yet supported` ({needle}) diagnostic for `{src}`, got: {:?}",
+                    .any(|d| d.message().contains("not yet supported")),
+                "R-5 expected `not yet supported` diagnostic for `{src}`, got: {:?}",
+                lowered.diagnostics
+            );
+            assert!(
+                lowered
+                    .diagnostics
+                    .iter()
+                    .any(|d| d.message().contains(needle)),
+                "R-5 expected `{needle}` diagnostic for `{src}`, got: {:?}",
                 lowered.diagnostics
             );
         }
@@ -1351,5 +1327,131 @@ mod tests {
                 "R-2 bridge must diagnose bare struct/union/enum without tag or body"
             );
         }
+    }
+
+    #[test]
+    #[expect(
+        clippy::too_many_lines,
+        reason = "covers unprototyped fn, _Atomic errors, duplicate specs, and declaratorless helpers"
+    )]
+    fn unprototyped_fn_atomic_errors_duplicate_specs_and_declaratorless_helpers() {
+        use super::{allows_declaratorless_declaration, specifiers_define_tag_or_enumerator};
+        use stratum_c_ast::{FieldDecl, TypeName, TypeofOperand};
+        use stratum_diagnostics::{FileId, Span};
+        use stratum_hir::Qualifiers;
+
+        // Unprototyped function type derivation marks the HIR function type unprototyped.
+        let mut ast = CAst::new();
+        let tag = ast.intern("Tag").unwrap();
+        let mut lowering = CLowering::new(&ast);
+        let mut hir = HirContext::new();
+        let unproto_fn = lowering
+            .lower_type(
+                &mut hir,
+                &int_specs(),
+                &[Derivation::Function {
+                    params: Vec::new(),
+                    variadic: false,
+                    has_prototype: false,
+                }],
+            )
+            .unwrap();
+        assert!(hir.is_unprototyped_func_type(unproto_fn));
+
+        // `_Atomic(type-name)` constraint diagnostics: array, function, and atomic types.
+        for bad_atomic in [
+            "_Atomic(int[3]) a;",
+            "_Atomic(int(void)) f;",
+            "_Atomic(_Atomic int) x;",
+        ] {
+            let res = crate::lower::lower(&build(bad_atomic)).unwrap();
+            assert!(
+                res.has_errors(),
+                "expected _Atomic diagnostic for `{bad_atomic}`"
+            );
+        }
+
+        // Empty `HirType::Qualified` passed directly to `validate_atomic_type_name` emits no error.
+        let int_ty = hir
+            .alloc_type(HirType::Int {
+                signed: true,
+                width: IntWidth::W32,
+            })
+            .unwrap();
+        let empty_qual = hir
+            .alloc_type(HirType::Qualified {
+                inner: int_ty,
+                qualifiers: Qualifiers::default(),
+            })
+            .unwrap();
+        lowering.validate_atomic_type_name(&hir, empty_qual, Span::point(FileId::from_raw(0), 0));
+        assert!(lowering.diagnostics.is_empty());
+
+        // Every duplicate/conflicting type-specifier branch in `check_type_specifier_combination`.
+        for bad in [
+            "void void x;",
+            "char char x;",
+            "short short x;",
+            "float float x;",
+            "double double x;",
+            "signed signed x;",
+            "unsigned unsigned x;",
+            "_Bool _Bool x;",
+            "double _Complex _Complex x;",
+            "double _Imaginary _Imaginary x;",
+            "_BitInt(8) _BitInt(8) x;",
+            "_Decimal32 _Decimal32 x;",
+            "double _Complex _Imaginary x;",
+            "short char x;",
+        ] {
+            let res = crate::lower::lower(&build(bad)).unwrap();
+            assert!(res.has_errors(), "expected diagnostic for `{bad}`");
+        }
+
+        // Declaratorless `typeof` and `_Atomic` tag/enumerator definitions.
+        let res_typeof = crate::lower::lower(&build("typeof(struct S { int x; });")).unwrap();
+        assert!(res_typeof.has_errors());
+
+        let inner_def = DeclSpecifiers {
+            type_specifiers: vec![TypeSpecifier::Struct {
+                tag: Some(tag),
+                fields: Some(Vec::new()),
+            }],
+            ..DeclSpecifiers::default()
+        };
+        let anon_with_nested = DeclSpecifiers {
+            type_specifiers: vec![TypeSpecifier::Struct {
+                tag: None,
+                fields: Some(vec![FieldDecl {
+                    specifiers: inner_def.clone(),
+                    declarator: Declarator::default(),
+                    bit_width: None,
+                    static_assert: None,
+                    continues_declaration: false,
+                }]),
+            }],
+            ..DeclSpecifiers::default()
+        };
+        let atomic_nested = DeclSpecifiers {
+            type_specifiers: vec![TypeSpecifier::Atomic(Box::new(TypeName {
+                specifiers: anon_with_nested,
+                declarator: Declarator::default(),
+            }))],
+            ..DeclSpecifiers::default()
+        };
+        let typeof_nested = DeclSpecifiers {
+            type_specifiers: vec![TypeSpecifier::Typeof {
+                operand: TypeofOperand::Type(Box::new(TypeName {
+                    specifiers: atomic_nested.clone(),
+                    declarator: Declarator::default(),
+                })),
+                unqualified: false,
+            }],
+            ..DeclSpecifiers::default()
+        };
+        assert!(specifiers_define_tag_or_enumerator(&inner_def));
+        assert!(specifiers_define_tag_or_enumerator(&atomic_nested));
+        assert!(specifiers_define_tag_or_enumerator(&typeof_nested));
+        assert!(allows_declaratorless_declaration(&typeof_nested));
     }
 }

@@ -282,6 +282,7 @@ float_arithmetic = "allow" # Floating-point arithmetic is required by ISA emulat
 get_unwrap = "allow" # Conflicts with `indexing_slicing = "deny"` when using `.get().unwrap()` in tests
 host_endian_bytes = "allow" # Native-endian conversions are used intentionally where host order applies
 if_then_some_else_none = "allow" # `if ... { Some(...) } else { None }` is often clearer than `.then()`
+ifs_as_logical_ops = "allow" # Explicit `if/else` blocks are often clearer than boolean short-circuit chains
 impl_trait_in_params = "allow" # `impl Trait` parameters are idiomatic Rust
 implicit_return = "allow" # Idiomatic Rust omits `return` on tail expressions (conflicts with `needless_return`)
 inline_modules = "allow" # Inline `#[cfg(test)] mod tests` and small helper modules are idiomatic
@@ -301,6 +302,7 @@ missing_trait_methods = "allow" # Relying on defaulted trait methods is standard
 module_name_repetitions = "allow" # Repeating module context in type names improves clarity at call sites
 modulo_arithmetic = "allow" # Standard `%` remainder is routine in alignment and ISA math
 multiple_inherent_impl = "allow" # Splitting inherent `impl` blocks by concern improves file organization
+must_use_without_reason = "allow" # Bare `#[must_use]` is idiomatic Rust without custom messages
 non_ascii_literal = "allow" # Non-ASCII literals are needed for UTF-8 tests and diagnostic formatting
 option_if_let_else = "allow" # `if let` / `match` is often more readable and borrow-friendly than `map_or_else`
 partial_pub_fields = "allow" # Mixing public and private fields is intentional encapsulation

@@ -182,17 +182,16 @@ fn parse_addr_inner(inner: &str) -> Result<(u8, AddrIndex)> {
 fn split_addr_add_sub(text: &str) -> Option<(&str, char, &str)> {
     let mut paren = 0_u32;
     for (index, ch) in text.char_indices() {
-        match ch {
-            '(' => paren = paren.saturating_add(1),
-            ')' => paren = paren.saturating_sub(1),
-            '+' | '-' if paren == 0 && index > 0 => {
-                let lhs = text.get(..index)?.trim();
-                let rhs = text.get(index + 1..)?.trim();
-                if !lhs.is_empty() && !rhs.is_empty() {
-                    return Some((lhs, ch, rhs));
-                }
+        if ch == '(' {
+            paren = paren.saturating_add(1);
+        } else if ch == ')' {
+            paren = paren.saturating_sub(1);
+        } else if matches!(ch, '+' | '-') && paren == 0 && index > 0 {
+            let lhs = text.get(..index)?.trim();
+            let rhs = text.get(index + 1..)?.trim();
+            if !lhs.is_empty() && !rhs.is_empty() {
+                return Some((lhs, ch, rhs));
             }
-            _ => {}
         }
     }
     None
@@ -519,6 +518,7 @@ mod tests {
             ])
         );
         assert_eq!(super::split_addr_add_sub(" +1"), None);
+        assert_eq!(super::split_addr_add_sub("+1"), None);
         for bad_int in [
             "",
             "+",

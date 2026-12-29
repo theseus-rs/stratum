@@ -327,7 +327,6 @@ pub(crate) fn run_licm(module: &mut MirModule, fid: FuncId) -> bool {
                     let res_ty = inst.result.map(|r| func_ref.value_ty(r));
                     let mut all_invariant = res_ty.is_none_or(|ty| module.ty(ty).is_scalar())
                         && inst.kind.is_pure_in(module, func_ref)
-                        && !inst.kind.may_trap()
                         && !crate::opt_scalar::inst_may_trap_on_undef(&inst.kind, &may_be_undef)
                         && !crate::opt_scalar::inst_may_trap_layout_or_budget(
                             module, func_ref, &inst.kind, res_ty,
@@ -473,14 +472,26 @@ fn run_tco_with_graph(
 /// - Exact trip count `1..=8` and `body.insts.len() <= 24`
 ///
 /// Clones the loop body `trip_count` times into straight-line code and jumps straight to `exit`.
+pub(crate) fn run_loop_unroll(module: &mut MirModule, fid: FuncId) -> Result<bool> {
+    const MAX_UNROLLS_PER_FUNC: usize = 8;
+    if module.func(fid).is_declaration() {
+        return Ok(false);
+    }
+    let mut any_changed = false;
+    for _ in 0..MAX_UNROLLS_PER_FUNC {
+        if !run_loop_unroll_once(module, fid)? {
+            break;
+        }
+        any_changed = true;
+    }
+    Ok(any_changed)
+}
+
 #[expect(
     clippy::too_many_lines,
     reason = "bounded loop unrolling validates induction pattern, computes trip count, and clones iterations"
 )]
-pub(crate) fn run_loop_unroll(module: &mut MirModule, fid: FuncId) -> Result<bool> {
-    if module.func(fid).is_declaration() {
-        return Ok(false);
-    }
+fn run_loop_unroll_once(module: &mut MirModule, fid: FuncId) -> Result<bool> {
     let cfg = CfgAnalysis::compute(module.func(fid));
     let loops = cfg.natural_loops(module.func(fid));
     if loops.is_empty() {

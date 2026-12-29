@@ -22,12 +22,30 @@ enum TagEntry {
     Enum(EnumDefId),
 }
 
+#[derive(Debug, Clone, Copy)]
+enum ScopeEntry {
+    Local(HirSymbolId),
+    Linked {
+        sym_id: HirSymbolId,
+        ty: ResolvedTypeId,
+        shape: RankShapeId,
+    },
+}
+
+impl ScopeEntry {
+    const fn sym_id(self) -> HirSymbolId {
+        match self {
+            Self::Local(sym_id) | Self::Linked { sym_id, .. } => sym_id,
+        }
+    }
+}
+
 #[derive(Debug, Default)]
 struct Scope {
-    values: HashMap<Symbol, HirSymbolId>,
-    /// Block-local composite type/rank overrides for `extern` and block-scope function
-    /// redeclarations (C11 §6.2.7p4), keeping shared linkage identity without mutating outer scopes.
-    value_types: HashMap<Symbol, (ResolvedTypeId, RankShapeId)>,
+    /// Lexical bindings in this scope. Block-scope `extern` variables and function redeclarations
+    /// store [`ScopeEntry::Linked`] overrides (C11 §6.2.7p4), keeping shared linkage identity
+    /// without mutating outer scopes.
+    values: HashMap<Symbol, ScopeEntry>,
     tags: HashMap<Symbol, TagEntry>,
     last_anon_struct: Option<RecordDefId>,
     last_anon_union: Option<RecordDefId>,
@@ -113,13 +131,6 @@ enum ArrayBound {
 }
 
 impl ArrayBound {
-    const fn length(self) -> Option<u64> {
-        match self {
-            Self::Known(n) => Some(n),
-            Self::Unsized | Self::NeedsLayout | Self::Vla => None,
-        }
-    }
-
     const fn is_explicit(self) -> bool {
         !matches!(self, Self::Unsized)
     }
@@ -166,7 +177,7 @@ struct ExternalSymbolInfo {
     /// Cumulative composite type across all external-linkage declarations for cross-block
     /// compatibility checks without leaking non-visible bounds/prototypes to unrelated scopes.
     compat_ty: ResolvedTypeId,
-    compat_shape: Option<RankShapeId>,
+    compat_shape: RankShapeId,
 }
 
 enum LinkedLookup {
@@ -174,7 +185,7 @@ enum LinkedLookup {
     Visible {
         sym_id: HirSymbolId,
         ty: ResolvedTypeId,
-        shape: Option<RankShapeId>,
+        shape: RankShapeId,
     },
     /// Not visible in any enclosing scope, but previously declared with external linkage.
     HiddenExternal(ExternalSymbolInfo),
@@ -209,9 +220,9 @@ struct Analyzer<'a> {
     /// so block-scope `extern` variables and function declarations do not leak into file scope.
     external_symbols: HashMap<Symbol, HirSymbolId>,
     /// Cumulative composite `(ty, shape)` across all linked declarations (both external and
-    /// internal linkage) for cross-scope compatibility checks (C11 §6.2.7p2) without leaking
-    /// non-visible bounds/prototypes to unrelated scopes (C11 §6.2.7p4).
-    linked_compat: HashMap<HirSymbolId, (ResolvedTypeId, RankShapeId)>,
+    /// internal linkage), indexed parallel to `out.symbols`, for cross-scope compatibility checks
+    /// (C11 §6.2.7p2) without leaking non-visible bounds/prototypes to unrelated scopes (C11 §6.2.7p4).
+    linked_compat: Vec<(ResolvedTypeId, RankShapeId)>,
     func: Option<FunctionState>,
     rank_shapes: Arena<RankShape>,
     rank_shape_intern: HashMap<RankShape, RankShapeId>,
@@ -219,17 +230,17 @@ struct Analyzer<'a> {
     hir_type_ranks: HashMap<HirTypeId, RankShapeId>,
     pinned_specifier_resolutions: HashMap<HirTypeId, PinnedSpecifier>,
     type_resolve_cache: HashMap<HirTypeId, (ExprCacheContext, ResolvedTypeId, RankShapeId)>,
-    expr_resolve_cache: HashMap<HirNodeId, (ExprCacheContext, ResolvedTypeId, Option<RankShapeId>)>,
+    expr_resolve_cache: HashMap<HirNodeId, (ExprCacheContext, ResolvedTypeId, RankShapeId)>,
     env_epoch: u64,
     cutoff_events: usize,
     sema_visits: usize,
     max_sema_visits: usize,
     visit_limit_reported: bool,
     node_target_ranks: HashMap<HirNodeId, RankShapeId>,
-    symbol_ranks: HashMap<HirSymbolId, RankShapeId>,
+    symbol_ranks: Vec<RankShapeId>,
     field_ranks: HashMap<(RecordDefId, usize), RankShapeId>,
     node_ranks: HashMap<HirNodeId, RankShapeId>,
-    global_var_states: HashMap<HirSymbolId, GlobalVarState>,
+    global_var_states: Vec<GlobalVarState>,
     global_var_order: Vec<HirSymbolId>,
     invalid_array_bounds: HashSet<HirTypeId>,
     resolving_types: HashSet<HirTypeId>,
@@ -243,7 +254,6 @@ struct Analyzer<'a> {
     initializing_constexpr: Option<HirSymbolId>,
     in_constexpr_init: bool,
     constexpr_float_values: HashMap<HirSymbolId, ImmediateFloat>,
-    constexpr_ptr_nonnull: HashMap<HirSymbolId, bool>,
     constexpr_ptr_base: HashMap<HirSymbolId, StaticBase>,
     constexpr_ptr_addr: HashMap<HirSymbolId, StaticAddr>,
     constexpr_ptr_carry: HashMap<HirSymbolId, AddrCarry>,
@@ -490,7 +500,7 @@ impl<'a> Analyzer<'a> {
             builtins,
             scopes: vec![Scope::default()],
             external_symbols: HashMap::default(),
-            linked_compat: HashMap::default(),
+            linked_compat: Vec::new(),
             func: None,
             rank_shapes: Arena::new(),
             rank_shape_intern: HashMap::default(),
@@ -505,10 +515,10 @@ impl<'a> Analyzer<'a> {
             max_sema_visits,
             visit_limit_reported: false,
             node_target_ranks: HashMap::default(),
-            symbol_ranks: HashMap::default(),
+            symbol_ranks: Vec::new(),
             field_ranks: HashMap::default(),
             node_ranks: HashMap::default(),
-            global_var_states: HashMap::default(),
+            global_var_states: Vec::new(),
             global_var_order: Vec::new(),
             invalid_array_bounds: HashSet::default(),
             resolving_types: HashSet::default(),
@@ -522,7 +532,6 @@ impl<'a> Analyzer<'a> {
             initializing_constexpr: None,
             in_constexpr_init: false,
             constexpr_float_values: HashMap::default(),
-            constexpr_ptr_nonnull: HashMap::default(),
             constexpr_ptr_base: HashMap::default(),
             constexpr_ptr_addr: HashMap::default(),
             constexpr_ptr_carry: HashMap::default(),
@@ -603,43 +612,60 @@ impl<'a> Analyzer<'a> {
         self.scopes.push(Scope::default());
     }
 
+    fn alloc_symbol(&mut self, sym: HirSymbol, shape: RankShapeId) -> crate::Result<HirSymbolId> {
+        let ty = sym.ty;
+        let span = sym.span;
+        let sym_id = self.out.symbols.alloc(sym)?;
+        self.symbol_ranks.push(shape);
+        self.linked_compat.push((ty, shape));
+        self.global_var_states.push(GlobalVarState {
+            has_initializer: false,
+            has_tentative_def: false,
+            is_internal: false,
+            is_thread_local: false,
+            decl_nodes: Vec::new(),
+            span,
+        });
+        Ok(sym_id)
+    }
+
+    fn symbol_rank(&self, sym_id: HirSymbolId) -> RankShapeId {
+        *self.symbol_ranks.index(sym_id.index())
+    }
+
+    fn set_symbol_rank(&mut self, sym_id: HirSymbolId, shape: RankShapeId) {
+        *self.symbol_ranks.index_mut(sym_id.index()) = shape;
+    }
+
     fn pop_scope(&mut self) {
-        if let Some(popped) = self.scopes.pop() {
-            if !popped.values.is_empty()
-                || !popped.value_types.is_empty()
-                || !popped.tags.is_empty()
-                || popped.last_anon_struct.is_some()
-                || popped.last_anon_union.is_some()
-                || popped.last_anon_enum.is_some()
-            {
-                self.bump_env_epoch();
-            }
-            if !popped.vla_decls.is_empty()
-                && let Some(func) = self.func.as_mut()
-            {
-                func.active_vlas.retain(|id| !popped.vla_decls.contains(id));
-            }
+        let popped = self.scopes.remove(self.scopes.len() - 1);
+        if !popped.values.is_empty()
+            || !popped.tags.is_empty()
+            || popped.last_anon_struct.is_some()
+            || popped.last_anon_union.is_some()
+            || popped.last_anon_enum.is_some()
+        {
+            self.bump_env_epoch();
+        }
+        if let Some(func) = self.func.as_mut()
+            && !popped.vla_decls.is_empty()
+        {
+            func.active_vlas.retain(|id| !popped.vla_decls.contains(id));
         }
     }
 
-    fn record_vla_decl(&mut self) {
-        if let Some(func) = self.func.as_mut() {
-            let vla_id = func.next_vla_id;
-            func.next_vla_id = func.next_vla_id.wrapping_add(1);
-            func.active_vlas.push(vla_id);
-            self.current_scope_mut().vla_decls.push(vla_id);
-        }
+    fn record_vla_decl(func: &mut FunctionState, scopes: &mut [Scope], env_epoch: &mut u64) {
+        let vla_id = func.next_vla_id;
+        func.next_vla_id = func.next_vla_id.wrapping_add(1);
+        func.active_vlas.push(vla_id);
+        *env_epoch = env_epoch.wrapping_add(1);
+        let last = scopes.len() - 1;
+        scopes.index_mut(last).vla_decls.push(vla_id);
     }
 
     fn lookup_hidden_external(&self, name: Symbol) -> Option<LinkedLookup> {
         let &sym_id = self.external_symbols.get(&name)?;
-        let (compat_ty, compat_shape) = match self.linked_compat.get(&sym_id).copied() {
-            Some((ty, shape)) => (ty, Some(shape)),
-            None => (
-                self.out.symbols.index(sym_id).ty,
-                self.symbol_ranks.get(&sym_id).copied(),
-            ),
-        };
+        let (compat_ty, compat_shape) = *self.linked_compat.index(sym_id.index());
         Some(LinkedLookup::HiddenExternal(ExternalSymbolInfo {
             sym_id,
             compat_ty,
@@ -653,37 +679,29 @@ impl<'a> Analyzer<'a> {
         // `static` per C11 §6.2.2p4, so block-scope `extern`/function declarations fall back to
         // external linkage instead of inheriting file-scope internal linkage.
         for scope in self.scopes.iter().skip(1).rev().skip(1) {
-            if let Some(&sym_id) = scope.values.get(&name) {
-                let kind = self.out.symbols.index(sym_id).kind;
-                if matches!(
-                    kind,
-                    HirSymbolKind::GlobalVar { .. } | HirSymbolKind::Function { .. }
-                ) {
-                    let (ty, shape) = match scope.value_types.get(&name).copied() {
-                        Some((t, s)) => (t, Some(s)),
-                        None => (
-                            self.out.symbols.index(sym_id).ty,
-                            self.symbol_ranks.get(&sym_id).copied(),
-                        ),
-                    };
-                    return Some(LinkedLookup::Visible { sym_id, ty, shape });
-                }
-                return self.lookup_hidden_external(name);
+            if let Some(&entry) = scope.values.get(&name) {
+                return match entry {
+                    ScopeEntry::Linked { sym_id, ty, shape } => {
+                        Some(LinkedLookup::Visible { sym_id, ty, shape })
+                    }
+                    ScopeEntry::Local(_) => self.lookup_hidden_external(name),
+                };
             }
         }
         // Only match file-scope declarations that actually have linkage (GlobalVar / Function);
         // file-scope typedefs and enumerators have no linkage and must not conflict with
         // block-scope `extern` or function declarations.
-        if let Some(&sym_id) = self.scopes.index(0).values.get(&name)
+        if let Some(&entry) = self.scopes.index(0).values.get(&name)
             && matches!(
-                self.out.symbols.index(sym_id).kind,
+                self.out.symbols.index(entry.sym_id()).kind,
                 HirSymbolKind::GlobalVar { .. } | HirSymbolKind::Function { .. }
             )
         {
+            let sym_id = entry.sym_id();
             return Some(LinkedLookup::Visible {
                 sym_id,
                 ty: self.out.symbols.index(sym_id).ty,
-                shape: self.symbol_ranks.get(&sym_id).copied(),
+                shape: self.symbol_rank(sym_id),
             });
         }
         self.lookup_hidden_external(name)
@@ -704,7 +722,7 @@ impl<'a> Analyzer<'a> {
         self.scopes
             .iter()
             .rev()
-            .find_map(|scope| scope.values.get(&name).copied())
+            .find_map(|scope| scope.values.get(&name).map(|e| e.sym_id()))
     }
 
     fn lookup_value_with_type(
@@ -712,11 +730,10 @@ impl<'a> Analyzer<'a> {
         name: Symbol,
     ) -> Option<(HirSymbolId, Option<(ResolvedTypeId, RankShapeId)>)> {
         self.scopes.iter().rev().find_map(|scope| {
-            scope
-                .values
-                .get(&name)
-                .copied()
-                .map(|sym_id| (sym_id, scope.value_types.get(&name).copied()))
+            scope.values.get(&name).map(|&entry| match entry {
+                ScopeEntry::Linked { sym_id, ty, shape } => (sym_id, Some((ty, shape))),
+                ScopeEntry::Local(sym_id) => (sym_id, None),
+            })
         })
     }
 
@@ -845,7 +862,7 @@ impl<'a> Analyzer<'a> {
         if matches!(self.out.ty(cond_u), ResolvedType::Error) {
             return Ok(());
         }
-        if !self.out.is_integer(cond_u) && !matches!(self.out.ty(cond_u), ResolvedType::Bool) {
+        if !self.out.is_integer(cond_u) {
             self.error(
                 self.cx.span(cond),
                 "static assertion expression is not an integer constant expression",
@@ -860,32 +877,16 @@ impl<'a> Analyzer<'a> {
                 };
                 self.error(span, diag_msg);
             }
-        } else if self.layout.is_some() {
+        } else if self.layout.is_some()
+            || !matches!(
+                self.eval_layout_free_ice(cond, &mut ConstEvalCtx::default()),
+                LayoutFreeIce::NeedsLayout
+            )
+        {
             self.error(
                 self.cx.span(cond),
                 "static assertion expression is not an integer constant expression",
             );
-        } else {
-            match self.eval_layout_free_ice(cond, &mut ConstEvalCtx::default()) {
-                LayoutFreeIce::NeedsLayout => {}
-                LayoutFreeIce::Value(val) => {
-                    if val == 0 {
-                        let diag_msg = match message {
-                            Some(msg) => {
-                                format!("static assertion failed: {}", self.symbol_name(msg))
-                            }
-                            None => "static assertion failed".to_string(),
-                        };
-                        self.error(span, diag_msg);
-                    }
-                }
-                LayoutFreeIce::Invalid => {
-                    self.error(
-                        self.cx.span(cond),
-                        "static assertion expression is not an integer constant expression",
-                    );
-                }
-            }
         }
         Ok(())
     }
@@ -946,40 +947,11 @@ impl<'a> Analyzer<'a> {
             return Ok(false);
         };
         let alias_ty = self.out.unqualified(self.out.symbols.index(alias_sym).ty);
-        let ResolvedType::Function {
-            params: param_types,
-            ret: ret_ty,
-            variadic: fn_variadic,
-            has_prototype,
-        } = self.out.ty(alias_ty).clone()
-        else {
+        let ResolvedType::Function { ret: ret_ty, .. } = *self.out.ty(alias_ty) else {
             return Ok(false);
         };
-        let (param_shapes, ret_shape) = match self
-            .symbol_ranks
-            .get(&alias_sym)
-            .copied()
-            .map(|sid| self.rank_shape(sid))
-        {
-            Some(RankShape::Function { params, ret, .. }) if params.len() == param_types.len() => {
-                (params.clone(), *ret)
-            }
-            _ => {
-                let mut pshapes = Vec::with_capacity(param_types.len());
-                for &t in &param_types {
-                    pshapes.push(self.rank_shape_from_resolved(t)?);
-                }
-                let rshape = self.rank_shape_from_resolved(ret_ty)?;
-                (pshapes, rshape)
-            }
-        };
-        self.check_function_sig_completeness(ret_ty, ret_shape, false, span);
-        let fn_shape = self.intern_rank_shape(RankShape::Function {
-            params: param_shapes,
-            ret: ret_shape,
-            variadic: fn_variadic,
-            has_prototype,
-        })?;
+        let fn_shape = self.symbol_rank(alias_sym);
+        self.check_function_sig_completeness(ret_ty, fn_shape, false, span);
         self.out.node_types.insert(id, alias_ty);
         let sym_id = self.declare_function(id, name, alias_ty, fn_shape, flags, false, span)?;
         self.out.name_resolutions.insert(id, sym_id);
@@ -1065,15 +1037,19 @@ impl<'a> Analyzer<'a> {
                         format!("redefinition of parameter `{}`", self.symbol_name(pname)),
                     );
                 }
-                let psym = self.out.symbols.alloc(HirSymbol {
-                    name: pname,
-                    ty: decayed,
-                    kind: HirSymbolKind::Param { func: id, index },
-                    span,
-                })?;
-                self.current_scope_mut().values.insert(pname, psym);
+                let psym = self.alloc_symbol(
+                    HirSymbol {
+                        name: pname,
+                        ty: decayed,
+                        kind: HirSymbolKind::Param { func: id, index },
+                        span,
+                    },
+                    pshape,
+                )?;
+                self.current_scope_mut()
+                    .values
+                    .insert(pname, ScopeEntry::Local(psym));
                 self.out.param_symbols.insert((id, index), psym);
-                self.symbol_ranks.insert(psym, pshape);
             }
         }
         let param_scope = self.scopes.pop().unwrap_or_default();
@@ -1189,12 +1165,13 @@ impl<'a> Analyzer<'a> {
         }
         let lookup = if is_block_scope {
             let last = self.scopes.len() - 1;
-            if let Some(same_id) = self.scopes.index(last).values.get(&name).copied() {
-                let (pty, pshape) = match self.scopes.index(last).value_types.get(&name).copied() {
-                    Some((t, s)) => (t, Some(s)),
-                    None => (
+            if let Some(entry) = self.scopes.index(last).values.get(&name).copied() {
+                let (same_id, pty, pshape) = match entry {
+                    ScopeEntry::Linked { sym_id, ty, shape } => (sym_id, ty, shape),
+                    ScopeEntry::Local(same_id) => (
+                        same_id,
                         self.out.symbols.index(same_id).ty,
-                        self.symbol_ranks.get(&same_id).copied(),
+                        self.symbol_rank(same_id),
                     ),
                 };
                 Some(LinkedLookup::Visible {
@@ -1205,11 +1182,12 @@ impl<'a> Analyzer<'a> {
             } else {
                 self.lookup_enclosing_linked_value(name)
             }
-        } else if let Some(file_id) = self.scopes.index(0).values.get(&name).copied() {
+        } else if let Some(entry) = self.scopes.index(0).values.get(&name).copied() {
+            let file_id = entry.sym_id();
             Some(LinkedLookup::Visible {
                 sym_id: file_id,
                 ty: self.out.symbols.index(file_id).ty,
-                shape: self.symbol_ranks.get(&file_id).copied(),
+                shape: self.symbol_rank(file_id),
             })
         } else {
             self.lookup_hidden_external(name)
@@ -1242,12 +1220,11 @@ impl<'a> Analyzer<'a> {
                     let mut types_ok = self.function_types_compatible(
                         prev_ty, prev_shape, defined, ty, fn_shape, has_body,
                     );
-                    let compat_info = self.linked_compat.get(&existing_id).copied();
+                    let (compat_ty, compat_shape) = *self.linked_compat.index(existing_id.index());
                     if is_visible
-                        && let Some((compat_ty, compat_shape)) = compat_info
                         && !self.function_types_compatible(
                             compat_ty,
-                            Some(compat_shape),
+                            compat_shape,
                             defined,
                             ty,
                             fn_shape,
@@ -1267,14 +1244,10 @@ impl<'a> Analyzer<'a> {
                             format!("conflicting types for `{}`", self.symbol_name(name)),
                         );
                     }
-                    if types_ok && let Some((compat_ty, compat_shape)) = compat_info {
-                        let (ct, cs) = self.composite_type_and_rank(
-                            compat_ty,
-                            Some(compat_shape),
-                            ty,
-                            fn_shape,
-                        )?;
-                        self.linked_compat.insert(existing_id, (ct, cs));
+                    if types_ok {
+                        let (ct, cs) =
+                            self.composite_type_and_rank(compat_ty, compat_shape, ty, fn_shape)?;
+                        *self.linked_compat.index_mut(existing_id.index()) = (ct, cs);
                     }
                     // C11 §6.2.7p4: composite type forms only with visible prior declarations;
                     // non-visible sibling block declarations do not leak prototypes across scopes.
@@ -1282,19 +1255,24 @@ impl<'a> Analyzer<'a> {
                         if types_ok {
                             self.composite_type_and_rank(prev_ty, prev_shape, ty, fn_shape)?
                         } else {
-                            (prev_ty, prev_shape.unwrap_or(fn_shape))
+                            (prev_ty, prev_shape)
                         }
                     } else {
                         (ty, fn_shape)
                     };
                     if is_block_scope {
-                        let scope = self.current_scope_mut();
-                        scope.values.insert(name, existing_id);
-                        scope.value_types.insert(name, (visible_ty, visible_shape));
+                        self.current_scope_mut().values.insert(
+                            name,
+                            ScopeEntry::Linked {
+                                sym_id: existing_id,
+                                ty: visible_ty,
+                                shape: visible_shape,
+                            },
+                        );
                     } else {
                         if types_ok || !is_visible {
                             self.out.symbols.index_mut(existing_id).ty = visible_ty;
-                            self.symbol_ranks.insert(existing_id, visible_shape);
+                            self.set_symbol_rank(existing_id, visible_shape);
                         }
                         let merged_flags = DeclFlags {
                             storage: if prev_static {
@@ -1317,7 +1295,10 @@ impl<'a> Analyzer<'a> {
                             defined: defined || has_body,
                             flags: merged_flags,
                         };
-                        self.scopes.index_mut(0).values.insert(name, existing_id);
+                        self.scopes
+                            .index_mut(0)
+                            .values
+                            .insert(name, ScopeEntry::Local(existing_id));
                     }
                     self.bump_env_epoch();
                     return Ok(existing_id);
@@ -1333,27 +1314,36 @@ impl<'a> Analyzer<'a> {
                 }
             }
         }
-        let sym_id = self.out.symbols.alloc(HirSymbol {
-            name,
-            ty,
-            kind: HirSymbolKind::Function {
-                node,
-                defined: has_body,
-                flags,
+        let sym_id = self.alloc_symbol(
+            HirSymbol {
+                name,
+                ty,
+                kind: HirSymbolKind::Function {
+                    node,
+                    defined: has_body,
+                    flags,
+                },
+                span,
             },
-            span,
-        })?;
-        self.symbol_ranks.insert(sym_id, fn_shape);
-        self.linked_compat.insert(sym_id, (ty, fn_shape));
+            fn_shape,
+        )?;
         if flags.storage != Some(StorageClass::Static) {
             self.external_symbols.insert(name, sym_id);
         }
         if is_block_scope {
-            let scope = self.current_scope_mut();
-            scope.values.insert(name, sym_id);
-            scope.value_types.insert(name, (ty, fn_shape));
+            self.current_scope_mut().values.insert(
+                name,
+                ScopeEntry::Linked {
+                    sym_id,
+                    ty,
+                    shape: fn_shape,
+                },
+            );
         } else {
-            self.scopes.index_mut(0).values.insert(name, sym_id);
+            self.scopes
+                .index_mut(0)
+                .values
+                .insert(name, ScopeEntry::Local(sym_id));
         }
         self.bump_env_epoch();
         Ok(sym_id)
@@ -1362,42 +1352,52 @@ impl<'a> Analyzer<'a> {
     fn function_types_compatible(
         &self,
         prev_ty: ResolvedTypeId,
-        prev_shape: Option<RankShapeId>,
+        prev_shape: RankShapeId,
         prev_defined: bool,
         new_ty: ResolvedTypeId,
         new_shape: RankShapeId,
         new_has_body: bool,
     ) -> bool {
         if !self.out.types_compatible(prev_ty, new_ty)
-            || !prev_shape.is_none_or(|ps| self.rank_shapes_compatible(ps, new_shape))
+            || !self.rank_shapes_compatible(prev_shape, new_shape)
         {
             return false;
         }
         // C11 §6.7.6.3p14: an empty `()` parameter list in a function *definition* specifies zero
         // parameters, which conflicts with a prototype taking one or more parameters.
-        if let (
-            ResolvedType::Function {
-                params: prev_params,
-                has_prototype: prev_proto,
-                ..
-            },
-            ResolvedType::Function {
-                params: new_params,
-                has_prototype: new_proto,
-                ..
-            },
-        ) = (
-            self.out.ty(self.out.unqualified(prev_ty)),
-            self.out.ty(self.out.unqualified(new_ty)),
-        ) {
-            if new_has_body && !*new_proto && *prev_proto && !prev_params.is_empty() {
-                return false;
-            }
-            if prev_defined && !*prev_proto && *new_proto && !new_params.is_empty() {
-                return false;
-            }
-        }
-        true
+        let new_def_conflicts_prev_proto = new_has_body
+            && matches!(
+                self.out.ty(self.out.unqualified(new_ty)),
+                ResolvedType::Function {
+                    has_prototype: false,
+                    ..
+                }
+            )
+            && matches!(
+                self.out.ty(self.out.unqualified(prev_ty)),
+                ResolvedType::Function {
+                    params,
+                    has_prototype: true,
+                    ..
+                } if !params.is_empty()
+            );
+        let prev_def_conflicts_new_proto = prev_defined
+            && matches!(
+                self.out.ty(self.out.unqualified(prev_ty)),
+                ResolvedType::Function {
+                    has_prototype: false,
+                    ..
+                }
+            )
+            && matches!(
+                self.out.ty(self.out.unqualified(new_ty)),
+                ResolvedType::Function {
+                    params,
+                    has_prototype: true,
+                    ..
+                } if !params.is_empty()
+            );
+        !(new_def_conflicts_prev_proto || prev_def_conflicts_new_proto)
     }
 
     #[expect(
@@ -1504,12 +1504,13 @@ impl<'a> Analyzer<'a> {
                 );
             }
             let last = self.scopes.len() - 1;
-            let lookup = if let Some(same_id) = self.scopes.index(last).values.get(&name).copied() {
-                let (pty, pshape) = match self.scopes.index(last).value_types.get(&name).copied() {
-                    Some((t, s)) => (t, Some(s)),
-                    None => (
+            let lookup = if let Some(entry) = self.scopes.index(last).values.get(&name).copied() {
+                let (same_id, pty, pshape) = match entry {
+                    ScopeEntry::Linked { sym_id, ty, shape } => (sym_id, ty, shape),
+                    ScopeEntry::Local(same_id) => (
+                        same_id,
                         self.out.symbols.index(same_id).ty,
-                        self.symbol_ranks.get(&same_id).copied(),
+                        self.symbol_rank(same_id),
                     ),
                 };
                 Some(LinkedLookup::Visible {
@@ -1529,8 +1530,11 @@ impl<'a> Analyzer<'a> {
                 };
                 let prev = *self.out.symbols.index(prev_id);
                 if matches!(prev.kind, HirSymbolKind::GlobalVar { .. }) {
-                    if let Some(prev_state) = self.global_var_states.get(&prev_id)
-                        && prev_state.is_thread_local != flags.is_thread_local()
+                    if self
+                        .global_var_states
+                        .index(prev_id.index())
+                        .is_thread_local
+                        != flags.is_thread_local()
                     {
                         self.error(
                             span,
@@ -1542,10 +1546,9 @@ impl<'a> Analyzer<'a> {
                     }
                     let mut types_ok = self.out.types_compatible(prev_ty, resolved_ty)
                         && self.out.qualifiers(prev_ty) == self.out.qualifiers(resolved_ty)
-                        && prev_shape.is_none_or(|ps| self.rank_shapes_compatible(ps, var_shape));
-                    let compat_info = self.linked_compat.get(&prev_id).copied();
+                        && self.rank_shapes_compatible(prev_shape, var_shape);
+                    let (compat_ty, compat_shape) = *self.linked_compat.index(prev_id.index());
                     if is_visible
-                        && let Some((compat_ty, compat_shape)) = compat_info
                         && !(self.out.types_compatible(compat_ty, resolved_ty)
                             && self.out.qualifiers(compat_ty) == self.out.qualifiers(resolved_ty)
                             && self.rank_shapes_compatible(compat_shape, var_shape))
@@ -1553,15 +1556,13 @@ impl<'a> Analyzer<'a> {
                         types_ok = false;
                     }
                     if types_ok {
-                        if let Some((compat_ty, compat_shape)) = compat_info {
-                            let (ct, cs) = self.composite_type_and_rank(
-                                compat_ty,
-                                Some(compat_shape),
-                                resolved_ty,
-                                var_shape,
-                            )?;
-                            self.linked_compat.insert(prev_id, (ct, cs));
-                        }
+                        let (ct, cs) = self.composite_type_and_rank(
+                            compat_ty,
+                            compat_shape,
+                            resolved_ty,
+                            var_shape,
+                        )?;
+                        *self.linked_compat.index_mut(prev_id.index()) = (ct, cs);
                         if is_visible {
                             let (comp_ty, comp_shape) = self.composite_type_and_rank(
                                 prev_ty,
@@ -1581,7 +1582,7 @@ impl<'a> Analyzer<'a> {
                             format!("conflicting types for `{}`", self.symbol_name(name)),
                         );
                         if is_visible {
-                            (prev_id, prev_ty, prev_shape.unwrap_or(var_shape))
+                            (prev_id, prev_ty, prev_shape)
                         } else {
                             (prev_id, resolved_ty, var_shape)
                         }
@@ -1597,27 +1598,20 @@ impl<'a> Analyzer<'a> {
                     (prev_id, resolved_ty, var_shape)
                 }
             } else {
-                let sym_id = self.out.symbols.alloc(HirSymbol {
-                    name,
-                    ty: resolved_ty,
-                    kind: HirSymbolKind::GlobalVar { node: id, flags },
-                    span,
-                })?;
-                self.external_symbols.insert(name, sym_id);
-                self.linked_compat.insert(sym_id, (resolved_ty, var_shape));
-                self.symbol_ranks.insert(sym_id, var_shape);
-                self.global_var_order.push(sym_id);
-                self.global_var_states.insert(
-                    sym_id,
-                    GlobalVarState {
-                        has_initializer: false,
-                        has_tentative_def: false,
-                        is_internal: false,
-                        is_thread_local: flags.is_thread_local(),
-                        decl_nodes: Vec::new(),
+                let sym_id = self.alloc_symbol(
+                    HirSymbol {
+                        name,
+                        ty: resolved_ty,
+                        kind: HirSymbolKind::GlobalVar { node: id, flags },
                         span,
                     },
-                );
+                    var_shape,
+                )?;
+                self.external_symbols.insert(name, sym_id);
+                self.global_var_order.push(sym_id);
+                self.global_var_states
+                    .index_mut(sym_id.index())
+                    .is_thread_local = flags.is_thread_local();
                 (sym_id, resolved_ty, var_shape)
             };
             if incoming_unresolved_bound && !has_invalid_bound {
@@ -1627,9 +1621,14 @@ impl<'a> Analyzer<'a> {
                 );
                 self.out.unresolved_bound_symbols.insert(sym_id);
             }
-            let scope = self.current_scope_mut();
-            scope.values.insert(name, sym_id);
-            scope.value_types.insert(name, (local_ty, local_shape));
+            self.current_scope_mut().values.insert(
+                name,
+                ScopeEntry::Linked {
+                    sym_id,
+                    ty: local_ty,
+                    shape: local_shape,
+                },
+            );
             self.out.name_resolutions.insert(id, sym_id);
             self.out.node_types.insert(id, local_ty);
             self.bump_env_epoch();
@@ -1649,35 +1648,34 @@ impl<'a> Analyzer<'a> {
         };
 
         let (existing, existing_visible) = if is_global {
-            if let Some(file_id) = self.scopes.index(0).values.get(&name).copied() {
-                (Some(file_id), true)
+            if let Some(entry) = self.scopes.index(0).values.get(&name).copied() {
+                (Some(entry.sym_id()), true)
             } else {
                 (self.external_symbols.get(&name).copied(), false)
             }
         } else {
-            (self.current_scope().values.get(&name).copied(), true)
+            (
+                self.current_scope().values.get(&name).map(|e| e.sym_id()),
+                true,
+            )
         };
         let sym_id = if let Some(prev_id) = existing {
             let prev = *self.out.symbols.index(prev_id);
             let same_global = is_global && matches!(prev.kind, HirSymbolKind::GlobalVar { .. });
             if same_global {
-                let compat_info = self.linked_compat.get(&prev_id).copied();
+                let (compat_ty, compat_shape) = *self.linked_compat.index(prev_id.index());
                 let (check_ty, check_shape) = if existing_visible {
-                    (prev.ty, self.symbol_ranks.get(&prev_id).copied())
-                } else if let Some((compat_ty, compat_shape)) = compat_info {
-                    (compat_ty, Some(compat_shape))
+                    (prev.ty, self.symbol_rank(prev_id))
                 } else {
-                    (prev.ty, self.symbol_ranks.get(&prev_id).copied())
+                    (compat_ty, compat_shape)
                 };
                 let visible_ok = self.out.types_compatible(check_ty, resolved_ty)
                     && self.out.qualifiers(check_ty) == self.out.qualifiers(resolved_ty)
-                    && check_shape.is_none_or(|ps| self.rank_shapes_compatible(ps, var_shape));
+                    && self.rank_shapes_compatible(check_shape, var_shape);
                 let hidden_compat_ok = !existing_visible
-                    || compat_info.is_none_or(|(compat_ty, compat_shape)| {
-                        self.out.types_compatible(compat_ty, resolved_ty)
-                            && self.out.qualifiers(compat_ty) == self.out.qualifiers(resolved_ty)
-                            && self.rank_shapes_compatible(compat_shape, var_shape)
-                    });
+                    || (self.out.types_compatible(compat_ty, resolved_ty)
+                        && self.out.qualifiers(compat_ty) == self.out.qualifiers(resolved_ty)
+                        && self.rank_shapes_compatible(compat_shape, var_shape));
                 let types_ok = visible_ok && hidden_compat_ok;
                 if !types_ok {
                     self.error(
@@ -1685,11 +1683,11 @@ impl<'a> Analyzer<'a> {
                         format!("conflicting types for `{}`", self.symbol_name(name)),
                     );
                 }
-                let prev_state = self.global_var_states.get(&prev_id);
-                let already_init = prev_state.is_some_and(|s| s.has_initializer);
-                let already_tentative = prev_state.is_some_and(|s| s.has_tentative_def);
-                let prev_internal = prev_state.is_some_and(|s| s.is_internal);
-                let prev_tls = prev_state.is_some_and(|s| s.is_thread_local);
+                let prev_state = self.global_var_states.index(prev_id.index());
+                let already_init = prev_state.has_initializer;
+                let already_tentative = prev_state.has_tentative_def;
+                let prev_internal = prev_state.is_internal;
+                let prev_tls = prev_state.is_thread_local;
                 if prev_tls != flags.is_thread_local() {
                     self.error(
                         span,
@@ -1733,17 +1731,15 @@ impl<'a> Analyzer<'a> {
                         && !already_init
                         && !already_tentative);
                 if types_ok {
-                    if let Some((compat_ty, compat_shape)) = compat_info {
-                        let (ct, cs) = self.composite_type_and_rank(
-                            compat_ty,
-                            Some(compat_shape),
-                            resolved_ty,
-                            var_shape,
-                        )?;
-                        self.linked_compat.insert(prev_id, (ct, cs));
-                    }
+                    let (ct, cs) = self.composite_type_and_rank(
+                        compat_ty,
+                        compat_shape,
+                        resolved_ty,
+                        var_shape,
+                    )?;
+                    *self.linked_compat.index_mut(prev_id.index()) = (ct, cs);
                     if existing_visible {
-                        let prev_shape_owned = self.symbol_ranks.get(&prev_id).copied();
+                        let prev_shape_owned = self.symbol_rank(prev_id);
                         let (comp_ty, comp_shape) = self.composite_type_and_rank(
                             prev.ty,
                             prev_shape_owned,
@@ -1752,7 +1748,7 @@ impl<'a> Analyzer<'a> {
                         )?;
                         resolved_ty = comp_ty;
                         var_shape = comp_shape;
-                        let refined = resolved_ty != prev.ty || prev_shape_owned != Some(var_shape);
+                        let refined = resolved_ty != prev.ty || prev_shape_owned != var_shape;
                         if becomes_def || refined {
                             let sym = self.out.symbols.index_mut(prev_id);
                             sym.ty = resolved_ty;
@@ -1773,7 +1769,7 @@ impl<'a> Analyzer<'a> {
                                     flags: merged_flags,
                                 };
                             }
-                            self.symbol_ranks.insert(prev_id, var_shape);
+                            self.set_symbol_rank(prev_id, var_shape);
                         }
                     } else {
                         // First file-scope declaration of a symbol previously declared only inside
@@ -1783,11 +1779,7 @@ impl<'a> Analyzer<'a> {
                         sym.ty = resolved_ty;
                         if becomes_def {
                             let merged_flags = DeclFlags {
-                                storage: if prev_internal {
-                                    Some(StorageClass::Static)
-                                } else {
-                                    flags.storage
-                                },
+                                storage: flags.storage,
                                 thread_local: flags.is_thread_local() || prev_tls,
                                 constexpr: flags.is_constexpr(),
                                 inline: flags.inline,
@@ -1798,18 +1790,17 @@ impl<'a> Analyzer<'a> {
                                 flags: merged_flags,
                             };
                         }
-                        self.symbol_ranks.insert(prev_id, var_shape);
+                        self.set_symbol_rank(prev_id, var_shape);
                     }
                 } else if existing_visible {
                     resolved_ty = prev.ty;
                 }
-                if let Some(state) = self.global_var_states.get_mut(&prev_id) {
-                    state.has_initializer |= init.is_some();
-                    if init.is_none() && flags.storage != Some(StorageClass::Extern) {
-                        state.has_tentative_def = true;
-                    }
-                    state.decl_nodes.push(id);
+                let state = self.global_var_states.index_mut(prev_id.index());
+                state.has_initializer |= init.is_some();
+                if init.is_none() && flags.storage != Some(StorageClass::Extern) {
+                    state.has_tentative_def = true;
                 }
+                state.decl_nodes.push(id);
                 if (incoming_unresolved_bound
                     || self.rank_shape_has_unresolved_array_bound(var_shape))
                     && !has_invalid_bound
@@ -1822,7 +1813,10 @@ impl<'a> Analyzer<'a> {
                 } else {
                     let _ = self.out.unresolved_bound_symbols.remove(&prev_id);
                 }
-                self.scopes.index_mut(0).values.insert(name, prev_id);
+                self.scopes
+                    .index_mut(0)
+                    .values
+                    .insert(name, ScopeEntry::Local(prev_id));
                 self.out.name_resolutions.insert(id, prev_id);
                 prev_id
             } else {
@@ -1830,54 +1824,59 @@ impl<'a> Analyzer<'a> {
                     span,
                     format!("redeclaration of `{}`", self.symbol_name(name)),
                 );
-                let sym_id = self.out.symbols.alloc(HirSymbol {
+                let sym_id = self.alloc_symbol(
+                    HirSymbol {
+                        name,
+                        ty: resolved_ty,
+                        kind,
+                        span,
+                    },
+                    var_shape,
+                )?;
+                self.current_scope_mut()
+                    .values
+                    .insert(name, ScopeEntry::Local(sym_id));
+                self.out.name_resolutions.insert(id, sym_id);
+                sym_id
+            }
+        } else {
+            let sym_id = self.alloc_symbol(
+                HirSymbol {
                     name,
                     ty: resolved_ty,
                     kind,
                     span,
-                })?;
-                let scope = self.current_scope_mut();
-                scope.values.insert(name, sym_id);
-                let _ = scope.value_types.remove(&name);
-                self.out.name_resolutions.insert(id, sym_id);
-                self.symbol_ranks.insert(sym_id, var_shape);
-                sym_id
-            }
-        } else {
-            let sym_id = self.out.symbols.alloc(HirSymbol {
-                name,
-                ty: resolved_ty,
-                kind,
-                span,
-            })?;
-            self.current_scope_mut().values.insert(name, sym_id);
+                },
+                var_shape,
+            )?;
+            self.current_scope_mut()
+                .values
+                .insert(name, ScopeEntry::Local(sym_id));
             self.out.name_resolutions.insert(id, sym_id);
-            self.symbol_ranks.insert(sym_id, var_shape);
             let has_unresolved_bound = self.rank_shape_has_unresolved_array_bound(var_shape);
-            if is_global {
+            let is_vm = !has_invalid_bound && self.rank_shape_is_variably_modified(var_shape);
+            if let Some(func) = self.func.as_mut() {
+                if is_vm {
+                    // C11 §6.8.6.1p1: jumping into the scope of any variably modified type
+                    // (including block-scope `int (*p)[n]` and `static int (*p)[n]`) is forbidden.
+                    Self::record_vla_decl(func, &mut self.scopes, &mut self.env_epoch);
+                }
+            } else {
                 let is_internal =
                     flags.storage == Some(StorageClass::Static) || flags.is_constexpr();
-                self.linked_compat.insert(sym_id, (resolved_ty, var_shape));
                 if !is_internal {
                     self.external_symbols.insert(name, sym_id);
                 }
                 self.global_var_order.push(sym_id);
-                self.global_var_states.insert(
-                    sym_id,
-                    GlobalVarState {
-                        has_initializer: init.is_some(),
-                        has_tentative_def: init.is_none()
-                            && flags.storage != Some(StorageClass::Extern),
-                        is_internal,
-                        is_thread_local: flags.is_thread_local(),
-                        decl_nodes: vec![id],
-                        span,
-                    },
-                );
-            } else if self.rank_shape_is_variably_modified(var_shape) && !has_invalid_bound {
-                // C11 §6.8.6.1p1: jumping into the scope of any variably modified type (including
-                // block-scope `int (*p)[n]` and `static int (*p)[n]`) is forbidden.
-                self.record_vla_decl();
+                *self.global_var_states.index_mut(sym_id.index()) = GlobalVarState {
+                    has_initializer: init.is_some(),
+                    has_tentative_def: init.is_none()
+                        && flags.storage != Some(StorageClass::Extern),
+                    is_internal,
+                    is_thread_local: flags.is_thread_local(),
+                    decl_nodes: vec![id],
+                    span,
+                };
             }
             // C11 §6.7.6.2p2 & §6.2.2p6: identifiers with linkage (file-scope or block-scope
             // `extern`) cannot have any variably modified type (`is_global && has_unresolved_bound`),
@@ -1917,7 +1916,7 @@ impl<'a> Analyzer<'a> {
                     );
                 }
                 constexpr_type_invalid = true;
-            } else if !has_invalid_bound && !is_global && unresolved {
+            } else if !is_global && unresolved {
                 if !self.out.unresolved_bound_symbols.contains(&sym_id) {
                     self.error(
                         span,
@@ -1966,11 +1965,11 @@ impl<'a> Analyzer<'a> {
             let init_res = self.resolve_init(init, resolved_ty, span);
             self.in_constexpr_init = prev_ce;
             init_res?;
-            if !self.rank_shape_top_explicit_array_bound(var_shape)
-                && let ResolvedType::Array {
-                    element,
-                    length: None,
-                } = *self.out.ty(self.out.unqualified(resolved_ty))
+            if let ResolvedType::Array {
+                element,
+                length: None,
+            } = *self.out.ty(self.out.unqualified(resolved_ty))
+                && let Some(elem_s) = self.unsized_array_element_shape(var_shape)
             {
                 let inferred = self.infer_array_length(init, element);
                 if let Some(len) = inferred {
@@ -1981,31 +1980,23 @@ impl<'a> Analyzer<'a> {
                     })?;
                     resolved_ty = self.apply_qualifiers(arr_ty, quals)?;
                     self.out.symbols.index_mut(sym_id).ty = resolved_ty;
-                    if let RankShape::Array {
-                        element: elem_s, ..
-                    } = *self.rank_shape(var_shape)
-                    {
-                        var_shape = self.intern_rank_shape(RankShape::Array {
-                            element: elem_s,
-                            bound: ArrayBound::Known(len),
-                        })?;
-                    }
-                    self.symbol_ranks.insert(sym_id, var_shape);
-                    if is_global
-                        && let Some((compat_ty, compat_shape)) =
-                            self.linked_compat.get(&sym_id).copied()
-                    {
+                    var_shape = self.intern_rank_shape(RankShape::Array {
+                        element: elem_s,
+                        bound: ArrayBound::Known(len),
+                    })?;
+                    self.set_symbol_rank(sym_id, var_shape);
+                    if is_global {
+                        let (compat_ty, compat_shape) = *self.linked_compat.index(sym_id.index());
                         let compat_ok = self.out.types_compatible(compat_ty, resolved_ty)
-                            && self.out.qualifiers(compat_ty) == self.out.qualifiers(resolved_ty)
                             && self.rank_shapes_compatible(compat_shape, var_shape);
                         if compat_ok {
                             let (ct, cs) = self.composite_type_and_rank(
                                 compat_ty,
-                                Some(compat_shape),
+                                compat_shape,
                                 resolved_ty,
                                 var_shape,
                             )?;
-                            self.linked_compat.insert(sym_id, (ct, cs));
+                            *self.linked_compat.index_mut(sym_id.index()) = (ct, cs);
                         } else {
                             self.error(
                                 span,
@@ -2047,10 +2038,7 @@ impl<'a> Analyzer<'a> {
             && init.is_none()
             && flags.storage != Some(StorageClass::Extern)
             && flags.storage != Some(StorageClass::Static)
-            && !self
-                .global_var_states
-                .get(&sym_id)
-                .is_some_and(|s| s.is_internal);
+            && !self.global_var_states.index(sym_id.index()).is_internal;
         if flags.storage != Some(StorageClass::Extern) || init.is_some() {
             let unqual = self.out.unqualified(resolved_ty);
             match *self.out.ty(unqual) {
@@ -2096,7 +2084,7 @@ impl<'a> Analyzer<'a> {
                 }
                 ResolvedType::Array { length: None, .. }
                     if !is_ext_tentative
-                        && !self.rank_shape_top_explicit_array_bound(var_shape)
+                        && self.unsized_array_element_shape(var_shape).is_some()
                         && !has_invalid_bound =>
                 {
                     self.error(
@@ -2117,9 +2105,7 @@ impl<'a> Analyzer<'a> {
     fn complete_tentative_arrays(&mut self) -> crate::Result<()> {
         let order = self.global_var_order.clone();
         for sym_id in order {
-            let Some(state) = self.global_var_states.get(&sym_id).cloned() else {
-                continue;
-            };
+            let state = self.global_var_states.index(sym_id.index()).clone();
             if !state.has_tentative_def
                 || state.has_initializer
                 || self.out.symbol_has_unresolved_array_bound(sym_id)
@@ -2153,55 +2139,44 @@ impl<'a> Analyzer<'a> {
                     }
                     continue;
                 }
-                ResolvedType::Array {
-                    element,
-                    length: None,
-                } => element,
+                ResolvedType::Array { element, .. } => element,
                 _ => continue,
             };
             if state.is_internal {
                 continue;
             }
+            let Some(elem_s) = self.unsized_array_element_shape(self.symbol_rank(sym_id)) else {
+                continue;
+            };
             let quals = self.out.qualifiers(sym.ty);
             let arr_ty = self.intern_ty(ResolvedType::Array {
                 element,
                 length: Some(1),
             })?;
             let completed = self.apply_qualifiers(arr_ty, quals)?;
-            let mut completed_shape = match self.symbol_ranks.get(&sym_id).copied() {
-                Some(shape) => shape,
-                None => self.rank_shape_from_resolved(completed)?,
-            };
-            if let RankShape::Array {
-                element: elem_s, ..
-            } = *self.rank_shape(completed_shape)
-            {
-                completed_shape = self.intern_rank_shape(RankShape::Array {
-                    element: elem_s,
-                    bound: ArrayBound::Known(1),
-                })?;
-            }
-            if let Some((compat_ty, compat_shape)) = self.linked_compat.get(&sym_id).copied() {
-                let compat_ok = self.out.types_compatible(compat_ty, completed)
-                    && self.out.qualifiers(compat_ty) == self.out.qualifiers(completed)
-                    && self.rank_shapes_compatible(compat_shape, completed_shape);
-                if compat_ok {
-                    let (ct, cs) = self.composite_type_and_rank(
-                        compat_ty,
-                        Some(compat_shape),
-                        completed,
-                        completed_shape,
-                    )?;
-                    self.linked_compat.insert(sym_id, (ct, cs));
-                } else {
-                    self.error(
-                        state.span,
-                        format!("conflicting types for `{}`", self.symbol_name(sym.name)),
-                    );
-                }
+            let completed_shape = self.intern_rank_shape(RankShape::Array {
+                element: elem_s,
+                bound: ArrayBound::Known(1),
+            })?;
+            let (compat_ty, compat_shape) = *self.linked_compat.index(sym_id.index());
+            let compat_ok = self.out.types_compatible(compat_ty, completed)
+                && self.rank_shapes_compatible(compat_shape, completed_shape);
+            if compat_ok {
+                let (ct, cs) = self.composite_type_and_rank(
+                    compat_ty,
+                    compat_shape,
+                    completed,
+                    completed_shape,
+                )?;
+                *self.linked_compat.index_mut(sym_id.index()) = (ct, cs);
+            } else {
+                self.error(
+                    state.span,
+                    format!("conflicting types for `{}`", self.symbol_name(sym.name)),
+                );
             }
             self.out.symbols.index_mut(sym_id).ty = completed;
-            self.symbol_ranks.insert(sym_id, completed_shape);
+            self.set_symbol_rank(sym_id, completed_shape);
             for decl_node in state.decl_nodes {
                 self.out.node_types.insert(decl_node, completed);
             }
@@ -2212,15 +2187,12 @@ impl<'a> Analyzer<'a> {
     fn composite_type_and_rank(
         &mut self,
         prev_ty: ResolvedTypeId,
-        prev_shape: Option<RankShapeId>,
+        prev_shape: RankShapeId,
         new_ty: ResolvedTypeId,
         new_shape: RankShapeId,
     ) -> crate::Result<(ResolvedTypeId, RankShapeId)> {
         let comp_ty = self.composite_type(prev_ty, new_ty)?;
-        let comp_shape = match prev_shape {
-            Some(ps) => self.composite_rank_shape(ps, new_shape)?,
-            None => new_shape,
-        };
+        let comp_shape = self.composite_rank_shape(prev_shape, new_shape)?;
         Ok((comp_ty, comp_shape))
     }
 
@@ -2468,17 +2440,13 @@ impl<'a> Analyzer<'a> {
                         self.rank_shape(cur_b).clone(),
                     ) {
                         (
-                            RankShape::Int {
-                                signed: sa,
-                                width: wa,
-                                rank: ra,
-                            },
+                            RankShape::Int { rank: ra, .. },
                             RankShape::Int {
                                 signed: sb,
                                 width: wb,
                                 rank: rb,
                             },
-                        ) if sa == sb && wa == wb => {
+                        ) => {
                             let res = self.intern_rank_shape(RankShape::Int {
                                 signed: sb,
                                 width: wb,
@@ -2488,9 +2456,9 @@ impl<'a> Analyzer<'a> {
                             results.push(res);
                         }
                         (
-                            RankShape::Float { bits: ba, rank: ra },
+                            RankShape::Float { rank: ra, .. },
                             RankShape::Float { bits: bb, rank: rb },
-                        ) if ba == bb => {
+                        ) => {
                             let res = self.intern_rank_shape(RankShape::Float {
                                 bits: bb,
                                 rank: rb.or(ra),
@@ -2666,35 +2634,24 @@ impl<'a> Analyzer<'a> {
                     }
                 }
                 let mut cursor: u64 = 0;
-                let mut cursor_overflowed = false;
                 let mut max_len: u64 = 0;
                 let mut pos: usize = 0;
                 while pos < entries.len() {
                     let before = pos;
                     let entry = entries.index(pos);
-                    if entry.designators.is_empty() {
-                        if cursor_overflowed {
-                            return None;
-                        }
+                    let end = if entry.designators.is_empty() {
                         let end = cursor.checked_add(1)?;
                         if end > max_len {
                             max_len = end;
                         }
-                        self.advance_single_element(
-                            entries,
-                            &mut pos,
-                            element,
-                            false,
-                            &mut HashSet::default(),
-                            0,
-                        );
+                        self.advance_single_element(entries, &mut pos, element, false, 0);
+                        end
                     } else {
                         let Some(idx) = self.const_index_at(&entry.designators, 0) else {
                             pos += 1;
                             continue;
                         };
                         cursor = idx;
-                        cursor_overflowed = false;
                         let end = cursor.checked_add(1)?;
                         if end > max_len {
                             max_len = end;
@@ -2705,28 +2662,17 @@ impl<'a> Analyzer<'a> {
                                 &mut pos,
                                 element,
                                 entry.designators.index(1..),
-                                &mut HashSet::default(),
                                 0,
                             );
                         } else {
-                            self.advance_single_element(
-                                entries,
-                                &mut pos,
-                                element,
-                                true,
-                                &mut HashSet::default(),
-                                0,
-                            );
+                            self.advance_single_element(entries, &mut pos, element, true, 0);
                         }
-                    }
+                        end
+                    };
                     if pos == before {
                         pos += 1;
                     }
-                    if let Some(next_cursor) = cursor.checked_add(1) {
-                        cursor = next_cursor;
-                    } else {
-                        cursor_overflowed = true;
-                    }
+                    cursor = end;
                 }
                 (max_len > 0).then_some(max_len)
             }
@@ -2738,16 +2684,14 @@ impl<'a> Analyzer<'a> {
         target_ty: ResolvedTypeId,
         entry: &crate::node::InitEntry,
     ) -> bool {
-        let mut visiting = HashSet::default();
         let mut memo = HashMap::default();
-        self.is_zero_init_brace_elided_inner(target_ty, entry, &mut visiting, &mut memo, 0)
+        self.is_zero_init_brace_elided_inner(target_ty, entry, &mut memo, 0)
     }
 
     fn is_zero_init_brace_elided_inner(
         &self,
         target_ty: ResolvedTypeId,
         entry: &crate::node::InitEntry,
-        visiting: &mut HashSet<RecordDefId>,
         memo: &mut HashMap<RecordDefId, bool>,
         depth: usize,
     ) -> bool {
@@ -2776,7 +2720,7 @@ impl<'a> Analyzer<'a> {
                 if length == Some(0) {
                     return true;
                 }
-                self.is_zero_init_brace_elided_inner(element, entry, visiting, memo, depth + 1)
+                self.is_zero_init_brace_elided_inner(element, entry, memo, depth + 1)
             }
             ResolvedType::Record(rec_id) => {
                 if let Some(&cached) = memo.get(&rec_id) {
@@ -2793,7 +2737,7 @@ impl<'a> Analyzer<'a> {
                     return false;
                 }
                 let rec = self.out.records.index(rec_id);
-                if !rec.complete || !visiting.insert(rec_id) {
+                if !rec.complete {
                     return false;
                 }
                 let res = match rec.kind {
@@ -2803,13 +2747,7 @@ impl<'a> Analyzer<'a> {
                             if !self.field_is_initable(f) {
                                 continue;
                             }
-                            if !self.is_zero_init_brace_elided_inner(
-                                f.ty,
-                                entry,
-                                visiting,
-                                memo,
-                                depth + 1,
-                            ) {
+                            if !self.is_zero_init_brace_elided_inner(f.ty, entry, memo, depth + 1) {
                                 all_zero = false;
                                 break;
                             }
@@ -2820,17 +2758,12 @@ impl<'a> Analyzer<'a> {
                         let first = rec.fields.iter().find(|f| self.field_is_initable(f));
                         match first {
                             None => true,
-                            Some(f) => self.is_zero_init_brace_elided_inner(
-                                f.ty,
-                                entry,
-                                visiting,
-                                memo,
-                                depth + 1,
-                            ),
+                            Some(f) => {
+                                self.is_zero_init_brace_elided_inner(f.ty, entry, memo, depth + 1)
+                            }
                         }
                     }
                 };
-                let _ = visiting.remove(&rec_id);
                 memo.insert(rec_id, res);
                 res
             }
@@ -2844,7 +2777,6 @@ impl<'a> Analyzer<'a> {
         pos: &mut usize,
         target_ty: ResolvedTypeId,
         first_designated: bool,
-        visited: &mut HashSet<RecordDefId>,
         depth: usize,
     ) {
         if depth >= MAX_SEMA_DEPTH {
@@ -2879,7 +2811,6 @@ impl<'a> Analyzer<'a> {
                             0,
                             len,
                             first_designated,
-                            visited,
                             depth + 1,
                         );
                     }
@@ -2890,7 +2821,7 @@ impl<'a> Analyzer<'a> {
                                 ResolvedType::Record(r) if *r == rec_id
                             )
                         });
-                        if same_record || !visited.insert(rec_id) {
+                        if same_record {
                             *pos += 1;
                             return;
                         }
@@ -2904,7 +2835,6 @@ impl<'a> Analyzer<'a> {
                                         pos,
                                         first.ty,
                                         first_designated,
-                                        visited,
                                         depth + 1,
                                     );
                                 }
@@ -2916,12 +2846,10 @@ impl<'a> Analyzer<'a> {
                                     rec_id,
                                     0,
                                     first_designated,
-                                    visited,
                                     depth + 1,
                                 );
                             }
                         }
-                        let _ = visited.remove(&rec_id);
                     }
                     _ => {
                         *pos += 1;
@@ -2937,7 +2865,6 @@ impl<'a> Analyzer<'a> {
         pos: &mut usize,
         agg_ty: ResolvedTypeId,
         sub_designators: &[Designator],
-        visited: &mut HashSet<RecordDefId>,
         depth: usize,
     ) {
         if depth >= MAX_SEMA_DEPTH {
@@ -2958,11 +2885,10 @@ impl<'a> Analyzer<'a> {
                         pos,
                         element,
                         sub_designators.index(1..),
-                        visited,
                         depth + 1,
                     );
                 } else {
-                    self.advance_single_element(entries, pos, element, true, visited, depth + 1);
+                    self.advance_single_element(entries, pos, element, true, depth + 1);
                 }
                 if *pos == before {
                     *pos += 1;
@@ -2975,25 +2901,22 @@ impl<'a> Analyzer<'a> {
                     start_idx.saturating_add(1),
                     len,
                     false,
-                    visited,
                     depth + 1,
                 );
             }
             ResolvedType::Record(rec_id) => {
                 let rec = self.out.records.index(rec_id);
-                if !rec.complete || !visited.insert(rec_id) {
+                if !rec.complete {
                     *pos += 1;
                     return;
                 }
                 let Some(Designator::Field(fname)) = sub_designators.first() else {
-                    let _ = visited.remove(&rec_id);
                     *pos += 1;
                     return;
                 };
                 let Some(path) =
                     self.find_record_field_path(rec_id, *fname, &mut HashSet::default())
                 else {
-                    let _ = visited.remove(&rec_id);
                     *pos += 1;
                     return;
                 };
@@ -3005,7 +2928,6 @@ impl<'a> Analyzer<'a> {
                         pos,
                         field_ty,
                         sub_designators,
-                        visited,
                         depth + 1,
                     );
                 } else if sub_designators.len() > 1 {
@@ -3014,27 +2936,17 @@ impl<'a> Analyzer<'a> {
                         pos,
                         field_ty,
                         sub_designators.index(1..),
-                        visited,
                         depth + 1,
                     );
                 } else {
-                    self.advance_single_element(entries, pos, field_ty, true, visited, depth + 1);
+                    self.advance_single_element(entries, pos, field_ty, true, depth + 1);
                 }
                 if *pos == before {
                     *pos += 1;
                 }
                 if rec.kind == RecordKind::Struct {
-                    self.advance_struct_tail(
-                        entries,
-                        pos,
-                        rec_id,
-                        field_idx + 1,
-                        false,
-                        visited,
-                        depth + 1,
-                    );
+                    self.advance_struct_tail(entries, pos, rec_id, field_idx + 1, false, depth + 1);
                 }
-                let _ = visited.remove(&rec_id);
             }
             _ => {
                 *pos += 1;
@@ -3044,7 +2956,7 @@ impl<'a> Analyzer<'a> {
 
     #[expect(
         clippy::too_many_arguments,
-        reason = "tracks array tail cursor, slice position, record cycle guard, and recursion depth"
+        reason = "tracks array tail cursor, slice position, and recursion depth"
     )]
     fn advance_array_tail(
         &self,
@@ -3054,7 +2966,6 @@ impl<'a> Analyzer<'a> {
         start_idx: u64,
         len: u64,
         first_designated: bool,
-        visited: &mut HashSet<RecordDefId>,
         depth: usize,
     ) {
         if depth >= MAX_SEMA_DEPTH {
@@ -3072,17 +2983,13 @@ impl<'a> Analyzer<'a> {
                 break;
             }
             let before = *pos;
-            self.advance_single_element(entries, pos, element, allow_desig, visited, depth + 1);
+            self.advance_single_element(entries, pos, element, allow_desig, depth + 1);
             if *pos == before {
                 *pos += 1;
             }
         }
     }
 
-    #[expect(
-        clippy::too_many_arguments,
-        reason = "tracks struct field cursor, slice position, record cycle guard, and recursion depth"
-    )]
     fn advance_struct_tail(
         &self,
         entries: &[crate::node::InitEntry],
@@ -3090,7 +2997,6 @@ impl<'a> Analyzer<'a> {
         rec_id: RecordDefId,
         start_field: usize,
         first_designated: bool,
-        visited: &mut HashSet<RecordDefId>,
         depth: usize,
     ) {
         if depth >= MAX_SEMA_DEPTH {
@@ -3114,7 +3020,7 @@ impl<'a> Analyzer<'a> {
             }
             is_first = false;
             let before = *pos;
-            self.advance_single_element(entries, pos, field.ty, allow_desig, visited, depth + 1);
+            self.advance_single_element(entries, pos, field.ty, allow_desig, depth + 1);
             if *pos == before {
                 *pos += 1;
             }
@@ -3145,24 +3051,27 @@ impl<'a> Analyzer<'a> {
         self.out.node_types.insert(id, resolved_ty);
         if self.rank_shape_has_unresolved_array_bound(shape) && !self.hir_type_has_invalid_bound(ty)
         {
-            if self.func.is_none() {
+            let is_vm = self.rank_shape_is_variably_modified(shape);
+            if let Some(func) = self.func.as_mut() {
+                if is_vm {
+                    Self::record_vla_decl(func, &mut self.scopes, &mut self.env_epoch);
+                }
+            } else {
                 self.error(
                     span,
                     "array size is not an integer constant expression (or requires a target layout)",
                 );
-            } else if self.rank_shape_is_variably_modified(shape) {
-                self.record_vla_decl();
             }
         }
-        let existing = self.current_scope().values.get(&name).copied();
+        let existing = self.current_scope().values.get(&name).map(|e| e.sym_id());
         if let Some(prev_id) = existing {
             let prev = *self.out.symbols.index(prev_id);
-            let prev_shape = self.symbol_ranks.get(&prev_id).copied();
+            let prev_shape = self.symbol_rank(prev_id);
             let same_typedef = matches!(prev.kind, HirSymbolKind::TypeAlias { .. })
                 && !self.rank_shape_has_unresolved_array_bound(shape)
-                && !prev_shape.is_some_and(|ps| self.rank_shape_has_unresolved_array_bound(ps))
+                && !self.rank_shape_has_unresolved_array_bound(prev_shape)
                 && self.out.types_identical_for_typedef(prev.ty, resolved_ty)
-                && prev_shape.is_none_or(|ps| self.rank_shapes_identical(ps, shape));
+                && self.rank_shapes_identical(prev_shape, shape);
             if same_typedef {
                 self.out.name_resolutions.insert(id, prev_id);
                 return Ok(());
@@ -3172,17 +3081,19 @@ impl<'a> Analyzer<'a> {
                 format!("redefinition of typedef `{}`", self.symbol_name(name)),
             );
         }
-        let sym_id = self.out.symbols.alloc(HirSymbol {
-            name,
-            ty: resolved_ty,
-            kind: HirSymbolKind::TypeAlias { node: id },
-            span,
-        })?;
-        let scope = self.current_scope_mut();
-        scope.values.insert(name, sym_id);
-        let _ = scope.value_types.remove(&name);
+        let sym_id = self.alloc_symbol(
+            HirSymbol {
+                name,
+                ty: resolved_ty,
+                kind: HirSymbolKind::TypeAlias { node: id },
+                span,
+            },
+            shape,
+        )?;
+        self.current_scope_mut()
+            .values
+            .insert(name, ScopeEntry::Local(sym_id));
         self.out.name_resolutions.insert(id, sym_id);
-        self.symbol_ranks.insert(sym_id, shape);
         Ok(())
     }
 
@@ -3532,7 +3443,7 @@ impl<'a> Analyzer<'a> {
             match self.lookup_tag_in_current_scope(tag_sym) {
                 Some(TagEntry::Enum(existing_id)) => {
                     let existing = self.out.enums.index(existing_id);
-                    if existing.complete || existing.node.is_some() {
+                    if existing.complete {
                         self.error(
                             span,
                             format!("redefinition of enum `{}`", self.symbol_name(tag_sym)),
@@ -3567,7 +3478,17 @@ impl<'a> Analyzer<'a> {
         let mut next_val: Option<i128> = Some(0);
         let mut min_val: Option<i128> = None;
         let mut max_val: Option<i128> = None;
-        let mut prev_enum_ty: Option<(ResolvedTypeId, RankShapeId)> = None;
+        let default_int_shape = self.intern_rank_shape(RankShape::Int {
+            signed: true,
+            width: self.builtins.int_width,
+            rank: Some(IntRank::Int),
+        })?;
+        let mut prev_enum_ty = (
+            self.builtins.int_ty,
+            default_int_shape,
+            true,
+            self.builtins.int_width,
+        );
         let mut resolved_variants = Vec::with_capacity(variants.len());
         let mut variant_syms: Vec<HirSymbolId> = Vec::with_capacity(variants.len());
         for variant in variants {
@@ -3575,12 +3496,7 @@ impl<'a> Analyzer<'a> {
                 Some(expr) => {
                     let expr_ty = self.resolve_expr(expr)?;
                     if let Some(v) = self.eval_const_int(expr) {
-                        if v < i128::from(i64::MIN) || v > i128::from(u64::MAX) {
-                            self.error(self.cx.span(expr), "enumerator value is out of range");
-                            (v, false, None)
-                        } else {
-                            (v, true, Some((expr, expr_ty)))
-                        }
+                        (v, true, Some((expr, expr_ty)))
                     } else {
                         self.error(
                             self.cx.span(expr),
@@ -3620,63 +3536,48 @@ impl<'a> Analyzer<'a> {
             // value does not fit in `int` retains its promoted initializer type (or the previous
             // enumerator's type if uninitialized and representable) instead of prematurely
             // narrowing to a narrower unsigned type.
-            let explicit_int = if !fits_in_int && let Some((expr, expr_ty)) = explicit_ty {
-                let promoted = self
-                    .out
-                    .unqualified(self.integer_promote_expr(expr, expr_ty));
-                if matches!(*self.out.ty(promoted), ResolvedType::Int { .. }) {
+            let (val_ty, val_shape, val_signed, val_width) =
+                if !fits_in_int && let Some((expr, expr_ty)) = explicit_ty {
+                    let (promoted, psigned, pwidth) = self.integer_promote_spec(expr, expr_ty);
                     let raw_shape = self.expr_rank_shape(expr, expr_ty)?;
                     let shape = self.promote_rank_shape(expr, raw_shape)?;
-                    Some((promoted, shape))
+                    (promoted, shape, psigned, pwidth)
+                } else if !fits_in_int && int_spec_fits(val, prev_enum_ty.2, prev_enum_ty.3) {
+                    prev_enum_ty
                 } else {
-                    None
-                }
-            } else {
-                None
-            };
-            let (val_ty, val_shape) = if let Some(pair) = explicit_int {
-                pair
-            } else if !fits_in_int
-                && explicit_ty.is_none()
-                && let Some((prev_ty, prev_shape)) = prev_enum_ty
-                && let ResolvedType::Int { signed, width } = *self.out.ty(prev_ty)
-                && int_spec_fits(val, signed, width)
-            {
-                (prev_ty, prev_shape)
-            } else {
-                let (val_signed, val_width) =
-                    select_enum_int_type(val, val, self.builtins.int_width)
-                        .unwrap_or((true, self.builtins.int_width));
-                let val_ty = self.builtin_int_for(val_signed, val_width);
-                let val_shape = self.intern_rank_shape(RankShape::Int {
-                    signed: val_signed,
-                    width: val_width,
-                    rank: Some(self.enum_int_rank(val_width)),
-                })?;
-                (val_ty, val_shape)
-            };
-            prev_enum_ty = Some((val_ty, val_shape));
-            let sym_id = self.out.symbols.alloc(HirSymbol {
-                name: variant.name,
-                ty: val_ty,
-                kind: HirSymbolKind::EnumConst {
-                    enum_def: enum_id,
-                    value: val,
+                    let (val_signed, val_width) =
+                        select_enum_int_type(val, val, self.builtins.int_width)
+                            .unwrap_or((true, self.builtins.int_width));
+                    let val_ty = self.builtin_int_for(val_signed, val_width);
+                    let val_shape = self.intern_rank_shape(RankShape::Int {
+                        signed: val_signed,
+                        width: val_width,
+                        rank: Some(self.enum_int_rank(val_width)),
+                    })?;
+                    (val_ty, val_shape, val_signed, val_width)
+                };
+            prev_enum_ty = (val_ty, val_shape, val_signed, val_width);
+            let sym_id = self.alloc_symbol(
+                HirSymbol {
+                    name: variant.name,
+                    ty: val_ty,
+                    kind: HirSymbolKind::EnumConst {
+                        enum_def: enum_id,
+                        value: val,
+                    },
+                    span,
                 },
-                span,
-            })?;
-            self.symbol_ranks.insert(sym_id, val_shape);
-            let scope = self.current_scope_mut();
-            scope.values.insert(variant.name, sym_id);
-            let _ = scope.value_types.remove(&variant.name);
+                val_shape,
+            )?;
+            self.current_scope_mut()
+                .values
+                .insert(variant.name, ScopeEntry::Local(sym_id));
             if valid_range {
                 min_val = Some(min_val.map_or(val, |lo| lo.min(val)));
                 max_val = Some(max_val.map_or(val, |hi| hi.max(val)));
                 variant_syms.push(sym_id);
             }
-            next_val = val
-                .checked_add(1)
-                .filter(|&v| v >= i128::from(i64::MIN) && v <= i128::from(u64::MAX));
+            next_val = (val < i128::from(u64::MAX)).then(|| val + 1);
         }
         let (underlying_signed, underlying_width) = if let (Some(lo), Some(hi)) = (min_val, max_val)
         {
@@ -3701,7 +3602,7 @@ impl<'a> Analyzer<'a> {
             })?;
             for sym_id in variant_syms {
                 self.out.symbols.index_mut(sym_id).ty = enum_int_ty;
-                self.symbol_ranks.insert(sym_id, enum_int_shape);
+                self.set_symbol_rank(sym_id, enum_int_shape);
             }
         }
         let edef = self.out.enums.index_mut(enum_id);
@@ -3735,14 +3636,22 @@ impl<'a> Analyzer<'a> {
     }
 
     fn builtin_int_for(&self, signed: bool, width: IntWidth) -> ResolvedTypeId {
-        match (signed, width) {
-            (true, w) if w == self.builtins.int_width => self.builtins.int_ty,
-            (false, w) if w == self.builtins.int_width => self.builtins.uint_ty,
-            (true, IntWidth::W32) => self.builtins.i32_ty,
-            (false, IntWidth::W32) => self.builtins.u32_ty,
-            (true, IntWidth::W64) => self.builtins.i64_ty,
-            (false, IntWidth::W64) => self.builtins.u64_ty,
-            _ => self.builtins.int_ty,
+        if width == self.builtins.int_width {
+            if signed {
+                self.builtins.int_ty
+            } else {
+                self.builtins.uint_ty
+            }
+        } else if width == IntWidth::W32 {
+            if signed {
+                self.builtins.i32_ty
+            } else {
+                self.builtins.u32_ty
+            }
+        } else if signed {
+            self.builtins.i64_ty
+        } else {
+            self.builtins.u64_ty
         }
     }
 
@@ -3774,14 +3683,7 @@ impl<'a> Analyzer<'a> {
         }
         self.recursion_depth += 1;
         let res = if let HirNode::Block(stmts) = self.cx.node(block_id) {
-            let mut out = Ok(());
-            for &stmt in stmts {
-                if let Err(err) = self.resolve_stmt(stmt) {
-                    out = Err(err);
-                    break;
-                }
-            }
-            out
+            stmts.iter().try_for_each(|&stmt| self.resolve_stmt(stmt))
         } else {
             self.resolve_stmt_inner(block_id)
         };
@@ -4184,7 +4086,6 @@ impl<'a> Analyzer<'a> {
             HirInit::List(entries) => {
                 let mut pos = 0;
                 let mut pre_resolved = None;
-                let mut visited_records = HashSet::default();
                 self.resolve_init_list_into(
                     entries,
                     &mut pos,
@@ -4193,7 +4094,6 @@ impl<'a> Analyzer<'a> {
                     true,
                     None,
                     &mut pre_resolved,
-                    &mut visited_records,
                 )
             }
         };
@@ -4273,7 +4173,7 @@ impl<'a> Analyzer<'a> {
                     );
                 }
             }
-        } else if self.out.is_integer(resolved_ty) {
+        } else if let Some((signed, width)) = self.int_or_enum_spec(unqual_id) {
             let const_val = match Self::unwrap_scalar_init(init) {
                 ScalarInit::Empty => Some(0_i128),
                 ScalarInit::Expr(expr) => {
@@ -4289,9 +4189,8 @@ impl<'a> Analyzer<'a> {
                 }
                 ScalarInit::NonScalar => None,
             };
-            if let Some(raw) = const_val
-                && let Some(val) = cast_const_int(raw, self.out.ty(unqual_id), &self.out)
-            {
+            if let Some(raw) = const_val {
+                let val = trunc_const_int(raw, signed, width);
                 if val == raw {
                     self.out.constexpr_values.insert(sym_id, val);
                 } else {
@@ -4344,7 +4243,6 @@ impl<'a> Analyzer<'a> {
             if self.is_const_init_for_type(init, resolved_ty) {
                 match Self::unwrap_scalar_init(init) {
                     ScalarInit::Empty => {
-                        self.constexpr_ptr_nonnull.insert(sym_id, false);
                         self.constexpr_ptr_base.insert(sym_id, StaticBase::Null);
                         self.constexpr_ptr_addr.insert(sym_id, StaticAddr::Null);
                         self.constexpr_ptr_carry.insert(sym_id, AddrCarry::NONE);
@@ -4352,9 +4250,6 @@ impl<'a> Analyzer<'a> {
                     }
                     ScalarInit::Expr(expr) => {
                         let mut eval_ctx = ConstEvalCtx::default();
-                        if let Some(nn) = self.eval_const_bool_guarded(expr, &mut eval_ctx, true) {
-                            self.constexpr_ptr_nonnull.insert(sym_id, nn);
-                        }
                         if let Some(b) = self.static_base_of(expr, &mut eval_ctx) {
                             self.constexpr_ptr_base.insert(sym_id, b);
                         }
@@ -4580,13 +4475,8 @@ impl<'a> Analyzer<'a> {
                 }
             };
         }
-        let v = self.eval_const_arith_int_guarded(id, visited)?;
-        let narrowed = v as f32;
-        if strict && !narrowed.is_finite() {
-            None
-        } else {
-            Some(narrowed)
-        }
+        self.eval_const_arith_int_guarded(id, visited)
+            .map(|v| v as f32)
     }
 
     fn eval_const_f64_operand(&self, id: HirNodeId, visited: &mut ConstEvalCtx) -> Option<f64> {
@@ -4691,7 +4581,11 @@ impl<'a> Analyzer<'a> {
                     }
                     _ => None,
                 },
-                HirNode::Binary { op, lhs, rhs } => {
+                HirNode::Binary {
+                    op: op @ (BinaryOp::Add | BinaryOp::Sub | BinaryOp::Mul | BinaryOp::Div),
+                    lhs,
+                    rhs,
+                } => {
                     let ResolvedType::Float { bits } = *self
                         .out
                         .node_type(id)
@@ -4706,12 +4600,14 @@ impl<'a> Analyzer<'a> {
                             if strict && *op == BinaryOp::Div && b == 0.0 {
                                 return None;
                             }
-                            let raw = match op {
-                                BinaryOp::Add => a + b,
-                                BinaryOp::Sub => a - b,
-                                BinaryOp::Mul => a * b,
-                                BinaryOp::Div => a / b,
-                                _ => return None,
+                            let raw = if *op == BinaryOp::Add {
+                                a + b
+                            } else if *op == BinaryOp::Sub {
+                                a - b
+                            } else if *op == BinaryOp::Mul {
+                                a * b
+                            } else {
+                                a / b
                             };
                             if strict
                                 && (raw.is_nan()
@@ -4721,39 +4617,20 @@ impl<'a> Analyzer<'a> {
                             }
                             Some(ImmediateFloat::F32(raw))
                         }
-                        64 => {
-                            let a = self.eval_const_f64_operand_mode(*lhs, visited, strict)?;
-                            let b = self.eval_const_f64_operand_mode(*rhs, visited, strict)?;
-                            if strict && *op == BinaryOp::Div && b == 0.0 {
-                                return None;
-                            }
-                            let raw = match op {
-                                BinaryOp::Add => a + b,
-                                BinaryOp::Sub => a - b,
-                                BinaryOp::Mul => a * b,
-                                BinaryOp::Div => a / b,
-                                _ => return None,
-                            };
-                            if strict
-                                && (raw.is_nan()
-                                    || (a.is_finite() && b.is_finite() && !raw.is_finite()))
-                            {
-                                return None;
-                            }
-                            Some(ImmediateFloat::F64(raw))
-                        }
                         128 => {
                             let a = self.eval_const_f128_operand_mode(*lhs, visited, strict)?;
                             let b = self.eval_const_f128_operand_mode(*rhs, visited, strict)?;
                             if strict && *op == BinaryOp::Div && crate::float_lit::f128_is_zero(b) {
                                 return None;
                             }
-                            let raw = match op {
-                                BinaryOp::Add => crate::float_lit::f128_add(a, b),
-                                BinaryOp::Sub => crate::float_lit::f128_sub(a, b),
-                                BinaryOp::Mul => crate::float_lit::f128_mul(a, b),
-                                BinaryOp::Div => crate::float_lit::f128_div(a, b),
-                                _ => return None,
+                            let raw = if *op == BinaryOp::Add {
+                                crate::float_lit::f128_add(a, b)
+                            } else if *op == BinaryOp::Sub {
+                                crate::float_lit::f128_sub(a, b)
+                            } else if *op == BinaryOp::Mul {
+                                crate::float_lit::f128_mul(a, b)
+                            } else {
+                                crate::float_lit::f128_div(a, b)
                             };
                             if strict
                                 && (crate::float_lit::f128_is_nan(raw)
@@ -4765,7 +4642,29 @@ impl<'a> Analyzer<'a> {
                             }
                             Some(ImmediateFloat::F128(raw))
                         }
-                        _ => None,
+                        _ => {
+                            let a = self.eval_const_f64_operand_mode(*lhs, visited, strict)?;
+                            let b = self.eval_const_f64_operand_mode(*rhs, visited, strict)?;
+                            if strict && *op == BinaryOp::Div && b == 0.0 {
+                                return None;
+                            }
+                            let raw = if *op == BinaryOp::Add {
+                                a + b
+                            } else if *op == BinaryOp::Sub {
+                                a - b
+                            } else if *op == BinaryOp::Mul {
+                                a * b
+                            } else {
+                                a / b
+                            };
+                            if strict
+                                && (raw.is_nan()
+                                    || (a.is_finite() && b.is_finite() && !raw.is_finite()))
+                            {
+                                return None;
+                            }
+                            Some(ImmediateFloat::F64(raw))
+                        }
                     }
                 }
                 HirNode::Cast { operand, .. } => {
@@ -4801,13 +4700,12 @@ impl<'a> Analyzer<'a> {
                             32 => self
                                 .eval_const_f32_operand_mode(expr, visited, strict)
                                 .map(ImmediateFloat::F32),
-                            64 => self
-                                .eval_const_f64_operand_mode(expr, visited, strict)
-                                .map(ImmediateFloat::F64),
                             128 => self
                                 .eval_const_f128_operand_mode(expr, visited, strict)
                                 .map(ImmediateFloat::F128),
-                            _ => None,
+                            _ => self
+                                .eval_const_f64_operand_mode(expr, visited, strict)
+                                .map(ImmediateFloat::F64),
                         },
                         ScalarInit::NonScalar => None,
                     }
@@ -4837,13 +4735,12 @@ impl<'a> Analyzer<'a> {
                         32 => self
                             .eval_const_f32_operand_mode(taken, visited, strict)
                             .map(ImmediateFloat::F32),
-                        64 => self
-                            .eval_const_f64_operand_mode(taken, visited, strict)
-                            .map(ImmediateFloat::F64),
                         128 => self
                             .eval_const_f128_operand_mode(taken, visited, strict)
                             .map(ImmediateFloat::F128),
-                        _ => None,
+                        _ => self
+                            .eval_const_f64_operand_mode(taken, visited, strict)
+                            .map(ImmediateFloat::F64),
                     }
                 }
                 _ => None,
@@ -4855,10 +4752,6 @@ impl<'a> Analyzer<'a> {
         res
     }
 
-    #[expect(
-        clippy::float_cmp,
-        reason = "IEEE-754 exact floating-point equality/inequality is required by C constant comparison semantics"
-    )]
     fn eval_const_float_cmp(
         &self,
         op: BinaryOp,
@@ -4886,55 +4779,42 @@ impl<'a> Analyzer<'a> {
             return None;
         }
         let common_bits = lhs_bits.unwrap_or(0).max(rhs_bits.unwrap_or(0));
-        match common_bits {
+        let ord = match common_bits {
             32 => {
                 let a = self.eval_const_f32_operand(lhs, visited)?;
                 let b = self.eval_const_f32_operand(rhs, visited)?;
-                match op {
-                    BinaryOp::Eq => Some(a == b),
-                    BinaryOp::Ne => Some(a != b),
-                    BinaryOp::Lt => Some(a < b),
-                    BinaryOp::Le => Some(a <= b),
-                    BinaryOp::Gt => Some(a > b),
-                    BinaryOp::Ge => Some(a >= b),
-                    _ => None,
-                }
-            }
-            64 => {
-                let a = self.eval_const_f64_operand(lhs, visited)?;
-                let b = self.eval_const_f64_operand(rhs, visited)?;
-                match op {
-                    BinaryOp::Eq => Some(a == b),
-                    BinaryOp::Ne => Some(a != b),
-                    BinaryOp::Lt => Some(a < b),
-                    BinaryOp::Le => Some(a <= b),
-                    BinaryOp::Gt => Some(a > b),
-                    BinaryOp::Ge => Some(a >= b),
-                    _ => None,
-                }
+                a.partial_cmp(&b)
             }
             128 => {
                 let a = self.eval_const_f128_operand(lhs, visited)?;
                 let b = self.eval_const_f128_operand(rhs, visited)?;
-                let ord = crate::float_lit::f128_partial_cmp(a, b);
-                match op {
-                    BinaryOp::Eq => Some(ord == Some(core::cmp::Ordering::Equal)),
-                    BinaryOp::Ne => Some(ord != Some(core::cmp::Ordering::Equal)),
-                    BinaryOp::Lt => Some(ord == Some(core::cmp::Ordering::Less)),
-                    BinaryOp::Le => Some(matches!(
-                        ord,
-                        Some(core::cmp::Ordering::Less | core::cmp::Ordering::Equal)
-                    )),
-                    BinaryOp::Gt => Some(ord == Some(core::cmp::Ordering::Greater)),
-                    BinaryOp::Ge => Some(matches!(
-                        ord,
-                        Some(core::cmp::Ordering::Greater | core::cmp::Ordering::Equal)
-                    )),
-                    _ => None,
-                }
+                crate::float_lit::f128_partial_cmp(a, b)
             }
-            _ => None,
-        }
+            _ => {
+                let a = self.eval_const_f64_operand(lhs, visited)?;
+                let b = self.eval_const_f64_operand(rhs, visited)?;
+                a.partial_cmp(&b)
+            }
+        };
+        Some(if op == BinaryOp::Eq {
+            ord == Some(core::cmp::Ordering::Equal)
+        } else if op == BinaryOp::Ne {
+            ord != Some(core::cmp::Ordering::Equal)
+        } else if op == BinaryOp::Lt {
+            ord == Some(core::cmp::Ordering::Less)
+        } else if op == BinaryOp::Le {
+            matches!(
+                ord,
+                Some(core::cmp::Ordering::Less | core::cmp::Ordering::Equal)
+            )
+        } else if op == BinaryOp::Gt {
+            ord == Some(core::cmp::Ordering::Greater)
+        } else {
+            matches!(
+                ord,
+                Some(core::cmp::Ordering::Greater | core::cmp::Ordering::Equal)
+            )
+        })
     }
 
     fn eval_const_bool(&self, id: HirNodeId) -> Option<bool> {
@@ -5120,13 +5000,11 @@ impl<'a> Analyzer<'a> {
                         })
                         && self.static_base_of(id, ctx) == Some(StaticBase::Null) =>
                 {
-                    match Self::unwrap_scalar_init(init) {
-                        ScalarInit::Empty => return true,
-                        ScalarInit::Expr(expr) => {
-                            saw_ptr = true;
-                            id = expr;
-                        }
-                        ScalarInit::NonScalar => return false,
+                    if let ScalarInit::Expr(expr) = Self::unwrap_scalar_init(init) {
+                        saw_ptr = true;
+                        id = expr;
+                    } else {
+                        return true;
                     }
                 }
                 HirNode::Ternary {
@@ -5226,20 +5104,8 @@ impl<'a> Analyzer<'a> {
         }
         let unqual = self.out.unqualified(target_ty);
         match init {
-            HirInit::Expr(expr) => match self.out.ty(unqual) {
-                ResolvedType::Bool => {
-                    if constexpr_strict {
-                        self.eval_const_int_guarded(*expr, visited).is_some()
-                            || (self.is_const_bool_operand_ok(*expr, visited, evaluated, true)
-                                && (!evaluated
-                                    || self
-                                        .eval_const_bool_guarded(*expr, visited, true)
-                                        .is_some()))
-                    } else {
-                        self.is_const_bool_operand_ok(*expr, visited, evaluated, true)
-                    }
-                }
-                ResolvedType::Int { .. } | ResolvedType::Enum(_) => {
+            HirInit::Expr(expr) => {
+                if let Some((signed, width)) = self.int_or_enum_spec(unqual) {
                     if self.addr_carry_guarded(*expr, visited).may_carry_addr()
                         || self.is_nullptr_expr_guarded(*expr, visited)
                     {
@@ -5256,29 +5122,16 @@ impl<'a> Analyzer<'a> {
                         if !expr_is_int {
                             return false;
                         }
-                        if !evaluated {
-                            return self.is_const_expr_mode(*expr, visited, false);
-                        }
                         let Some(raw) = self.eval_const_arith_int_guarded(*expr, visited) else {
                             return false;
                         };
-                        let Some(val) = cast_const_int(raw, self.out.ty(unqual), &self.out) else {
-                            return false;
-                        };
-                        if val != raw {
+                        if trunc_const_int(raw, signed, width) != raw {
                             return false;
                         }
                         if let Some(bw) = bit_width
-                            && bw > 0
+                            && !int_fits_bit_width(raw, signed, bw)
                         {
-                            let is_signed = match *self.out.ty(unqual) {
-                                ResolvedType::Int { signed, .. } => signed,
-                                ResolvedType::Enum(eid) => self.out.enum_underlying(eid).0,
-                                _ => false,
-                            };
-                            if !int_fits_bit_width(raw, is_signed, bw) {
-                                return false;
-                            }
+                            return false;
                         }
                         return true;
                     }
@@ -5295,85 +5148,100 @@ impl<'a> Analyzer<'a> {
                     {
                         return false;
                     }
-                    self.is_const_expr_mode(*expr, visited, evaluated)
+                    return self.is_const_expr_mode(*expr, visited, evaluated);
                 }
-                ResolvedType::Float { bits } => {
-                    if self.addr_carry_guarded(*expr, visited).may_carry_addr()
-                        || self.is_const_ptr_like_expr(*expr)
-                        || !self.is_const_expr_mode(*expr, visited, evaluated)
-                    {
-                        return false;
-                    }
-                    if constexpr_strict && evaluated {
-                        return match bits {
-                            32 => self.eval_const_f32_operand(*expr, visited).is_some(),
-                            128 => self.eval_const_f128_operand(*expr, visited).is_some(),
-                            _ => self.eval_const_f64_operand(*expr, visited).is_some(),
-                        };
-                    }
-                    true
-                }
-                ResolvedType::Pointer(_) => self.is_const_ptr_init_expr(*expr, visited, evaluated),
-                ResolvedType::Array { .. } if self.is_char_array_string_init(*expr, target_ty) => {
-                    !constexpr_strict || !self.char_array_string_exceeds_len(*expr, target_ty)
-                }
-                ResolvedType::Record(rec_id) if constexpr_strict => {
-                    let unwrapped = self.unwrap_generic_expr(*expr);
-                    let same_record = self.out.node_type(*expr).is_some_and(|et| {
-                        matches!(
-                            *self.out.ty(self.out.unqualified(et)),
-                            ResolvedType::Record(r) if r == *rec_id
-                        )
-                    });
-                    if !same_record {
-                        return false;
-                    }
-                    if let HirNode::CompoundLiteral { init: cl_init, .. } = self.cx.node(unwrapped)
-                    {
-                        if self.func.is_some() {
-                            return false;
+                match self.out.ty(unqual) {
+                    ResolvedType::Bool => {
+                        if constexpr_strict {
+                            self.eval_const_int_guarded(*expr, visited).is_some()
+                                || (self.is_const_bool_operand_ok(*expr, visited, true, true)
+                                    && self.eval_const_bool_guarded(*expr, visited, true).is_some())
+                        } else {
+                            self.is_const_bool_operand_ok(*expr, visited, evaluated, true)
                         }
-                        if let Some(&cached) = visited
-                            .const_record_init_memo
-                            .get(&(unwrapped, target_ty, evaluated))
+                    }
+                    ResolvedType::Float { bits } => {
+                        if self.addr_carry_guarded(*expr, visited).may_carry_addr()
+                            || self.is_const_ptr_like_expr(*expr)
+                            || !self.is_const_expr_mode(*expr, visited, evaluated)
                         {
-                            return cached;
-                        }
-                        let key = (unwrapped, ConstEvalKind::ConstRecordInit { evaluated });
-                        let Some(cutoffs_before) = visited.enter(key) else {
                             return false;
-                        };
-                        let ok = self.is_const_init_for_type_mode_inner(
-                            cl_init,
-                            target_ty,
-                            None,
-                            visited,
-                            evaluated,
-                            true,
-                            depth + 1,
-                        );
-                        if visited.leave(key, cutoffs_before) {
-                            visited
-                                .const_record_init_memo
-                                .insert((unwrapped, target_ty, evaluated), ok);
                         }
-                        ok
-                    } else {
-                        self.is_const_expr_mode(*expr, visited, evaluated)
+                        if constexpr_strict {
+                            return match bits {
+                                32 => self.eval_const_f32_operand(*expr, visited).is_some(),
+                                128 => self.eval_const_f128_operand(*expr, visited).is_some(),
+                                _ => self.eval_const_f64_operand(*expr, visited).is_some(),
+                            };
+                        }
+                        true
                     }
+                    ResolvedType::Pointer(_) => {
+                        self.is_const_ptr_init_expr(*expr, visited, evaluated)
+                    }
+                    ResolvedType::Array { .. }
+                        if let Some(exceeds) =
+                            self.char_array_string_init_info(*expr, target_ty) =>
+                    {
+                        !constexpr_strict || !exceeds
+                    }
+                    ResolvedType::Record(rec_id) if constexpr_strict => {
+                        let unwrapped = self.unwrap_generic_expr(*expr);
+                        let same_record = self.out.node_type(*expr).is_some_and(|et| {
+                            matches!(
+                                *self.out.ty(self.out.unqualified(et)),
+                                ResolvedType::Record(r) if r == *rec_id
+                            )
+                        });
+                        if !same_record {
+                            return false;
+                        }
+                        if let HirNode::CompoundLiteral { init: cl_init, .. } =
+                            self.cx.node(unwrapped)
+                        {
+                            if self.func.is_some() {
+                                return false;
+                            }
+                            if let Some(&cached) = visited
+                                .const_record_init_memo
+                                .get(&(unwrapped, target_ty, evaluated))
+                            {
+                                return cached;
+                            }
+                            let key = (unwrapped, ConstEvalKind::ConstRecordInit { evaluated });
+                            let Some(cutoffs_before) = visited.enter(key) else {
+                                return false;
+                            };
+                            let ok = self.is_const_init_for_type_mode_inner(
+                                cl_init,
+                                target_ty,
+                                None,
+                                visited,
+                                evaluated,
+                                true,
+                                depth + 1,
+                            );
+                            if visited.leave(key, cutoffs_before) {
+                                visited
+                                    .const_record_init_memo
+                                    .insert((unwrapped, target_ty, evaluated), ok);
+                            }
+                            ok
+                        } else {
+                            self.is_const_expr_mode(*expr, visited, evaluated)
+                        }
+                    }
+                    _ => self.is_const_expr_mode(*expr, visited, evaluated),
                 }
-                _ => self.is_const_expr_mode(*expr, visited, evaluated),
-            },
+            }
             HirInit::List(entries) => {
                 if entries.is_empty() {
                     return true;
                 }
                 let mut pos = 0;
-                let mut visited_records = HashSet::default();
                 let mut ctx = ConstInitListCtx {
                     visited,
                     evaluated,
-                    visited_records: &mut visited_records,
                     constexpr_strict,
                     scalar_bit_width: bit_width,
                     depth: depth + 1,
@@ -5446,7 +5314,7 @@ impl<'a> Analyzer<'a> {
         &self,
         designator: Designator,
         cur_ty: ResolvedTypeId,
-    ) -> Option<(ResolvedTypeId, Option<u64>, Option<u32>)> {
+    ) -> Option<(ResolvedTypeId, u64, Option<u32>)> {
         let unqual = self.out.unqualified(cur_ty);
         match designator {
             Designator::Index(idx_expr) => {
@@ -5464,15 +5332,12 @@ impl<'a> Analyzer<'a> {
                 } else if val >= i128::from(u64::MAX) {
                     return None;
                 }
-                Some((element, u64::try_from(val).ok(), None))
+                Some((element, u64::try_from(val).ok()?, None))
             }
             Designator::Field(field_sym) => {
                 let ResolvedType::Record(rec_id) = *self.out.ty(unqual) else {
                     return None;
                 };
-                if !self.out.records.index(rec_id).complete {
-                    return None;
-                }
                 let (fidx, fty) = self.find_record_field(rec_id, field_sym)?;
                 let fbw = self
                     .out
@@ -5481,7 +5346,7 @@ impl<'a> Analyzer<'a> {
                     .fields
                     .get(fidx)
                     .and_then(|f| f.bit_width);
-                Some((fty, u64::try_from(fidx).ok(), fbw))
+                Some((fty, u64::try_from(fidx).ok()?, fbw))
             }
         }
     }
@@ -5553,9 +5418,7 @@ impl<'a> Analyzer<'a> {
                         if !ok {
                             return false;
                         }
-                        if let Some(slot) = first_slot {
-                            cursor = slot.saturating_add(1);
-                        }
+                        cursor = first_slot.saturating_add(1);
                         continue;
                     }
                     if !is_root && !in_bounds(cursor) {
@@ -5608,7 +5471,6 @@ impl<'a> Analyzer<'a> {
                                 && !self.is_char_array_string_init(*e, element)
                                 && !same_record_expr
                             {
-                                let before = *pos;
                                 if !self.is_const_init_list_for_type_into(
                                     entries,
                                     pos,
@@ -5619,28 +5481,15 @@ impl<'a> Analyzer<'a> {
                                 ) {
                                     return false;
                                 }
-                                if *pos == before {
-                                    if ctx.constexpr_strict
-                                        || !self.is_const_init_mode(
-                                            &entry.value,
-                                            ctx.visited,
-                                            ctx.evaluated,
-                                        )
-                                    {
-                                        return false;
-                                    }
-                                    *pos += 1;
-                                }
                             } else {
-                                let is_braced_char_str = is_root
-                                    && cursor == 0
-                                    && entries.len() == 1
-                                    && self.is_char_array_string_init(*e, target_ty);
+                                let str_info = if is_root && cursor == 0 && entries.len() == 1 {
+                                    self.char_array_string_init_info(*e, target_ty)
+                                } else {
+                                    None
+                                };
                                 *pos += 1;
-                                if is_braced_char_str {
-                                    if ctx.constexpr_strict
-                                        && self.char_array_string_exceeds_len(*e, target_ty)
-                                    {
+                                if let Some(exceeds) = str_info {
+                                    if ctx.constexpr_strict && exceeds {
                                         return false;
                                     }
                                 } else {
@@ -5669,13 +5518,8 @@ impl<'a> Analyzer<'a> {
                 true
             }
             ResolvedType::Record(rec_id) => {
-                if !ctx.visited_records.insert(rec_id) {
-                    *pos += 1;
-                    return true;
-                }
                 let rec = self.out.records.index(rec_id);
                 if !rec.complete {
-                    let _ = ctx.visited_records.remove(&rec_id);
                     while *pos < entries.len() {
                         let entry = entries.index(*pos);
                         if !is_root && lead.is_none() && !entry.designators.is_empty() {
@@ -5716,7 +5560,6 @@ impl<'a> Analyzer<'a> {
                         {
                             let outer_slot = path.index(0).1;
                             let outer_ty = fields.index(outer_slot).1;
-                            let before = *pos;
                             if !self.is_const_init_list_for_type_into(
                                 entries,
                                 pos,
@@ -5727,9 +5570,6 @@ impl<'a> Analyzer<'a> {
                             ) {
                                 ok = false;
                                 break;
-                            }
-                            if *pos == before {
-                                *pos += 1;
                             }
                             cursor = if is_union {
                                 fields.len()
@@ -5748,7 +5588,6 @@ impl<'a> Analyzer<'a> {
                             }
                             continue;
                         };
-                        let first_slot = first_slot.and_then(|s| usize::try_from(s).ok());
                         let rest = cur_desigs.index(1..);
                         let prev_bw = ctx.scalar_bit_width;
                         ctx.scalar_bit_width = sub_bw;
@@ -5759,13 +5598,13 @@ impl<'a> Analyzer<'a> {
                             ok = false;
                             break;
                         }
-                        if let Some(slot) = first_slot {
-                            cursor = if is_union {
-                                fields.len()
-                            } else {
-                                slot.saturating_add(1)
-                            };
-                        }
+                        cursor = if is_union {
+                            fields.len()
+                        } else {
+                            usize::try_from(first_slot)
+                                .unwrap_or(fields.len())
+                                .saturating_add(1)
+                        };
                         continue;
                     }
                     while cursor < fields.len() && !fields.index(cursor).0 {
@@ -5823,7 +5662,6 @@ impl<'a> Analyzer<'a> {
                                 && !self.is_char_array_string_init(*e, field_ty)
                                 && !same_record_expr
                             {
-                                let before = *pos;
                                 if !self.is_const_init_list_for_type_into(
                                     entries,
                                     pos,
@@ -5834,21 +5672,6 @@ impl<'a> Analyzer<'a> {
                                 ) {
                                     ok = false;
                                     break;
-                                }
-                                if *pos == before {
-                                    *pos += 1;
-                                    if !self.is_const_init_for_type_mode_inner(
-                                        &entry.value,
-                                        field_ty,
-                                        field_bw,
-                                        ctx.visited,
-                                        ctx.evaluated,
-                                        ctx.constexpr_strict,
-                                        ctx.depth,
-                                    ) {
-                                        ok = false;
-                                        break;
-                                    }
                                 }
                             } else {
                                 *pos += 1;
@@ -5873,7 +5696,6 @@ impl<'a> Analyzer<'a> {
                         cursor.saturating_add(1)
                     };
                 }
-                let _ = ctx.visited_records.remove(&rec_id);
                 ok
             }
             _ => {
@@ -5884,9 +5706,6 @@ impl<'a> Analyzer<'a> {
                     let cur_desigs: &[Designator] = if let Some(rem) = lead.take() {
                         rem
                     } else {
-                        if !is_root && !entry.designators.is_empty() {
-                            break;
-                        }
                         &entry.designators
                     };
                     if is_root && !is_err_ty && seen >= 1 {
@@ -6028,9 +5847,6 @@ impl<'a> Analyzer<'a> {
                             _ => None,
                         };
                     }
-                    if let Some(&nn) = self.constexpr_ptr_nonnull.get(&sym_id) {
-                        return Some(nn);
-                    }
                     let sym = self.out.symbols.index(sym_id);
                     let var_ty = self.out.node_type(id).unwrap_or(sym.ty);
                     match sym.kind {
@@ -6039,11 +5855,7 @@ impl<'a> Analyzer<'a> {
                             if matches!(
                                 self.out.ty(self.out.unqualified(var_ty)),
                                 ResolvedType::Array { .. }
-                            ) && !flags.is_thread_local()
-                                && !self
-                                    .global_var_states
-                                    .get(&sym_id)
-                                    .is_some_and(|s| s.is_thread_local) =>
+                            ) && !flags.is_thread_local() =>
                         {
                             Some(true)
                         }
@@ -6287,26 +6099,10 @@ impl<'a> Analyzer<'a> {
         if !(addr_l.is_known_nonnull(self.layout) && addr_r.is_known_nonnull(self.layout)) {
             return None;
         }
-        match op {
-            BinaryOp::Eq | BinaryOp::Ne => {
-                let eq = match (addr_l, addr_r) {
-                    (StaticAddr::Func, StaticAddr::Func) => true,
-                    (
-                        StaticAddr::Object {
-                            byte_offset: Some(o1),
-                            ..
-                        },
-                        StaticAddr::Object {
-                            byte_offset: Some(o2),
-                            ..
-                        },
-                    ) => o1 == o2,
-                    _ => return None,
-                };
-                Some(if op == BinaryOp::Eq { eq } else { !eq })
-            }
-            BinaryOp::Lt | BinaryOp::Le | BinaryOp::Gt | BinaryOp::Ge => {
-                let (
+        if matches!(op, BinaryOp::Eq | BinaryOp::Ne) {
+            let eq = match (addr_l, addr_r) {
+                (StaticAddr::Func, StaticAddr::Func) => true,
+                (
                     StaticAddr::Object {
                         byte_offset: Some(o1),
                         ..
@@ -6315,32 +6111,44 @@ impl<'a> Analyzer<'a> {
                         byte_offset: Some(o2),
                         ..
                     },
-                ) = (addr_l, addr_r)
-                else {
-                    return None;
-                };
-                match op {
-                    BinaryOp::Lt => Some(o1 < o2),
-                    BinaryOp::Le => Some(o1 <= o2),
-                    BinaryOp::Gt => Some(o1 > o2),
-                    BinaryOp::Ge => Some(o1 >= o2),
-                    _ => None,
-                }
-            }
-            _ => None,
+                ) => o1 == o2,
+                _ => return None,
+            };
+            Some(if op == BinaryOp::Eq { eq } else { !eq })
+        } else {
+            let (
+                StaticAddr::Object {
+                    byte_offset: Some(o1),
+                    ..
+                },
+                StaticAddr::Object {
+                    byte_offset: Some(o2),
+                    ..
+                },
+            ) = (addr_l, addr_r)
+            else {
+                return None;
+            };
+            Some(if op == BinaryOp::Lt {
+                o1 < o2
+            } else if op == BinaryOp::Le {
+                o1 <= o2
+            } else if op == BinaryOp::Gt {
+                o1 > o2
+            } else {
+                o1 >= o2
+            })
         }
     }
 
     fn layout_free_bounds_for_object_type(&self, ty: ResolvedTypeId) -> LayoutFreeBounds {
-        let mut visited = HashSet::default();
         let mut memo = HashMap::default();
-        self.layout_free_bounds_for_object_type_inner(ty, &mut visited, &mut memo, 0)
+        self.layout_free_bounds_for_object_type_inner(ty, &mut memo, 0)
     }
 
     fn layout_free_bounds_for_object_type_inner(
         &self,
         mut ty: ResolvedTypeId,
-        visited: &mut HashSet<RecordDefId>,
         memo: &mut HashMap<RecordDefId, LayoutFreeBounds>,
         depth: usize,
     ) -> LayoutFreeBounds {
@@ -6375,7 +6183,7 @@ impl<'a> Analyzer<'a> {
                         return cached;
                     }
                     let rec = self.out.records.index(rec_id);
-                    if !rec.complete || !visited.insert(rec_id) {
+                    if !rec.complete {
                         return LayoutFreeBounds::OnePastEnd;
                     }
                     let mut result = LayoutFreeBounds::OnePastEnd;
@@ -6384,24 +6192,18 @@ impl<'a> Analyzer<'a> {
                             bw > 0
                                 && self.layout_free_bounds_for_object_type_inner(
                                     field.ty,
-                                    visited,
                                     memo,
                                     depth + 1,
                                 ) == LayoutFreeBounds::InObject
                         } else {
-                            self.layout_free_bounds_for_object_type_inner(
-                                field.ty,
-                                visited,
-                                memo,
-                                depth + 1,
-                            ) == LayoutFreeBounds::InObject
+                            self.layout_free_bounds_for_object_type_inner(field.ty, memo, depth + 1)
+                                == LayoutFreeBounds::InObject
                         };
                         if has_size {
                             result = LayoutFreeBounds::InObject;
                             break;
                         }
                     }
-                    let _ = visited.remove(&rec_id);
                     memo.insert(rec_id, result);
                     return result;
                 }
@@ -6481,24 +6283,7 @@ impl<'a> Analyzer<'a> {
             _ => return None,
         };
         if signed_idx == 0 {
-            let mut new_layout_free = layout_free;
-            if new_layout_free == LayoutFreeBounds::InObject
-                && (matches!(
-                    *self.out.ty(ptr_unqual),
-                    ResolvedType::Array {
-                        length: None | Some(0),
-                        ..
-                    }
-                ) || self.layout_free_bounds_for_object_type(elem_ty)
-                    != LayoutFreeBounds::InObject)
-            {
-                new_layout_free = LayoutFreeBounds::OnePastEnd;
-            }
-            return Some(StaticAddr::Object {
-                base_size,
-                byte_offset,
-                layout_free: new_layout_free,
-            });
+            return Some(base_addr);
         }
         let new_byte_offset = if let Some(layout) = self.layout {
             let (elem_sz, elem_align) = self.type_size_and_align(elem_ty, layout)?;
@@ -6513,9 +6298,6 @@ impl<'a> Analyzer<'a> {
                 }
                 let sz_i128 = i128::from(sz);
                 let off_i128 = i128::from(off);
-                if off_i128 < 0 || off_i128 > sz_i128 {
-                    return None;
-                }
                 let delta = signed_idx.checked_mul(stride_i128)?;
                 let sum = off_i128.checked_add(delta)?;
                 if sum < 0 || sum > sz_i128 {
@@ -6526,7 +6308,7 @@ impl<'a> Analyzer<'a> {
         } else {
             None
         };
-        let mut new_layout_free = if layout_free == LayoutFreeBounds::InObject
+        let new_layout_free = if layout_free == LayoutFreeBounds::InObject
             && let Some(len) = direct_array_len
             && let Ok(u_idx) = u64::try_from(signed_idx)
         {
@@ -6545,11 +6327,6 @@ impl<'a> Analyzer<'a> {
         } else {
             LayoutFreeBounds::Unknown
         };
-        if new_layout_free == LayoutFreeBounds::InObject
-            && self.layout_free_bounds_for_object_type(elem_ty) != LayoutFreeBounds::InObject
-        {
-            new_layout_free = LayoutFreeBounds::OnePastEnd;
-        }
         Some(StaticAddr::Object {
             base_size,
             byte_offset: new_byte_offset,
@@ -6578,9 +6355,6 @@ impl<'a> Analyzer<'a> {
                 single = [self.out.member_field(member_id)?];
                 &single
             };
-        if steps.is_empty() {
-            return None;
-        }
         let all_zero = steps.iter().all(|&(rec_id, field_idx)| {
             field_idx == 0 || self.out.records.index(rec_id).kind == RecordKind::Union
         });
@@ -6598,7 +6372,7 @@ impl<'a> Analyzer<'a> {
                     0,
                 )?;
                 let rec_end = off_u128.checked_add(rec_sz)?;
-                if rec_end > sz_u128 || (rec_sz > 0 && off_u128 >= sz_u128) {
+                if rec_end > sz_u128 {
                     return None;
                 }
                 let mut field_off = off_u128;
@@ -6616,22 +6390,12 @@ impl<'a> Analyzer<'a> {
                 let is_flex_array = leaf_rec.kind == RecordKind::Struct
                     && leaf_idx > 0
                     && leaf_idx + 1 == leaf_rec.fields.len()
-                    && leaf_field.bit_width.is_none()
-                    && !self
-                        .out
-                        .field_has_unresolved_array_bound(leaf_rec_id, leaf_idx)
                     && matches!(
                         *self.out.ty(self.out.unqualified(leaf_field.ty)),
                         ResolvedType::Array { length: None, .. }
                     );
-                let field_sz = if is_flex_array {
-                    0_u128
-                } else {
-                    self.type_size_and_align(leaf_field.ty, layout)?.0
-                };
-                let field_end = field_off.checked_add(field_sz)?;
-                if field_end > sz_u128 {
-                    return None;
+                if !is_flex_array {
+                    let _ = self.type_size_and_align(leaf_field.ty, layout)?;
                 }
                 i64::try_from(field_off).ok()
             })()
@@ -6693,11 +6457,7 @@ impl<'a> Analyzer<'a> {
                         if matches!(
                             self.out.ty(self.out.unqualified(var_ty)),
                             ResolvedType::Array { .. }
-                        ) && !flags.is_thread_local()
-                            && !self
-                                .global_var_states
-                                .get(&sym_id)
-                                .is_some_and(|s| s.is_thread_local) =>
+                        ) && !flags.is_thread_local() =>
                     {
                         Some(self.static_object_addr_for_type(var_ty))
                     }
@@ -6800,13 +6560,15 @@ impl<'a> Analyzer<'a> {
                 };
                 if self.is_const_expr_mode_inner(untaken, visited, false, true) {
                     let addr = self.eval_const_static_addr_guarded(taken, visited)?;
-                    let demoted = if let Some(res_ty) = self.out.node_type(id)
-                        && let ResolvedType::Pointer(target_pointee) =
-                            *self.out.ty(self.out.unqualified(res_ty))
+                    let demoted = match self
+                        .out
+                        .node_type(id)
+                        .map(|t| self.out.ty(self.out.unqualified(t)))
                     {
-                        self.demote_static_addr_on_ptr_conv(addr, taken, target_pointee)
-                    } else {
-                        addr
+                        Some(ResolvedType::Pointer(target_pointee)) => {
+                            self.demote_static_addr_on_ptr_conv(addr, taken, *target_pointee)
+                        }
+                        _ => addr,
                     };
                     Some(demoted)
                 } else {
@@ -6856,13 +6618,7 @@ impl<'a> Analyzer<'a> {
                 let sym = self.out.symbols.index(sym_id);
                 let var_ty = self.out.node_type(id).unwrap_or(sym.ty);
                 match sym.kind {
-                    HirSymbolKind::GlobalVar { flags, .. }
-                        if !flags.is_thread_local()
-                            && !self
-                                .global_var_states
-                                .get(&sym_id)
-                                .is_some_and(|s| s.is_thread_local) =>
-                    {
+                    HirSymbolKind::GlobalVar { flags, .. } if !flags.is_thread_local() => {
                         Some(self.static_object_addr_for_type(var_ty))
                     }
                     HirSymbolKind::Function { .. } => Some(StaticAddr::Func),
@@ -6961,11 +6717,7 @@ impl<'a> Analyzer<'a> {
                         if matches!(
                             self.out.ty(self.out.unqualified(var_ty)),
                             ResolvedType::Array { .. }
-                        ) && !flags.is_thread_local()
-                            && !self
-                                .global_var_states
-                                .get(&sym_id)
-                                .is_some_and(|s| s.is_thread_local) =>
+                        ) && !flags.is_thread_local() =>
                     {
                         Some(StaticBase::Symbol(sym_id))
                     }
@@ -7096,13 +6848,7 @@ impl<'a> Analyzer<'a> {
             HirNode::Name(_) => {
                 let sym_id = self.out.resolution(id)?;
                 match self.out.symbols.index(sym_id).kind {
-                    HirSymbolKind::GlobalVar { flags, .. }
-                        if !flags.is_thread_local()
-                            && !self
-                                .global_var_states
-                                .get(&sym_id)
-                                .is_some_and(|s| s.is_thread_local) =>
-                    {
+                    HirSymbolKind::GlobalVar { flags, .. } if !flags.is_thread_local() => {
                         Some(StaticBase::Symbol(sym_id))
                     }
                     HirSymbolKind::Function { .. } => Some(StaticBase::Symbol(sym_id)),
@@ -7207,7 +6953,7 @@ impl<'a> Analyzer<'a> {
         if !self.is_const_expr_mode_inner(operand, visited, evaluated, allow_addr) {
             return false;
         }
-        if evaluated && (is_ptr || is_addr) {
+        if evaluated && is_ptr {
             return self
                 .eval_const_bool_guarded(operand, visited, allow_addr)
                 .is_some();
@@ -7267,8 +7013,8 @@ impl<'a> Analyzer<'a> {
                             self.is_complete_object_type_with_shape(ty, shape)
                         })
                 }
-                HirNode::AlignofType(hir_ty) => self.out.target_type(id).is_some_and(|ty| {
-                    let shape = self.node_target_rank_shape_opt(id, *hir_ty);
+                HirNode::AlignofType(_) => self.out.target_type(id).is_some_and(|ty| {
+                    let shape = self.node_target_rank_shape_opt(id);
                     self.is_complete_object_type_with_shape(ty, shape)
                 }),
                 HirNode::SizeofExpr(operand) => {
@@ -7279,8 +7025,8 @@ impl<'a> Analyzer<'a> {
                                 && self.is_complete_object_type_with_shape(ty, shape)
                         })
                 }
-                HirNode::SizeofType(hir_ty) => self.out.target_type(id).is_some_and(|ty| {
-                    let shape = self.node_target_rank_shape_opt(id, *hir_ty);
+                HirNode::SizeofType(_) => self.out.target_type(id).is_some_and(|ty| {
+                    let shape = self.node_target_rank_shape_opt(id);
                     !shape.is_some_and(|s| self.rank_shape_is_vla(s))
                         && self.is_complete_object_type_with_shape(ty, shape)
                 }),
@@ -7298,15 +7044,8 @@ impl<'a> Analyzer<'a> {
                         match sym.kind {
                             HirSymbolKind::EnumConst { .. } => true,
                             HirSymbolKind::Function { .. } => allow_addr,
-                            HirSymbolKind::GlobalVar { flags, .. } => {
-                                let is_tls = flags.is_thread_local()
-                                    || self
-                                        .global_var_states
-                                        .get(&sym_id)
-                                        .is_some_and(|s| s.is_thread_local);
-                                flags.is_constexpr() && !is_tls && !is_array && arith_ok
-                            }
-                            HirSymbolKind::LocalVar { flags, .. } => {
+                            HirSymbolKind::GlobalVar { flags, .. }
+                            | HirSymbolKind::LocalVar { flags, .. } => {
                                 flags.is_constexpr()
                                     && !flags.is_thread_local()
                                     && !is_array
@@ -7338,18 +7077,16 @@ impl<'a> Analyzer<'a> {
                         }
                     }
                     UnaryOp::Not => {
-                        if evaluated && self.eval_const_int_guarded(*operand, visited).is_some() {
-                            false
-                        } else {
-                            self.is_const_bool_operand_ok(*operand, visited, evaluated, allow_addr)
-                        }
+                        self.is_const_bool_operand_ok(*operand, visited, evaluated, allow_addr)
                     }
                     UnaryOp::AddressOf => {
                         allow_addr && self.is_static_address_expr_mode(*operand, visited, evaluated)
                     }
                     UnaryOp::Deref => {
                         allow_addr
-                            && self.is_static_array_or_func_decay_mode(id, visited, evaluated)
+                            && self.is_static_array_or_func_decay_mode(
+                                id, *operand, visited, evaluated,
+                            )
                     }
                     _ => false,
                 },
@@ -7547,17 +7284,7 @@ impl<'a> Analyzer<'a> {
                                 true
                             } else if matches!(op, BinaryOp::Shl | BinaryOp::Shr) {
                                 let (unsigned, op_bits) =
-                                    match self.const_binary_operand_type(*op, *lhs, *rhs) {
-                                        Some(ResolvedType::Int { signed, width }) => {
-                                            (!*signed, width.bits())
-                                        }
-                                        Some(ResolvedType::Enum(eid)) => {
-                                            let (es, ew) = self.out.enum_underlying(*eid);
-                                            (!es, ew.bits())
-                                        }
-                                        Some(ResolvedType::Bool) => (true, 1),
-                                        _ => (false, self.builtins.int_width.bits()),
-                                    };
+                                    self.const_shift_operand_spec(*op, *lhs, *rhs);
                                 let bad_shift = rhs_val.is_some_and(|b| {
                                     u32::try_from(b).ok().is_none_or(|s| s >= op_bits)
                                 });
@@ -7761,16 +7488,13 @@ impl<'a> Analyzer<'a> {
     fn is_static_array_or_func_decay_mode(
         &self,
         id: HirNodeId,
+        operand: HirNodeId,
         visited: &mut ConstEvalCtx,
         evaluated: bool,
     ) -> bool {
         if evaluated
-            && let HirNode::Unary {
-                op: UnaryOp::Deref,
-                operand,
-            } = self.cx.node(id)
             && !self
-                .static_base_of(*operand, visited)
+                .static_base_of(operand, visited)
                 .is_some_and(|b| b != StaticBase::Null)
         {
             return false;
@@ -7807,13 +7531,7 @@ impl<'a> Analyzer<'a> {
         let res = match self.cx.node(id) {
             HirNode::Name(_) => self.out.resolution(id).is_some_and(|sym_id| {
                 match self.out.symbols.index(sym_id).kind {
-                    HirSymbolKind::GlobalVar { flags, .. } => {
-                        !flags.is_thread_local()
-                            && !self
-                                .global_var_states
-                                .get(&sym_id)
-                                .is_some_and(|s| s.is_thread_local)
-                    }
+                    HirSymbolKind::GlobalVar { flags, .. } => !flags.is_thread_local(),
                     HirSymbolKind::Function { .. } => true,
                     HirSymbolKind::LocalVar { flags, .. } => {
                         flags.storage == Some(StorageClass::Static) && !flags.is_thread_local()
@@ -8043,34 +7761,31 @@ impl<'a> Analyzer<'a> {
         Ok(cur_ty)
     }
 
-    fn is_char_array_string_init(&self, expr: HirNodeId, target_ty: ResolvedTypeId) -> bool {
-        let expr = self.unwrap_generic_expr(expr);
-        if !matches!(self.cx.node(expr), HirNode::StringLiteral(_)) {
-            return false;
-        }
-        matches!(
-            *self.out.ty(self.out.unqualified(target_ty)),
-            ResolvedType::Array { element, .. } if self.string_matches_array_elem(expr, element)
-        )
-    }
-
-    fn char_array_string_exceeds_len(&self, expr: HirNodeId, target_ty: ResolvedTypeId) -> bool {
+    fn char_array_string_init_info(
+        &self,
+        expr: HirNodeId,
+        target_ty: ResolvedTypeId,
+    ) -> Option<bool> {
         let expr = self.unwrap_generic_expr(expr);
         let HirNode::StringLiteral(sym) = self.cx.node(expr) else {
-            return false;
+            return None;
         };
-        let ResolvedType::Array {
-            element,
-            length: Some(len),
-        } = *self.out.ty(self.out.unqualified(target_ty))
+        let ResolvedType::Array { element, length } = *self.out.ty(self.out.unqualified(target_ty))
         else {
-            return false;
+            return None;
         };
         if !self.string_matches_array_elem(expr, element) {
-            return false;
+            return None;
         }
-        let non_nul_units = self.string_literal_len(expr, *sym).saturating_sub(1);
-        u64::try_from(non_nul_units).ok().is_none_or(|n| n > len)
+        let exceeds = length.is_some_and(|len| {
+            let non_nul_units = self.string_literal_len(expr, *sym).saturating_sub(1);
+            u64::try_from(non_nul_units).ok().is_none_or(|n| n > len)
+        });
+        Some(exceeds)
+    }
+
+    fn is_char_array_string_init(&self, expr: HirNodeId, target_ty: ResolvedTypeId) -> bool {
+        self.char_array_string_init_info(expr, target_ty).is_some()
     }
 
     fn check_char_array_string_init(
@@ -8079,7 +7794,7 @@ impl<'a> Analyzer<'a> {
         target_ty: ResolvedTypeId,
         span: Span,
     ) {
-        if self.char_array_string_exceeds_len(expr, target_ty) {
+        if self.char_array_string_init_info(expr, target_ty) == Some(true) {
             if self.in_constexpr_init {
                 self.error(span, "initializer-string for array of chars is too long");
             } else {
@@ -8089,18 +7804,10 @@ impl<'a> Analyzer<'a> {
     }
 
     fn unwrap_generic_expr(&self, mut id: HirNodeId) -> HirNodeId {
-        let mut visited: HashSet<HirNodeId> = HashSet::default();
-        while visited.insert(id) {
-            let HirNode::GenericSelection { associations, .. } = self.cx.node(id) else {
-                break;
-            };
-            let Some(idx) = self.out.generic_selection(id) else {
-                break;
-            };
-            let Some(assoc) = associations.get(idx) else {
-                break;
-            };
-            id = assoc.expr;
+        while let HirNode::GenericSelection { associations, .. } = self.cx.node(id)
+            && let Some(idx) = self.out.generic_selection(id)
+        {
+            id = associations.index(idx).expr;
         }
         id
     }
@@ -8121,11 +7828,6 @@ impl<'a> Analyzer<'a> {
         let res = match self.cx.node(id) {
             HirNode::Nullptr => true,
             HirNode::Comma { rhs, .. } => self.is_nullptr_expr_guarded(*rhs, visited),
-            HirNode::GenericSelection { associations, .. } => self
-                .out
-                .generic_selection(id)
-                .and_then(|idx| associations.get(idx))
-                .is_some_and(|assoc| self.is_nullptr_expr_guarded(assoc.expr, visited)),
             HirNode::Ternary {
                 then_expr,
                 else_expr,
@@ -8272,7 +7974,9 @@ impl<'a> Analyzer<'a> {
 
     fn is_flexible_array_field(&self, rec_id: RecordDefId, field_idx: usize) -> bool {
         let rec = self.out.records.index(rec_id);
-        rec.has_flexible_array && field_idx + 1 == rec.fields.len()
+        rec.kind == RecordKind::Struct
+            && rec.has_flexible_array
+            && field_idx + 1 == rec.fields.len()
     }
 
     fn resolve_entry_expr(
@@ -8304,7 +8008,6 @@ impl<'a> Analyzer<'a> {
         is_root: bool,
         lead: Option<&[Designator]>,
         pre_resolved: &mut Option<(usize, ResolvedTypeId)>,
-        visited_records: &mut HashSet<RecordDefId>,
     ) -> crate::Result<()> {
         if !self.consume_sema_visit(span) {
             return Ok(());
@@ -8322,7 +8025,6 @@ impl<'a> Analyzer<'a> {
             is_root,
             lead,
             pre_resolved,
-            visited_records,
         );
         self.recursion_depth -= 1;
         res
@@ -8342,7 +8044,6 @@ impl<'a> Analyzer<'a> {
         is_root: bool,
         mut lead: Option<&[Designator]>,
         pre_resolved: &mut Option<(usize, ResolvedTypeId)>,
-        visited_records: &mut HashSet<RecordDefId>,
     ) -> crate::Result<()> {
         let unqual = self.out.unqualified(target_ty);
         match *self.out.ty(unqual) {
@@ -8386,7 +8087,6 @@ impl<'a> Analyzer<'a> {
                                         false,
                                         Some(&[]),
                                         pre_resolved,
-                                        visited_records,
                                     )?;
                                     if *pos == before {
                                         self.check_assignable(sub_ty, *e, expr_ty, entry_span)?;
@@ -8419,7 +8119,6 @@ impl<'a> Analyzer<'a> {
                                 false,
                                 Some(rest),
                                 pre_resolved,
-                                visited_records,
                             )?;
                             if *pos == before {
                                 *pos += 1;
@@ -8487,7 +8186,6 @@ impl<'a> Analyzer<'a> {
                                         false,
                                         Some(&[]),
                                         pre_resolved,
-                                        visited_records,
                                     )?;
                                     if *pos == before {
                                         *pos += 1;
@@ -8528,10 +8226,6 @@ impl<'a> Analyzer<'a> {
                 }
             }
             ResolvedType::Record(rec_id) => {
-                if !visited_records.insert(rec_id) {
-                    *pos += 1;
-                    return Ok(());
-                }
                 let rec_complete = self.out.records.index(rec_id).complete;
                 let is_union = self.out.records.index(rec_id).kind == RecordKind::Union;
                 let fields: Vec<(bool, ResolvedTypeId)> = self
@@ -8573,7 +8267,6 @@ impl<'a> Analyzer<'a> {
                                 false,
                                 Some(cur_desigs),
                                 pre_resolved,
-                                visited_records,
                             )?;
                             if *pos == before {
                                 *pos += 1;
@@ -8617,7 +8310,6 @@ impl<'a> Analyzer<'a> {
                                         false,
                                         Some(&[]),
                                         pre_resolved,
-                                        visited_records,
                                     )?;
                                     if *pos == before {
                                         self.check_assignable(sub_ty, *e, expr_ty, entry_span)?;
@@ -8650,7 +8342,6 @@ impl<'a> Analyzer<'a> {
                                 false,
                                 Some(rest),
                                 pre_resolved,
-                                visited_records,
                             )?;
                             if *pos == before {
                                 *pos += 1;
@@ -8736,7 +8427,6 @@ impl<'a> Analyzer<'a> {
                                         false,
                                         Some(&[]),
                                         pre_resolved,
-                                        visited_records,
                                     )?;
                                     if *pos == before {
                                         self.check_assignable(
@@ -8775,7 +8465,6 @@ impl<'a> Analyzer<'a> {
                         cursor.saturating_add(1)
                     };
                 }
-                let _ = visited_records.remove(&rec_id);
             }
             _ => {
                 let is_err_ty = matches!(self.out.ty(unqual), ResolvedType::Error);
@@ -8786,9 +8475,6 @@ impl<'a> Analyzer<'a> {
                     let cur_desigs: &[Designator] = if let Some(rem) = lead.take() {
                         rem
                     } else {
-                        if !is_root && !entry.designators.is_empty() {
-                            break;
-                        }
                         &entry.designators
                     };
                     *pos += 1;
@@ -8802,11 +8488,7 @@ impl<'a> Analyzer<'a> {
                         self.resolve_init(&entry.value, sub_ty, entry_span)?;
                     } else if let HirInit::Expr(e) = &entry.value {
                         let expr_ty = self.resolve_entry_expr(entry_idx, *e, pre_resolved)?;
-                        if self.is_char_array_string_init(*e, target_ty) {
-                            self.check_char_array_string_init(*e, target_ty, entry_span);
-                        } else {
-                            self.check_assignable(target_ty, *e, expr_ty, entry_span)?;
-                        }
+                        self.check_assignable(target_ty, *e, expr_ty, entry_span)?;
                     } else {
                         self.resolve_init(&entry.value, target_ty, entry_span)?;
                     }
@@ -8829,9 +8511,7 @@ impl<'a> Analyzer<'a> {
             && cached_ctx == cache_ctx
         {
             self.out.node_types.insert(id, cached_ty);
-            if let Some(shape) = cached_shape {
-                self.node_ranks.insert(id, shape);
-            }
+            self.node_ranks.insert(id, cached_shape);
             return Ok(cached_ty);
         }
         if !self.consume_sema_visit(self.cx.span(id)) {
@@ -8847,36 +8527,48 @@ impl<'a> Analyzer<'a> {
         let res = self.resolve_expr_inner(id);
         self.recursion_depth -= 1;
         let _ = self.resolving_exprs.remove(&id);
-        if let Ok(ty) = res
-            && self.current_cache_ctx() == cache_ctx
-            && self.cutoff_events == cutoffs_before
-        {
-            let shape = self.node_ranks.get(&id).copied();
+        let (ty, shape) = res?;
+        if self.current_cache_ctx() == cache_ctx && self.cutoff_events == cutoffs_before {
             self.expr_resolve_cache.insert(id, (cache_ctx, ty, shape));
         }
-        res
+        Ok(ty)
     }
 
     #[expect(
         clippy::too_many_lines,
         reason = "dispatches semantic type resolution across all HIR expression variants"
     )]
-    fn resolve_expr_inner(&mut self, id: HirNodeId) -> crate::Result<ResolvedTypeId> {
+    fn resolve_expr_inner(
+        &mut self,
+        id: HirNodeId,
+    ) -> crate::Result<(ResolvedTypeId, RankShapeId)> {
         let span = self.cx.span(id);
+        let mut preset_shape: Option<RankShapeId> = None;
         let ty = match self.cx.node(id) {
             HirNode::Name(sym) => self.resolve_name_expr(id, *sym, span),
             HirNode::IntLiteral(value) => {
-                if let Some((signed, width)) = self.cx.int_literal_type(id) {
-                    if !int_spec_fits(*value, signed, width) {
-                        self.error(span, "integer constant is too large for its type");
-                    }
-                    self.intern_ty(ResolvedType::Int { signed, width })?
-                } else {
-                    if *value < i128::from(i64::MIN) || *value > i128::from(u64::MAX) {
-                        self.error(span, "integer constant is too large for any integer type");
-                    }
-                    self.int_literal_type(*value)
-                }
+                let (signed, width, rty) =
+                    if let Some((signed, width)) = self.cx.int_literal_type(id) {
+                        if !int_spec_fits(*value, signed, width) {
+                            self.error(span, "integer constant is too large for its type");
+                        }
+                        (
+                            signed,
+                            width,
+                            self.intern_ty(ResolvedType::Int { signed, width })?,
+                        )
+                    } else {
+                        if *value < i128::from(i64::MIN) || *value > i128::from(u64::MAX) {
+                            self.error(span, "integer constant is too large for any integer type");
+                        }
+                        self.int_literal_type(*value)
+                    };
+                preset_shape = Some(self.intern_rank_shape(RankShape::Int {
+                    signed,
+                    width,
+                    rank: self.cx.int_literal_rank(id),
+                })?);
+                rty
             }
             HirNode::BoolLiteral(_) => self.builtins.bool_ty,
             HirNode::Nullptr => self.builtins.ptr_void,
@@ -8924,7 +8616,17 @@ impl<'a> Analyzer<'a> {
                 if !valid {
                     self.error(span, format!("invalid floating-point literal `{text}`"));
                 }
-                self.float_literal_type(*sym)
+                let rty = self.float_literal_type(*sym);
+                let bits = match rank {
+                    FloatRank::Float | FloatRank::Decimal32 => 32,
+                    FloatRank::Decimal128 => 128,
+                    FloatRank::Double | FloatRank::LongDouble | FloatRank::Decimal64 => 64,
+                };
+                preset_shape = Some(self.intern_rank_shape(RankShape::Float {
+                    bits,
+                    rank: Some(rank),
+                })?);
+                rty
             }
             HirNode::StringLiteral(sym) => {
                 if self.cx.string_literal_encoding(id) == StringEncoding::Wide
@@ -8943,8 +8645,17 @@ impl<'a> Analyzer<'a> {
                         }
                     }
                 }
-                let (elem_ty, _, _, _) = self.string_literal_elem_spec(id);
+                let (elem_ty, signed, width, rank) = self.string_literal_elem_spec(id);
                 let len = u64::try_from(self.string_literal_len(id, *sym)).ok();
+                let elem_shape = self.intern_rank_shape(RankShape::Int {
+                    signed,
+                    width,
+                    rank: Some(rank),
+                })?;
+                preset_shape = Some(self.intern_rank_shape(RankShape::Array {
+                    element: elem_shape,
+                    bound: len.map_or(ArrayBound::Unsized, ArrayBound::Known),
+                })?);
                 self.intern_ty(ResolvedType::Array {
                     element: elem_ty,
                     length: len,
@@ -8995,6 +8706,7 @@ impl<'a> Analyzer<'a> {
                 self.check_cast(target, *operand, op_ty, is_nullptr, span)?;
                 self.out.node_target_types.insert(id, target);
                 self.node_target_ranks.insert(id, target_shape);
+                preset_shape = Some(target_shape);
                 self.out.unqualified(target)
             }
             HirNode::Comma { lhs, rhs } => {
@@ -9057,11 +8769,11 @@ impl<'a> Analyzer<'a> {
                     );
                 }
                 self.resolve_init(init, resolved_ty, span)?;
-                if !self.rank_shape_top_explicit_array_bound(shape)
-                    && let ResolvedType::Array {
-                        element,
-                        length: None,
-                    } = *self.out.ty(self.out.unqualified(resolved_ty))
+                let cl_shape = if let ResolvedType::Array {
+                    element,
+                    length: None,
+                } = *self.out.ty(self.out.unqualified(resolved_ty))
+                    && let Some(elem_s) = self.unsized_array_element_shape(shape)
                     && let Some(len) = self.infer_array_length(init, element)
                 {
                     let quals = self.out.qualifiers(resolved_ty);
@@ -9070,7 +8782,14 @@ impl<'a> Analyzer<'a> {
                         length: Some(len),
                     })?;
                     resolved_ty = self.apply_qualifiers(completed, quals)?;
-                }
+                    self.intern_rank_shape(RankShape::Array {
+                        element: elem_s,
+                        bound: ArrayBound::Known(len),
+                    })?
+                } else {
+                    shape
+                };
+                preset_shape = Some(cl_shape);
                 let unqual = self.out.unqualified(resolved_ty);
                 if !is_vla
                     && !matches!(self.out.ty(unqual), ResolvedType::Error)
@@ -9092,9 +8811,12 @@ impl<'a> Analyzer<'a> {
             _ => self.builtins.error,
         };
         self.out.node_types.insert(id, ty);
-        let shape = self.compute_expr_rank_shape(id, ty)?;
+        let shape = match preset_shape {
+            Some(shape) => shape,
+            None => self.compute_expr_rank_shape(id, ty)?,
+        };
         self.node_ranks.insert(id, shape);
-        Ok(ty)
+        Ok((ty, shape))
     }
 
     fn resolve_name_expr(&mut self, id: HirNodeId, sym: Symbol, span: Span) -> ResolvedTypeId {
@@ -9120,7 +8842,11 @@ impl<'a> Analyzer<'a> {
 
     fn is_lvalue(&self, mut expr: HirNodeId) -> bool {
         let mut visited: HashSet<HirNodeId> = HashSet::default();
-        while visited.insert(expr) {
+        loop {
+            expr = self.unwrap_generic_expr(expr);
+            if !visited.insert(expr) {
+                return false;
+            }
             match self.cx.node(expr) {
                 HirNode::Name(_) => {
                     return self.out.resolution(expr).is_some_and(|sym_id| {
@@ -9145,34 +8871,20 @@ impl<'a> Analyzer<'a> {
                     }
                     expr = *base;
                 }
-                HirNode::GenericSelection { associations, .. } => {
-                    let Some(next) = self
-                        .out
-                        .generic_selection(expr)
-                        .and_then(|idx| associations.get(idx))
-                        .map(|assoc| assoc.expr)
-                    else {
-                        return false;
-                    };
-                    expr = next;
-                }
                 _ => return false,
             }
         }
-        false
     }
 
-    fn record_has_const_member(
-        &self,
-        rec_id: RecordDefId,
-        visited: &mut HashSet<RecordDefId>,
-    ) -> bool {
-        let mut stack = Vec::new();
-        if visited.insert(rec_id) {
-            for field in &self.out.records.index(rec_id).fields {
-                stack.push(field.ty);
-            }
-        }
+    fn record_has_const_member(&self, rec_id: RecordDefId) -> bool {
+        let mut stack: Vec<ResolvedTypeId> = self
+            .out
+            .records
+            .index(rec_id)
+            .fields
+            .iter()
+            .map(|f| f.ty)
+            .collect();
         let mut visited_types: HashSet<ResolvedTypeId> = HashSet::default();
         while let Some(ty) = stack.pop() {
             if !visited_types.insert(ty) {
@@ -9183,10 +8895,8 @@ impl<'a> Analyzer<'a> {
             }
             match *self.out.ty(self.out.unqualified(ty)) {
                 ResolvedType::Record(sub_id) => {
-                    if visited.insert(sub_id) {
-                        for field in &self.out.records.index(sub_id).fields {
-                            stack.push(field.ty);
-                        }
+                    for field in &self.out.records.index(sub_id).fields {
+                        stack.push(field.ty);
                     }
                 }
                 ResolvedType::Array { element, .. } => stack.push(element),
@@ -9222,7 +8932,7 @@ impl<'a> Analyzer<'a> {
             ResolvedType::Record(rec_id) => {
                 if !self.out.records.index(rec_id).complete {
                     self.error(span, "cannot assign to incomplete record type");
-                } else if self.record_has_const_member(rec_id, &mut HashSet::default()) {
+                } else if self.record_has_const_member(rec_id) {
                     self.error(
                         span,
                         "cannot assign to record containing const-qualified member",
@@ -9236,18 +8946,18 @@ impl<'a> Analyzer<'a> {
         }
     }
 
-    fn int_literal_type(&self, value: i128) -> ResolvedTypeId {
+    fn int_literal_type(&self, value: i128) -> (bool, IntWidth, ResolvedTypeId) {
         let int_bits = self.builtins.int_width.bits();
         let int_min = -(1_i128 << (int_bits - 1));
         let int_max = (1_i128 << (int_bits - 1)) - 1;
         if (int_min..=int_max).contains(&value) {
-            self.builtins.int_ty
+            (true, self.builtins.int_width, self.builtins.int_ty)
         } else if i32::try_from(value).is_ok() {
-            self.builtins.i32_ty
+            (true, IntWidth::W32, self.builtins.i32_ty)
         } else if i64::try_from(value).is_ok() {
-            self.builtins.i64_ty
+            (true, IntWidth::W64, self.builtins.i64_ty)
         } else {
-            self.builtins.u64_ty
+            (false, IntWidth::W64, self.builtins.u64_ty)
         }
     }
 
@@ -9286,28 +8996,22 @@ impl<'a> Analyzer<'a> {
         value_ty: ResolvedTypeId,
         span: Span,
     ) {
-        if matches!(
-            op,
-            BinaryOp::Eq
-                | BinaryOp::Ne
-                | BinaryOp::Lt
-                | BinaryOp::Le
-                | BinaryOp::Gt
-                | BinaryOp::Ge
-                | BinaryOp::LogicalAnd
-                | BinaryOp::LogicalOr
-        ) {
-            self.error(span, "invalid operator in compound assignment");
-            return;
-        }
         let target_u = self.out.unqualified(target_ty);
         let value_u = self.out.unqualified(value_ty);
-        if matches!(self.out.ty(target_u), ResolvedType::Error)
-            || matches!(self.out.ty(value_u), ResolvedType::Error)
-        {
-            return;
-        }
+        let either_err = matches!(self.out.ty(target_u), ResolvedType::Error)
+            || matches!(self.out.ty(value_u), ResolvedType::Error);
         match op {
+            BinaryOp::Eq
+            | BinaryOp::Ne
+            | BinaryOp::Lt
+            | BinaryOp::Le
+            | BinaryOp::Gt
+            | BinaryOp::Ge
+            | BinaryOp::LogicalAnd
+            | BinaryOp::LogicalOr => {
+                self.error(span, "invalid operator in compound assignment");
+            }
+            _ if either_err => {}
             BinaryOp::Add | BinaryOp::Sub => {
                 if self.out.is_arithmetic(target_u) && self.out.is_arithmetic(value_u) {
                     let _ = self.check_mixed_float_operands(target, target_u, value, value_u, span);
@@ -9341,16 +9045,6 @@ impl<'a> Analyzer<'a> {
                     self.error(span, "invalid operands to integer compound assignment");
                 }
             }
-            BinaryOp::Eq
-            | BinaryOp::Ne
-            | BinaryOp::Lt
-            | BinaryOp::Le
-            | BinaryOp::Gt
-            | BinaryOp::Ge
-            | BinaryOp::LogicalAnd
-            | BinaryOp::LogicalOr => {
-                self.error(span, "invalid operator in compound assignment");
-            }
         }
     }
 
@@ -9369,20 +9063,16 @@ impl<'a> Analyzer<'a> {
                 ResolvedType::Record(rec_id) => return self.out.records.index(rec_id).complete,
                 ResolvedType::Enum(eid) => return self.out.enums.index(eid).complete,
                 ResolvedType::Array { element, length } => {
-                    let has_bound = length.is_some()
-                        || shape.is_some_and(|s| {
-                            matches!(
-                                self.rank_shape(s),
-                                RankShape::Array { bound, .. } if bound.is_explicit()
-                            )
-                        });
+                    let (has_bound, next_shape) = match shape.map(|s| self.rank_shape(s)) {
+                        Some(&RankShape::Array { element: es, bound }) => {
+                            (length.is_some() || bound.is_explicit(), Some(es))
+                        }
+                        _ => (length.is_some(), None),
+                    };
                     if !has_bound {
                         return false;
                     }
-                    shape = shape.and_then(|s| match self.rank_shape(s) {
-                        RankShape::Array { element, .. } => Some(*element),
-                        _ => None,
-                    });
+                    shape = next_shape;
                     ty = element;
                 }
                 _ => return true,
@@ -9480,28 +9170,14 @@ impl<'a> Analyzer<'a> {
         Ok(())
     }
 
-    fn is_void_deref(&self, mut expr: HirNodeId) -> bool {
-        let mut visited: HashSet<HirNodeId> = HashSet::default();
-        while visited.insert(expr) {
-            match self.cx.node(expr) {
-                HirNode::Unary {
-                    op: UnaryOp::Deref, ..
-                } => return true,
-                HirNode::GenericSelection { associations, .. } => {
-                    let Some(next) = self
-                        .out
-                        .generic_selection(expr)
-                        .and_then(|idx| associations.get(idx))
-                        .map(|assoc| assoc.expr)
-                    else {
-                        return false;
-                    };
-                    expr = next;
-                }
-                _ => return false,
+    fn is_void_deref(&self, expr: HirNodeId) -> bool {
+        matches!(
+            self.cx.node(self.unwrap_generic_expr(expr)),
+            HirNode::Unary {
+                op: UnaryOp::Deref,
+                ..
             }
-        }
-        false
+        )
     }
 
     fn check_evaluated_expr(&mut self, expr: HirNodeId, ty: ResolvedTypeId) {
@@ -9909,67 +9585,32 @@ impl<'a> Analyzer<'a> {
         self.is_integer_null_const_guarded(expr, &mut ConstEvalCtx::default())
     }
 
-    fn is_integer_null_const_guarded(&self, mut expr: HirNodeId, ctx: &mut ConstEvalCtx) -> bool {
-        let mut visited: HashSet<HirNodeId> = HashSet::default();
-        while visited.insert(expr) {
-            match self.cx.node(expr) {
-                HirNode::GenericSelection { associations, .. } => {
-                    let Some(next) = self
-                        .out
-                        .generic_selection(expr)
-                        .and_then(|idx| associations.get(idx))
-                        .map(|assoc| assoc.expr)
-                    else {
-                        return false;
-                    };
-                    expr = next;
-                }
-                _ => {
-                    return self
-                        .out
-                        .node_type(expr)
-                        .is_some_and(|t| self.out.is_integer(t))
-                        && self.eval_const_int_guarded(expr, ctx) == Some(0);
-                }
-            }
-        }
-        false
+    fn is_integer_null_const_guarded(&self, expr: HirNodeId, ctx: &mut ConstEvalCtx) -> bool {
+        let expr = self.unwrap_generic_expr(expr);
+        self.out
+            .node_type(expr)
+            .is_some_and(|t| self.out.is_integer(t))
+            && self.eval_const_int_guarded(expr, ctx) == Some(0)
     }
 
-    fn is_null_pointer_constant(&self, mut expr: HirNodeId, mut ty: ResolvedTypeId) -> bool {
-        let mut visited: HashSet<HirNodeId> = HashSet::default();
-        while visited.insert(expr) {
-            match self.cx.node(expr) {
-                HirNode::Nullptr => return true,
-                HirNode::GenericSelection { associations, .. } => {
-                    let Some(chosen) = self
-                        .out
-                        .generic_selection(expr)
-                        .and_then(|idx| associations.get(idx))
-                        .map(|assoc| assoc.expr)
-                    else {
-                        return false;
-                    };
-                    ty = self.out.node_type(chosen).unwrap_or(ty);
-                    expr = chosen;
+    fn is_null_pointer_constant(&self, expr: HirNodeId, ty: ResolvedTypeId) -> bool {
+        let expr = self.unwrap_generic_expr(expr);
+        let ty = self.out.node_type(expr).unwrap_or(ty);
+        match self.cx.node(expr) {
+            HirNode::Nullptr => true,
+            HirNode::Cast { operand, .. } => {
+                if let ResolvedType::Pointer(inner) = *self.out.ty(self.out.unqualified(ty))
+                    && matches!(self.out.ty(inner), ResolvedType::Void)
+                {
+                    self.is_integer_null_const(*operand)
+                } else if self.out.is_integer(ty) {
+                    self.is_integer_null_const(expr)
+                } else {
+                    false
                 }
-                HirNode::Cast { operand, .. } => {
-                    return if let ResolvedType::Pointer(inner) =
-                        *self.out.ty(self.out.unqualified(ty))
-                        && matches!(self.out.ty(inner), ResolvedType::Void)
-                        && self.out.qualifiers(inner).is_empty()
-                    {
-                        self.is_integer_null_const(*operand)
-                    } else if self.out.is_integer(ty) {
-                        self.is_integer_null_const(expr)
-                    } else {
-                        false
-                    };
-                }
-                _ => return self.is_integer_null_const(expr),
             }
+            _ => self.is_integer_null_const(expr),
         }
-        false
     }
 
     const fn merge_qualifiers(a: Qualifiers, b: Qualifiers) -> Qualifiers {
@@ -10461,18 +10102,15 @@ impl<'a> Analyzer<'a> {
         &mut self,
         associations: &[GenericAssociation],
         span: Span,
-        assoc_types: &mut Vec<Option<ResolvedTypeId>>,
-        assoc_shapes: &mut Vec<Option<RankShapeId>>,
+        assoc_entries: &mut Vec<Option<(ResolvedTypeId, RankShapeId)>>,
     ) -> crate::Result<bool> {
         let mut default_count = 0_usize;
         let mut dup_needs_layout = false;
         for assoc in associations {
-            let (assoc_ty, assoc_shape) = if let Some(ty) = assoc.ty {
+            let entry = if let Some(ty) = assoc.ty {
                 let rty = self.resolve_type(ty, span)?;
                 let shape = self.rank_shape_for_hir_type(ty, rty)?;
-                if !self.is_complete_object_type_with_shape(rty, Some(shape))
-                    && !matches!(self.out.ty(self.out.unqualified(rty)), ResolvedType::Error)
-                {
+                if !self.is_complete_object_type_with_shape(rty, Some(shape)) {
                     self.error(
                         span,
                         "`_Generic` association type must be a complete object type",
@@ -10485,8 +10123,8 @@ impl<'a> Analyzer<'a> {
                 }
                 let mut saw_dup = false;
                 let mut saw_needs_layout = false;
-                for (prev_ty, prev_shape) in assoc_types.iter().zip(assoc_shapes.iter()) {
-                    if let (Some(pt), Some(ps)) = (*prev_ty, *prev_shape) {
+                for &prev in assoc_entries.iter() {
+                    if let Some((pt, ps)) = prev {
                         match self.generic_types_compat(pt, ps, rty, shape) {
                             GenericCompat::Compatible => {
                                 saw_dup = true;
@@ -10507,16 +10145,15 @@ impl<'a> Analyzer<'a> {
                 } else if saw_needs_layout {
                     dup_needs_layout = true;
                 }
-                (Some(rty), Some(shape))
+                Some((rty, shape))
             } else {
                 default_count += 1;
                 if default_count > 1 {
                     self.error(span, "duplicate `default` association in `_Generic`");
                 }
-                (None, None)
+                None
             };
-            assoc_types.push(assoc_ty);
-            assoc_shapes.push(assoc_shape);
+            assoc_entries.push(entry);
         }
         Ok(dup_needs_layout)
     }
@@ -10536,19 +10173,14 @@ impl<'a> Analyzer<'a> {
         let ctrl_decayed = self.decay_value_type(ctrl_ty)?;
         let raw_ctrl_shape = self.expr_rank_shape(controlling, ctrl_ty)?;
         let ctrl_shape = self.decay_rank_shape(raw_ctrl_shape)?;
-        let mut assoc_types = Vec::with_capacity(associations.len());
-        let mut assoc_shapes = Vec::with_capacity(associations.len());
-        let dup_needs_layout = self.resolve_generic_assoc_types(
-            associations,
-            span,
-            &mut assoc_types,
-            &mut assoc_shapes,
-        )?;
+        let mut assoc_entries = Vec::with_capacity(associations.len());
+        let dup_needs_layout =
+            self.resolve_generic_assoc_types(associations, span, &mut assoc_entries)?;
         let ctrl_is_nullptr = self.is_nullptr_expr(controlling);
         let (resolved_match, match_count, match_needs_layout) = if ctrl_is_nullptr {
             (None, 0, false)
         } else {
-            self.match_generic_associations(ctrl_decayed, ctrl_shape, &assoc_types, &assoc_shapes)
+            self.match_generic_associations(ctrl_decayed, ctrl_shape, &assoc_entries)
         };
         let selection_needs_layout = match_needs_layout || dup_needs_layout;
         let chosen = if match_count > 1 || selection_needs_layout {
@@ -10558,24 +10190,21 @@ impl<'a> Analyzer<'a> {
                 .then_some(selected)
                 .flatten()
                 .filter(|&idx| idx < associations.len())
-                .filter(
-                    |&idx| match (*assoc_types.index(idx), *assoc_shapes.index(idx)) {
-                        (Some(sel_ty), Some(sel_shape)) => {
-                            !ctrl_is_nullptr
-                                && self.generic_types_compat(
-                                    ctrl_decayed,
-                                    ctrl_shape,
-                                    sel_ty,
-                                    sel_shape,
-                                ) == GenericCompat::Compatible
-                        }
-                        (None, _) => resolved_match.is_none(),
-                        _ => false,
-                    },
-                );
+                .filter(|&idx| match *assoc_entries.index(idx) {
+                    Some((sel_ty, sel_shape)) => {
+                        !ctrl_is_nullptr
+                            && self.generic_types_compat(
+                                ctrl_decayed,
+                                ctrl_shape,
+                                sel_ty,
+                                sel_shape,
+                            ) == GenericCompat::Compatible
+                    }
+                    None => resolved_match.is_none(),
+                });
             frontend_ok
                 .or(resolved_match)
-                .or_else(|| assoc_types.iter().position(Option::is_none))
+                .or_else(|| assoc_entries.iter().position(Option::is_none))
         };
         let mut expr_types = Vec::with_capacity(associations.len());
         for (idx, assoc) in associations.iter().enumerate() {
@@ -10636,14 +10265,13 @@ impl<'a> Analyzer<'a> {
         &self,
         ctrl_decayed: ResolvedTypeId,
         ctrl_shape: RankShapeId,
-        assoc_types: &[Option<ResolvedTypeId>],
-        assoc_shapes: &[Option<RankShapeId>],
+        assoc_entries: &[Option<(ResolvedTypeId, RankShapeId)>],
     ) -> (Option<usize>, usize, bool) {
         let mut first_match = None;
         let mut match_count = 0_usize;
         let mut needs_layout = false;
-        for (idx, (&ty, &shape)) in assoc_types.iter().zip(assoc_shapes.iter()).enumerate() {
-            if let (Some(t), Some(s)) = (ty, shape) {
+        for (idx, &entry) in assoc_entries.iter().enumerate() {
+            if let Some((t, s)) = entry {
                 match self.generic_types_compat(ctrl_decayed, ctrl_shape, t, s) {
                     GenericCompat::Compatible => {
                         if first_match.is_none() {
@@ -10662,8 +10290,7 @@ impl<'a> Analyzer<'a> {
     }
 
     fn generic_selection_reaches_self(&self, id: HirNodeId, mut cur: HirNodeId) -> bool {
-        let mut seen: HashSet<HirNodeId> = HashSet::default();
-        while seen.insert(cur) {
+        loop {
             if cur == id {
                 return true;
             }
@@ -10672,14 +10299,12 @@ impl<'a> Analyzer<'a> {
                 ..
             } = self.cx.node(cur)
                 && let Some(inner_idx) = self.out.generic_selection(cur)
-                && let Some(inner_assoc) = inner_assocs.get(inner_idx)
             {
-                cur = inner_assoc.expr;
+                cur = inner_assocs.index(inner_idx).expr;
             } else {
-                break;
+                return false;
             }
         }
-        false
     }
 
     fn resolve_type(&mut self, id: HirTypeId, span: Span) -> crate::Result<ResolvedTypeId> {
@@ -10718,33 +10343,34 @@ impl<'a> Analyzer<'a> {
         let res = self.resolve_type_inner(id, span);
         self.recursion_depth -= 1;
         let _ = self.resolving_types.remove(&id);
-        if let Ok(rty) = res {
-            if self.cx.is_decl_specifier_type(id) {
-                let shape = self.rank_shape_for_hir_type(id, rty)?;
-                let mut aliases = Vec::new();
-                self.collect_type_aliases(id, &mut aliases, &mut HashSet::default());
-                self.pinned_specifier_resolutions.insert(
-                    id,
-                    PinnedSpecifier {
-                        ty: rty,
-                        shape,
-                        aliases,
-                    },
-                );
-            }
-            if self.current_cache_ctx() == cache_ctx && self.cutoff_events == cutoffs_before {
-                let shape = self.rank_shape_for_hir_type(id, rty)?;
-                self.type_resolve_cache.insert(id, (cache_ctx, rty, shape));
-            }
+        let (rty, shape) = res?;
+        if self.cx.is_decl_specifier_type(id) {
+            let mut aliases = Vec::new();
+            self.collect_type_aliases(id, &mut aliases, &mut HashSet::default());
+            self.pinned_specifier_resolutions.insert(
+                id,
+                PinnedSpecifier {
+                    ty: rty,
+                    shape,
+                    aliases,
+                },
+            );
         }
-        res
+        if self.current_cache_ctx() == cache_ctx && self.cutoff_events == cutoffs_before {
+            self.type_resolve_cache.insert(id, (cache_ctx, rty, shape));
+        }
+        Ok(rty)
     }
 
     #[expect(
         clippy::too_many_lines,
         reason = "resolves all HIR type variants and records corresponding C rank shapes"
     )]
-    fn resolve_type_inner(&mut self, id: HirTypeId, span: Span) -> crate::Result<ResolvedTypeId> {
+    fn resolve_type_inner(
+        &mut self,
+        id: HirTypeId,
+        span: Span,
+    ) -> crate::Result<(ResolvedTypeId, RankShapeId)> {
         let mut rank_shape: Option<RankShapeId> = None;
         let resolved = match self.cx.ty(id) {
             HirType::Void => self.builtins.void,
@@ -10793,12 +10419,8 @@ impl<'a> Analyzer<'a> {
                         if let Ok(len) = u64::try_from(val) {
                             resolved_len = Some(len);
                             array_bound = ArrayBound::Known(len);
-                        } else if val < 0 {
-                            self.error(self.cx.span(len_expr), "array size cannot be negative");
-                            self.invalid_array_bounds.insert(id);
-                            array_bound = ArrayBound::Vla;
                         } else {
-                            self.error(self.cx.span(len_expr), "array size is too large");
+                            self.error(self.cx.span(len_expr), "array size cannot be negative");
                             self.invalid_array_bounds.insert(id);
                             array_bound = ArrayBound::Vla;
                         }
@@ -10883,17 +10505,21 @@ impl<'a> Analyzer<'a> {
                                     ),
                                 );
                             }
-                            let psym = self.out.symbols.alloc(HirSymbol {
-                                name: pname,
-                                ty: decayed,
-                                kind: HirSymbolKind::PrototypeParam {
-                                    func_type: id,
-                                    index,
+                            let psym = self.alloc_symbol(
+                                HirSymbol {
+                                    name: pname,
+                                    ty: decayed,
+                                    kind: HirSymbolKind::PrototypeParam {
+                                        func_type: id,
+                                        index,
+                                    },
+                                    span,
                                 },
-                                span,
-                            })?;
-                            self.current_scope_mut().values.insert(pname, psym);
-                            self.symbol_ranks.insert(psym, pshape);
+                                pshape,
+                            )?;
+                            self.current_scope_mut()
+                                .values
+                                .insert(pname, ScopeEntry::Local(psym));
                         }
                     }
                     Ok(())
@@ -10960,10 +10586,7 @@ impl<'a> Analyzer<'a> {
                     // ISO C99/C11/C23 §6.7.3p2 & §6.7.3p9: `restrict` applies to the element type
                     // of an array typedef and requires a pointer to an object (non-function) type.
                     let mut target = self.out.unqualified(inner_rty);
-                    let mut seen_arr: HashSet<ResolvedTypeId> = HashSet::default();
-                    while seen_arr.insert(target)
-                        && let ResolvedType::Array { element, .. } = *self.out.ty(target)
-                    {
+                    while let ResolvedType::Array { element, .. } = *self.out.ty(target) {
                         target = self.out.unqualified(element);
                     }
                     let valid_restrict = match *self.out.ty(target) {
@@ -10990,9 +10613,7 @@ impl<'a> Analyzer<'a> {
                     ) =>
                 {
                     self.out.type_alias_resolutions.insert(id, sym_id);
-                    if let Some(&shape) = self.symbol_ranks.get(&sym_id) {
-                        rank_shape = Some(shape);
-                    }
+                    rank_shape = Some(self.symbol_rank(sym_id));
                     self.out.symbols.index(sym_id).ty
                 }
                 _ => {
@@ -11011,7 +10632,7 @@ impl<'a> Analyzer<'a> {
         };
         self.hir_type_ranks.insert(id, final_shape);
         self.out.hir_type_map.insert(id, resolved);
-        Ok(resolved)
+        Ok((resolved, final_shape))
     }
 
     fn rank_shape_for_hir_type(
@@ -11025,23 +10646,8 @@ impl<'a> Analyzer<'a> {
         self.rank_shape_from_resolved(rty)
     }
 
-    fn node_target_rank_shape(
-        &mut self,
-        id: HirNodeId,
-        hty: HirTypeId,
-        rty: ResolvedTypeId,
-    ) -> crate::Result<RankShapeId> {
-        if let Some(&shape) = self.node_target_ranks.get(&id) {
-            return Ok(shape);
-        }
-        self.rank_shape_for_hir_type(hty, rty)
-    }
-
-    fn node_target_rank_shape_opt(&self, id: HirNodeId, hty: HirTypeId) -> Option<RankShapeId> {
-        self.node_target_ranks
-            .get(&id)
-            .copied()
-            .or_else(|| self.hir_type_ranks.get(&hty).copied())
+    fn node_target_rank_shape_opt(&self, id: HirNodeId) -> Option<RankShapeId> {
+        self.node_target_ranks.get(&id).copied()
     }
 
     fn expr_rank_shape_opt(&self, id: HirNodeId) -> Option<RankShapeId> {
@@ -11127,11 +10733,10 @@ impl<'a> Analyzer<'a> {
 
     fn pointee_rank_shape_opt(&self, shape: Option<RankShapeId>) -> Option<RankShapeId> {
         let sid = shape?;
-        match self.rank_shape(sid) {
-            RankShape::Pointer(inner) | RankShape::Array { element: inner, .. } => Some(*inner),
-            RankShape::Function { .. } => Some(sid),
-            _ => None,
-        }
+        Some(match self.rank_shape(sid) {
+            RankShape::Pointer(inner) | RankShape::Array { element: inner, .. } => *inner,
+            _ => sid,
+        })
     }
 
     fn is_register_lvalue_object(&self, mut id: HirNodeId) -> bool {
@@ -11211,140 +10816,31 @@ impl<'a> Analyzer<'a> {
         self.decay_value_type(ty)
     }
 
-    #[expect(
-        clippy::too_many_lines,
-        reason = "iteratively and memoizedly constructs canonical interned RankShapeIds from ResolvedTypeIds"
-    )]
     fn rank_shape_from_resolved(&mut self, root: ResolvedTypeId) -> crate::Result<RankShapeId> {
-        enum Work {
-            Visit(ResolvedTypeId),
-            BuildPointer(ResolvedTypeId),
-            BuildArray(ResolvedTypeId, ArrayBound),
-            BuildFunction {
-                key: ResolvedTypeId,
-                param_count: usize,
-                variadic: bool,
-                has_prototype: bool,
-            },
-        }
-
         let root_u = self.out.unqualified(root);
         if let Some(&cached) = self.resolved_rank_shapes.get(&root_u) {
             return Ok(cached);
         }
-        let mut work = vec![Work::Visit(root_u)];
-        let mut results: Vec<RankShapeId> = Vec::new();
-        while let Some(item) = work.pop() {
-            match item {
-                Work::Visit(u) => {
-                    if let Some(&cached) = self.resolved_rank_shapes.get(&u) {
-                        results.push(cached);
-                        continue;
-                    }
-                    match self.out.ty(u) {
-                        ResolvedType::Int { signed, width } => {
-                            let id = self.intern_rank_shape(RankShape::Int {
-                                signed: *signed,
-                                width: *width,
-                                rank: None,
-                            })?;
-                            self.resolved_rank_shapes.insert(u, id);
-                            results.push(id);
-                        }
-                        ResolvedType::Float { bits } => {
-                            let id = self.intern_rank_shape(RankShape::Float {
-                                bits: *bits,
-                                rank: None,
-                            })?;
-                            self.resolved_rank_shapes.insert(u, id);
-                            results.push(id);
-                        }
-                        ResolvedType::Pointer(inner) => {
-                            let inner_u = self.out.unqualified(*inner);
-                            work.push(Work::BuildPointer(u));
-                            work.push(Work::Visit(inner_u));
-                        }
-                        ResolvedType::Array { element, length } => {
-                            let elem_u = self.out.unqualified(*element);
-                            let bound = length.map_or(ArrayBound::Unsized, ArrayBound::Known);
-                            work.push(Work::BuildArray(u, bound));
-                            work.push(Work::Visit(elem_u));
-                        }
-                        ResolvedType::Function {
-                            params,
-                            ret,
-                            variadic,
-                            has_prototype,
-                        } => {
-                            let ret_u = self.out.unqualified(*ret);
-                            let param_us: Vec<ResolvedTypeId> =
-                                params.iter().map(|&p| self.out.unqualified(p)).collect();
-                            let param_count = param_us.len();
-                            let variadic = *variadic;
-                            let has_prototype = *has_prototype;
-                            work.push(Work::BuildFunction {
-                                key: u,
-                                param_count,
-                                variadic,
-                                has_prototype,
-                            });
-                            work.push(Work::Visit(ret_u));
-                            for pu in param_us.into_iter().rev() {
-                                work.push(Work::Visit(pu));
-                            }
-                        }
-                        _ => {
-                            let id = self.intern_rank_shape(RankShape::Other(u))?;
-                            self.resolved_rank_shapes.insert(u, id);
-                            results.push(id);
-                        }
-                    }
-                }
-                Work::BuildPointer(u) => {
-                    let inner = match results.pop() {
-                        Some(id) => id,
-                        None => self.intern_rank_shape(RankShape::Other(u))?,
-                    };
-                    let id = self.intern_rank_shape(RankShape::Pointer(inner))?;
-                    self.resolved_rank_shapes.insert(u, id);
-                    results.push(id);
-                }
-                Work::BuildArray(u, bound) => {
-                    let element = match results.pop() {
-                        Some(id) => id,
-                        None => self.intern_rank_shape(RankShape::Other(u))?,
-                    };
-                    let id = self.intern_rank_shape(RankShape::Array { element, bound })?;
-                    self.resolved_rank_shapes.insert(u, id);
-                    results.push(id);
-                }
-                Work::BuildFunction {
-                    key,
-                    param_count,
-                    variadic,
-                    has_prototype,
-                } => {
-                    let ret = match results.pop() {
-                        Some(id) => id,
-                        None => self.intern_rank_shape(RankShape::Other(key))?,
-                    };
-                    let start = results.len().saturating_sub(param_count);
-                    let params = results.split_off(start);
-                    let id = self.intern_rank_shape(RankShape::Function {
-                        params,
-                        ret,
-                        variadic,
-                        has_prototype,
-                    })?;
-                    self.resolved_rank_shapes.insert(key, id);
-                    results.push(id);
-                }
+        let mut ptr_chain: Vec<ResolvedTypeId> = Vec::new();
+        let mut cur = root_u;
+        let mut shape = loop {
+            if let Some(&cached) = self.resolved_rank_shapes.get(&cur) {
+                break cached;
             }
+            if let ResolvedType::Pointer(inner) = *self.out.ty(cur) {
+                ptr_chain.push(cur);
+                cur = self.out.unqualified(inner);
+            } else {
+                let id = self.intern_rank_shape(RankShape::Other(cur))?;
+                self.resolved_rank_shapes.insert(cur, id);
+                break id;
+            }
+        };
+        for ptr_ty in ptr_chain.into_iter().rev() {
+            shape = self.intern_rank_shape(RankShape::Pointer(shape))?;
+            self.resolved_rank_shapes.insert(ptr_ty, shape);
         }
-        match results.pop() {
-            Some(id) => Ok(id),
-            None => self.intern_rank_shape(RankShape::Other(root_u)),
-        }
+        Ok(shape)
     }
 
     fn decay_rank_shape(&mut self, shape: RankShapeId) -> crate::Result<RankShapeId> {
@@ -11404,53 +10900,35 @@ impl<'a> Analyzer<'a> {
     ) -> crate::Result<RankShapeId> {
         let int_width = self.builtins.int_width;
         let int_bits = int_width.bits();
-        let shape_data = self.rank_shape(shape).clone();
-        if let Some(bw) = self.out.expr_bit_width(self.cx, expr) {
-            match shape_data {
-                RankShape::Int {
-                    signed,
-                    width,
-                    rank,
-                } => return self.promote_bitfield_rank_shape(bw, signed, width, rank),
-                RankShape::Other(id) => match *self.out.ty(self.out.unqualified(id)) {
-                    ResolvedType::Bool => {
-                        return self.intern_rank_shape(RankShape::Int {
-                            signed: true,
-                            width: int_width,
-                            rank: Some(IntRank::Int),
-                        });
-                    }
-                    ResolvedType::Enum(eid) => {
-                        let (es, ew) = self.out.enum_underlying(eid);
-                        return self.promote_bitfield_rank_shape(
-                            bw,
-                            es,
-                            ew,
-                            Some(self.enum_int_rank(ew)),
-                        );
-                    }
-                    _ => {}
-                },
-                _ => {}
-            }
-        }
-        match shape_data {
-            RankShape::Int { width, .. } if width.bits() < int_bits => {
-                self.intern_rank_shape(RankShape::Int {
-                    signed: true,
-                    width: int_width,
-                    rank: Some(IntRank::Int),
-                })
-            }
+        let bw = self.out.expr_bit_width(self.cx, expr);
+        match self.rank_shape(shape).clone() {
             RankShape::Int {
                 signed,
-                width: _,
-                rank: Some(IntRank::PlainChar | IntRank::Char | IntRank::Short),
-            } => self.intern_rank_shape(RankShape::Int {
-                signed,
-                width: int_width,
-                rank: Some(IntRank::Int),
-            }),
+                width,
+                rank,
+            } => {
+                if let Some(bw) = bw {
+                    return self.promote_bitfield_rank_shape(bw, signed, width, rank);
+                }
+                if width.bits() < int_bits {
+                    self.intern_rank_shape(RankShape::Int {
+                        signed: true,
+                        width: int_width,
+                        rank: Some(IntRank::Int),
+                    })
+                } else if matches!(
+                    rank,
+                    Some(IntRank::PlainChar | IntRank::Char | IntRank::Short)
+                ) {
+                    self.intern_rank_shape(RankShape::Int {
+                        signed,
+                        width: int_width,
+                        rank: Some(IntRank::Int),
+                    })
+                } else {
+                    Ok(shape)
+                }
+            }
             RankShape::Other(id) => match *self.out.ty(self.out.unqualified(id)) {
                 ResolvedType::Bool => self.intern_rank_shape(RankShape::Int {
                     signed: true,
@@ -11459,14 +10937,10 @@ impl<'a> Analyzer<'a> {
                 }),
                 ResolvedType::Enum(eid) => {
                     let (es, ew) = self.out.enum_underlying(eid);
-                    if ew.bits() < int_bits {
-                        self.intern_rank_shape(RankShape::Int {
-                            signed: true,
-                            width: int_width,
-                            rank: Some(IntRank::Int),
-                        })
+                    let erank = self.enum_int_rank(ew);
+                    if let Some(bw) = bw {
+                        self.promote_bitfield_rank_shape(bw, es, ew, Some(erank))
                     } else {
-                        let erank = self.enum_int_rank(ew);
                         self.intern_rank_shape(RankShape::Int {
                             signed: es,
                             width: ew,
@@ -11509,31 +10983,24 @@ impl<'a> Analyzer<'a> {
         rhs_shape: RankShapeId,
         fallback_ty: ResolvedTypeId,
     ) -> crate::Result<RankShapeId> {
-        if self.out.is_float(fallback_ty) {
-            let lf = match *self.rank_shape(lhs_shape) {
-                RankShape::Float { bits, rank } => Some((bits, rank)),
-                _ => None,
-            };
-            let rf = match *self.rank_shape(rhs_shape) {
-                RankShape::Float { bits, rank } => Some((bits, rank)),
-                _ => None,
-            };
-            return match (lf, rf) {
-                (Some((ba, ra)), Some((bb, rb))) => {
-                    let fa = ra.unwrap_or_else(|| default_float_rank(ba));
-                    let fb = rb.unwrap_or_else(|| default_float_rank(bb));
-                    let (bits, rank) = match fa.cmp(&fb) {
-                        core::cmp::Ordering::Greater => (ba, ra),
-                        core::cmp::Ordering::Less => (bb, rb),
-                        core::cmp::Ordering::Equal => (ba.max(bb), ra.or(rb)),
-                    };
-                    self.intern_rank_shape(RankShape::Float { bits, rank })
-                }
-                (Some((bits, rank)), None) | (None, Some((bits, rank))) => {
-                    self.intern_rank_shape(RankShape::Float { bits, rank })
-                }
-                (None, None) => self.rank_shape_from_resolved(fallback_ty),
-            };
+        match (
+            self.rank_shape(lhs_shape).clone(),
+            self.rank_shape(rhs_shape).clone(),
+        ) {
+            (RankShape::Float { bits: ba, rank: ra }, RankShape::Float { bits: bb, rank: rb }) => {
+                let fa = ra.unwrap_or_else(|| default_float_rank(ba));
+                let fb = rb.unwrap_or_else(|| default_float_rank(bb));
+                let (bits, rank) = match fa.cmp(&fb) {
+                    core::cmp::Ordering::Greater => (ba, ra),
+                    core::cmp::Ordering::Less => (bb, rb),
+                    core::cmp::Ordering::Equal => (ba.max(bb), ra.or(rb)),
+                };
+                return self.intern_rank_shape(RankShape::Float { bits, rank });
+            }
+            (RankShape::Float { bits, rank }, _) | (_, RankShape::Float { bits, rank }) => {
+                return self.intern_rank_shape(RankShape::Float { bits, rank });
+            }
+            _ => {}
         }
         let a_id = self.promote_rank_shape(lhs, lhs_shape)?;
         let b_id = self.promote_rank_shape(rhs, rhs_shape)?;
@@ -11620,24 +11087,8 @@ impl<'a> Analyzer<'a> {
                 if let Some((_, Some((_, shape)))) = self.lookup_value_with_type(*sym) {
                     return Ok(shape);
                 }
-                if let Some(shape) = self
-                    .out
-                    .resolution(id)
-                    .and_then(|sym_id| self.symbol_ranks.get(&sym_id).copied())
-                {
-                    Ok(shape)
-                } else {
-                    self.rank_shape_from_resolved(ty)
-                }
-            }
-            HirNode::IntLiteral(_) => {
-                if let ResolvedType::Int { signed, width } = *self.out.ty(self.out.unqualified(ty))
-                {
-                    self.intern_rank_shape(RankShape::Int {
-                        signed,
-                        width,
-                        rank: self.cx.int_literal_rank(id),
-                    })
+                if let Some(sym_id) = self.out.resolution(id) {
+                    Ok(self.symbol_rank(sym_id))
                 } else {
                     self.rank_shape_from_resolved(ty)
                 }
@@ -11665,41 +11116,8 @@ impl<'a> Analyzer<'a> {
                     rank: Some(self.builtins.wchar_rank),
                 }),
             },
-            HirNode::FloatLiteral(sym) => {
-                let bits = match *self.out.ty(self.out.unqualified(ty)) {
-                    ResolvedType::Float { bits } => bits,
-                    _ => 64,
-                };
-                let rank = self.float_literal_rank(*sym);
-                self.intern_rank_shape(RankShape::Float {
-                    bits,
-                    rank: Some(rank),
-                })
-            }
-            HirNode::StringLiteral(_) => {
-                let len = match *self.out.ty(self.out.unqualified(ty)) {
-                    ResolvedType::Array { length, .. } => length,
-                    _ => None,
-                };
-                let (_, signed, width, rank) = self.string_literal_elem_spec(id);
-                let elem = self.intern_rank_shape(RankShape::Int {
-                    signed,
-                    width,
-                    rank: Some(rank),
-                })?;
-                self.intern_rank_shape(RankShape::Array {
-                    element: elem,
-                    bound: len.map_or(ArrayBound::Unsized, ArrayBound::Known),
-                })
-            }
-            HirNode::Assign { target, .. } => match self.node_ranks.get(target).copied() {
-                Some(shape) => Ok(shape),
-                None => self.rank_shape_from_resolved(ty),
-            },
-            HirNode::Postfix { operand, .. } => match self.node_ranks.get(operand).copied() {
-                Some(shape) => Ok(shape),
-                None => self.rank_shape_from_resolved(ty),
-            },
+            HirNode::Assign { target, .. } => self.expr_rank_shape(*target, ty),
+            HirNode::Postfix { operand, .. } => self.expr_rank_shape(*operand, ty),
             HirNode::Unary { op, operand } => {
                 let op_ty = self.out.node_type(*operand).unwrap_or(self.builtins.error);
                 let op_shape = self.expr_rank_shape(*operand, op_ty)?;
@@ -11822,26 +11240,24 @@ impl<'a> Analyzer<'a> {
                                 self.intern_rank_shape(RankShape::Other(self.builtins.void))?;
                             self.intern_rank_shape(RankShape::Pointer(void_s))
                         } else {
-                            let pointees_compat = (|| -> bool {
+                            let pointees_compat = {
                                 let au = self.out.unqualified(tty);
                                 let bu = self.out.unqualified(ety);
                                 let lhs_pointee = match *self.out.ty(au) {
                                     ResolvedType::Pointer(p)
                                     | ResolvedType::Array { element: p, .. } => p,
-                                    ResolvedType::Function { .. } => au,
-                                    _ => return false,
+                                    _ => au,
                                 };
                                 let rhs_pointee = match *self.out.ty(bu) {
                                     ResolvedType::Pointer(p)
                                     | ResolvedType::Array { element: p, .. } => p,
-                                    ResolvedType::Function { .. } => bu,
-                                    _ => return false,
+                                    _ => bu,
                                 };
                                 self.types_compatible_ignoring_effective_qualifiers(
                                     lhs_pointee,
                                     rhs_pointee,
                                 ) && self.rank_shapes_compatible(pa, pb)
-                            })();
+                            };
                             if pointees_compat {
                                 let comp = self.composite_rank_shape(pa, pb)?;
                                 self.intern_rank_shape(RankShape::Pointer(comp))
@@ -11893,7 +11309,6 @@ impl<'a> Analyzer<'a> {
                     _ => self.rank_shape_from_resolved(ty),
                 }
             }
-            HirNode::Cast { ty: hty, .. } => self.node_target_rank_shape(id, *hty, ty),
             HirNode::Comma { rhs, .. } => {
                 let rty = self.out.node_type(*rhs).unwrap_or(self.builtins.error);
                 let raw_r = self.expr_rank_shape(*rhs, rty)?;
@@ -11918,32 +11333,10 @@ impl<'a> Analyzer<'a> {
                     self.rank_shape_from_resolved(ty)
                 }
             }
-            HirNode::CompoundLiteral { ty: hty, .. } => {
-                let mut shape = self.node_target_rank_shape(id, *hty, ty)?;
-                if let (
-                    &RankShape::Array { element, .. },
-                    &ResolvedType::Array {
-                        length: Some(len), ..
-                    },
-                ) = (
-                    self.rank_shape(shape),
-                    self.out.ty(self.out.unqualified(ty)),
-                ) {
-                    shape = self.intern_rank_shape(RankShape::Array {
-                        element,
-                        bound: ArrayBound::Known(len),
-                    })?;
-                }
-                Ok(shape)
-            }
             _ => self.rank_shape_from_resolved(ty),
         }
     }
 
-    #[expect(
-        clippy::too_many_lines,
-        reason = "checks structural rank-shape compatibility for `_Generic` while distinguishing unresolved layout-dependent array bounds"
-    )]
     fn rank_shapes_generic_compat(&self, a: RankShapeId, b: RankShapeId) -> GenericCompat {
         let mut stack = vec![(a, b)];
         let mut visited: HashSet<(RankShapeId, RankShapeId)> = HashSet::default();
@@ -11956,35 +11349,19 @@ impl<'a> Analyzer<'a> {
             // `int[sizeof(char)]` and `int[sizeof(double)]` intern to the same `RankShapeId`
             // (`ArrayBound::NeedsLayout`), so structural traversal is required to report
             // `GenericCompat::NeedsLayout` rather than false compatibility.
+            // Callers check `types_compatible_qualified` first, so base widths/signedness/arities
+            // already match; only rank distinctions and layout-dependent array bounds remain.
             match (self.rank_shape(cur_a), self.rank_shape(cur_b)) {
-                (
-                    RankShape::Int {
-                        signed: sa,
-                        width: wa,
-                        rank: ra,
-                    },
-                    RankShape::Int {
-                        signed: sb,
-                        width: wb,
-                        rank: rb,
-                    },
-                ) => {
-                    if sa != sb
-                        || wa != wb
-                        || !match (ra, rb) {
-                            (Some(x), Some(y)) => x == y,
-                            _ => true,
-                        }
+                (RankShape::Int { rank: ra, .. }, RankShape::Int { rank: rb, .. }) => {
+                    if let (Some(x), Some(y)) = (ra, rb)
+                        && x != y
                     {
                         return GenericCompat::Incompatible;
                     }
                 }
-                (
-                    RankShape::Float { bits: ba, rank: ra },
-                    RankShape::Float { bits: bb, rank: rb },
-                ) => {
+                (RankShape::Float { bits: ba, rank: ra }, RankShape::Float { rank: rb, .. }) => {
                     let default_rank = default_float_rank(*ba);
-                    if ba != bb || ra.unwrap_or(default_rank) != rb.unwrap_or(default_rank) {
+                    if ra.unwrap_or(default_rank) != rb.unwrap_or(default_rank) {
                         return GenericCompat::Incompatible;
                     }
                 }
@@ -12001,18 +11378,14 @@ impl<'a> Analyzer<'a> {
                         bound: bb,
                     },
                 ) => {
-                    match (*ba, *bb) {
-                        (ArrayBound::Known(la), ArrayBound::Known(lb)) if la != lb => {
-                            return GenericCompat::Incompatible;
-                        }
+                    if matches!(
+                        (*ba, *bb),
                         (
                             ArrayBound::NeedsLayout,
-                            ArrayBound::Known(_) | ArrayBound::NeedsLayout,
-                        )
-                        | (ArrayBound::Known(_), ArrayBound::NeedsLayout) => {
-                            needs_layout = true;
-                        }
-                        _ => {}
+                            ArrayBound::Known(_) | ArrayBound::NeedsLayout
+                        ) | (ArrayBound::Known(_), ArrayBound::NeedsLayout)
+                    ) {
+                        needs_layout = true;
                     }
                     stack.push((*ea, *eb));
                 }
@@ -12020,74 +11393,39 @@ impl<'a> Analyzer<'a> {
                     RankShape::Function {
                         params: pa,
                         ret: ra,
-                        variadic: va,
                         has_prototype: ha,
+                        ..
                     },
                     RankShape::Function {
                         params: pb,
                         ret: rb,
-                        variadic: vb,
                         has_prototype: hb,
+                        ..
                     },
                 ) => {
                     stack.push((*ra, *rb));
                     match (*ha, *hb) {
                         (true, true) => {
-                            if va != vb || pa.len() != pb.len() {
-                                return GenericCompat::Incompatible;
-                            }
                             for (&xa, &xb) in pa.iter().zip(pb.iter()) {
                                 stack.push((xa, xb));
                             }
                         }
                         (true, false) => {
-                            if *va || !pa.iter().all(|&p| self.rank_shape_default_arg_promoted(p)) {
+                            if !pa.iter().all(|&p| self.rank_shape_default_arg_promoted(p)) {
                                 return GenericCompat::Incompatible;
                             }
                         }
                         (false, true) => {
-                            if *vb || !pb.iter().all(|&p| self.rank_shape_default_arg_promoted(p)) {
+                            if !pb.iter().all(|&p| self.rank_shape_default_arg_promoted(p)) {
                                 return GenericCompat::Incompatible;
                             }
                         }
                         (false, false) => {}
                     }
                 }
-                (
-                    RankShape::Other(other_id),
-                    RankShape::Int {
-                        signed,
-                        width,
-                        rank,
-                    },
-                )
-                | (
-                    RankShape::Int {
-                        signed,
-                        width,
-                        rank,
-                    },
-                    RankShape::Other(other_id),
-                ) if matches!(
-                    self.out.ty(self.out.unqualified(*other_id)),
-                    ResolvedType::Enum(_)
-                ) =>
-                {
-                    if let ResolvedType::Enum(eid) = *self.out.ty(self.out.unqualified(*other_id)) {
-                        if !self.out.enums.index(eid).complete {
-                            return GenericCompat::Incompatible;
-                        }
-                        let (es, ew) = self.out.enum_underlying(eid);
-                        let erank = self.enum_int_rank(ew);
-                        if !(*signed == es && *width == ew && rank.is_none_or(|r| r == erank)) {
-                            return GenericCompat::Incompatible;
-                        }
-                    } else {
-                        return GenericCompat::Incompatible;
-                    }
-                }
-                (RankShape::Other(oa), RankShape::Other(ob))
-                    if !self.out.types_compatible(*oa, *ob) =>
+                (RankShape::Other(other_id), RankShape::Int { rank, .. })
+                | (RankShape::Int { rank, .. }, RankShape::Other(other_id))
+                    if !self.enum_other_matches_int_rank(*other_id, *rank) =>
                 {
                     return GenericCompat::Incompatible;
                 }
@@ -12101,10 +11439,15 @@ impl<'a> Analyzer<'a> {
         }
     }
 
-    #[expect(
-        clippy::too_many_lines,
-        reason = "checks structural rank-shape compatibility across integers, floats, pointers, arrays, functions, and complete enums"
-    )]
+    fn enum_other_matches_int_rank(&self, other_id: ResolvedTypeId, rank: Option<IntRank>) -> bool {
+        if let ResolvedType::Enum(eid) = *self.out.ty(self.out.unqualified(other_id)) {
+            let (_, ew) = self.out.enum_underlying(eid);
+            rank.is_none_or(|r| r == self.enum_int_rank(ew))
+        } else {
+            true
+        }
+    }
+
     fn rank_shapes_compatible(&self, a: RankShapeId, b: RankShapeId) -> bool {
         if a == b {
             return true;
@@ -12115,130 +11458,61 @@ impl<'a> Analyzer<'a> {
             if cur_a == cur_b || !visited.insert((cur_a, cur_b)) {
                 continue;
             }
+            // Callers verify `types_compatible` first, so base widths/signedness/lengths/arities
+            // already match; this checks C rank distinctions and default-argument promotion ranks.
             match (self.rank_shape(cur_a), self.rank_shape(cur_b)) {
-                (
-                    RankShape::Int {
-                        signed: sa,
-                        width: wa,
-                        rank: ra,
-                    },
-                    RankShape::Int {
-                        signed: sb,
-                        width: wb,
-                        rank: rb,
-                    },
-                ) => {
-                    if sa != sb
-                        || wa != wb
-                        || !match (ra, rb) {
-                            (Some(x), Some(y)) => x == y,
-                            _ => true,
-                        }
-                    {
-                        return false;
-                    }
+                (RankShape::Int { rank: Some(_), .. }, RankShape::Int { rank: Some(_), .. }) => {
+                    return false;
                 }
-                (
-                    RankShape::Float { bits: ba, rank: ra },
-                    RankShape::Float { bits: bb, rank: rb },
-                ) => {
+                (RankShape::Float { bits: ba, rank: ra }, RankShape::Float { rank: rb, .. }) => {
                     let default_rank = default_float_rank(*ba);
-                    if ba != bb || ra.unwrap_or(default_rank) != rb.unwrap_or(default_rank) {
+                    if ra.unwrap_or(default_rank) != rb.unwrap_or(default_rank) {
                         return false;
                     }
                 }
                 (RankShape::Pointer(pa), RankShape::Pointer(pb)) => {
                     stack.push((*pa, *pb));
                 }
-                (
-                    RankShape::Array {
-                        element: ea,
-                        bound: ba,
-                    },
-                    RankShape::Array {
-                        element: eb,
-                        bound: bb,
-                    },
-                ) => {
-                    let la = ba.length();
-                    let lb = bb.length();
-                    if !(la.is_none() || lb.is_none() || la == lb) {
-                        return false;
-                    }
+                (RankShape::Array { element: ea, .. }, RankShape::Array { element: eb, .. }) => {
                     stack.push((*ea, *eb));
                 }
                 (
                     RankShape::Function {
                         params: pa,
                         ret: ra,
-                        variadic: va,
                         has_prototype: ha,
+                        ..
                     },
                     RankShape::Function {
                         params: pb,
                         ret: rb,
-                        variadic: vb,
                         has_prototype: hb,
+                        ..
                     },
                 ) => {
                     stack.push((*ra, *rb));
                     match (*ha, *hb) {
                         (true, true) => {
-                            if va != vb || pa.len() != pb.len() {
-                                return false;
-                            }
                             for (&xa, &xb) in pa.iter().zip(pb.iter()) {
                                 stack.push((xa, xb));
                             }
                         }
                         (true, false) => {
-                            if *va || !pa.iter().all(|&p| self.rank_shape_default_arg_promoted(p)) {
+                            if !pa.iter().all(|&p| self.rank_shape_default_arg_promoted(p)) {
                                 return false;
                             }
                         }
                         (false, true) => {
-                            if *vb || !pb.iter().all(|&p| self.rank_shape_default_arg_promoted(p)) {
+                            if !pb.iter().all(|&p| self.rank_shape_default_arg_promoted(p)) {
                                 return false;
                             }
                         }
                         (false, false) => {}
                     }
                 }
-                (
-                    RankShape::Other(other_id),
-                    RankShape::Int {
-                        signed,
-                        width,
-                        rank,
-                    },
-                )
-                | (
-                    RankShape::Int {
-                        signed,
-                        width,
-                        rank,
-                    },
-                    RankShape::Other(other_id),
-                ) if matches!(
-                    self.out.ty(self.out.unqualified(*other_id)),
-                    ResolvedType::Enum(_)
-                ) =>
-                {
-                    if let ResolvedType::Enum(eid) = *self.out.ty(self.out.unqualified(*other_id)) {
-                        if !self.out.enums.index(eid).complete {
-                            return false;
-                        }
-                        let (es, ew) = self.out.enum_underlying(eid);
-                        let erank = self.enum_int_rank(ew);
-                        if !(*signed == es && *width == ew && rank.is_none_or(|r| r == erank)) {
-                            return false;
-                        }
-                    } else {
-                        return false;
-                    }
-                }
-                (RankShape::Other(oa), RankShape::Other(ob))
-                    if !self.out.types_compatible(*oa, *ob) =>
+                (RankShape::Other(other_id), RankShape::Int { rank, .. })
+                | (RankShape::Int { rank, .. }, RankShape::Other(other_id))
+                    if !self.enum_other_matches_int_rank(*other_id, *rank) =>
                 {
                     return false;
                 }
@@ -12258,84 +11532,41 @@ impl<'a> Analyzer<'a> {
             if cur_a == cur_b || !visited.insert((cur_a, cur_b)) {
                 continue;
             }
+            // Caller verifies `types_identical_for_typedef` first, so base structures already match.
             match (self.rank_shape(cur_a), self.rank_shape(cur_b)) {
-                (
-                    RankShape::Int {
-                        signed: sa,
-                        width: wa,
-                        rank: ra,
-                    },
-                    RankShape::Int {
-                        signed: sb,
-                        width: wb,
-                        rank: rb,
-                    },
-                ) => {
-                    if sa != sb
-                        || wa != wb
-                        || !match (ra, rb) {
-                            (Some(x), Some(y)) => x == y,
-                            _ => true,
-                        }
-                    {
-                        return false;
-                    }
+                (RankShape::Int { rank: Some(_), .. }, RankShape::Int { rank: Some(_), .. }) => {
+                    return false;
                 }
-                (
-                    RankShape::Float { bits: ba, rank: ra },
-                    RankShape::Float { bits: bb, rank: rb },
-                ) => {
+                (RankShape::Float { bits: ba, rank: ra }, RankShape::Float { rank: rb, .. }) => {
                     let default_rank = default_float_rank(*ba);
-                    if ba != bb || ra.unwrap_or(default_rank) != rb.unwrap_or(default_rank) {
+                    if ra.unwrap_or(default_rank) != rb.unwrap_or(default_rank) {
                         return false;
                     }
                 }
                 (RankShape::Pointer(pa), RankShape::Pointer(pb)) => {
                     stack.push((*pa, *pb));
                 }
-                (
-                    RankShape::Array {
-                        element: ea,
-                        bound: ba,
-                    },
-                    RankShape::Array {
-                        element: eb,
-                        bound: bb,
-                    },
-                ) => {
-                    if ba != bb {
-                        return false;
-                    }
+                (RankShape::Array { element: ea, .. }, RankShape::Array { element: eb, .. }) => {
                     stack.push((*ea, *eb));
                 }
                 (
                     RankShape::Function {
                         params: pa,
                         ret: ra,
-                        variadic: va,
-                        has_prototype: ha,
+                        ..
                     },
                     RankShape::Function {
                         params: pb,
                         ret: rb,
-                        variadic: vb,
-                        has_prototype: hb,
+                        ..
                     },
                 ) => {
-                    if ha != hb || va != vb || pa.len() != pb.len() {
-                        return false;
-                    }
                     stack.push((*ra, *rb));
                     for (&xa, &xb) in pa.iter().zip(pb.iter()) {
                         stack.push((xa, xb));
                     }
                 }
-                (RankShape::Other(oa), RankShape::Other(ob)) => {
-                    if !self.out.types_identical_for_typedef(*oa, *ob) {
-                        return false;
-                    }
-                }
-                _ => return false,
+                _ => {}
             }
         }
         true
@@ -12515,74 +11746,77 @@ impl<'a> Analyzer<'a> {
         }
     }
 
-    fn integer_promote(&self, ty: ResolvedTypeId) -> ResolvedTypeId {
-        let unqual = self.out.unqualified(ty);
-        match *self.out.ty(unqual) {
-            ResolvedType::Bool => self.builtins.int_ty,
-            ResolvedType::Enum(eid) => {
-                let (es, ew) = self.out.enum_underlying(eid);
-                if ew.bits() < self.builtins.int_width.bits() {
-                    self.builtins.int_ty
-                } else {
-                    self.builtin_int_for(es, ew)
-                }
-            }
-            ResolvedType::Int { width, .. } if width.bits() < self.builtins.int_width.bits() => {
-                self.builtins.int_ty
-            }
-            _ => unqual,
+    fn int_or_enum_spec(&self, ty: ResolvedTypeId) -> Option<(bool, IntWidth)> {
+        match *self.out.ty(self.out.unqualified(ty)) {
+            ResolvedType::Int { signed, width } => Some((signed, width)),
+            ResolvedType::Enum(eid) => Some(self.out.enum_underlying(eid)),
+            _ => None,
         }
     }
 
-    fn integer_promote_expr(&self, expr: HirNodeId, ty: ResolvedTypeId) -> ResolvedTypeId {
+    fn integer_promote_spec(
+        &self,
+        expr: HirNodeId,
+        ty: ResolvedTypeId,
+    ) -> (ResolvedTypeId, bool, IntWidth) {
         let unqual = self.out.unqualified(ty);
         if let Some(bw) = self.out.expr_bit_width(self.cx, expr) {
             let int_bits = self.builtins.int_width.bits();
             return match *self.out.ty(unqual) {
-                ResolvedType::Bool => self.builtins.int_ty,
                 ResolvedType::Enum(eid) => {
                     let (es, ew) = self.out.enum_underlying(eid);
                     if bw < int_bits || (es && bw == int_bits) {
-                        self.builtins.int_ty
+                        (self.builtins.int_ty, true, self.builtins.int_width)
                     } else if !es && bw == int_bits {
-                        self.builtins.uint_ty
+                        (self.builtins.uint_ty, false, self.builtins.int_width)
                     } else {
-                        self.builtin_int_for(es, ew)
+                        (self.builtin_int_for(es, ew), es, ew)
                     }
                 }
-                ResolvedType::Int { signed, .. } => {
+                ResolvedType::Int { signed, width } => {
                     if bw < int_bits || (signed && bw == int_bits) {
-                        self.builtins.int_ty
+                        (self.builtins.int_ty, true, self.builtins.int_width)
                     } else if !signed && bw == int_bits {
-                        self.builtins.uint_ty
+                        (self.builtins.uint_ty, false, self.builtins.int_width)
                     } else {
-                        unqual
+                        (unqual, signed, width)
                     }
                 }
-                _ => unqual,
+                _ => (self.builtins.int_ty, true, self.builtins.int_width),
             };
         }
-        self.integer_promote(ty)
+        match *self.out.ty(unqual) {
+            ResolvedType::Bool => (self.builtins.int_ty, true, self.builtins.int_width),
+            ResolvedType::Enum(eid) => {
+                let (es, ew) = self.out.enum_underlying(eid);
+                (self.builtin_int_for(es, ew), es, ew)
+            }
+            ResolvedType::Int { signed, width } => {
+                if width.bits() < self.builtins.int_width.bits() {
+                    (self.builtins.int_ty, true, self.builtins.int_width)
+                } else {
+                    (unqual, signed, width)
+                }
+            }
+            _ => (unqual, true, self.builtins.int_width),
+        }
     }
 
-    fn float_expr_is_decimal(&self, expr: HirNodeId, ty: ResolvedTypeId) -> Option<bool> {
-        let unqual = self.out.unqualified(ty);
-        if !self.out.is_float(unqual) {
-            return None;
-        }
-        let rank = match self
+    fn integer_promote_expr(&self, expr: HirNodeId, ty: ResolvedTypeId) -> ResolvedTypeId {
+        self.integer_promote_spec(expr, ty).0
+    }
+
+    fn float_expr_is_decimal(&self, expr: HirNodeId, _ty: ResolvedTypeId) -> Option<bool> {
+        if let Some(&RankShape::Float { bits, rank }) = self
             .expr_rank_shape_opt(expr)
             .map(|sid| self.rank_shape(sid))
         {
-            Some(RankShape::Float { bits, rank }) => {
-                rank.unwrap_or_else(|| default_float_rank(*bits))
-            }
-            _ => match *self.out.ty(unqual) {
-                ResolvedType::Float { bits } => default_float_rank(bits),
-                _ => return None,
-            },
-        };
-        Some(is_decimal_float_rank(rank))
+            Some(is_decimal_float_rank(
+                rank.unwrap_or_else(|| default_float_rank(bits)),
+            ))
+        } else {
+            None
+        }
     }
 
     fn check_mixed_float_operands(
@@ -12617,46 +11851,27 @@ impl<'a> Analyzer<'a> {
         let lhs = self.out.unqualified(lhs);
         let rhs = self.out.unqualified(rhs);
         match (self.out.ty(lhs), self.out.ty(rhs)) {
-            (ResolvedType::Error, _) | (_, ResolvedType::Error) => self.builtins.error,
             (ResolvedType::Float { bits: a }, ResolvedType::Float { bits: b }) => {
-                if let (Some(ld), Some(rd)) = (
-                    self.float_expr_is_decimal(lhs_expr, lhs),
-                    self.float_expr_is_decimal(rhs_expr, rhs),
-                ) && ld != rd
-                {
-                    return self.builtins.error;
+                if *a >= *b {
+                    lhs
+                } else {
+                    rhs
                 }
-                if *a >= *b { lhs } else { rhs }
             }
             (ResolvedType::Float { .. }, _) => lhs,
             (_, ResolvedType::Float { .. }) => rhs,
             _ => {
-                let a = self.integer_promote_expr(lhs_expr, lhs);
-                let b = self.integer_promote_expr(rhs_expr, rhs);
-                match (self.out.ty(a), self.out.ty(b)) {
-                    (
-                        ResolvedType::Int {
-                            signed: sa,
-                            width: wa,
-                        },
-                        ResolvedType::Int {
-                            signed: _,
-                            width: wb,
-                        },
-                    ) => {
-                        let bits_a = wa.bits();
-                        let bits_b = wb.bits();
-                        if bits_a > bits_b {
-                            a
-                        } else if bits_b > bits_a {
-                            b
-                        } else if !*sa {
-                            a
-                        } else {
-                            b
-                        }
-                    }
-                    _ => a,
+                let (a, sa, wa) = self.integer_promote_spec(lhs_expr, lhs);
+                let (b, _, wb) = self.integer_promote_spec(rhs_expr, rhs);
+                let (bits_a, bits_b) = (wa.bits(), wb.bits());
+                if bits_a > bits_b {
+                    a
+                } else if bits_b > bits_a {
+                    b
+                } else if !sa {
+                    a
+                } else {
+                    b
                 }
             }
         }
@@ -12741,11 +11956,14 @@ impl<'a> Analyzer<'a> {
         false
     }
 
-    fn rank_shape_top_explicit_array_bound(&self, shape: RankShapeId) -> bool {
-        matches!(
-            self.rank_shape(shape),
-            RankShape::Array { bound, .. } if bound.is_explicit()
-        )
+    fn unsized_array_element_shape(&self, shape: RankShapeId) -> Option<RankShapeId> {
+        match *self.rank_shape(shape) {
+            RankShape::Array {
+                element,
+                bound: ArrayBound::Unsized,
+            } => Some(element),
+            _ => None,
+        }
     }
 
     fn rank_shape_is_vla(&self, mut shape: RankShapeId) -> bool {
@@ -12774,29 +11992,17 @@ impl<'a> Analyzer<'a> {
                     let signed = (c as u8) as i8;
                     i128::from(signed)
                 } else {
-                    cast_const_int(
-                        i128::from(c),
-                        &ResolvedType::Int {
-                            signed: true,
-                            width: self.builtins.int_width,
-                        },
-                        &self.out,
-                    )
-                    .unwrap_or_else(|| i128::from(c))
+                    trunc_const_int(i128::from(c), true, self.builtins.int_width)
                 }
             }
             CharEncoding::Utf8 => i128::from(c & 0xff),
             CharEncoding::Utf16 => i128::from(c & 0xffff),
             CharEncoding::Utf32 => i128::from(c),
-            CharEncoding::Wide => cast_const_int(
+            CharEncoding::Wide => trunc_const_int(
                 i128::from(c),
-                &ResolvedType::Int {
-                    signed: self.builtins.wchar_signed,
-                    width: self.builtins.wchar_width,
-                },
-                &self.out,
-            )
-            .unwrap_or_else(|| i128::from(c)),
+                self.builtins.wchar_signed,
+                self.builtins.wchar_width,
+            ),
         }
     }
 
@@ -12955,10 +12161,10 @@ impl<'a> Analyzer<'a> {
                 let idx = self.out.generic_selection(id)?;
                 self.eval_const_int_guarded(associations.get(idx)?.expr, visited)
             }
-            HirNode::SizeofType(hir_ty) => {
+            HirNode::SizeofType(_) => {
                 let layout = self.layout?;
                 let target = self.out.target_type(id)?;
-                let shape = self.node_target_rank_shape_opt(id, *hir_ty);
+                let shape = self.node_target_rank_shape_opt(id);
                 if shape.is_some_and(|s| self.rank_shape_is_vla(s))
                     || !self.is_complete_object_type_with_shape(target, shape)
                 {
@@ -12982,10 +12188,10 @@ impl<'a> Analyzer<'a> {
                 let (size, _) = self.type_size_and_align(op_ty, layout)?;
                 i128::try_from(size).ok()
             }
-            HirNode::AlignofType(hir_ty) => {
+            HirNode::AlignofType(_) => {
                 let layout = self.layout?;
                 let target = self.out.target_type(id)?;
-                let shape = self.node_target_rank_shape_opt(id, *hir_ty);
+                let shape = self.node_target_rank_shape_opt(id);
                 if !self.is_complete_object_type_with_shape(target, shape) {
                     return None;
                 }
@@ -13074,8 +12280,8 @@ impl<'a> Analyzer<'a> {
                 .generic_selection(id)
                 .and_then(|idx| associations.get(idx))
                 .is_some_and(|assoc| self.is_structural_const_int_guarded(assoc.expr, visited)),
-            HirNode::SizeofType(hir_ty) => self.out.target_type(id).is_some_and(|ty| {
-                let shape = self.node_target_rank_shape_opt(id, *hir_ty);
+            HirNode::SizeofType(_) => self.out.target_type(id).is_some_and(|ty| {
+                let shape = self.node_target_rank_shape_opt(id);
                 !shape.is_some_and(|s| self.rank_shape_is_vla(s))
                     && self.is_complete_object_type_with_shape(ty, shape)
             }),
@@ -13087,8 +12293,8 @@ impl<'a> Analyzer<'a> {
                             && self.is_complete_object_type_with_shape(ty, shape)
                     })
             }
-            HirNode::AlignofType(hir_ty) => self.out.target_type(id).is_some_and(|ty| {
-                let shape = self.node_target_rank_shape_opt(id, *hir_ty);
+            HirNode::AlignofType(_) => self.out.target_type(id).is_some_and(|ty| {
+                let shape = self.node_target_rank_shape_opt(id);
                 self.is_complete_object_type_with_shape(ty, shape)
             }),
             HirNode::AlignofExpr(operand) => {
@@ -13159,10 +12365,8 @@ impl<'a> Analyzer<'a> {
                     exprs.push(*else_expr);
                 }
                 HirNode::GenericSelection { associations, .. } => {
-                    if let Some(idx) = self.out.generic_selection(id)
-                        && let Some(assoc) = associations.get(idx)
-                    {
-                        exprs.push(assoc.expr);
+                    if let Some(idx) = self.out.generic_selection(id) {
+                        exprs.push(associations.index(idx).expr);
                     }
                 }
                 HirNode::CompoundLiteral { init: sub_init, .. } => {
@@ -13182,6 +12386,18 @@ impl<'a> Analyzer<'a> {
             }
         }
         false
+    }
+
+    fn const_shift_operand_spec(
+        &self,
+        op: BinaryOp,
+        lhs: HirNodeId,
+        rhs: HirNodeId,
+    ) -> (bool, u32) {
+        match self.const_binary_operand_type(op, lhs, rhs) {
+            Some(ResolvedType::Int { signed, width }) => (!*signed, width.bits()),
+            _ => (false, self.builtins.int_width.bits()),
+        }
     }
 
     #[expect(
@@ -13217,9 +12433,6 @@ impl<'a> Analyzer<'a> {
                 .out
                 .resolution(id)
                 .map_or(LayoutFreeIce::Invalid, |sym| {
-                    if self.initializing_constexpr == Some(sym) {
-                        return LayoutFreeIce::Invalid;
-                    }
                     match self.out.symbols.index(sym).kind {
                         HirSymbolKind::EnumConst { value, .. } => LayoutFreeIce::Value(value),
                         _ => self
@@ -13362,17 +12575,7 @@ impl<'a> Analyzer<'a> {
                                 LayoutFreeIce::Invalid
                             } else if matches!(op, BinaryOp::Shl | BinaryOp::Shr) {
                                 let (unsigned, op_bits) =
-                                    match self.const_binary_operand_type(*op, *lhs, *rhs) {
-                                        Some(ResolvedType::Int { signed, width }) => {
-                                            (!*signed, width.bits())
-                                        }
-                                        Some(ResolvedType::Enum(eid)) => {
-                                            let (es, ew) = self.out.enum_underlying(*eid);
-                                            (!es, ew.bits())
-                                        }
-                                        Some(ResolvedType::Bool) => (true, 1),
-                                        _ => (false, self.builtins.int_width.bits()),
-                                    };
+                                    self.const_shift_operand_spec(*op, *lhs, *rhs);
                                 let bad_shift = matches!(r, LayoutFreeIce::Value(b) if u32::try_from(b).ok().is_none_or(|s| s >= op_bits));
                                 let bad_neg_lhs = *op == BinaryOp::Shl
                                     && !unsigned
@@ -13488,11 +12691,6 @@ impl<'a> Analyzer<'a> {
             .map(|t| self.out.ty(self.out.unqualified(t)));
         let (unsigned, op_bits) = match node_ty {
             Some(ResolvedType::Int { signed, width }) => (!*signed, width.bits()),
-            Some(ResolvedType::Enum(eid)) => {
-                let (es, ew) = self.out.enum_underlying(*eid);
-                (!es, ew.bits())
-            }
-            Some(ResolvedType::Bool) => (true, 1),
             _ => (false, self.builtins.int_width.bits()),
         };
         let neg = if unsigned {
@@ -13517,11 +12715,6 @@ impl<'a> Analyzer<'a> {
         let ca = op_ty.map_or(a, |t| cast_const_int(a, t, &self.out).unwrap_or(a));
         let (unsigned, op_bits) = match op_ty {
             Some(ResolvedType::Int { signed, width }) => (!*signed, width.bits()),
-            Some(ResolvedType::Enum(eid)) => {
-                let (es, ew) = self.out.enum_underlying(*eid);
-                (!es, ew.bits())
-            }
-            Some(ResolvedType::Bool) => (true, 1),
             _ => (false, self.builtins.int_width.bits()),
         };
         if matches!(op, BinaryOp::Shl | BinaryOp::Shr) {
@@ -13558,8 +12751,7 @@ impl<'a> Analyzer<'a> {
             BinaryOp::Ge => EvalBinOp::Ge,
             BinaryOp::BitAnd => EvalBinOp::BitAnd,
             BinaryOp::BitOr => EvalBinOp::BitOr,
-            BinaryOp::BitXor => EvalBinOp::BitXor,
-            _ => return None,
+            _ => EvalBinOp::BitXor,
         };
         let cb = op_ty.map_or(b, |t| cast_const_int(b, t, &self.out).unwrap_or(b));
         let res = eval_const_binary(eval_op, ca, cb, unsigned, op_bits)?;
@@ -13678,7 +12870,7 @@ impl<'a> Analyzer<'a> {
             return None;
         }
         let rec = self.out.records.index(rec_id);
-        if !rec.complete || !visited.insert(rec_id) {
+        if !rec.complete {
             return None;
         }
         let max_sz = max_size_t(layout);
@@ -13714,21 +12906,15 @@ impl<'a> Analyzer<'a> {
                 }
             }
             RecordKind::Struct => {
-                self.struct_size_and_align_inner(rec_id, rec, layout, max_sz, visited, memo, depth)
+                self.struct_size_and_align_inner(rec, layout, max_sz, visited, memo, depth)
             }
         };
-        let _ = visited.remove(&rec_id);
         memo.insert(rec_id, result);
         result
     }
 
-    #[expect(
-        clippy::too_many_arguments,
-        reason = "computes struct layout with bit-fields, cycle guard, memoization, and recursion depth"
-    )]
     fn struct_size_and_align_inner(
         &self,
-        rec_id: RecordDefId,
         rec: &RecordDef,
         layout: ResolveLayout,
         max_sz: u128,
@@ -13742,7 +12928,6 @@ impl<'a> Analyzer<'a> {
             let (f_size, f_align) = if idx > 0
                 && idx + 1 == rec.fields.len()
                 && field.bit_width.is_none()
-                && !self.out.field_has_unresolved_array_bound(rec_id, idx)
                 && let ResolvedType::Array {
                     element,
                     length: None,
@@ -13792,9 +12977,6 @@ impl<'a> Analyzer<'a> {
         layout: ResolveLayout,
     ) -> Option<u64> {
         let rec = self.out.records.index(rec_id);
-        if !rec.complete || target_idx >= rec.fields.len() {
-            return None;
-        }
         if rec.kind == RecordKind::Union || target_idx == 0 {
             return Some(0);
         }
@@ -13802,11 +12984,10 @@ impl<'a> Analyzer<'a> {
         let mut visited = HashSet::default();
         let mut memo = HashMap::default();
         let mut bit_cursor = 0_u128;
+        let mut result_off = 0_u128;
         for (idx, field) in rec.fields.iter().enumerate() {
             let (f_size, f_align) = if idx > 0
                 && idx + 1 == rec.fields.len()
-                && field.bit_width.is_none()
-                && !self.out.field_has_unresolved_array_bound(rec_id, idx)
                 && let ResolvedType::Array {
                     element,
                     length: None,
@@ -13818,9 +12999,6 @@ impl<'a> Analyzer<'a> {
                 self.type_size_and_align_inner(field.ty, layout, &mut visited, &mut memo, 0)?
             };
             if let Some(bw) = field.bit_width {
-                if idx == target_idx {
-                    return None;
-                }
                 if bw == 0 {
                     let align_bits = u128::from(f_align).checked_mul(8)?;
                     bit_cursor = align_up_u128(bit_cursor, align_bits)?;
@@ -13835,18 +13013,16 @@ impl<'a> Analyzer<'a> {
             } else {
                 let byte_off = align_up_u128(bit_cursor.div_ceil(8), u128::from(f_align))?;
                 if idx == target_idx {
-                    return (byte_off <= max_sz)
-                        .then(|| u64::try_from(byte_off).ok())
-                        .flatten();
+                    result_off = byte_off;
+                    break;
                 }
                 let next_bytes = byte_off.checked_add(f_size)?;
-                if next_bytes > max_sz {
-                    return None;
-                }
                 bit_cursor = next_bytes.checked_mul(8)?;
             }
         }
-        None
+        (result_off <= max_sz)
+            .then(|| u64::try_from(result_off).ok())
+            .flatten()
     }
 
     fn cast_to_node_type(&self, id: HirNodeId, v: i128) -> Option<i128> {
@@ -13950,9 +13126,9 @@ const fn select_enum_int_type(
         Some((true, IntWidth::W32))
     } else if int_bits < 32 && min_val >= 0 && max_val < (1_i128 << 32) {
         Some((false, IntWidth::W32))
-    } else if min_val >= i64::MIN as i128 && max_val <= i64::MAX as i128 {
+    } else if max_val <= i64::MAX as i128 {
         Some((true, IntWidth::W64))
-    } else if min_val >= 0 && max_val <= u64::MAX as i128 {
+    } else if min_val >= 0 {
         Some((false, IntWidth::W64))
     } else {
         None
@@ -13960,13 +13136,7 @@ const fn select_enum_int_type(
 }
 
 const fn signed_int_bounds(bits: u32) -> (i128, i128) {
-    if bits >= 128 {
-        (i128::MIN, i128::MAX)
-    } else if bits <= 1 {
-        (-1, 0)
-    } else {
-        (-(1_i128 << (bits - 1)), (1_i128 << (bits - 1)) - 1)
-    }
+    (-(1_i128 << (bits - 1)), (1_i128 << (bits - 1)) - 1)
 }
 
 const fn fits_signed_bits(val: i128, bits: u32) -> bool {
@@ -14068,23 +13238,27 @@ fn eval_const_binary(
     clippy::cast_sign_loss,
     reason = "C constant integer casts perform defined two's-complement truncation"
 )]
+fn trunc_const_int(v: i128, signed: bool, width: IntWidth) -> i128 {
+    match (signed, width) {
+        (true, IntWidth::W8) => i128::from(v as i8),
+        (false, IntWidth::W8) => i128::from(v as u8),
+        (true, IntWidth::W16) => i128::from(v as i16),
+        (false, IntWidth::W16) => i128::from(v as u16),
+        (true, IntWidth::W32) => i128::from(v as i32),
+        (false, IntWidth::W32) => i128::from(v as u32),
+        (true, IntWidth::W64) => i128::from(v as i64),
+        (false, IntWidth::W64) => i128::from(v as u64),
+    }
+}
+
 fn cast_const_int(v: i128, ty: &ResolvedType, out: &ResolvedHir) -> Option<i128> {
     match ty {
         ResolvedType::Bool => Some(i128::from(v != 0)),
         ResolvedType::Enum(eid) => {
             let (signed, width) = out.enum_underlying(*eid);
-            cast_const_int(v, &ResolvedType::Int { signed, width }, out)
+            Some(trunc_const_int(v, signed, width))
         }
-        ResolvedType::Int { signed, width } => Some(match (signed, width) {
-            (true, IntWidth::W8) => i128::from(v as i8),
-            (false, IntWidth::W8) => i128::from(v as u8),
-            (true, IntWidth::W16) => i128::from(v as i16),
-            (false, IntWidth::W16) => i128::from(v as u16),
-            (true, IntWidth::W32) => i128::from(v as i32),
-            (false, IntWidth::W32) => i128::from(v as u32),
-            (true, IntWidth::W64) => i128::from(v as i64),
-            (false, IntWidth::W64) => i128::from(v as u64),
-        }),
+        ResolvedType::Int { signed, width } => Some(trunc_const_int(v, *signed, *width)),
         _ => None,
     }
 }
@@ -14135,27 +13309,17 @@ const fn is_decimal_float_rank(rank: FloatRank) -> bool {
 struct ConstInitListCtx<'a> {
     visited: &'a mut ConstEvalCtx,
     evaluated: bool,
-    visited_records: &'a mut HashSet<RecordDefId>,
     constexpr_strict: bool,
     scalar_bit_width: Option<u32>,
     depth: usize,
 }
 
 const fn int_fits_bit_width(raw: i128, signed: bool, bit_width: u32) -> bool {
-    if bit_width == 0 {
-        return raw == 0;
-    }
     if signed {
-        if bit_width >= 128 {
-            true
-        } else {
-            let half = 1_i128 << (bit_width - 1);
-            raw >= -half && raw < half
-        }
-    } else if bit_width >= 128 {
-        raw >= 0
+        let half = 1_i128 << (bit_width - 1);
+        raw >= -half && raw < half
     } else {
-        raw >= 0 && raw < (1_i128 << bit_width)
+        raw < (1_i128 << bit_width)
     }
 }
 
@@ -14266,9 +13430,7 @@ impl StaticAddr {
                 if layout.is_some() {
                     match (byte_offset, base_size) {
                         (Some(0), _) => true,
-                        (Some(off), Some(sz)) if off >= 0 => {
-                            u64::try_from(off).is_ok_and(|o| o <= sz)
-                        }
+                        (Some(off), Some(sz)) => u64::try_from(off).is_ok_and(|o| o <= sz),
                         _ => false,
                     }
                 } else {
@@ -14384,13 +13546,6 @@ fn cast_const_float_to_int(
                 }
                 let trunc = v as i128;
                 let bits = width.bits();
-                if bits >= 128 {
-                    return if *signed {
-                        Some(trunc)
-                    } else {
-                        (trunc >= 0).then_some(trunc)
-                    };
-                }
                 let (min, max) = if *signed {
                     (-(1_i128 << (bits - 1)), (1_i128 << (bits - 1)) - 1)
                 } else {
@@ -14458,11 +13613,7 @@ fn cast_const_f128_to_int(bits: u128, ty: &ResolvedType, out: &ResolvedHir) -> O
                 if neg && mag > 0 {
                     return None;
                 }
-                let max_u = if wbits >= 128 {
-                    u128::MAX
-                } else {
-                    (1_u128 << wbits) - 1
-                };
+                let max_u = (1_u128 << wbits) - 1;
                 if mag > max_u {
                     return None;
                 }

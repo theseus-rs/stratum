@@ -1423,4 +1423,102 @@ mod tests {
         let mut parser = parser_with(&empty_anon_enum, Interner::new());
         assert!(parser.parse_enum().is_err());
     }
+
+    #[test]
+    fn specifier_qualifier_list_rejects_storage_and_function_specifiers() {
+        for kw in [Keyword::Static, Keyword::Inline, Keyword::Noreturn] {
+            let tokens = [
+                Token {
+                    kind: TokenKind::Keyword(kw),
+                    span: span(),
+                },
+                Token {
+                    kind: TokenKind::Keyword(Keyword::Int),
+                    span: span(),
+                },
+                Token {
+                    kind: TokenKind::Eof,
+                    span: span(),
+                },
+            ];
+            let mut parser = parser_with(&tokens, Interner::new());
+            parser.dialect = Dialect::C23;
+            assert!(
+                parser
+                    .parse_specifier_qualifier_list("type name", true)
+                    .is_err()
+            );
+        }
+        assert!(!super::decl_specifiers_is_empty(&DeclSpecifiers {
+            inline: true,
+            ..DeclSpecifiers::default()
+        }));
+    }
+
+    #[test]
+    fn paren_starts_declarator_handles_brackets_and_c23_attributes() {
+        let tok = |kind| Token { kind, span: span() };
+        let single_bracket = [
+            tok(TokenKind::Punct(Punctuator::LParen)),
+            tok(TokenKind::Punct(Punctuator::LBracket)),
+            tok(TokenKind::Punct(Punctuator::RBracket)),
+        ];
+        let parser = parser_with(&single_bracket, Interner::new());
+        assert!(parser.paren_starts_declarator(DeclaratorMode::OptionalName));
+        assert!(parser.paren_starts_declarator(DeclaratorMode::Abstract));
+
+        let mut interner = Interner::new();
+        let attr = interner.intern("attr").unwrap();
+        let x = interner.intern("x").unwrap();
+        let attr_with = |tail| {
+            [
+                tok(TokenKind::Punct(Punctuator::LParen)),
+                tok(TokenKind::Punct(Punctuator::LBracket)),
+                tok(TokenKind::Punct(Punctuator::LBracket)),
+                tok(TokenKind::Identifier(attr)),
+                tok(TokenKind::Punct(Punctuator::RBracket)),
+                tok(TokenKind::Punct(Punctuator::RBracket)),
+                tok(tail),
+            ]
+        };
+
+        let attr_star = attr_with(TokenKind::Punct(Punctuator::Star));
+        assert!(
+            parser_with(&attr_star, Interner::new())
+                .paren_starts_declarator(DeclaratorMode::Abstract)
+        );
+
+        let attr_ident = attr_with(TokenKind::Identifier(x));
+        let mut parser = parser_with(&attr_ident, interner);
+        assert!(parser.paren_starts_declarator(DeclaratorMode::OptionalName));
+        assert!(!parser.paren_starts_declarator(DeclaratorMode::Abstract));
+        parser.add_typedef(x);
+        assert!(!parser.paren_starts_declarator(DeclaratorMode::OptionalName));
+
+        let attr_kw = attr_with(TokenKind::Keyword(Keyword::Int));
+        assert!(
+            !parser_with(&attr_kw, Interner::new())
+                .paren_starts_declarator(DeclaratorMode::OptionalName)
+        );
+    }
+
+    #[test]
+    fn allows_declaratorless_declaration_checks_atomic_and_typeof_targets() {
+        let parse_c23 = |src: &str| {
+            let mut interner = Interner::new();
+            let lexed = stratum_c_lexer::lex(src, FileId::from_raw(0), &mut interner).unwrap();
+            let finalized =
+                crate::finalize_with_dialect(&lexed.tokens, &mut interner, Dialect::C23);
+            crate::parse_with_dialect(&finalized.tokens, interner, Dialect::C23).unwrap()
+        };
+
+        assert!(!parse_c23("_Atomic(struct S { int x; });").has_errors());
+        assert!(parse_c23("_Atomic(struct S);").has_errors());
+        assert!(!parse_c23("_Atomic(struct { struct Inner { int x; } m; });").has_errors());
+        assert!(parse_c23("_Atomic(struct { int x; });").has_errors());
+        assert!(!parse_c23("_Atomic(_Atomic(struct A { int x; }));").has_errors());
+        assert!(!parse_c23("_Atomic(typeof(struct B { int x; }));").has_errors());
+        assert!(!parse_c23("typeof(enum { E1 });").has_errors());
+        assert!(parse_c23("typeof(struct Bare);").has_errors());
+    }
 }

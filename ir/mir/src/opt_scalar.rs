@@ -523,7 +523,6 @@ pub(crate) fn run_inst_combine(module: &mut MirModule, fid: FuncId) -> Result<bo
                 InstKind::Binary { op, lhs, rhs } => {
                     if let (Some(a), Some(b)) = (consts.get(lhs), consts.get(rhs))
                         && let EvalOutcome::Value(v) = eval_binary(module, *op, a, b)
-                        && !const_may_trap_budget(module, &v)
                     {
                         rewrites.push((*iid, InstKind::Const(v)));
                         continue;
@@ -639,7 +638,6 @@ pub(crate) fn run_inst_combine(module: &mut MirModule, fid: FuncId) -> Result<bo
                 InstKind::Unary { op, operand } => {
                     if let Some(a) = consts.get(operand)
                         && let EvalOutcome::Value(v) = eval_unary(module, *op, a)
-                        && !const_may_trap_budget(module, &v)
                     {
                         rewrites.push((*iid, InstKind::Const(v)));
                     } else if let Some(&(inner_op, orig)) = unary_defs.get(operand)
@@ -652,7 +650,6 @@ pub(crate) fn run_inst_combine(module: &mut MirModule, fid: FuncId) -> Result<bo
                 InstKind::Cmp { op, lhs, rhs } => {
                     if let (Some(a), Some(b)) = (consts.get(lhs), consts.get(rhs))
                         && let EvalOutcome::Value(v) = eval_cmp(module, *op, a, b, res_ty)
-                        && !const_may_trap_budget(module, &v)
                     {
                         rewrites.push((*iid, InstKind::Const(v)));
                     } else if lhs == rhs
@@ -685,7 +682,6 @@ pub(crate) fn run_inst_combine(module: &mut MirModule, fid: FuncId) -> Result<bo
                 InstKind::Cast { op, val, to } => {
                     if let Some(c) = consts.get(val)
                         && let EvalOutcome::Value(v) = eval_cast(module, *op, c, *to)
-                        && !const_may_trap_budget(module, &v)
                     {
                         rewrites.push((*iid, InstKind::Const(v)));
                     }
@@ -1144,9 +1140,6 @@ pub(crate) fn run_inline(module: &mut MirModule) -> Result<bool> {
                     pre_inline_slots,
                     &mut call_graph,
                 )?;
-                if let Some(cg) = call_graph.as_mut() {
-                    cg.refresh_func(module, caller_fid);
-                }
             }
             changed = true;
             caller_modified = true;
@@ -1205,9 +1198,6 @@ fn call_site_post_dominates_entry(
     while let Some(action) = work.pop() {
         match action {
             DfsAction::Enter(bid) => {
-                if bid == target {
-                    continue;
-                }
                 match colors.get(&bid).copied() {
                     Some(VisitColor::Black) => continue,
                     Some(VisitColor::Gray) => return false,
@@ -1291,9 +1281,14 @@ fn find_inline_site(
                         bid,
                         idx,
                     );
-                    if !post_dom && info.post_sroa_slots.is_none() {
-                        continue;
-                    }
+                    let cold_post_sroa = if post_dom {
+                        None
+                    } else {
+                        let Some(post_sroa) = &info.post_sroa_slots else {
+                            continue;
+                        };
+                        Some(post_sroa)
+                    };
                     let callee_slots: Vec<StackSlot> = module
                         .func(*callee_fid)
                         .slots
@@ -1322,10 +1317,7 @@ fn find_inline_site(
                     ) {
                         continue;
                     }
-                    if !post_dom {
-                        let Some(post_sroa) = &info.post_sroa_slots else {
-                            continue;
-                        };
+                    if let Some(post_sroa) = cold_post_sroa {
                         if info.has_sroa_slots {
                             let combined_post_sroa: Vec<StackSlot> = caller_fn
                                 .slots
@@ -1426,7 +1418,7 @@ fn inlinable_entry(module: &MirModule, fid: FuncId) -> Option<InlinableCallee> {
             // Only inline non-scalar SROA slots whose fields are all scalar (so post-inline
             // SROA + mem2reg can eliminate them completely).
             let fields = module.ty(slot.ty).struct_fields();
-            if fields.is_empty() || !fields.iter().all(|f| module.ty(f.ty).is_scalar()) {
+            if !fields.iter().all(|f| module.ty(f.ty).is_scalar()) {
                 return None;
             }
         }

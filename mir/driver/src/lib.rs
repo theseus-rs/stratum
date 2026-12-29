@@ -550,6 +550,11 @@ pub fn optimize_source(
 ) -> Result<String, String> {
     let mut module = parse_and_verify(source)?;
     if let Some(dl) = layout {
+        if !dl.is_valid() {
+            return Err(format_mir_error(stratum_mir::Error::Verify(String::from(
+                "invalid module DataLayout",
+            ))));
+        }
         module.set_data_layout(Some(dl));
     }
     let pm = match passes {
@@ -1419,6 +1424,23 @@ bb0:
                 raw_in.to_os_string(),
             ])
             .is_err()
+        );
+    }
+
+    #[test]
+    fn optimize_source_rejects_invalid_data_layout_upfront() {
+        let mir = "func external @f() -> i32 {\nbb0:\n  %z = const i32 0\n  ret %z\n}\n";
+        let bad_layout = DataLayout {
+            endian: stratum_mir::Endian::Little,
+            pointer_bytes: 0,
+            pointer_align: 0,
+            max_int_align: 0,
+            f128_align: 0,
+        };
+        let err = optimize_source(mir, OptLevel::O2, None, Some(bad_layout), false).unwrap_err();
+        assert!(
+            err.contains("invalid module DataLayout"),
+            "unexpected error: {err}"
         );
     }
 }

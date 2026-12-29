@@ -574,16 +574,27 @@ fn decode_octal_escape(first: char, chars: &mut core::str::Chars<'_>) -> u32 {
 
 #[cfg(test)]
 mod tests {
-    use super::{decode_char_literal, decode_string_literal, parse_integer};
+    use super::{
+        CharEncoding, FloatLiteralInfo, FloatSuffix, StringEncoding, decode_bytes_hex,
+        decode_char_literal, decode_string_literal, decode_string_literal_bytes,
+        decode_string_literal_units, decode_string_literal_units_tagged, decode_tagged_units_hex,
+        decode_units_hex, encode_bytes_hex, encode_tagged_units_hex, encode_units_hex,
+        parse_float_literal, parse_integer, string_literal_encoding,
+    };
+    use crate::alloc_prelude::*;
 
     #[test]
     fn integer_parser_covers_bases_suffixes_and_invalid_digits() {
         assert_eq!(parse_integer(""), None);
+        assert_eq!(parse_integer("0x"), None);
+        assert_eq!(parse_integer("0X"), None);
+        assert_eq!(parse_integer("0xU"), None);
         assert_eq!(parse_integer("0x10ul"), Some((16, true)));
         assert_eq!(parse_integer("0xzz"), None);
         assert_eq!(parse_integer("0Xzz"), None);
         assert_eq!(parse_integer("010"), Some((8, false)));
         assert_eq!(parse_integer("42"), Some((42, false)));
+        assert_eq!(parse_integer("1a"), None);
         assert_eq!(parse_integer("09"), None);
         assert_eq!(parse_integer("bad"), None);
         // Valid C11 §6.4.4.1 suffix combinations and u64::MAX boundary.
@@ -602,6 +613,165 @@ mod tests {
         assert_eq!(parse_integer("1lL"), None);
         assert_eq!(parse_integer("1Ll"), None);
         assert_eq!(parse_integer("0x1uLu"), None);
+    }
+
+    #[test]
+    fn float_parser_covers_hex_literals_and_errors() {
+        assert_eq!(parse_float_literal(""), None);
+        assert_eq!(
+            parse_float_literal("0x1p4"),
+            Some(FloatLiteralInfo {
+                is_hex: true,
+                suffix: FloatSuffix::None,
+            })
+        );
+        assert_eq!(
+            parse_float_literal("0X1.8p+2f"),
+            Some(FloatLiteralInfo {
+                is_hex: true,
+                suffix: FloatSuffix::Float,
+            })
+        );
+        assert_eq!(
+            parse_float_literal("0x.8P-1F"),
+            Some(FloatLiteralInfo {
+                is_hex: true,
+                suffix: FloatSuffix::Float,
+            })
+        );
+        assert_eq!(
+            parse_float_literal("0x1.p0l"),
+            Some(FloatLiteralInfo {
+                is_hex: true,
+                suffix: FloatSuffix::LongDouble,
+            })
+        );
+        assert_eq!(
+            parse_float_literal("0xAp10L"),
+            Some(FloatLiteralInfo {
+                is_hex: true,
+                suffix: FloatSuffix::LongDouble,
+            })
+        );
+        assert_eq!(parse_float_literal("0x1.2"), None);
+        assert_eq!(parse_float_literal("0x1.2.3p4"), None);
+        assert_eq!(parse_float_literal("0xp0"), None);
+        assert_eq!(parse_float_literal("0x.p0"), None);
+        assert_eq!(parse_float_literal("0xgp0"), None);
+        assert_eq!(parse_float_literal("0x1.gp0"), None);
+        assert_eq!(parse_float_literal("0x1p"), None);
+        assert_eq!(parse_float_literal("0x1p+"), None);
+        assert_eq!(parse_float_literal("0x1p2df"), None);
+    }
+
+    #[test]
+    fn float_parser_covers_decimal_literals_suffixes_and_errors() {
+        for (raw, suffix) in [
+            ("1.0", FloatSuffix::None),
+            (".5", FloatSuffix::None),
+            ("1e+2f", FloatSuffix::Float),
+            ("1.0E-2F", FloatSuffix::Float),
+            ("1.0l", FloatSuffix::LongDouble),
+            ("1.0L", FloatSuffix::LongDouble),
+            ("1.0df", FloatSuffix::Decimal32),
+            ("1.0DF", FloatSuffix::Decimal32),
+            ("1.0dd", FloatSuffix::Decimal64),
+            ("1.0DD", FloatSuffix::Decimal64),
+            ("1.0dl", FloatSuffix::Decimal128),
+            ("1.0DL", FloatSuffix::Decimal128),
+        ] {
+            assert_eq!(
+                parse_float_literal(raw),
+                Some(FloatLiteralInfo {
+                    is_hex: false,
+                    suffix,
+                })
+            );
+        }
+        assert_eq!(parse_float_literal("."), None);
+        assert_eq!(parse_float_literal(".e1"), None);
+        assert_eq!(parse_float_literal("abc"), None);
+        assert_eq!(parse_float_literal("1e"), None);
+        assert_eq!(parse_float_literal("1e+"), None);
+        assert_eq!(parse_float_literal("123"), None);
+        assert_eq!(parse_float_literal("1.0z"), None);
+
+        assert!(!FloatSuffix::None.is_decimal());
+        assert!(!FloatSuffix::Float.is_decimal());
+        assert!(!FloatSuffix::LongDouble.is_decimal());
+        assert!(FloatSuffix::Decimal32.is_decimal());
+        assert!(FloatSuffix::Decimal64.is_decimal());
+        assert!(FloatSuffix::Decimal128.is_decimal());
+    }
+
+    #[test]
+    fn encoding_helpers_and_string_unit_decoders_cover_all_variants() {
+        assert_eq!(CharEncoding::Narrow.prefix(), "");
+        assert_eq!(CharEncoding::Utf8.prefix(), "u8");
+        assert_eq!(CharEncoding::Wide.prefix(), "L");
+        assert_eq!(CharEncoding::Utf16.prefix(), "u");
+        assert_eq!(CharEncoding::Utf32.prefix(), "U");
+
+        assert_eq!(string_literal_encoding("\"a\""), StringEncoding::Narrow);
+        assert_eq!(string_literal_encoding("u8\"a\""), StringEncoding::Utf8);
+        assert_eq!(string_literal_encoding("L\"a\""), StringEncoding::Wide);
+        assert_eq!(string_literal_encoding("u\"a\""), StringEncoding::Utf16);
+        assert_eq!(string_literal_encoding("U\"a\""), StringEncoding::Utf32);
+
+        assert_eq!(
+            decode_string_literal_bytes("\"a\\xff\\n\""),
+            Some(vec![b'a', 0xff, b'\n'])
+        );
+        assert_eq!(decode_string_literal_bytes("\"\\x100\""), None);
+        assert_eq!(decode_string_literal_bytes("\"\\z\""), None);
+
+        assert_eq!(
+            decode_string_literal_units("u\"A😀\\xffff\"", StringEncoding::Utf16),
+            Some(vec![0x41, 0xd83d, 0xde00, 0xffff])
+        );
+        assert_eq!(
+            decode_string_literal_units_tagged("u\"\\x10000\"", StringEncoding::Utf16),
+            None
+        );
+        assert_eq!(
+            decode_string_literal_units_tagged("u\"\\z\"", StringEncoding::Utf16),
+            None
+        );
+        assert_eq!(
+            decode_string_literal_units_tagged("L\"A\\x10000\"", StringEncoding::Wide),
+            Some(vec![(0x41, false), (0x10000, true)])
+        );
+        assert_eq!(
+            decode_string_literal_units("U\"A\\x1f600\"", StringEncoding::Utf32),
+            Some(vec![0x41, 0x1f600])
+        );
+    }
+
+    #[test]
+    fn hex_codec_helpers_cover_round_trips_and_errors() {
+        let encoded_bytes = encode_bytes_hex(&[0x00, 0x09, 0xaf, 0xff]);
+        assert_eq!(encoded_bytes, "0009afff");
+        assert_eq!(
+            decode_bytes_hex(&encoded_bytes),
+            Some(vec![0x00, 0x09, 0xaf, 0xff])
+        );
+        assert_eq!(decode_bytes_hex("09afAF"), Some(vec![0x09, 0xaf, 0xaf]));
+        assert_eq!(decode_bytes_hex("abc"), None);
+        assert_eq!(decode_bytes_hex("g0"), None);
+        assert_eq!(decode_bytes_hex("0g"), None);
+
+        let encoded_units = encode_units_hex(&[0x41, 0x1f600]);
+        assert_eq!(decode_units_hex(&encoded_units), Some(vec![0x41, 0x1f600]));
+        assert_eq!(decode_units_hex("zzzzzzzz"), None);
+        assert_eq!(decode_units_hex("0011"), None);
+
+        let tagged = vec![(0x41, false), (0x1f600, true)];
+        let encoded_tagged = encode_tagged_units_hex(&tagged);
+        assert_eq!(decode_tagged_units_hex(&encoded_tagged), Some(tagged));
+        assert_eq!(decode_tagged_units_hex("0000004100"), None);
+        assert_eq!(decode_tagged_units_hex("t:zzzzzzzzzz"), None);
+        assert_eq!(decode_tagged_units_hex("t:00112233"), None);
+        assert_eq!(decode_tagged_units_hex("t:0000004102"), None);
     }
 
     #[test]

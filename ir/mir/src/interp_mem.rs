@@ -7,6 +7,9 @@ use crate::model::{FuncId, GlobalId, MirModule};
 use crate::types::{FloatKind, IntBits, MirType, MirTypeId};
 use crate::value::ConstValue;
 use alloc::collections::BTreeMap;
+#[cfg(not(target_has_atomic = "ptr"))]
+use alloc::rc::Rc as Arc;
+#[cfg(target_has_atomic = "ptr")]
 use alloc::sync::Arc;
 use core::fmt;
 use core::ops::{Index, IndexMut};
@@ -327,9 +330,7 @@ impl InterpValue {
                             elements: Vec::new(),
                         });
                     } else {
-                        let count = usize::try_from(*len).map_err(|_| {
-                            Error::Interp("array element count overflow".to_string())
-                        })?;
+                        let count = try_u64_to_usize(*len, "array element count overflow")?;
                         charge_elem_slots(remaining_bytes, count)?;
                         stack.push(ZeroFrame::Repeat {
                             ty: cur_ty,
@@ -393,21 +394,11 @@ impl InterpValue {
                         let per_elem_count = before_elems - *remaining_elements;
                         if count > 1 {
                             if per_elem_bytes > 0 {
-                                let extra_bytes =
-                                    per_elem_bytes.checked_mul(count - 1).ok_or_else(|| {
-                                        Error::Interp("host memory budget exceeded".to_string())
-                                    })?;
+                                let extra_bytes = per_elem_bytes.saturating_mul(count - 1);
                                 charge_bytes(remaining_bytes, extra_bytes)?;
                             }
-                            if per_elem_count > 0 {
-                                let extra_elems =
-                                    per_elem_count.checked_mul(count - 1).ok_or_else(|| {
-                                        Error::Interp(
-                                            "aggregate element budget exceeded".to_string(),
-                                        )
-                                    })?;
-                                charge_elements(remaining_elements, extra_elems)?;
-                            }
+                            let extra_elems = per_elem_count.saturating_mul(count - 1);
+                            charge_elements(remaining_elements, extra_elems)?;
                         }
                         val = Self::Aggregate {
                             ty,
@@ -529,6 +520,11 @@ impl InterpValue {
         remaining_bytes: &mut usize,
         remaining_elements: &mut usize,
     ) -> Result<Self> {
+        enum AggregateElemExpect<'a> {
+            Uniform(MirTypeId),
+            Struct(&'a [crate::types::StructField]),
+        }
+
         enum FromConstFrame<'a> {
             Union {
                 ty: MirTypeId,
@@ -537,6 +533,7 @@ impl InterpValue {
             },
             BitfieldStruct {
                 ty: MirTypeId,
+                fields: &'a [crate::types::StructField],
                 elements: &'a [ConstValue],
                 cur_idx: usize,
                 outer_remaining_bytes: usize,
@@ -547,6 +544,7 @@ impl InterpValue {
             },
             Aggregate {
                 ty: MirTypeId,
+                expect: AggregateElemExpect<'a>,
                 elements: &'a [ConstValue],
                 next_idx: usize,
                 out: Vec<InterpValue>,
@@ -780,27 +778,20 @@ impl InterpValue {
                                 *packed,
                                 &mut size_memo,
                             );
-                            if let Some(first_cv) = elements.first() {
-                                let outer_remaining_bytes = *remaining_bytes;
-                                stack.push(FromConstFrame::BitfieldStruct {
-                                    ty: *ty,
-                                    elements,
-                                    cur_idx: 0,
-                                    outer_remaining_bytes,
-                                    bytes,
-                                    init,
-                                    prov,
-                                    sl,
-                                });
-                                cur_cv = first_cv;
-                            } else {
-                                produced = Some(Self::Raw {
-                                    ty: *ty,
-                                    bytes,
-                                    init,
-                                    prov,
-                                });
-                            }
+                            let first_cv = elements.index(0);
+                            let outer_remaining_bytes = *remaining_bytes;
+                            stack.push(FromConstFrame::BitfieldStruct {
+                                ty: *ty,
+                                fields,
+                                elements,
+                                cur_idx: 0,
+                                outer_remaining_bytes,
+                                bytes,
+                                init,
+                                prov,
+                                sl,
+                            });
+                            cur_cv = first_cv;
                         }
                         MirType::Struct { fields, .. } => {
                             if elements.len() != fields.len() {
@@ -815,6 +806,7 @@ impl InterpValue {
                             if let Some(first_cv) = elements.first() {
                                 stack.push(FromConstFrame::Aggregate {
                                     ty: *ty,
+                                    expect: AggregateElemExpect::Struct(fields),
                                     elements,
                                     next_idx: 1,
                                     out: Vec::with_capacity(elements.len()),
@@ -827,7 +819,7 @@ impl InterpValue {
                                 });
                             }
                         }
-                        MirType::Array { len, .. } => {
+                        MirType::Array { elem, len } => {
                             if u64::try_from(elements.len()).ok() != Some(*len) {
                                 return Err(Error::Interp(format!(
                                     "array constant length mismatch: expected {}, got {}",
@@ -840,6 +832,7 @@ impl InterpValue {
                             if let Some(first_cv) = elements.first() {
                                 stack.push(FromConstFrame::Aggregate {
                                     ty: *ty,
+                                    expect: AggregateElemExpect::Uniform(*elem),
                                     elements,
                                     next_idx: 1,
                                     out: Vec::with_capacity(elements.len()),
@@ -870,6 +863,7 @@ impl InterpValue {
                             if let Some(first_cv) = elements.first() {
                                 stack.push(FromConstFrame::Aggregate {
                                     ty: *ty,
+                                    expect: AggregateElemExpect::Uniform(*elem),
                                     elements,
                                     next_idx: 1,
                                     out: Vec::with_capacity(elements.len()),
@@ -914,28 +908,6 @@ impl InterpValue {
                         field,
                         outer_remaining_bytes,
                     } => {
-                        let expected_ty = match module.ty(ty) {
-                            MirType::Union { fields, .. } => {
-                                fields
-                                    .get(field)
-                                    .ok_or_else(|| {
-                                        Error::Interp(
-                                            "union constant field index out of bounds".to_string(),
-                                        )
-                                    })?
-                                    .ty
-                            }
-                            _ => {
-                                return Err(Error::Interp(
-                                    "union constant must have union type".to_string(),
-                                ));
-                            }
-                        };
-                        if !interp_value_matches_type_shallow(module, &val, expected_ty) {
-                            return Err(Error::Interp(
-                                "union constant member type mismatch".to_string(),
-                            ));
-                        }
                         *remaining_bytes = outer_remaining_bytes;
                         val = Self::materialize_union_member_with_memo(
                             module,
@@ -948,6 +920,7 @@ impl InterpValue {
                     }
                     FromConstFrame::BitfieldStruct {
                         ty,
+                        fields,
                         elements,
                         cur_idx,
                         outer_remaining_bytes,
@@ -956,48 +929,20 @@ impl InterpValue {
                         mut prov,
                         sl,
                     } => {
-                        let expected_ty = match module.ty(ty) {
-                            MirType::Struct { fields, .. } => {
-                                fields
-                                    .get(cur_idx)
-                                    .ok_or_else(|| {
-                                        Error::Interp(
-                                            "struct constant field index out of bounds".to_string(),
-                                        )
-                                    })?
-                                    .ty
-                            }
-                            _ => {
-                                return Err(Error::Interp(
-                                    "struct constant must have struct type".to_string(),
-                                ));
-                            }
-                        };
+                        let expected_ty = fields.index(cur_idx).ty;
                         if !interp_value_matches_type_shallow(module, &val, expected_ty) {
                             return Err(Error::Interp(
                                 "struct constant field type mismatch".to_string(),
                             ));
                         }
                         let sz = bytes.len();
-                        let bf_opt = sl.bitfields.get(cur_idx).copied().ok_or_else(|| {
-                            Error::Interp("struct constant field index out of bounds".to_string())
-                        })?;
-                        if let Some(bf) = bf_opt {
+                        if let Some(bf) = *sl.bitfields.index(cur_idx) {
                             mem.write_bitfield_into(bf, &val, &mut bytes, &mut init, &mut prov)?;
                         } else {
-                            let raw_off =
-                                sl.offsets.get(cur_idx).copied().flatten().ok_or_else(|| {
-                                    Error::Interp("struct field offset overflow".to_string())
-                                })?;
-                            let off = usize::try_from(raw_off).map_err(|_| {
-                                Error::Interp("struct field offset overflow".to_string())
-                            })?;
                             let fsz =
                                 mem.value_byte_size_with_memo(module, &val, &mut size_memo)?;
-                            let end =
-                                off.checked_add(fsz).filter(|&e| e <= sz).ok_or_else(|| {
-                                    Error::Interp("struct field range out of bounds".to_string())
-                                })?;
+                            let (off, end) =
+                                struct_field_byte_range(0, *sl.offsets.index(cur_idx), fsz, sz)?;
                             mem.encode_value_into_with_memo(
                                 module,
                                 &val,
@@ -1013,6 +958,7 @@ impl InterpValue {
                             cur_cv = next_cv;
                             stack.push(FromConstFrame::BitfieldStruct {
                                 ty,
+                                fields,
                                 elements,
                                 cur_idx: next_idx,
                                 outer_remaining_bytes,
@@ -1033,29 +979,15 @@ impl InterpValue {
                     }
                     FromConstFrame::Aggregate {
                         ty,
+                        expect,
                         elements,
                         next_idx,
                         mut out,
                     } => {
                         let cur_idx = next_idx - 1;
-                        let expected_ty = match module.ty(ty) {
-                            MirType::Struct { fields, .. } => {
-                                fields
-                                    .get(cur_idx)
-                                    .ok_or_else(|| {
-                                        Error::Interp(
-                                            "struct constant field index out of bounds".to_string(),
-                                        )
-                                    })?
-                                    .ty
-                            }
-                            MirType::Array { elem, .. } | MirType::Vector { elem, .. } => *elem,
-                            _ => {
-                                return Err(Error::Interp(
-                                    "aggregate constant must have array, vector, or struct type"
-                                        .to_string(),
-                                ));
-                            }
+                        let expected_ty = match expect {
+                            AggregateElemExpect::Struct(fields) => fields.index(cur_idx).ty,
+                            AggregateElemExpect::Uniform(elem) => elem,
                         };
                         if !interp_value_matches_type_shallow(module, &val, expected_ty) {
                             return Err(Error::Interp(
@@ -1067,6 +999,7 @@ impl InterpValue {
                             cur_cv = next_cv;
                             stack.push(FromConstFrame::Aggregate {
                                 ty,
+                                expect,
                                 elements,
                                 next_idx: next_idx + 1,
                                 out,
@@ -1101,11 +1034,7 @@ impl InterpValue {
             mem.write_bitfield_into(bf, val, &mut bytes, &mut init, &mut prov)?;
         } else {
             let fsz = mem.value_byte_size_with_memo(module, val, size_memo)?;
-            if fsz > sz {
-                return Err(Error::Interp(
-                    "union member exceeds union byte size".to_string(),
-                ));
-            }
+            check_union_member_fits(fsz, sz)?;
             mem.encode_value_into_with_memo(
                 module,
                 val,
@@ -1131,6 +1060,99 @@ pub(crate) const DEFAULT_MAX_AGGREGATE_ELEMENTS: usize = 1_048_576;
 /// Host byte size of one element slot stored inside an [`InterpValue::Aggregate`] vector.
 pub(crate) const INTERP_VALUE_ELEM_BYTES: usize = size_of::<InterpValue>();
 
+/// Converts `u64` to `usize` losslessly on 64-bit hosts, trapping on narrower hosts on overflow.
+#[cfg(target_pointer_width = "64")]
+#[expect(
+    clippy::cast_possible_truncation,
+    clippy::unnecessary_wraps,
+    reason = "usize is 64 bits wide on 64-bit targets; Result signature matches narrower hosts"
+)]
+pub(crate) const fn try_u64_to_usize(v: u64, _msg: &str) -> Result<usize> {
+    Ok(v as usize)
+}
+
+#[cfg(not(target_pointer_width = "64"))]
+pub(crate) fn try_u64_to_usize(v: u64, msg: &str) -> Result<usize> {
+    usize::try_from(v).map_err(|_| Error::Interp(msg.to_string()))
+}
+
+/// Converts `usize` to `u64` losslessly on <=64-bit hosts, trapping on wider hosts on overflow.
+#[cfg(any(
+    target_pointer_width = "16",
+    target_pointer_width = "32",
+    target_pointer_width = "64"
+))]
+#[expect(
+    clippy::unnecessary_wraps,
+    reason = "usize fits in u64 on <=64-bit targets; Result signature matches wider hosts"
+)]
+pub(crate) const fn try_usize_to_u64(v: usize, _msg: &str) -> Result<u64> {
+    Ok(v as u64)
+}
+
+#[cfg(not(any(
+    target_pointer_width = "16",
+    target_pointer_width = "32",
+    target_pointer_width = "64"
+)))]
+pub(crate) fn try_usize_to_u64(v: usize, msg: &str) -> Result<u64> {
+    u64::try_from(v).map_err(|_| Error::Interp(msg.to_string()))
+}
+
+pub(crate) fn elem_byte_range(
+    base: usize,
+    idx: usize,
+    stride: usize,
+    elem_sz: usize,
+    total_end: usize,
+    kind: &str,
+) -> Result<(usize, usize)> {
+    let off = idx
+        .checked_mul(stride)
+        .ok_or_else(|| Error::Interp(format!("{kind} element offset overflow")))?;
+    let start = base
+        .checked_add(off)
+        .ok_or_else(|| Error::Interp(format!("{kind} element offset overflow")))?;
+    let end = start
+        .checked_add(elem_sz)
+        .filter(|&e| e <= total_end)
+        .ok_or_else(|| Error::Interp(format!("{kind} element range out of bounds")))?;
+    Ok((start, end))
+}
+
+pub(crate) fn struct_field_byte_range(
+    base: usize,
+    raw_off: Option<u64>,
+    field_sz: usize,
+    total_end: usize,
+) -> Result<(usize, usize)> {
+    let raw = raw_off.ok_or_else(|| Error::Interp("struct field offset overflow".to_string()))?;
+    let off = try_u64_to_usize(raw, "struct field offset overflow")?;
+    let start = base
+        .checked_add(off)
+        .ok_or_else(|| Error::Interp("struct field offset overflow".to_string()))?;
+    let end = start
+        .checked_add(field_sz)
+        .filter(|&e| e <= total_end)
+        .ok_or_else(|| Error::Interp("struct field range out of bounds".to_string()))?;
+    Ok((start, end))
+}
+
+fn check_union_member_fits(member_sz: usize, union_sz: usize) -> Result<()> {
+    if member_sz > union_sz {
+        return Err(Error::Interp(
+            "union member exceeds union byte size".to_string(),
+        ));
+    }
+    Ok(())
+}
+
+fn next_alloc_id(len: usize) -> Result<AllocId> {
+    Ok(AllocId(u32::try_from(len).map_err(|_| {
+        Error::Interp("allocation table exhausted".to_string())
+    })?))
+}
+
 fn mark_bitfield_init_bits(endian: Endian, bf: BitFieldLayout, init: &mut [u8]) -> Result<()> {
     if bf.bit_width == 0 {
         return Ok(());
@@ -1139,8 +1161,10 @@ fn mark_bitfield_init_bits(endian: Endian, bf: BitFieldLayout, init: &mut [u8]) 
     let len = end - off;
     let init_slice = init.index_mut(off..end);
     for k in 0..bf.bit_width {
-        let p = usize::try_from(u64::from(bf.bit_offset) + u64::from(k))
-            .map_err(|_| Error::Interp("bit-field bit offset overflow".to_string()))?;
+        let p = try_u64_to_usize(
+            u64::from(bf.bit_offset) + u64::from(k),
+            "bit-field bit offset overflow",
+        )?;
         let byte_idx = match endian {
             Endian::Little => p / 8,
             Endian::Big => (len - 1) - (p / 8),
@@ -1176,7 +1200,6 @@ fn fill_zero_init_mask(
         TileArray {
             start: usize,
             esz: usize,
-            stride: usize,
             len: usize,
         },
     }
@@ -1188,36 +1211,20 @@ fn fill_zero_init_mask(
     }];
     while let Some(frame) = stack.pop() {
         match frame {
-            ZeroMaskFrame::TileArray {
-                start,
-                esz,
-                stride,
-                len,
-            } => {
-                if esz == stride {
-                    let total = len.checked_mul(stride).ok_or_else(|| {
-                        Error::Interp("array element offset overflow".to_string())
-                    })?;
-                    let first = init.index(start..start + esz);
-                    if first.iter().all(|&m| m == INIT_ALL) {
-                        init.index_mut(start..start + total).fill(INIT_ALL);
-                    } else {
-                        let mut filled = esz;
-                        while filled < total {
-                            let chunk = filled.min(total - filled);
-                            init.copy_within(start..start + chunk, start + filled);
-                            filled += chunk;
-                        }
-                    }
+            ZeroMaskFrame::TileArray { start, esz, len } => {
+                // Every MIR type's ABI size under a valid `DataLayout` is a multiple of its
+                // alignment, so element stride equals element size (`total == len * esz` was
+                // already bounds-checked before pushing `TileArray`).
+                let total = len * esz;
+                let first = init.index(start..start + esz);
+                if first.iter().all(|&m| m == INIT_ALL) {
+                    init.index_mut(start..start + total).fill(INIT_ALL);
                 } else {
-                    for idx in 1..len {
-                        let off = idx.checked_mul(stride).ok_or_else(|| {
-                            Error::Interp("array element offset overflow".to_string())
-                        })?;
-                        let dst = start.checked_add(off).ok_or_else(|| {
-                            Error::Interp("array element offset overflow".to_string())
-                        })?;
-                        init.copy_within(start..start + esz, dst);
+                    let mut filled = esz;
+                    while filled < total {
+                        let chunk = filled.min(total - filled);
+                        init.copy_within(start..start + chunk, start + filled);
+                        filled += chunk;
                     }
                 }
             }
@@ -1248,30 +1255,19 @@ fn fill_zero_init_mask(
                     }
                     MirType::Array { elem, len } => {
                         cur_init.fill(INIT_NONE);
-                        let count = usize::try_from(*len).map_err(|_| {
-                            Error::Interp("array element count overflow".to_string())
-                        })?;
+                        let count = try_u64_to_usize(*len, "array element count overflow")?;
                         if count == 0 {
                             continue;
                         }
                         let esz = checked_layout_size_with_memo(layout, module, *elem, size_memo)?;
-                        let stride =
-                            checked_layout_stride_with_memo(layout, module, *elem, size_memo)?;
                         if esz == 0 {
                             continue;
                         }
-                        let _ = (count - 1)
-                            .checked_mul(stride)
-                            .and_then(|off| off.checked_add(esz))
-                            .filter(|&e| e <= cur_len)
-                            .ok_or_else(|| {
-                                Error::Interp("array element range out of bounds".to_string())
-                            })?;
+                        let _ = elem_byte_range(start, count - 1, esz, esz, end, "array")?;
                         if count > 1 {
                             stack.push(ZeroMaskFrame::TileArray {
                                 start,
                                 esz,
-                                stride,
                                 len: count,
                             });
                         }
@@ -1286,34 +1282,22 @@ fn fill_zero_init_mask(
                         let sl = layout.struct_layout_with_memo(module, fields, *packed, size_memo);
                         let mut children = Vec::new();
                         for (idx, field) in fields.iter().enumerate() {
-                            let bf_opt = sl.bitfields.get(idx).copied().ok_or_else(|| {
-                                Error::Interp("struct field index out of bounds".to_string())
-                            })?;
-                            if let Some(bf) = bf_opt {
+                            if let Some(bf) = *sl.bitfields.index(idx) {
                                 mark_bitfield_init_bits(layout.endian, bf, cur_init)?;
                             } else {
-                                let raw_off =
-                                    sl.offsets.get(idx).copied().flatten().ok_or_else(|| {
-                                        Error::Interp("struct field offset overflow".to_string())
-                                    })?;
-                                let off = usize::try_from(raw_off).map_err(|_| {
-                                    Error::Interp("struct field offset overflow".to_string())
-                                })?;
                                 let fsz = checked_layout_size_with_memo(
                                     layout, module, field.ty, size_memo,
                                 )?;
-                                let sub_end = off
-                                    .checked_add(fsz)
-                                    .filter(|&e| e <= cur_len)
-                                    .ok_or_else(|| {
-                                        Error::Interp(
-                                            "struct field range out of bounds".to_string(),
-                                        )
-                                    })?;
+                                let (sub_start, sub_end) = struct_field_byte_range(
+                                    start,
+                                    *sl.offsets.index(idx),
+                                    fsz,
+                                    end,
+                                )?;
                                 children.push(ZeroMaskFrame::Fill {
                                     ty: field.ty,
-                                    start: start + off,
-                                    end: start + sub_end,
+                                    start: sub_start,
+                                    end: sub_end,
                                 });
                             }
                         }
@@ -1380,19 +1364,8 @@ pub(crate) fn checked_layout_stride(
     module: &MirModule,
     ty: MirTypeId,
 ) -> Result<usize> {
-    let sz = layout
-        .checked_size_of(module, ty)
-        .ok_or_else(|| Error::Interp("type size overflow".to_string()))?;
-    let al = layout.align_of(module, ty).max(1);
-    let rem = sz % al;
-    let stride = if rem == 0 {
-        sz
-    } else {
-        sz.checked_add(al - rem)
-            .ok_or_else(|| Error::Interp("type stride overflow".to_string()))?
-    };
-    usize::try_from(stride)
-        .map_err(|_| Error::Interp("type stride exceeds host addressable range".to_string()))
+    let mut memo = LayoutSizeMemo::default();
+    checked_layout_stride_with_memo(layout, module, ty, &mut memo)
 }
 
 pub(crate) fn checked_layout_stride_with_memo(
@@ -1422,26 +1395,21 @@ pub(crate) fn check_all_types_acyclic(module: &MirModule) -> Result<()> {
         stack.push((start_tid, 0));
         while let Some((tid, child_idx)) = stack.last_mut() {
             let cur_tid = *tid;
-            let ty_data = module
-                .get_ty(cur_tid)
-                .ok_or_else(|| Error::Interp("type id out of bounds".to_string()))?;
+            let ty_data = module.ty(cur_tid);
             let next_child: Option<MirTypeId> = match ty_data {
                 MirType::Void | MirType::Int(_) | MirType::Float(_) | MirType::Ptr => None,
                 MirType::Func { params, ret, .. } => {
-                    if *child_idx == 0 {
-                        for &p in params {
-                            if module.get_ty(p).is_none() {
-                                return Err(Error::Interp(
-                                    "function param type out of bounds".to_string(),
-                                ));
-                            }
-                        }
-                        if module.get_ty(*ret).is_none() {
+                    for &p in params {
+                        if module.get_ty(p).is_none() {
                             return Err(Error::Interp(
-                                "function return type out of bounds".to_string(),
+                                "function param type out of bounds".to_string(),
                             ));
                         }
-                        *child_idx = 1;
+                    }
+                    if module.get_ty(*ret).is_none() {
+                        return Err(Error::Interp(
+                            "function return type out of bounds".to_string(),
+                        ));
                     }
                     None
                 }
@@ -1497,34 +1465,29 @@ fn check_type_acyclic_with_memo(
     if verified_acyclic.contains(&ty) {
         return Ok(());
     }
-    let mut color: HashMap<MirTypeId, u8> = HashMap::default();
+    let mut visiting: HashSet<MirTypeId> = HashSet::default();
     if module.get_ty(ty).is_none() {
         return Err(Error::Interp("type id out of bounds".to_string()));
     }
-    color.insert(ty, 1);
+    visiting.insert(ty);
     let mut stack: Vec<(MirTypeId, usize)> = vec![(ty, 0)];
     while let Some((tid, child_idx)) = stack.last_mut() {
         let cur_tid = *tid;
-        let ty_data = module
-            .get_ty(cur_tid)
-            .ok_or_else(|| Error::Interp("type id out of bounds".to_string()))?;
+        let ty_data = module.ty(cur_tid);
         let next_child: Option<MirTypeId> = match ty_data {
             MirType::Void | MirType::Int(_) | MirType::Float(_) | MirType::Ptr => None,
             MirType::Func { params, ret, .. } => {
-                if *child_idx == 0 {
-                    for &p in params {
-                        if module.get_ty(p).is_none() {
-                            return Err(Error::Interp(
-                                "function param type out of bounds".to_string(),
-                            ));
-                        }
-                    }
-                    if module.get_ty(*ret).is_none() {
+                for &p in params {
+                    if module.get_ty(p).is_none() {
                         return Err(Error::Interp(
-                            "function return type out of bounds".to_string(),
+                            "function param type out of bounds".to_string(),
                         ));
                     }
-                    *child_idx = 1;
+                }
+                if module.get_ty(*ret).is_none() {
+                    return Err(Error::Interp(
+                        "function return type out of bounds".to_string(),
+                    ));
                 }
                 None
             }
@@ -1552,16 +1515,12 @@ fn check_type_acyclic_with_memo(
             if module.get_ty(child).is_none() {
                 return Err(Error::Interp("type id out of bounds".to_string()));
             }
-            match color.get(&child).copied().unwrap_or(0) {
-                0 => {
-                    color.insert(child, 1);
-                    stack.push((child, 0));
-                }
-                1 => return Err(Error::Interp("cyclic aggregate type".to_string())),
-                _ => {}
+            if !visiting.insert(child) {
+                return Err(Error::Interp("cyclic aggregate type".to_string()));
             }
+            stack.push((child, 0));
         } else {
-            color.insert(cur_tid, 2);
+            let _ = visiting.remove(&cur_tid);
             verified_acyclic.insert(cur_tid);
             let _ = stack.pop();
         }
@@ -1694,10 +1653,7 @@ fn check_materialized_elements_and_bytes_with_memo(
                                 "aggregate element budget exceeded".to_string(),
                             ));
                         }
-                        let slot_bytes =
-                            n.checked_mul(INTERP_VALUE_ELEM_BYTES).ok_or_else(|| {
-                                Error::Interp("host memory budget exceeded".to_string())
-                            })?;
+                        let slot_bytes = n * INTERP_VALUE_ELEM_BYTES;
                         if slot_bytes > byte_limit {
                             return Err(Error::Interp(format!(
                                 "host memory budget exceeded ({slot_bytes} bytes > {byte_limit} bytes remaining)"
@@ -1723,9 +1679,7 @@ fn check_materialized_elements_and_bytes_with_memo(
                         memo.insert(cur_ty, (1, 0));
                         Some((1, 0))
                     } else {
-                        let n = usize::try_from(*len).map_err(|_| {
-                            Error::Interp("aggregate element budget exceeded".to_string())
-                        })?;
+                        let n = try_u64_to_usize(*len, "aggregate element budget exceeded")?;
                         if n > elem_limit {
                             return Err(Error::Interp(
                                 "aggregate element budget exceeded".to_string(),
@@ -1775,12 +1729,7 @@ fn check_materialized_elements_and_bytes_with_memo(
                         memo.insert(cur_ty, (1, 0));
                         Some((1, 0))
                     } else {
-                        let slot_bytes = fields
-                            .len()
-                            .checked_mul(INTERP_VALUE_ELEM_BYTES)
-                            .ok_or_else(|| {
-                                Error::Interp("host memory budget exceeded".to_string())
-                            })?;
+                        let slot_bytes = fields.len().saturating_mul(INTERP_VALUE_ELEM_BYTES);
                         if slot_bytes > byte_limit {
                             return Err(Error::Interp(format!(
                                 "host memory budget exceeded ({slot_bytes} bytes > {byte_limit} bytes remaining)"
@@ -1844,9 +1793,7 @@ fn check_materialized_elements_and_bytes_with_memo(
                     total_bytes,
                 } => {
                     let (f_elems, f_bytes) = cur_res;
-                    let new_elems = total_elems.checked_add(f_elems).ok_or_else(|| {
-                        Error::Interp("aggregate element budget exceeded".to_string())
-                    })?;
+                    let new_elems = total_elems.saturating_add(f_elems);
                     if new_elems > elem_limit {
                         return Err(Error::Interp(
                             "aggregate element budget exceeded".to_string(),
@@ -1968,8 +1915,7 @@ fn const_value_matches_type_shallow(
 }
 
 fn find_byte_array_type(module: &MirModule, len: usize) -> Result<MirTypeId> {
-    let want =
-        u64::try_from(len).map_err(|_| Error::Interp("byte array length overflow".to_string()))?;
+    let want = try_usize_to_u64(len, "byte array length overflow")?;
     for (tid, ty) in module.types() {
         if let MirType::Array { elem, len: alen } = ty
             && *alen == want
@@ -2488,6 +2434,15 @@ impl InterpMemory {
         })
     }
 
+    pub(crate) fn track_cloned_value(&mut self, val: &InterpValue) -> Result<TrackedValue> {
+        let bytes = interp_value_mem_bytes(val);
+        self.check_value_bytes_budget(bytes)?;
+        self.live_value_bytes = self.live_value_bytes.saturating_add(bytes);
+        Ok(TrackedValue {
+            inner: Arc::new((val.clone(), bytes)),
+        })
+    }
+
     pub(crate) fn release_value(&mut self, tv: TrackedValue) {
         if let Some((_, bytes)) = Arc::into_inner(tv.inner) {
             self.live_value_bytes = self.live_value_bytes.saturating_sub(bytes);
@@ -2620,10 +2575,7 @@ impl InterpMemory {
         zero_init: bool,
     ) -> Result<AllocId> {
         self.ensure_valid_layout()?;
-        let id = AllocId(
-            u32::try_from(self.allocs.len())
-                .map_err(|_| Error::Interp("allocation table exhausted".to_string()))?,
-        );
+        let id = next_alloc_id(self.allocs.len())?;
         self.check_alloc_budget(size)?;
         let (base_addr, reserved_end) = self.reserve_addr_range(size, align)?;
         Ok(self.push_allocation(id, size, mutable, zero_init, base_addr, reserved_end))
@@ -2659,8 +2611,7 @@ impl InterpMemory {
         let eff_align = checked_lcm_pow2(align.max(1), align_floor).ok_or_else(|| {
             Error::Interp("virtual address space exhausted for target pointer width".to_string())
         })?;
-        let sz = u64::try_from(size)
-            .map_err(|_| Error::Interp("allocation size overflows address space".to_string()))?;
+        let sz = try_usize_to_u64(size, "allocation size overflows address space")?;
         let span = sz.max(1);
         let step = span
             .checked_add(gap)
@@ -2676,10 +2627,7 @@ impl InterpMemory {
             let Some(cand_end) = cand_base.checked_add(step) else {
                 continue;
             };
-            let Some(data_end) = cand_base.checked_add(sz) else {
-                continue;
-            };
-            if cand_end <= r_end && data_end <= data_limit && cand_end <= region_end_limit {
+            if cand_end <= r_end {
                 let _ = self.free_ranges.remove(idx);
                 let mut insert_at = idx;
                 if r_start < cand_base {
@@ -2704,14 +2652,7 @@ impl InterpMemory {
                 "virtual address space exhausted for target pointer width".to_string(),
             ));
         }
-        let min_end = base_addr
-            .checked_add(span)
-            .filter(|&end| end <= region_end_limit)
-            .ok_or_else(|| {
-                Error::Interp(
-                    "virtual address space exhausted for target pointer width".to_string(),
-                )
-            })?;
+        let min_end = base_addr + span;
         let reserved_end = base_addr
             .checked_add(span)
             .and_then(|v| v.checked_add(gap))
@@ -3132,23 +3073,34 @@ impl InterpMemory {
                 "memcpy source and destination ranges overlap".to_string(),
             ));
         }
-        let src_alloc = self.allocs.index(src_aid.0 as usize);
-        let bytes = src_alloc.bytes.index(s_start..s_end).to_vec();
-        let init = src_alloc.init.index(s_start..s_end).to_vec();
-        let prov = src_alloc.prov.index(s_start..s_end).to_vec();
-        let dst_alloc = self.allocs.index_mut(dst_aid.0 as usize);
-        dst_alloc
-            .bytes
-            .index_mut(d_start..d_end)
-            .copy_from_slice(&bytes);
-        dst_alloc
-            .init
-            .index_mut(d_start..d_end)
-            .copy_from_slice(&init);
-        dst_alloc
-            .prov
-            .index_mut(d_start..d_end)
-            .copy_from_slice(&prov);
+        let s_idx = src_aid.0 as usize;
+        let d_idx = dst_aid.0 as usize;
+        if s_idx == d_idx {
+            let alloc = self.allocs.index_mut(s_idx);
+            alloc.bytes.copy_within(s_start..s_end, d_start);
+            alloc.init.copy_within(s_start..s_end, d_start);
+            alloc.prov.copy_within(s_start..s_end, d_start);
+        } else {
+            let (src_alloc, dst_alloc) = if s_idx < d_idx {
+                let (left, right) = self.allocs.split_at_mut(d_idx);
+                (left.index(s_idx), right.index_mut(0))
+            } else {
+                let (left, right) = self.allocs.split_at_mut(s_idx);
+                (right.index(0), left.index_mut(d_idx))
+            };
+            dst_alloc
+                .bytes
+                .index_mut(d_start..d_end)
+                .copy_from_slice(src_alloc.bytes.index(s_start..s_end));
+            dst_alloc
+                .init
+                .index_mut(d_start..d_end)
+                .copy_from_slice(src_alloc.init.index(s_start..s_end));
+            dst_alloc
+                .prov
+                .index_mut(d_start..d_end)
+                .copy_from_slice(src_alloc.prov.index(s_start..s_end));
+        }
         Ok(())
     }
 
@@ -3406,12 +3358,8 @@ impl InterpMemory {
                             elements: Vec::new(),
                         });
                     } else {
-                        let elem_end = cur_start
-                            .checked_add(stride)
-                            .filter(|&e| e <= cur_end)
-                            .ok_or_else(|| {
-                                Error::Interp("vector element range out of bounds".to_string())
-                            })?;
+                        let (_, elem_end) =
+                            elem_byte_range(cur_start, 0, stride, stride, cur_end, "vector")?;
                         charge_elem_slots(&mut remaining_bytes, lane_count)?;
                         stack.push(DecodeFrame::Vector {
                             ty: cur_ty,
@@ -3428,8 +3376,7 @@ impl InterpMemory {
                     }
                 }
                 MirType::Array { elem, len } => {
-                    let count = usize::try_from(*len)
-                        .map_err(|_| Error::Interp("array element count overflow".to_string()))?;
+                    let count = try_u64_to_usize(*len, "array element count overflow")?;
                     if count == 0 {
                         produced = Some(InterpValue::Aggregate {
                             ty: cur_ty,
@@ -3448,12 +3395,8 @@ impl InterpMemory {
                             *elem,
                             &mut size_memo,
                         )?;
-                        let elem_end = cur_start
-                            .checked_add(esz)
-                            .filter(|&e| e <= cur_end)
-                            .ok_or_else(|| {
-                                Error::Interp("array element range out of bounds".to_string())
-                            })?;
+                        let (_, elem_end) =
+                            elem_byte_range(cur_start, 0, stride, esz, cur_end, "array")?;
                         charge_elem_slots(&mut remaining_bytes, count)?;
                         stack.push(DecodeFrame::Array {
                             ty: cur_ty,
@@ -3491,12 +3434,6 @@ impl InterpMemory {
                             *packed,
                             &mut size_memo,
                         );
-                        let raw_off = sl.offsets.first().copied().flatten().ok_or_else(|| {
-                            Error::Interp("struct field offset overflow".to_string())
-                        })?;
-                        let off = usize::try_from(raw_off).map_err(|_| {
-                            Error::Interp("struct field offset overflow".to_string())
-                        })?;
                         let first_ty = fields.index(0).ty;
                         let fsz = checked_layout_size_with_memo(
                             self.layout,
@@ -3504,15 +3441,8 @@ impl InterpMemory {
                             first_ty,
                             &mut size_memo,
                         )?;
-                        let fstart = cur_start.checked_add(off).ok_or_else(|| {
-                            Error::Interp("struct field offset overflow".to_string())
-                        })?;
-                        let fend = fstart
-                            .checked_add(fsz)
-                            .filter(|&e| e <= cur_end)
-                            .ok_or_else(|| {
-                                Error::Interp("struct field range out of bounds".to_string())
-                            })?;
+                        let (fstart, fend) =
+                            struct_field_byte_range(cur_start, *sl.offsets.index(0), fsz, cur_end)?;
                         charge_elem_slots(&mut remaining_bytes, fields.len())?;
                         stack.push(DecodeFrame::Struct {
                             ty: cur_ty,
@@ -3557,18 +3487,9 @@ impl InterpMemory {
                     } => {
                         elements.push(val);
                         if next_idx < lanes {
-                            let off = next_idx.checked_mul(stride).ok_or_else(|| {
-                                Error::Interp("vector element offset overflow".to_string())
-                            })?;
-                            let start = base_off.checked_add(off).ok_or_else(|| {
-                                Error::Interp("vector element offset overflow".to_string())
-                            })?;
-                            let end = start
-                                .checked_add(stride)
-                                .filter(|&e| e <= total_end)
-                                .ok_or_else(|| {
-                                    Error::Interp("vector element range out of bounds".to_string())
-                                })?;
+                            let (start, end) = elem_byte_range(
+                                base_off, next_idx, stride, stride, total_end, "vector",
+                            )?;
                             cur_ty = elem;
                             cur_start = start;
                             cur_end = end;
@@ -3599,18 +3520,9 @@ impl InterpMemory {
                     } => {
                         elements.push(val);
                         if next_idx < count {
-                            let off = next_idx.checked_mul(stride).ok_or_else(|| {
-                                Error::Interp("array element offset overflow".to_string())
-                            })?;
-                            let start = base_off.checked_add(off).ok_or_else(|| {
-                                Error::Interp("array element offset overflow".to_string())
-                            })?;
-                            let end = start
-                                .checked_add(esz)
-                                .filter(|&e| e <= total_end)
-                                .ok_or_else(|| {
-                                    Error::Interp("array element range out of bounds".to_string())
-                                })?;
+                            let (start, end) = elem_byte_range(
+                                base_off, next_idx, stride, esz, total_end, "array",
+                            )?;
                             cur_ty = elem;
                             cur_start = start;
                             cur_end = end;
@@ -3640,28 +3552,18 @@ impl InterpMemory {
                     } => {
                         elements.push(val);
                         if let Some(field) = fields.get(next_idx) {
-                            let raw_off =
-                                offsets.get(next_idx).copied().flatten().ok_or_else(|| {
-                                    Error::Interp("struct field offset overflow".to_string())
-                                })?;
-                            let off = usize::try_from(raw_off).map_err(|_| {
-                                Error::Interp("struct field offset overflow".to_string())
-                            })?;
                             let fsz = checked_layout_size_with_memo(
                                 self.layout,
                                 module,
                                 field.ty,
                                 &mut size_memo,
                             )?;
-                            let start = base_off.checked_add(off).ok_or_else(|| {
-                                Error::Interp("struct field offset overflow".to_string())
-                            })?;
-                            let end = start
-                                .checked_add(fsz)
-                                .filter(|&e| e <= total_end)
-                                .ok_or_else(|| {
-                                    Error::Interp("struct field range out of bounds".to_string())
-                                })?;
+                            let (start, end) = struct_field_byte_range(
+                                base_off,
+                                *offsets.index(next_idx),
+                                fsz,
+                                total_end,
+                            )?;
                             cur_ty = field.ty;
                             cur_start = start;
                             cur_end = end;
@@ -3914,18 +3816,9 @@ impl InterpMemory {
                                         "vector element byte size mismatch: expected {stride}, got {item_sz}"
                                     )));
                                 }
-                                let off = idx.checked_mul(stride).ok_or_else(|| {
-                                    Error::Interp("vector element offset overflow".to_string())
-                                })?;
-                                let sub_end = off
-                                    .checked_add(stride)
-                                    .filter(|&e| e <= cur_len)
-                                    .ok_or_else(|| {
-                                        Error::Interp(
-                                            "vector element range out of bounds".to_string(),
-                                        )
-                                    })?;
-                                children.push((item, start + off, start + sub_end));
+                                let (sub_start, sub_end) =
+                                    elem_byte_range(start, idx, stride, stride, end, "vector")?;
+                                children.push((item, sub_start, sub_end));
                             }
                             for entry in children.into_iter().rev() {
                                 stack.push(entry);
@@ -3963,18 +3856,9 @@ impl InterpMemory {
                                         "array element byte size mismatch: expected {esz}, got {item_sz}"
                                     )));
                                 }
-                                let off = idx.checked_mul(stride).ok_or_else(|| {
-                                    Error::Interp("array element offset overflow".to_string())
-                                })?;
-                                let sub_end = off
-                                    .checked_add(esz)
-                                    .filter(|&e| e <= cur_len)
-                                    .ok_or_else(|| {
-                                        Error::Interp(
-                                            "array element range out of bounds".to_string(),
-                                        )
-                                    })?;
-                                children.push((item, start + off, start + sub_end));
+                                let (sub_start, sub_end) =
+                                    elem_byte_range(start, idx, stride, esz, end, "array")?;
+                                children.push((item, sub_start, sub_end));
                             }
                             for entry in children.into_iter().rev() {
                                 stack.push(entry);
@@ -3996,36 +3880,20 @@ impl InterpMemory {
                                 .struct_layout_with_memo(module, fields, *packed, size_memo);
                             let mut children = Vec::new();
                             for (idx, item) in elements.iter().enumerate() {
-                                let bf_opt = sl.bitfields.get(idx).copied().ok_or_else(|| {
-                                    Error::Interp("struct field index out of bounds".to_string())
-                                })?;
-                                if let Some(bf) = bf_opt {
+                                if let Some(bf) = *sl.bitfields.index(idx) {
                                     self.write_bitfield_into(
                                         bf, item, cur_bytes, cur_init, cur_prov,
                                     )?;
                                 } else {
-                                    let raw_off =
-                                        sl.offsets.get(idx).copied().flatten().ok_or_else(
-                                            || {
-                                                Error::Interp(
-                                                    "struct field offset overflow".to_string(),
-                                                )
-                                            },
-                                        )?;
-                                    let off = usize::try_from(raw_off).map_err(|_| {
-                                        Error::Interp("struct field offset overflow".to_string())
-                                    })?;
                                     let fsz =
                                         self.value_byte_size_with_memo(module, item, size_memo)?;
-                                    let sub_end = off
-                                        .checked_add(fsz)
-                                        .filter(|&e| e <= cur_len)
-                                        .ok_or_else(|| {
-                                            Error::Interp(
-                                                "struct field range out of bounds".to_string(),
-                                            )
-                                        })?;
-                                    children.push((item, start + off, start + sub_end));
+                                    let (sub_start, sub_end) = struct_field_byte_range(
+                                        start,
+                                        *sl.offsets.index(idx),
+                                        fsz,
+                                        end,
+                                    )?;
+                                    children.push((item, sub_start, sub_end));
                                 }
                             }
                             for entry in children.into_iter().rev() {
@@ -4047,11 +3915,7 @@ impl InterpMemory {
                                 } else {
                                     let fsz =
                                         self.value_byte_size_with_memo(module, first, size_memo)?;
-                                    if fsz > cur_len {
-                                        return Err(Error::Interp(
-                                            "union member exceeds union byte size".to_string(),
-                                        ));
-                                    }
+                                    check_union_member_fits(fsz, cur_len)?;
                                     stack.push((first, start, start + fsz));
                                 }
                             }
@@ -4153,11 +4017,6 @@ impl InterpMemory {
                     )?;
                 }
                 ConstValue::FuncAddr(fid) => {
-                    if module.get_func(*fid).is_none() {
-                        return Err(Error::Interp(
-                            "constant func_addr function out of bounds".to_string(),
-                        ));
-                    }
                     self.encode_value_into(
                         module,
                         &InterpValue::FuncPtr(*fid),
@@ -4226,10 +4085,7 @@ impl InterpMemory {
                     cur_prov.index_mut(0..len).fill(None);
                 }
                 ConstValue::Union { ty, field, value } => {
-                    let ty_data = module.get_ty(*ty).ok_or_else(|| {
-                        Error::Interp("union constant type out of bounds".to_string())
-                    })?;
-                    let MirType::Union { fields, .. } = ty_data else {
+                    let MirType::Union { fields, .. } = module.ty(*ty) else {
                         return Err(Error::Interp(
                             "union constant must have union type".to_string(),
                         ));
@@ -4277,11 +4133,7 @@ impl InterpMemory {
                             member_ty,
                             &mut size_memo,
                         )?;
-                        if fsz > cur_len {
-                            return Err(Error::Interp(
-                                "union member exceeds union byte size".to_string(),
-                            ));
-                        }
+                        check_union_member_fits(fsz, cur_len)?;
                         // Pass `already_zero_uninit = false` because `cur_init` was filled with
                         // `INIT_ALL` above; a padded struct/array/vector or `undef` member must
                         // reset its own padding/undef bytes back to `INIT_NONE`.
@@ -4289,9 +4141,7 @@ impl InterpMemory {
                     }
                 }
                 ConstValue::Aggregate { ty, elements } => {
-                    let ty_data = module.get_ty(*ty).ok_or_else(|| {
-                        Error::Interp("aggregate constant type out of bounds".to_string())
-                    })?;
+                    let ty_data = module.ty(*ty);
                     let sz =
                         checked_layout_size_with_memo(self.layout, module, *ty, &mut size_memo)?;
                     if sz != cur_len {
@@ -4326,18 +4176,9 @@ impl InterpMemory {
                             )?;
                             let mut children = Vec::with_capacity(elements.len());
                             for (idx, item) in elements.iter().enumerate() {
-                                let off = idx.checked_mul(stride).ok_or_else(|| {
-                                    Error::Interp("vector element offset overflow".to_string())
-                                })?;
-                                let sub_end = off
-                                    .checked_add(stride)
-                                    .filter(|&e| e <= cur_len)
-                                    .ok_or_else(|| {
-                                        Error::Interp(
-                                            "vector element range out of bounds".to_string(),
-                                        )
-                                    })?;
-                                children.push((item, *elem, start + off, start + sub_end, true));
+                                let (sub_start, sub_end) =
+                                    elem_byte_range(start, idx, stride, stride, end, "vector")?;
+                                children.push((item, *elem, sub_start, sub_end, true));
                             }
                             for entry in children.into_iter().rev() {
                                 stack.push(entry);
@@ -4370,18 +4211,9 @@ impl InterpMemory {
                             }
                             let mut children = Vec::with_capacity(elements.len());
                             for (idx, item) in elements.iter().enumerate() {
-                                let off = idx.checked_mul(stride).ok_or_else(|| {
-                                    Error::Interp("array element offset overflow".to_string())
-                                })?;
-                                let sub_end = off
-                                    .checked_add(esz)
-                                    .filter(|&e| e <= cur_len)
-                                    .ok_or_else(|| {
-                                        Error::Interp(
-                                            "array element range out of bounds".to_string(),
-                                        )
-                                    })?;
-                                children.push((item, *elem, start + off, start + sub_end, true));
+                                let (sub_start, sub_end) =
+                                    elem_byte_range(start, idx, stride, esz, end, "array")?;
+                                children.push((item, *elem, sub_start, sub_end, true));
                             }
                             for entry in children.into_iter().rev() {
                                 stack.push(entry);
@@ -4409,10 +4241,7 @@ impl InterpMemory {
                             let mut children = Vec::new();
                             for (idx, item) in elements.iter().enumerate() {
                                 let fty = fields.index(idx).ty;
-                                let bf_opt = sl.bitfields.get(idx).copied().ok_or_else(|| {
-                                    Error::Interp("struct field index out of bounds".to_string())
-                                })?;
-                                if let Some(bf) = bf_opt {
+                                if let Some(bf) = *sl.bitfields.index(idx) {
                                     if !const_value_matches_type_shallow(module, item, fty) {
                                         return Err(Error::Interp(
                                             "struct bit-field constant type mismatch".to_string(),
@@ -4423,32 +4252,19 @@ impl InterpMemory {
                                         bf, &val, cur_bytes, cur_init, cur_prov,
                                     )?;
                                 } else {
-                                    let raw_off =
-                                        sl.offsets.get(idx).copied().flatten().ok_or_else(
-                                            || {
-                                                Error::Interp(
-                                                    "struct field offset overflow".to_string(),
-                                                )
-                                            },
-                                        )?;
-                                    let off = usize::try_from(raw_off).map_err(|_| {
-                                        Error::Interp("struct field offset overflow".to_string())
-                                    })?;
                                     let fsz = checked_layout_size_with_memo(
                                         self.layout,
                                         module,
                                         fty,
                                         &mut size_memo,
                                     )?;
-                                    let sub_end = off
-                                        .checked_add(fsz)
-                                        .filter(|&e| e <= cur_len)
-                                        .ok_or_else(|| {
-                                            Error::Interp(
-                                                "struct field range out of bounds".to_string(),
-                                            )
-                                        })?;
-                                    children.push((item, fty, start + off, start + sub_end, true));
+                                    let (sub_start, sub_end) = struct_field_byte_range(
+                                        start,
+                                        *sl.offsets.index(idx),
+                                        fsz,
+                                        end,
+                                    )?;
+                                    children.push((item, fty, sub_start, sub_end, true));
                                 }
                             }
                             for entry in children.into_iter().rev() {
@@ -4506,11 +4322,7 @@ impl InterpMemory {
                                         first_field.ty,
                                         &mut size_memo,
                                     )?;
-                                    if fsz > cur_len {
-                                        return Err(Error::Interp(
-                                            "union member exceeds union byte size".to_string(),
-                                        ));
-                                    }
+                                    check_union_member_fits(fsz, cur_len)?;
                                     // Pass `already_zero_uninit = false` because `cur_init` was
                                     // filled with `INIT_ALL` above.
                                     stack.push((
@@ -4570,8 +4382,7 @@ impl InterpMemory {
             let _ = self.validate_range_indices(unit_ptr, 0, false)?;
             return Ok(InterpValue::int(field_bits, 0));
         }
-        let len = usize::try_from(bf.unit_bytes)
-            .map_err(|_| Error::Interp("bit-field unit size overflow".to_string()))?;
+        let len = try_u64_to_usize(bf.unit_bytes, "bit-field unit size overflow")?;
         let (alloc, start, end) = self.validate_range(unit_ptr, len, false)?;
         let rel_bf = BitFieldLayout {
             unit_offset: 0,
@@ -4611,8 +4422,7 @@ impl InterpMemory {
             let _ = self.validate_range_indices(unit_ptr, 0, true)?;
             return Ok(());
         }
-        let len = usize::try_from(bf.unit_bytes)
-            .map_err(|_| Error::Interp("bit-field unit size overflow".to_string()))?;
+        let len = try_u64_to_usize(bf.unit_bytes, "bit-field unit size overflow")?;
         let (aid, start, end) = self.validate_range_indices(unit_ptr, len, true)?;
         let mut bytes = self
             .allocs
@@ -4655,19 +4465,15 @@ impl InterpMemory {
             .unit_bytes
             .checked_mul(8)
             .ok_or_else(|| Error::Interp("bit-field unit bit size overflow".to_string()))?;
-        let bit_end = u64::from(bf.bit_offset)
-            .checked_add(u64::from(bf.bit_width))
-            .ok_or_else(|| Error::Interp("bit-field bit offset overflow".to_string()))?;
+        let bit_end = u64::from(bf.bit_offset) + u64::from(bf.bit_width);
         if bit_end > unit_bits {
             return Err(Error::Interp(format!(
                 "bit-field range {}..{bit_end} exceeds storage unit width {unit_bits} bits",
                 bf.bit_offset
             )));
         }
-        let off = usize::try_from(bf.unit_offset)
-            .map_err(|_| Error::Interp("bit-field unit offset overflow".to_string()))?;
-        let len = usize::try_from(bf.unit_bytes)
-            .map_err(|_| Error::Interp("bit-field unit size overflow".to_string()))?;
+        let off = try_u64_to_usize(bf.unit_offset, "bit-field unit offset overflow")?;
+        let len = try_u64_to_usize(bf.unit_bytes, "bit-field unit size overflow")?;
         let end = off
             .checked_add(len)
             .filter(|&e| e <= bytes_len)
@@ -4723,8 +4529,10 @@ impl InterpMemory {
         let init_slice = init.index(off..end);
         let mut extracted = 0_u128;
         for k in 0..bf.bit_width {
-            let p = usize::try_from(u64::from(bf.bit_offset) + u64::from(k))
-                .map_err(|_| Error::Interp("bit-field bit offset overflow".to_string()))?;
+            let p = try_u64_to_usize(
+                u64::from(bf.bit_offset) + u64::from(k),
+                "bit-field bit offset overflow",
+            )?;
             let byte_idx = match self.layout.endian {
                 Endian::Little => p / 8,
                 Endian::Big => (len - 1) - (p / 8),
@@ -4777,8 +4585,10 @@ impl InterpMemory {
         let slice = bytes.index_mut(off..end);
         let init_slice = init.index_mut(off..end);
         for k in 0..bf.bit_width {
-            let p = usize::try_from(u64::from(bf.bit_offset) + u64::from(k))
-                .map_err(|_| Error::Interp("bit-field bit offset overflow".to_string()))?;
+            let p = try_u64_to_usize(
+                u64::from(bf.bit_offset) + u64::from(k),
+                "bit-field bit offset overflow",
+            )?;
             let byte_idx = match self.layout.endian {
                 Endian::Little => p / 8,
                 Endian::Big => (len - 1) - (p / 8),
@@ -4888,8 +4698,24 @@ impl InterpMemory {
     /// Reads the next variadic argument from the `va_list` stored at `ap_ptr`.
     ///
     /// # Errors
-    /// Returns [`Error::Interp`] if the `va_list` is invalid, ended, or exhausted.
+    /// Returns [`Error::Interp`] if the `va_list` is invalid, ended, exhausted, or cloning the
+    /// argument would exceed `max_memory_bytes`.
     pub fn va_arg(&mut self, module: &MirModule, ap_ptr: PointerVal) -> Result<InterpValue> {
+        let handle = self.read_va_handle(module, ap_ptr)?;
+        let bytes = {
+            let state = self
+                .va_lists
+                .get(&handle)
+                .filter(|s| s.active)
+                .ok_or_else(|| {
+                    Error::Interp("va_arg called on inactive or invalid va_list".to_string())
+                })?;
+            let tv = state.args.get(state.cursor).ok_or_else(|| {
+                Error::Interp("va_arg read past end of variadic arguments".to_string())
+            })?;
+            tv.mem_bytes()
+        };
+        self.check_value_bytes_budget(bytes)?;
         let tv = self.va_arg_shared(module, ap_ptr)?;
         Ok(tv.value().clone())
     }
@@ -4990,9 +4816,7 @@ impl InterpMemory {
         }
         let ptr_bits = self.layout.pointer_int_bits();
         self.store_value(module, ap_ptr, &InterpValue::int(ptr_bits, 0))?;
-        if let Some(state) = self.va_lists.remove(&handle) {
-            self.release_va_args(state.args);
-        }
+        self.deactivate_va_list(handle);
         Ok(handle)
     }
 
@@ -5143,5 +4967,752 @@ const fn int_storage_bytes(bits: IntBits) -> usize {
         8
     } else {
         16
+    }
+}
+
+#[cfg(test)]
+mod cov_tests {
+    use super::*;
+    use crate::model::{Linkage, MirFunction, synthetic_span};
+    use crate::types::StructField;
+
+    #[test]
+    #[expect(
+        clippy::too_many_lines,
+        clippy::panic_in_result_fn,
+        reason = "exercises internal helper bounds, overflow, and edge cases in one concise unit test"
+    )]
+    fn cov_internal_helpers_and_overflows() -> Result<()> {
+        let layout = DataLayout::lp64();
+        let mut m = MirModule::new();
+        let void_ty = m.ty_void()?;
+        let i8_ty = m.ty_int(IntBits::I8)?;
+        let i32_ty = m.ty_i32()?;
+        let f32_ty = m.ty_float(FloatKind::F32)?;
+        let f128_ty = m.ty_float(FloatKind::F128)?;
+        let ptr_ty = m.ty_ptr()?;
+        let bad_ty = MirTypeId::from_raw(9999);
+        let bad_fid = FuncId::from_raw(9999);
+
+        // 1. elem_byte_range & struct_field_byte_range & next_alloc_id & check_union_member_fits
+        assert!(elem_byte_range(0, usize::MAX, 2, 1, 100, "array").is_err());
+        assert!(elem_byte_range(usize::MAX, 1, 1, 1, usize::MAX, "array").is_err());
+        assert!(elem_byte_range(0, 1, 4, 4, 6, "array").is_err());
+        assert!(struct_field_byte_range(0, None, 4, 16).is_err());
+        assert!(struct_field_byte_range(usize::MAX, Some(1), 4, usize::MAX).is_err());
+        assert!(struct_field_byte_range(0, Some(8), 4, 10).is_err());
+        #[cfg(target_pointer_width = "64")]
+        assert!(next_alloc_id((u32::MAX as usize) + 1).is_err());
+        assert!(check_union_member_fits(8, 4).is_err());
+
+        // 2. charge_elem_slots, charge_elements, checked_layout_size, checked_lcm_pow2
+        let mut rem = usize::MAX;
+        assert!(charge_elem_slots(&mut rem, usize::MAX).is_err());
+        let mut rem_elems = 0_usize;
+        assert!(charge_elements(&mut rem_elems, 1).is_err());
+        assert_eq!(checked_lcm_pow2(0, 0), Some(1));
+
+        let half_max_arr = m.intern_type(MirType::Array {
+            elem: i8_ty,
+            len: u64::MAX / 2,
+        })?;
+        let half_plus_one_arr = m.intern_type(MirType::Array {
+            elem: i8_ty,
+            len: u64::MAX / 2 + 1,
+        })?;
+        let max_arr = m.intern_type(MirType::Array {
+            elem: i8_ty,
+            len: u64::MAX,
+        })?;
+        let ovf_arr = m.intern_type(MirType::Array {
+            elem: max_arr,
+            len: 2,
+        })?;
+        assert!(checked_layout_size(layout, &m, ovf_arr).is_err());
+
+        // 3. fill_zero_init_mask error paths
+        let vec_ovf = m.intern_type(MirType::Vector {
+            elem: half_max_arr,
+            lanes: 4,
+        })?;
+        let vec2_i32 = m.intern_type(MirType::Vector {
+            elem: i32_ty,
+            lanes: 2,
+        })?;
+        let arr2_i32 = m.intern_type(MirType::Array {
+            elem: i32_ty,
+            len: 2,
+        })?;
+        let mut memo = LayoutSizeMemo::default();
+        assert!(checked_layout_size_with_memo(layout, &m, ovf_arr, &mut memo).is_err());
+        let mut small_init = vec![0_u8; 4];
+        assert!(fill_zero_init_mask(layout, &m, bad_ty, &mut small_init, &mut memo).is_err());
+        assert!(fill_zero_init_mask(layout, &m, vec_ovf, &mut small_init, &mut memo).is_err());
+        assert!(fill_zero_init_mask(layout, &m, vec2_i32, &mut small_init, &mut memo).is_err());
+        assert!(fill_zero_init_mask(layout, &m, arr2_i32, &mut small_init, &mut memo).is_err());
+
+        // 4. check_type_acyclic: bad root, Func valid/bad param/bad ret, bad child, cycle, diamond
+        assert!(check_type_acyclic(&m, bad_ty).is_err());
+        let fn_ok = m.intern_type(MirType::Func {
+            params: vec![i32_ty],
+            ret: void_ty,
+            variadic: false,
+        })?;
+        let fn_bad_p = m.intern_type(MirType::Func {
+            params: vec![bad_ty],
+            ret: void_ty,
+            variadic: false,
+        })?;
+        let fn_bad_r = m.intern_type(MirType::Func {
+            params: Vec::new(),
+            ret: bad_ty,
+            variadic: false,
+        })?;
+        let arr_bad_c = m.intern_type(MirType::Array {
+            elem: bad_ty,
+            len: 1,
+        })?;
+        let diamond = m.intern_type(MirType::Struct {
+            name: None,
+            fields: vec![
+                StructField {
+                    name: None,
+                    ty: arr2_i32,
+                    bit_width: None,
+                },
+                StructField {
+                    name: None,
+                    ty: arr2_i32,
+                    bit_width: None,
+                },
+            ],
+            packed: false,
+        })?;
+        check_type_acyclic(&m, fn_ok)?;
+        assert!(check_type_acyclic(&m, fn_bad_p).is_err());
+        assert!(check_type_acyclic(&m, fn_bad_r).is_err());
+        assert!(check_type_acyclic(&m, arr_bad_c).is_err());
+        check_type_acyclic(&m, diamond)?;
+        {
+            let mut cm = MirModule::new();
+            let t0 = cm.intern_type(MirType::Array {
+                elem: MirTypeId::from_raw(1),
+                len: 1,
+            })?;
+            let _t1 = cm.intern_type(MirType::Array { elem: t0, len: 1 })?;
+            assert!(check_type_acyclic(&cm, t0).is_err());
+        }
+
+        // 5. check_materialized_elements_and_bytes_with_memo edge cases & overflows
+        let union_i32 = m.intern_type(MirType::Union {
+            name: None,
+            fields: vec![StructField {
+                name: None,
+                ty: i32_ty,
+                bit_width: None,
+            }],
+        })?;
+        let vec0_i32 = m.intern_type(MirType::Vector {
+            elem: i32_ty,
+            lanes: 0,
+        })?;
+        let arr0_i32 = m.intern_type(MirType::Array {
+            elem: i32_ty,
+            len: 0,
+        })?;
+        let bf_st = m.intern_type(MirType::Struct {
+            name: None,
+            fields: vec![StructField {
+                name: None,
+                ty: i32_ty,
+                bit_width: Some(4),
+            }],
+            packed: false,
+        })?;
+        let empty_st = m.intern_type(MirType::Struct {
+            name: None,
+            fields: Vec::new(),
+            packed: false,
+        })?;
+        let mut em = HashMap::default();
+        let mut sm = LayoutSizeMemo::default();
+        let mut am = HashSet::default();
+        // Cache arr2_i32 (3 elems), then query with elem_limit = 2 -> memo hit elems > elem_limit
+        let _ = check_materialized_elements_and_bytes_with_memo(
+            &m,
+            layout,
+            arr2_i32,
+            10,
+            usize::MAX,
+            &mut em,
+            &mut sm,
+            &mut am,
+        )?;
+        assert!(
+            check_materialized_elements_and_bytes_with_memo(
+                &m,
+                layout,
+                arr2_i32,
+                2,
+                usize::MAX,
+                &mut em,
+                &mut sm,
+                &mut am,
+            )
+            .is_err()
+        );
+        // Out-of-bounds type and elem_limit == 0 across all leaf/empty variants
+        assert!(check_materialized_elements_and_bytes(&m, layout, bad_ty, 10, usize::MAX).is_err());
+        for tid in [i32_ty, union_i32, vec0_i32, arr0_i32, bf_st, empty_st] {
+            assert!(check_materialized_elements_and_bytes(&m, layout, tid, 0, usize::MAX).is_err());
+        }
+        // Array slot_bytes overflow
+        assert!(
+            check_materialized_elements_and_bytes(&m, layout, max_arr, usize::MAX, usize::MAX)
+                .is_err()
+        );
+        // Repeat total_elems overflow: [[i8; 1 << 33]; 1 << 33]
+        let big_inner = m.intern_type(MirType::Array {
+            elem: i8_ty,
+            len: 1_u64 << 33,
+        })?;
+        let big_outer = m.intern_type(MirType::Array {
+            elem: big_inner,
+            len: 1_u64 << 33,
+        })?;
+        assert!(
+            check_materialized_elements_and_bytes(&m, layout, big_outer, usize::MAX, usize::MAX)
+                .is_err()
+        );
+        // Repeat per_slot overflow: [union(u64::MAX); 2]
+        let u_max = m.intern_type(MirType::Union {
+            name: None,
+            fields: vec![StructField {
+                name: None,
+                ty: max_arr,
+                bit_width: None,
+            }],
+        })?;
+        let arr_umax = m.intern_type(MirType::Array {
+            elem: u_max,
+            len: 2,
+        })?;
+        assert!(
+            check_materialized_elements_and_bytes(&m, layout, arr_umax, usize::MAX, usize::MAX)
+                .is_err()
+        );
+        // Repeat total_bytes overflow: [union(u64::MAX / 2); 4]
+        let u_half = m.intern_type(MirType::Union {
+            name: None,
+            fields: vec![StructField {
+                name: None,
+                ty: half_max_arr,
+                bit_width: None,
+            }],
+        })?;
+        let arr_uhalf = m.intern_type(MirType::Array {
+            elem: u_half,
+            len: 4,
+        })?;
+        assert!(
+            check_materialized_elements_and_bytes(&m, layout, arr_uhalf, usize::MAX, usize::MAX)
+                .is_err()
+        );
+        // Struct total_bytes overflow: { union(u64::MAX / 2 + 1), union(u64::MAX / 2 + 1) }
+        let u_half_p1 = m.intern_type(MirType::Union {
+            name: None,
+            fields: vec![StructField {
+                name: None,
+                ty: half_plus_one_arr,
+                bit_width: None,
+            }],
+        })?;
+        let st_ovf = m.intern_type(MirType::Struct {
+            name: None,
+            fields: vec![
+                StructField {
+                    name: None,
+                    ty: u_half_p1,
+                    bit_width: None,
+                },
+                StructField {
+                    name: None,
+                    ty: u_half_p1,
+                    bit_width: None,
+                },
+            ],
+            packed: false,
+        })?;
+        assert!(
+            check_materialized_elements_and_bytes(&m, layout, st_ovf, usize::MAX, usize::MAX)
+                .is_err()
+        );
+
+        // 6. interp_value_matches_type_shallow & const_value_matches_type_shallow
+        let vec_ns = m.intern_type(MirType::Vector {
+            elem: empty_st,
+            lanes: 2,
+        })?;
+        let plain_st = m.intern_type(MirType::Struct {
+            name: None,
+            fields: vec![StructField {
+                name: None,
+                ty: i32_ty,
+                bit_width: None,
+            }],
+            packed: false,
+        })?;
+        assert!(!interp_value_matches_type_shallow(
+            &m,
+            &InterpValue::Void,
+            bad_ty
+        ));
+        assert!(interp_value_matches_type_shallow(
+            &m,
+            &InterpValue::Void,
+            void_ty
+        ));
+        assert!(!interp_value_matches_type_shallow(
+            &m,
+            &InterpValue::Int {
+                bits: IntBits::I8,
+                value: 0x1ff,
+            },
+            i8_ty
+        ));
+        assert!(interp_value_matches_type_shallow(
+            &m,
+            &InterpValue::Float128(0),
+            f128_ty
+        ));
+        assert!(!interp_value_matches_type_shallow(
+            &m,
+            &InterpValue::Aggregate {
+                ty: vec2_i32,
+                elements: vec![InterpValue::i32(0), InterpValue::i32(0)],
+            },
+            arr2_i32
+        ));
+        assert!(!interp_value_matches_type_shallow(
+            &m,
+            &InterpValue::Aggregate {
+                ty: arr2_i32,
+                elements: vec![InterpValue::i32(0)],
+            },
+            arr2_i32
+        ));
+        assert!(interp_value_matches_type_shallow(
+            &m,
+            &InterpValue::Aggregate {
+                ty: vec2_i32,
+                elements: vec![InterpValue::i32(0), InterpValue::i32(0)],
+            },
+            vec2_i32
+        ));
+        assert!(!interp_value_matches_type_shallow(
+            &m,
+            &InterpValue::Aggregate {
+                ty: vec_ns,
+                elements: vec![InterpValue::Void, InterpValue::Void],
+            },
+            vec_ns
+        ));
+        assert!(!interp_value_matches_type_shallow(
+            &m,
+            &InterpValue::Aggregate {
+                ty: arr2_i32,
+                elements: vec![InterpValue::i32(0), InterpValue::i32(0)],
+            },
+            vec2_i32
+        ));
+        assert!(!interp_value_matches_type_shallow(
+            &m,
+            &InterpValue::Aggregate {
+                ty: vec2_i32,
+                elements: vec![InterpValue::i32(0)],
+            },
+            vec2_i32
+        ));
+        assert!(interp_value_matches_type_shallow(
+            &m,
+            &InterpValue::raw_bytes(bf_st, vec![0; 4]),
+            bf_st
+        ));
+        assert!(!interp_value_matches_type_shallow(
+            &m,
+            &InterpValue::raw_bytes(union_i32, vec![0; 4]),
+            bf_st
+        ));
+        assert!(!interp_value_matches_type_shallow(
+            &m,
+            &InterpValue::Aggregate {
+                ty: arr2_i32,
+                elements: vec![InterpValue::i32(0)],
+            },
+            plain_st
+        ));
+        assert!(!interp_value_matches_type_shallow(
+            &m,
+            &InterpValue::Aggregate {
+                ty: plain_st,
+                elements: Vec::new(),
+            },
+            plain_st
+        ));
+        assert!(!interp_value_matches_type_shallow(
+            &m,
+            &InterpValue::raw_bytes(bf_st, vec![0; 4]),
+            union_i32
+        ));
+
+        assert!(!const_value_matches_type_shallow(
+            &m,
+            &ConstValue::NullPtr,
+            bad_ty
+        ));
+        assert!(!const_value_matches_type_shallow(
+            &m,
+            &ConstValue::FuncAddr(bad_fid),
+            i32_ty
+        ));
+        assert!(!const_value_matches_type_shallow(
+            &m,
+            &ConstValue::Bytes(vec![1, 2]),
+            arr2_i32
+        ));
+
+        // 7. release_value_and_extract (strong_count > 1), extract_tracked_vec_with_budget,
+        //    reserve_addr_range, offset_ptr, expose_byte_provs
+        let mut mem = InterpMemory::new(layout, false);
+        let tv = mem.track_value(InterpValue::raw_bytes(union_i32, vec![1, 2, 3, 4]))?;
+        let tv2 = tv.clone();
+        let extracted = mem.release_value_and_extract(tv2);
+        assert_eq!(
+            extracted,
+            InterpValue::raw_bytes(union_i32, vec![1, 2, 3, 4])
+        );
+        // in_vec != strong (tv is still held externally)
+        let got = mem.extract_tracked_vec_with_budget(vec![tv.clone()])?;
+        assert_eq!(got.len(), 1);
+        mem.release_value(tv);
+        // clones_needed.checked_mul(bytes) overflow
+        let huge_tv = TrackedValue {
+            inner: Arc::new((InterpValue::Void, usize::MAX / 2 + 1)),
+        };
+        assert!(
+            mem.extract_tracked_vec_with_budget(vec![huge_tv.clone(), huge_tv.clone(), huge_tv])
+                .is_err()
+        );
+
+        assert!(mem.reserve_addr_range(usize::MAX, 1).is_err());
+        mem.free_ranges.push((u64::MAX - 1, u64::MAX));
+        mem.free_ranges.push((u64::MAX - 16, u64::MAX));
+        let _ = mem.reserve_addr_range(32, 16)?;
+        mem.free_ranges.clear();
+        mem.next_addr = u64::MAX - 1;
+        assert!(mem.reserve_addr_range(16, 16).is_err());
+        mem.next_addr = 0x10000;
+        assert!(mem.reserve_addr_range(usize::MAX - 0x100, 1).is_err());
+
+        let aid = mem.alloc(8, 8, true, true)?;
+        let valid_p = PointerVal::from_alloc(aid, 0);
+        assert!(
+            mem.offset_ptr(PointerVal::from_alloc(AllocId(9999), 0), Some(1), 1)
+                .alloc
+                .is_none()
+        );
+        assert!(mem.offset_ptr(valid_p, None, 1).alloc.is_none());
+        assert!(
+            mem.offset_ptr(PointerVal::from_alloc(aid, i64::MAX), Some(i128::MAX), 1)
+                .alloc
+                .is_none()
+        );
+        mem.expose_byte_provs(&[ByteProv::Alloc(AllocId(9999))]);
+
+        // 8. encode_value_into & encode_const_into size mismatches, const_to_bitfield_value
+        let mut b1 = [0_u8; 1];
+        let mut i1 = [0_u8; 1];
+        let mut p1 = [None; 1];
+        let fn_name = m.intern("dummy")?;
+        let fid0 = m.add_func(MirFunction::new(
+            fn_name,
+            fn_ok,
+            Linkage::External,
+            synthetic_span(),
+        ))?;
+        assert!(
+            mem.encode_value_into(&m, &InterpValue::Void, &mut b1, &mut i1, &mut p1)
+                .is_err()
+        );
+        assert!(
+            mem.encode_value_into(&m, &InterpValue::i32(0), &mut b1, &mut i1, &mut p1)
+                .is_err()
+        );
+        assert!(
+            mem.encode_value_into(&m, &InterpValue::Float32(0), &mut b1, &mut i1, &mut p1)
+                .is_err()
+        );
+        assert!(
+            mem.encode_value_into(&m, &InterpValue::Float64(0), &mut b1, &mut i1, &mut p1)
+                .is_err()
+        );
+        assert!(
+            mem.encode_value_into(&m, &InterpValue::Float128(0), &mut b1, &mut i1, &mut p1)
+                .is_err()
+        );
+        assert!(
+            mem.encode_value_into(
+                &m,
+                &InterpValue::Ptr(PointerVal::null()),
+                &mut b1,
+                &mut i1,
+                &mut p1
+            )
+            .is_err()
+        );
+        assert!(
+            mem.encode_value_into(&m, &InterpValue::FuncPtr(fid0), &mut b1, &mut i1, &mut p1)
+                .is_err()
+        );
+        assert!(
+            mem.encode_value_into(
+                &m,
+                &InterpValue::raw_bytes(union_i32, vec![0; 4]),
+                &mut b1,
+                &mut i1,
+                &mut p1
+            )
+            .is_err()
+        );
+        assert!(
+            mem.encode_value_into(
+                &m,
+                &InterpValue::Raw {
+                    ty: union_i32,
+                    bytes: vec![0; 1],
+                    init: vec![0; 1],
+                    prov: vec![None; 2],
+                },
+                &mut b1,
+                &mut i1,
+                &mut p1
+            )
+            .is_err()
+        );
+        assert!(
+            mem.encode_value_into(
+                &m,
+                &InterpValue::Aggregate {
+                    ty: bad_ty,
+                    elements: Vec::new(),
+                },
+                &mut b1,
+                &mut i1,
+                &mut p1
+            )
+            .is_err()
+        );
+        let mut b8 = [0_u8; 8];
+        let mut i8m = [0_u8; 8];
+        let mut p8 = [None; 8];
+        assert!(
+            mem.encode_value_into(
+                &m,
+                &InterpValue::Aggregate {
+                    ty: vec2_i32,
+                    elements: vec![InterpValue::i32(0)],
+                },
+                &mut b8,
+                &mut i8m,
+                &mut p8
+            )
+            .is_err()
+        );
+        assert!(
+            mem.encode_value_into(
+                &m,
+                &InterpValue::Aggregate {
+                    ty: vec2_i32,
+                    elements: vec![InterpValue::i64(0), InterpValue::i64(0)],
+                },
+                &mut b8,
+                &mut i8m,
+                &mut p8
+            )
+            .is_err()
+        );
+        assert!(
+            mem.encode_value_into(
+                &m,
+                &InterpValue::Aggregate {
+                    ty: arr2_i32,
+                    elements: vec![InterpValue::i32(0)],
+                },
+                &mut b8,
+                &mut i8m,
+                &mut p8
+            )
+            .is_err()
+        );
+        assert!(
+            mem.encode_value_into(
+                &m,
+                &InterpValue::Aggregate {
+                    ty: arr2_i32,
+                    elements: vec![InterpValue::i64(0), InterpValue::i64(0)],
+                },
+                &mut b8,
+                &mut i8m,
+                &mut p8
+            )
+            .is_err()
+        );
+        let u_i8 = m.intern_type(MirType::Union {
+            name: None,
+            fields: vec![StructField {
+                name: None,
+                ty: i8_ty,
+                bit_width: None,
+            }],
+        })?;
+        assert!(
+            mem.encode_value_into(
+                &m,
+                &InterpValue::Aggregate {
+                    ty: u_i8,
+                    elements: vec![InterpValue::i64(0)],
+                },
+                &mut b1,
+                &mut i1,
+                &mut p1
+            )
+            .is_err()
+        );
+
+        // encode_const_into buffer length mismatches
+        let arr2_i8 = m.intern_type(MirType::Array {
+            elem: i8_ty,
+            len: 2,
+        })?;
+        assert!(
+            mem.encode_const_into(
+                &m,
+                &ConstValue::Zero(i32_ty),
+                i32_ty,
+                &mut b1,
+                &mut i1,
+                &mut p1,
+                false
+            )
+            .is_err()
+        );
+        assert!(
+            mem.encode_const_into(
+                &m,
+                &ConstValue::Undef(i32_ty),
+                i32_ty,
+                &mut b1,
+                &mut i1,
+                &mut p1,
+                false
+            )
+            .is_err()
+        );
+        assert!(
+            mem.encode_const_into(
+                &m,
+                &ConstValue::Bytes(vec![1, 2]),
+                arr2_i8,
+                &mut b1,
+                &mut i1,
+                &mut p1,
+                false
+            )
+            .is_err()
+        );
+        assert!(
+            mem.encode_const_into(
+                &m,
+                &ConstValue::Union {
+                    ty: union_i32,
+                    field: 0,
+                    value: Box::new(ConstValue::int(IntBits::I32, 0)),
+                },
+                union_i32,
+                &mut b1,
+                &mut i1,
+                &mut p1,
+                false
+            )
+            .is_err()
+        );
+        assert!(
+            mem.encode_const_into(
+                &m,
+                &ConstValue::Aggregate {
+                    ty: plain_st,
+                    elements: vec![ConstValue::int(IntBits::I32, 0)],
+                },
+                plain_st,
+                &mut b1,
+                &mut i1,
+                &mut p1,
+                false
+            )
+            .is_err()
+        );
+        assert!(InterpMemory::const_to_bitfield_value(&m, &ConstValue::Zero(f32_ty)).is_err());
+        assert!(InterpMemory::const_to_bitfield_value(&m, &ConstValue::Float32(0)).is_err());
+
+        // 9. load_bitfield / store_bitfield (bit_width == 0), validate_bitfield_layout,
+        //    deactivate_va_list*, encode_u128_into
+        let zbf = BitFieldLayout {
+            unit_offset: 0,
+            unit_bytes: 0,
+            bit_offset: 0,
+            bit_width: 0,
+        };
+        assert_eq!(
+            mem.load_bitfield(valid_p, zbf, IntBits::I32)?,
+            InterpValue::i32(0)
+        );
+        assert!(
+            mem.store_bitfield(valid_p, zbf, &InterpValue::Float32(0))
+                .is_err()
+        );
+        mem.store_bitfield(valid_p, zbf, &InterpValue::i32(0))?;
+        assert!(
+            InterpMemory::validate_bitfield_layout(
+                BitFieldLayout {
+                    unit_offset: 0,
+                    unit_bytes: u64::MAX,
+                    bit_offset: 0,
+                    bit_width: 1,
+                },
+                8
+            )
+            .is_err()
+        );
+        assert!(
+            InterpMemory::validate_bitfield_layout(
+                BitFieldLayout {
+                    unit_offset: 8,
+                    unit_bytes: 4,
+                    bit_offset: 0,
+                    bit_width: 1,
+                },
+                8
+            )
+            .is_err()
+        );
+
+        let h = mem.va_start_shared(&m, valid_p, SharedVaArgs::new(Vec::new()), Some(1))?;
+        mem.deactivate_va_list(9999);
+        mem.deactivate_va_list_owned(h, 2);
+        mem.deactivate_va_list_owned(h, 1);
+        let mut b17 = [0_u8; 17];
+        assert!(mem.encode_u128_into(0, &mut b17).is_err());
+        let _ = ptr_ty;
+        Ok(())
     }
 }

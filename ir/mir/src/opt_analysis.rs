@@ -103,13 +103,10 @@ pub(crate) fn apply_value_replacements_tracked(
         }
     }
     resolved.retain(|k, v| k != v);
-    let mut applied = false;
-    if !resolved.is_empty() {
-        applied |= module.func_mut(fid).replace_uses_map_tracked(&resolved);
-        applied |= module
-            .debug_mut()
-            .replace_values_map_tracked(fid, &resolved);
-    }
+    let mut applied = module.func_mut(fid).replace_uses_map_tracked(&resolved);
+    applied |= module
+        .debug_mut()
+        .replace_values_map_tracked(fid, &resolved);
     (resolved, applied)
 }
 
@@ -329,7 +326,7 @@ fn struct_is_sroa_eligible(module: &MirModule, struct_ty: crate::types::MirTypeI
     matches!(
         module.ty(struct_ty),
         crate::types::MirType::Struct { fields, .. }
-            if !fields.is_empty() && fields.iter().all(|f| f.bit_width.is_none())
+            if fields.iter().all(|f| f.bit_width.is_none())
     )
 }
 
@@ -354,7 +351,6 @@ pub(crate) fn compute_ptr_roundtrip_safe(
         crate::types::IntBits::I8,
         crate::layout::DataLayout::pointer_int_bits,
     );
-    let reachable: HashSet<crate::model::BlockId> = cfg.rpo.iter().copied().collect();
     let mut all_ptrs: HashSet<ValueId> = HashSet::default();
     let mut unsafe_ptrs: HashSet<ValueId> = HashSet::default();
 
@@ -363,7 +359,7 @@ pub(crate) fn compute_ptr_roundtrip_safe(
         for &p in &bb.params {
             if matches!(module.ty(func.value_ty(p)), crate::types::MirType::Ptr) {
                 all_ptrs.insert(p);
-                if bid == entry || cfg.preds.index(&bid).is_empty() {
+                if bid == entry {
                     unsafe_ptrs.insert(p);
                 }
             }
@@ -440,7 +436,7 @@ pub(crate) fn compute_ptr_roundtrip_safe(
             }
             if let Some(term) = &bb.terminator {
                 term.for_each_target(|target| {
-                    if !reachable.contains(&target.block) || target.block == entry {
+                    if target.block == entry {
                         return;
                     }
                     let dst_params = &func.block(target.block).params;

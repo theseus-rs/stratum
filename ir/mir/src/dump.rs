@@ -125,10 +125,7 @@ fn order_unreachable_blocks(func: &MirFunction, unreach: &[BlockId], order: &mut
     }
 
     let mut emitted = vec![false; n];
-    for _ in 0..n {
-        let Some(chosen) = tiers.iter_mut().find_map(BTreeSet::pop_first) else {
-            break;
-        };
+    while let Some(chosen) = tiers.iter_mut().find_map(BTreeSet::pop_first) {
         *emitted.index_mut(chosen) = true;
         order.push(*unreach.index(chosen));
         for &succ in ssa_succs.index(chosen) {

@@ -1644,4 +1644,56 @@ mod tests {
             );
         }
     }
+
+    #[test]
+    fn char_encodings_invalid_float_unknown_operands_and_uncertain_sole_default() {
+        use crate::lower::lower;
+        use crate::test_utils::build;
+
+        let out = dump(
+            "int f(void) { \
+                int a = u8'a'; \
+                int b = u'b'; \
+                int c = U'c'; \
+                return a + b + c; \
+            }",
+        );
+        assert!(out.contains("char u897"), "got: {out}");
+        assert!(out.contains("char u98"), "got: {out}");
+        assert!(out.contains("char U99"), "got: {out}");
+
+        // Invalid floating literal emits a diagnostic.
+        let mut ast = CAst::new();
+        let bad_float = ast.intern("1.0e").unwrap();
+        let float_node = ast.alloc(CNode::FloatLiteral(bad_float), span()).unwrap();
+        let mut lowering = CLowering::new(&ast);
+        let mut hir = HirContext::new();
+        let _ = lowering.lower_expr(&mut hir, float_node).unwrap();
+        assert_eq!(lowering.diagnostics.len(), 1);
+
+        // Expressions with undeclared operands exercise `None` type paths in incomplete checks.
+        let ast_unk = build(
+            "void f(int x, int *p) { \
+                undecl += 1; \
+                x = undecl; \
+                (void)(undecl ? 1 : 2); \
+                (void)(1 ? undecl : 2); \
+                (void)(1 ? 2 : undecl); \
+                undecl(1); \
+                f(undecl, p); \
+                (void)undecl[0]; \
+                (void)p[undecl]; \
+            }",
+        );
+        let res_unk = lower(&ast_unk).unwrap();
+        assert!(!res_unk.has_errors(), "{:?}", res_unk.diagnostics);
+
+        // Uncertain controlling type with sole `default` association selects index 0.
+        let out_gen =
+            dump("struct S { int x; }; int f(struct S s) { return _Generic(s, default: 7); }");
+        assert!(
+            out_gen.contains("generic-selection selected 0"),
+            "got: {out_gen}"
+        );
+    }
 }

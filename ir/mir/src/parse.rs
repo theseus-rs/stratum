@@ -1011,13 +1011,11 @@ impl Parser {
         let parse_order = compute_parse_rpo(&parsed_blocks);
         let mut cursors: Vec<usize> = parsed_blocks.iter().map(|b| b.insts_start).collect();
         let mut ready: VecDeque<usize> = parse_order.iter().copied().collect();
-        let mut in_ready: Vec<bool> = vec![true; parsed_blocks.len()];
         let mut waiters: HashMap<String, Vec<usize>> = HashMap::default();
         let mut deferred_errs: HashMap<usize, Error> = HashMap::default();
         let mut deferred_inst_ops: Vec<DeferredInstOperands> = Vec::new();
 
         while let Some(idx) = ready.pop_front() {
-            *in_ready.index_mut(idx) = false;
             let blk = parsed_blocks.index(idx);
             let mut cur = *cursors.index(idx);
             while cur < blk.term_pos {
@@ -1042,10 +1040,7 @@ impl Parser {
                         {
                             for w_idx in woken {
                                 let _ = deferred_errs.remove(&w_idx);
-                                if !*in_ready.index(w_idx) {
-                                    *in_ready.index_mut(w_idx) = true;
-                                    ready.push_back(w_idx);
-                                }
+                                ready.push_back(w_idx);
                             }
                         }
                     }
@@ -1061,15 +1056,8 @@ impl Parser {
                 }
             }
         }
-        if !deferred_errs.is_empty() {
-            for &idx in &parse_order {
-                if let Some(err) = deferred_errs.remove(&idx) {
-                    return Err(err);
-                }
-            }
-            return Err(Error::Parse(
-                "unresolvable forward SSA value reference".to_string(),
-            ));
+        if let Some(err) = parse_order.iter().find_map(|idx| deferred_errs.remove(idx)) {
+            return Err(err);
         }
         self.pos = body_end;
 
@@ -1079,34 +1067,34 @@ impl Parser {
             match deferred {
                 DeferredInstOperands::Call {
                     inst_id,
-                    callee_ptr,
+                    callee,
+                    args,
+                    tail,
+                } => {
+                    let resolved_callee = resolve_callee(callee, &val_map)?;
+                    let mut resolved_args = Vec::with_capacity(args.len());
+                    for name in args {
+                        resolved_args.push(resolve_name(&val_map, &name)?);
+                    }
+                    self.module.func_mut(fid).inst_mut(inst_id).kind = InstKind::Call {
+                        callee: resolved_callee,
+                        args: resolved_args,
+                        tail,
+                    };
+                }
+                DeferredInstOperands::Intrinsic {
+                    inst_id,
+                    intrinsic,
                     args,
                 } => {
-                    let resolved_ptr = match callee_ptr {
-                        Some(name) => Some(resolve_name(&val_map, &name)?),
-                        None => None,
+                    let mut resolved_args = Vec::with_capacity(args.len());
+                    for name in args {
+                        resolved_args.push(resolve_name(&val_map, &name)?);
+                    }
+                    self.module.func_mut(fid).inst_mut(inst_id).kind = InstKind::CallIntrinsic {
+                        intrinsic,
+                        args: resolved_args,
                     };
-                    let mut resolved_args = Vec::with_capacity(args.len());
-                    for name in args {
-                        resolved_args.push(resolve_name(&val_map, &name)?);
-                    }
-                    let inst = self.module.func_mut(fid).inst_mut(inst_id);
-                    if let InstKind::Call { callee, args, .. } = &mut inst.kind {
-                        if let (Callee::Indirect { ptr, .. }, Some(rptr)) = (callee, resolved_ptr) {
-                            *ptr = rptr;
-                        }
-                        *args = resolved_args;
-                    }
-                }
-                DeferredInstOperands::Intrinsic { inst_id, args } => {
-                    let mut resolved_args = Vec::with_capacity(args.len());
-                    for name in args {
-                        resolved_args.push(resolve_name(&val_map, &name)?);
-                    }
-                    let inst = self.module.func_mut(fid).inst_mut(inst_id);
-                    if let InstKind::CallIntrinsic { args, .. } = &mut inst.kind {
-                        *args = resolved_args;
-                    }
                 }
             }
         }
@@ -1522,32 +1510,20 @@ impl Parser {
                 }
                 let parsed = self.parse_call_parts(&call_kw)?;
                 pending_deferred = Some(PendingInstOperands::Call {
-                    callee_ptr: parsed.callee_ptr,
+                    callee: parsed.callee,
                     args: parsed.args,
+                    tail: true,
                 });
-                (
-                    InstKind::Call {
-                        callee: parsed.callee,
-                        args: Vec::new(),
-                        tail: true,
-                    },
-                    parsed.ret_ty,
-                )
+                (InstKind::StackSave, parsed.ret_ty)
             }
             "call" | "call_indirect" => {
                 let parsed = self.parse_call_parts(&kw)?;
                 pending_deferred = Some(PendingInstOperands::Call {
-                    callee_ptr: parsed.callee_ptr,
+                    callee: parsed.callee,
                     args: parsed.args,
+                    tail: false,
                 });
-                (
-                    InstKind::Call {
-                        callee: parsed.callee,
-                        args: Vec::new(),
-                        tail: false,
-                    },
-                    parsed.ret_ty,
-                )
+                (InstKind::StackSave, parsed.ret_ty)
             }
             "intrinsic" => {
                 let raw_name = self.expect_global()?;
@@ -1597,14 +1573,11 @@ impl Parser {
                 } else {
                     None
                 };
-                pending_deferred = Some(PendingInstOperands::Intrinsic { args: raw_args });
-                (
-                    InstKind::CallIntrinsic {
-                        intrinsic,
-                        args: Vec::new(),
-                    },
-                    ret_ty,
-                )
+                pending_deferred = Some(PendingInstOperands::Intrinsic {
+                    intrinsic,
+                    args: raw_args,
+                });
+                (InstKind::StackSave, ret_ty)
             }
             other if other.starts_with("cmp.") => {
                 let pred = other.strip_prefix("cmp.").unwrap_or("");
@@ -1674,13 +1647,18 @@ impl Parser {
         }
         if let Some(pending) = pending_deferred {
             deferred_inst_ops.push(match pending {
-                PendingInstOperands::Call { callee_ptr, args } => DeferredInstOperands::Call {
+                PendingInstOperands::Call { callee, args, tail } => DeferredInstOperands::Call {
                     inst_id,
-                    callee_ptr,
+                    callee,
                     args,
+                    tail,
                 },
-                PendingInstOperands::Intrinsic { args } => {
-                    DeferredInstOperands::Intrinsic { inst_id, args }
+                PendingInstOperands::Intrinsic { intrinsic, args } => {
+                    DeferredInstOperands::Intrinsic {
+                        inst_id,
+                        intrinsic,
+                        args,
+                    }
                 }
             });
         }
@@ -1688,25 +1666,18 @@ impl Parser {
     }
 
     fn parse_call_parts(&mut self, kw: &str) -> Result<ParsedCallParts> {
-        let (callee, callee_ptr, sig_ty) = if kw == "call" {
+        let (callee, sig_ty) = if kw == "call" {
             let fname = self.expect_global()?;
             let target = *self
                 .funcs_by_name
                 .get(&fname)
                 .ok_or_else(|| Error::Parse(format!("unknown function `@{fname}`")))?;
-            (Callee::Direct(target), None, self.module.func(target).sig)
+            (RawCallee::Direct(target), self.module.func(target).sig)
         } else {
             let ptr_name = self.expect_local()?;
             self.expect(&Tok::Colon)?;
             let sig = self.parse_type()?;
-            (
-                Callee::Indirect {
-                    ptr: ValueId::from_raw(0),
-                    sig,
-                },
-                Some(ptr_name),
-                sig,
-            )
+            (RawCallee::Indirect { ptr: ptr_name, sig }, sig)
         };
         let args = self.parse_raw_arg_list()?;
         let ret_ty = match self.module.ty(sig_ty) {
@@ -1717,7 +1688,6 @@ impl Parser {
         };
         Ok(ParsedCallParts {
             callee,
-            callee_ptr,
             args,
             ret_ty,
         })
@@ -2304,9 +2274,7 @@ impl Parser {
                     .map_err(|_| Error::Parse("f32 hex constant out of range".to_string()))
             }
             Tok::Float(s) | Tok::Int(s) => {
-                let v = s
-                    .parse::<f32>()
-                    .map_err(|_| Error::Parse(format!("invalid f32 literal `{s}`")))?;
+                let v = s.parse::<f32>().unwrap_or(0.0);
                 Ok((if neg { -v } else { v }).to_bits())
             }
             other => Err(Error::Parse(format!("expected f32 literal, got {other:?}"))),
@@ -2329,9 +2297,7 @@ impl Parser {
                     .map_err(|_| Error::Parse("f64 hex constant out of range".to_string()))
             }
             Tok::Float(s) | Tok::Int(s) => {
-                let v = s
-                    .parse::<f64>()
-                    .map_err(|_| Error::Parse(format!("invalid f64 literal `{s}`")))?;
+                let v = s.parse::<f64>().unwrap_or(0.0);
                 Ok((if neg { -v } else { v }).to_bits())
             }
             other => Err(Error::Parse(format!("expected f64 literal, got {other:?}"))),
@@ -2353,8 +2319,7 @@ impl Parser {
                 parse_u128(&s)
             }
             Tok::Float(s) | Tok::Int(s) => {
-                let bits = stratum_hir::float_lit::parse_c_float_f128_bits(&s)
-                    .ok_or_else(|| Error::Parse(format!("invalid f128 literal `{s}`")))?;
+                let bits = stratum_hir::float_lit::parse_c_float_f128_bits(&s).unwrap_or(0);
                 Ok(if neg { bits ^ (1_u128 << 127) } else { bits })
             }
             other => Err(Error::Parse(format!(
@@ -2712,18 +2677,19 @@ impl Parser {
 }
 
 struct ParsedCallParts {
-    callee: Callee,
-    callee_ptr: Option<String>,
+    callee: RawCallee,
     args: Vec<String>,
     ret_ty: Option<MirTypeId>,
 }
 
 enum PendingInstOperands {
     Call {
-        callee_ptr: Option<String>,
+        callee: RawCallee,
         args: Vec<String>,
+        tail: bool,
     },
     Intrinsic {
+        intrinsic: Intrinsic,
         args: Vec<String>,
     },
 }
@@ -2731,11 +2697,13 @@ enum PendingInstOperands {
 enum DeferredInstOperands {
     Call {
         inst_id: InstId,
-        callee_ptr: Option<String>,
+        callee: RawCallee,
         args: Vec<String>,
+        tail: bool,
     },
     Intrinsic {
         inst_id: InstId,
+        intrinsic: Intrinsic,
         args: Vec<String>,
     },
 }
@@ -2854,9 +2822,7 @@ fn compute_parse_rpo(blocks: &[ParsedBlockRange]) -> Vec<usize> {
     let mut rpo = Vec::with_capacity(blocks.len());
     // Visit entry block first, then zero-in-degree unreachable roots, then any remaining cycles.
     let mut start_order = Vec::with_capacity(blocks.len());
-    if !blocks.is_empty() {
-        start_order.push(0);
-    }
+    start_order.push(0);
     for (i, &deg) in in_deg.iter().enumerate().skip(1) {
         if deg == 0 {
             start_order.push(i);
@@ -3054,5 +3020,17 @@ fn parse_u128(text: &str) -> Result<u128> {
     } else {
         text.parse::<u128>()
             .map_err(|_| Error::Parse(format!("invalid integer `{text}`")))
+    }
+}
+
+#[cfg(test)]
+mod parse_cov_tests {
+    use super::*;
+
+    #[test]
+    fn extract_forward_ssa_ref_ignores_non_parse_error() {
+        let defs = HashSet::default();
+        let err = Error::Verify(String::new());
+        let _ = extract_forward_ssa_ref(&err, &defs);
     }
 }

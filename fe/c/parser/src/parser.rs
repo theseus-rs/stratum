@@ -35,6 +35,7 @@ impl ParseResult {
 }
 
 /// A marker indicating a diagnostic has been recorded and the caller should recover.
+#[derive(Debug)]
 pub(crate) struct ParseError;
 
 pub(crate) type PResult<T> = Result<T, ParseError>;
@@ -446,9 +447,9 @@ impl<'a> Parser<'a> {
             }
             return self.finish_function_def(specifiers, declarator, start);
         }
-        if crate::decl::decl_specifiers_is_empty(&specifiers)
-            && (self.supports(Dialect::C99) || !is_func_declarator)
-        {
+        // C99+ with empty `type_specifiers` already returned an error above, so empty
+        // `specifiers` here only reaches C89 where only function declarators allow implicit `int`.
+        if crate::decl::decl_specifiers_is_empty(&specifiers) && !is_func_declarator {
             return Err(self.error("expected a declaration specifier"));
         }
         if specifiers.type_specifiers.is_empty() {
@@ -1132,8 +1133,12 @@ mod tests {
         // Inside `f`, `(T) - 1` must parse as Binary(Sub), NOT Cast(T, Unary(Neg, 1)),
         // and `sizeof(T)` must parse as SizeofExpr(Ident(T)) (`(sizeof T)`), NOT SizeofType.
         assert!(
-            dumped.contains("(Sub T 1)") && dumped.contains("(sizeof T)"),
-            "expected `(T) - 1` as `(Sub T 1)` and `sizeof(T)` as `(sizeof T)`:\n{dumped}"
+            dumped.contains("(Sub T 1)"),
+            "expected `(T) - 1` as `(Sub T 1)`:\n{dumped}"
+        );
+        assert!(
+            dumped.contains("(sizeof T)"),
+            "expected `sizeof(T)` as `(sizeof T)`:\n{dumped}"
         );
     }
 
@@ -1174,5 +1179,72 @@ mod tests {
             "unexpected errors: {:?}",
             res.diagnostics
         );
+    }
+
+    #[test]
+    fn external_decl_rejects_non_function_braced_def_and_non_func_param_names() {
+        let res = parse_src("int x { return 0; }", Dialect::C11);
+        assert!(res.has_errors());
+
+        let mut parser = Parser::new(&[], Interner::new());
+        parser.add_function_parameter_names(&Declarator::default());
+    }
+
+    #[test]
+    fn parameter_enumerator_collection_covers_all_specifier_and_expr_forms() {
+        let src = "
+            int f1(
+                enum { E0 } a,
+                struct {
+                    _Static_assert(sizeof(enum { ESA = 1 }) > 0, \"ok\");
+                    enum { EC = 1 } m1, m2;
+                    int bf : sizeof(enum { EBF = 1 });
+                } b,
+                _Atomic(enum { EAT = 1 }) c,
+                typeof(enum { ETT = 1 }) d,
+                typeof((enum { ETE = 1 })0) e,
+                _BitInt(sizeof(enum { EBI = 1 }) * 8) f,
+                _Alignas(enum { EALT = 1 }) _Alignas(sizeof(enum { EALE = 1 })) int g,
+                int arr[sizeof(enum { EARR = 1 })]
+            ) {
+                return E0 + ESA + EC + EBF + EAT + ETT + ETE + EBI + EALT + EALE + EARR;
+            }
+            int f2(
+                int a[sizeof((struct { int f; }){ .f = sizeof(enum { EDF = 1 }) })],
+                int b[sizeof((int[4]){ [sizeof(enum { EDI = 1 })] = 1 })],
+                int c[_Generic(0, enum { EG1 = 1 }: 1, default: sizeof(enum { EG2 = 2 }))],
+                int d[+sizeof(enum { EU = 1 })],
+                int e[1 ? sizeof(enum { EQ1 = 1 }) : sizeof(enum { EQ2 = 2 })],
+                int f[sizeof(fn_call(sizeof(enum { ECALL = 1 })))]
+            ) {
+                return EDF + EDI + EG1 + EG2 + EU + EQ1 + EQ2 + ECALL;
+            }
+        ";
+        let res = parse_src(src, Dialect::C23);
+        assert!(
+            !res.has_errors(),
+            "unexpected errors: {:?}",
+            res.diagnostics
+        );
+
+        // Cover the defensive non-StaticAssert node fallback inside `field.static_assert`.
+        let mut ast = stratum_c_ast::CAst::new();
+        let non_sa = ast.alloc(stratum_c_ast::CNode::Nullptr, span()).unwrap();
+        let specs = stratum_c_ast::DeclSpecifiers {
+            type_specifiers: crate::alloc_prelude::vec![stratum_c_ast::TypeSpecifier::Struct {
+                tag: None,
+                fields: Some(crate::alloc_prelude::vec![stratum_c_ast::FieldDecl {
+                    specifiers: stratum_c_ast::DeclSpecifiers::default(),
+                    declarator: Declarator::default(),
+                    bit_width: None,
+                    continues_declaration: false,
+                    static_assert: Some(non_sa),
+                }]),
+            }],
+            ..stratum_c_ast::DeclSpecifiers::default()
+        };
+        let mut out = Vec::new();
+        super::collect_decl_specifier_enumerators(&ast, &specs, &mut out);
+        assert_eq!(out, Vec::new());
     }
 }

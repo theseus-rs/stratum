@@ -615,4 +615,36 @@ mod tests {
         non_block_parser.dialect = Dialect::C23;
         assert!(non_block_parser.parse_label(false).is_err());
     }
+
+    #[test]
+    fn declaration_missing_specifiers_edges() {
+        // Storage-class specifier with no type specifier before `;` in block scope.
+        let static_only = [
+            Token {
+                kind: TokenKind::Keyword(Keyword::Static),
+                span: span(),
+            },
+            Token {
+                kind: TokenKind::Punct(Punctuator::Semicolon),
+                span: span(),
+            },
+        ];
+        let mut parser = parser_with(&static_only);
+        assert!(parser.parse_declaration().is_err());
+
+        // C89 `parse_declaration` called on a token with no declaration specifiers at all.
+        let ident_only = [
+            Token {
+                kind: TokenKind::Identifier(stratum_arena::Symbol::default()),
+                span: span(),
+            },
+            Token {
+                kind: TokenKind::Punct(Punctuator::Semicolon),
+                span: span(),
+            },
+        ];
+        let mut parser = parser_with(&ident_only);
+        parser.dialect = Dialect::C89;
+        assert!(parser.parse_declaration().is_err());
+    }
 }

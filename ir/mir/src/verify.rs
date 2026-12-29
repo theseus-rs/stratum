@@ -185,11 +185,6 @@ fn verify_function_checked(module: &MirModule, fid: FuncId, func: &MirFunction) 
         }
         for (pidx, &pval) in bb.params.iter().enumerate() {
             let vdata = require_val(func, pval, fname)?;
-            if !require_ty(module, vdata.ty, "block param")?.is_value_type() {
-                return Err(Error::Verify(format!(
-                    "block param in `{fname}` cannot have void/function type"
-                )));
-            }
             if vdata.def
                 != (ValueDef::BlockParam {
                     block: bid,
@@ -215,11 +210,6 @@ fn verify_function_checked(module: &MirModule, fid: FuncId, func: &MirFunction) 
             *seen = true;
             if let Some(res) = inst.result {
                 let vdata = require_val(func, res, fname)?;
-                if !require_ty(module, vdata.ty, "instruction result")?.is_value_type() {
-                    return Err(Error::Verify(format!(
-                        "instruction result in `{fname}` cannot have void/function type"
-                    )));
-                }
                 if vdata.def != ValueDef::Inst(iid) {
                     return Err(Error::Verify(format!(
                         "instruction result ValueDef mismatch in `{fname}`"
@@ -270,7 +260,7 @@ fn verify_function_checked(module: &MirModule, fid: FuncId, func: &MirFunction) 
         verify_terminator(module, func, sig_ret, term, fname)?;
     }
     if cfg.rpo.len() < func.blocks.len() {
-        verify_unreachable_acyclic(func, &cfg, &def_loc, fname)?;
+        verify_unreachable_acyclic(func, &cfg, fname)?;
     }
     Ok(())
 }
@@ -328,20 +318,19 @@ fn verify_type_acyclic(module: &MirModule, type_count: usize) -> Result<()> {
     Ok(())
 }
 
-fn verify_unreachable_acyclic(
-    func: &MirFunction,
-    cfg: &CfgAnalysis,
-    def_loc: &[Option<(BlockId, usize)>],
-    fname: &str,
-) -> Result<()> {
-    let mut inst_loc: Vec<Option<(BlockId, usize)>> = vec![None; func.insts.len()];
+fn verify_unreachable_acyclic(func: &MirFunction, cfg: &CfgAnalysis, fname: &str) -> Result<()> {
+    let mut prev_inst: Vec<Option<InstId>> = vec![None; func.insts.len()];
+    let mut is_unreach_inst: Vec<bool> = vec![false; func.insts.len()];
     let mut unreachable_insts: Vec<InstId> = Vec::new();
     for (bid, bb) in &func.blocks {
         if cfg.is_reachable(bid) {
             continue;
         }
         for (pos, &iid) in bb.insts.iter().enumerate() {
-            *inst_loc.index_mut(iid.index()) = Some((bid, pos));
+            if pos > 0 {
+                *prev_inst.index_mut(iid.index()) = Some(*bb.insts.index(pos - 1));
+            }
+            *is_unreach_inst.index_mut(iid.index()) = true;
             unreachable_insts.push(iid);
         }
     }
@@ -351,15 +340,12 @@ fn verify_unreachable_acyclic(
 
     let collect_deps = |iid: InstId| -> Vec<InstId> {
         let mut deps = Vec::new();
-        if let Some((bid, pos)) = *inst_loc.index(iid.index())
-            && pos > 0
-        {
-            deps.push(*func.block(bid).insts.index(pos - 1));
+        if let Some(prev) = *prev_inst.index(iid.index()) {
+            deps.push(prev);
         }
         func.inst(iid).kind.for_each_use(|u| {
             if let ValueDef::Inst(dep_iid) = func.value(u).def
-                && let Some((dep_bb, _)) = *def_loc.index(u.index())
-                && !cfg.is_reachable(dep_bb)
+                && *is_unreach_inst.index(dep_iid.index())
             {
                 deps.push(dep_iid);
             }
@@ -754,7 +740,7 @@ pub(crate) fn verify_const(
                                 ));
                             }
                             for item in elements.iter().rev() {
-                                stack.push((item, *elem, from_union_agg));
+                                stack.push((item, *elem, false));
                             }
                         }
                         MirType::Vector { elem, lanes } => {
@@ -764,7 +750,7 @@ pub(crate) fn verify_const(
                                 ));
                             }
                             for item in elements.iter().rev() {
-                                stack.push((item, *elem, from_union_agg));
+                                stack.push((item, *elem, false));
                             }
                         }
                         MirType::Struct { fields, .. } => {
@@ -774,7 +760,7 @@ pub(crate) fn verify_const(
                                 ));
                             }
                             for (item, field) in elements.iter().zip(fields.iter()).rev() {
-                                stack.push((item, field.ty, from_union_agg));
+                                stack.push((item, field.ty, false));
                             }
                         }
                         MirType::Union { fields, .. } => {
@@ -821,7 +807,7 @@ pub(crate) fn verify_const(
                             "union constant cannot initialize zero-width bit-field".to_string(),
                         ));
                     }
-                    stack.push((value, fspec.ty, from_union_agg));
+                    stack.push((value, fspec.ty, false));
                 }
                 ConstValue::Bytes(bytes) => {
                     let MirType::Array { elem, len } = expected else {
@@ -1625,7 +1611,6 @@ fn verify_intrinsic(
                     Error::Verify(format!("invalid `{name}` record/field in `{fname}`"))
                 })?;
             if fspec.bit_width.is_none_or(|bw| bw == 0)
-                || !matches!(module.ty(fspec.ty), MirType::Int(_))
                 || args.len() != 1
                 || *module.ty(func.value_ty(*args.index(0))) != MirType::Ptr
                 || rty != fspec.ty
@@ -1644,7 +1629,6 @@ fn verify_intrinsic(
                     Error::Verify(format!("invalid `{name}` record/field in `{fname}`"))
                 })?;
             if fspec.bit_width.is_none_or(|bw| bw == 0)
-                || !matches!(module.ty(fspec.ty), MirType::Int(_))
                 || args.len() != 2
                 || *module.ty(func.value_ty(*args.index(0))) != MirType::Ptr
                 || func.value_ty(*args.index(1)) != fspec.ty

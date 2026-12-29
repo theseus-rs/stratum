@@ -752,7 +752,7 @@ mod tests {
     #[test]
     fn factorial_subroutine_with_mul_rcall_and_brbc() {
         // Compute 5! = 120 via RCALL/RET + MUL + DEC + BRBC Z
-        let words = vec![
+        let words = [
             r_imm(0xe000, 16, 5),                             // 0: LDI r16, 5
             0xd003,                                           // 1: RCALL +3 -> word 5
             0x9200 | (17 << 4),                               // 2: STS $0100, r17

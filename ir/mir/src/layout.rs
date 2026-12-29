@@ -282,14 +282,8 @@ impl DataLayout {
         record_ty: MirTypeId,
         field_index: usize,
     ) -> Option<BitFieldLayout> {
-        match module.get_ty(record_ty)? {
-            MirType::Struct { fields, packed, .. } => {
-                let layout = self.struct_layout(module, fields, *packed);
-                layout.bitfields.get(field_index).copied().flatten()
-            }
-            MirType::Union { fields, .. } => self.union_bitfield_layout(fields, field_index),
-            _ => None,
-        }
+        let mut memo = LayoutSizeMemo::default();
+        self.bitfield_layout_with_memo(module, record_ty, field_index, &mut memo)
     }
 
     /// Computes the ABI size in bytes of `ty`, reusing `memo` across calls.
@@ -301,9 +295,7 @@ impl DataLayout {
         memo: &mut LayoutSizeMemo,
     ) -> Option<u64> {
         let _ = module.get_ty(ty)?;
-        if !memo.contains_key(&ty) {
-            self.populate_size_and_align_memo(module, &[ty], memo);
-        }
+        self.populate_size_and_align_memo(module, ty, memo);
         memo.get(&ty)
             .copied()
             .and_then(|(sz, _)| sz)
@@ -320,9 +312,7 @@ impl DataLayout {
         memo: &mut LayoutSizeMemo,
     ) -> Option<u64> {
         let _ = module.get_ty(ty)?;
-        if !memo.contains_key(&ty) {
-            self.populate_size_and_align_memo(module, &[ty], memo);
-        }
+        self.populate_size_and_align_memo(module, ty, memo);
         let (sz, align) = memo.get(&ty).copied().unwrap_or((Some(0), 1));
         sz.and_then(|s| checked_align_up_u128(s, u128::from(align.max(1))))
             .and_then(|s| u64::try_from(s).ok())
@@ -400,9 +390,7 @@ impl DataLayout {
         memo: &mut LayoutSizeMemo,
     ) -> StructLayout {
         for field in fields {
-            if !memo.contains_key(&field.ty) {
-                self.populate_size_and_align_memo(module, &[field.ty], memo);
-            }
+            self.populate_size_and_align_memo(module, field.ty, memo);
         }
         let mut layout = StructLayout {
             offsets: Vec::with_capacity(fields.len()),
@@ -414,52 +402,48 @@ impl DataLayout {
 
     fn size_and_align_u128(self, module: &MirModule, ty: MirTypeId) -> (Option<u128>, u64) {
         let mut memo = HashMap::default();
-        self.populate_size_and_align_memo(module, &[ty], &mut memo);
+        self.populate_size_and_align_memo(module, ty, &mut memo);
         memo.get(&ty).copied().unwrap_or((Some(0), 1))
     }
 
     fn populate_size_and_align_memo(
         self,
         module: &MirModule,
-        roots: &[MirTypeId],
+        root: MirTypeId,
         memo: &mut HashMap<MirTypeId, (Option<u128>, u64)>,
     ) {
+        if memo.contains_key(&root) {
+            return;
+        }
         let mut stack: Vec<(MirTypeId, usize)> = Vec::new();
-        for &root in roots {
-            if memo.contains_key(&root) {
-                continue;
-            }
-            memo.insert(root, (Some(0), 1));
-            stack.push((root, 0));
-            while let Some((tid, idx)) = stack.last_mut() {
-                let next_child = match module.get_ty(*tid) {
-                    Some(MirType::Vector { elem, .. } | MirType::Array { elem, .. })
-                        if *idx == 0 =>
-                    {
-                        *idx = 1;
-                        Some(*elem)
-                    }
-                    Some(MirType::Struct { fields, .. } | MirType::Union { fields, .. }) => {
-                        if let Some(field) = fields.get(*idx) {
-                            *idx += 1;
-                            Some(field.ty)
-                        } else {
-                            None
-                        }
-                    }
-                    _ => None,
-                };
-                if let Some(child) = next_child {
-                    if !memo.contains_key(&child) {
-                        memo.insert(child, (Some(0), 1));
-                        stack.push((child, 0));
-                    }
-                } else {
-                    let done = *tid;
-                    let _ = stack.pop();
-                    let res = self.compute_type_size_and_align_from_memo(module, done, memo);
-                    memo.insert(done, res);
+        memo.insert(root, (Some(0), 1));
+        stack.push((root, 0));
+        while let Some((tid, idx)) = stack.last_mut() {
+            let next_child = match module.get_ty(*tid) {
+                Some(MirType::Vector { elem, .. } | MirType::Array { elem, .. }) if *idx == 0 => {
+                    *idx = 1;
+                    Some(*elem)
                 }
+                Some(MirType::Struct { fields, .. } | MirType::Union { fields, .. }) => {
+                    if let Some(field) = fields.get(*idx) {
+                        *idx += 1;
+                        Some(field.ty)
+                    } else {
+                        None
+                    }
+                }
+                _ => None,
+            };
+            if let Some(child) = next_child {
+                if !memo.contains_key(&child) {
+                    memo.insert(child, (Some(0), 1));
+                    stack.push((child, 0));
+                }
+            } else {
+                let done = *tid;
+                let _ = stack.pop();
+                let res = self.compute_type_size_and_align_from_memo(module, done, memo);
+                memo.insert(done, res);
             }
         }
     }
@@ -538,10 +522,6 @@ impl DataLayout {
         }
     }
 
-    #[expect(
-        clippy::too_many_lines,
-        reason = "checked u128 struct and bit-field layout preserves exact ABI placement and rejects overflowing offsets"
-    )]
     fn compute_struct_layout_from_memo(
         self,
         fields: &[StructField],
@@ -611,9 +591,6 @@ impl DataLayout {
                                 let _ = unit_offset.checked_add(unit_bytes)?;
                                 let bit_in_byte = u32::try_from(start_bit % 8).ok()?;
                                 let span_bits = u32::try_from(span_bytes).ok()?.checked_mul(8)?;
-                                if bit_in_byte.checked_add(bw)? > span_bits {
-                                    return None;
-                                }
                                 let bit_offset = match self.endian {
                                     Endian::Little => bit_in_byte,
                                     Endian::Big => {

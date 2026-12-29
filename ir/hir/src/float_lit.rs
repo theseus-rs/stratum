@@ -407,14 +407,13 @@ fn parse_decimal_float_f128_bits(neg: bool, body: &str) -> Option<u128> {
     let mut upper_bound = scaled_den.clone();
     bigint_shl1(&mut upper_bound);
 
+    // `shift = 116 - (bn - bd)` guarantees `bit_len(num) == bit_len(scaled_den) + 1`, so
+    // `scaled_den < num < 4 * scaled_den` holds on entry and `scaled_den <= num < 2 * scaled_den`
+    // holds once the upper-bound loop exits.
     while bigint_cmp(&num, &upper_bound) != Ordering::Less {
         bigint_shl1(&mut scaled_den);
         bigint_shl1(&mut upper_bound);
         bin_exp += 1;
-    }
-    while bigint_cmp(&num, &scaled_den) == Ordering::Less {
-        bigint_shl1(&mut num);
-        bin_exp -= 1;
     }
 
     let mut q = 0_u128;
@@ -1053,4 +1052,127 @@ pub fn f128_bits_to_f64(bits: u128) -> f64 {
     let round_up = rem > half || (rem == half && (q & 1) != 0);
     let base = ((f64_exp as u64) << 52) | q;
     f64::from_bits(sign | (base + u64::from(round_up)))
+}
+
+#[cfg(test)]
+mod unit_tests {
+    use super::{
+        F128_IMPLICIT_BIT, F128_INF_EXP, F128_QNAN, F128_SIGN_BIT, bigint_bit_len, bigint_cmp,
+        bigint_shl, f128_is_finite, f128_is_nan, f128_is_zero, pack_f128,
+    };
+    use crate::alloc_prelude::*;
+    use core::cmp::Ordering;
+
+    #[test]
+    fn bigint_helper_edge_cases() {
+        assert_eq!(bigint_bit_len(&[]), 0);
+        assert_eq!(bigint_bit_len(&[1]), 1);
+
+        let mut v = vec![1_u32];
+        bigint_shl(&mut v, 0);
+        assert_eq!(v, vec![1]);
+
+        let mut zero = vec![0_u32];
+        bigint_shl(&mut zero, 5);
+        assert_eq!(zero, vec![0]);
+
+        let mut small = vec![1_u32];
+        bigint_shl(&mut small, 5);
+        assert_eq!(small, vec![32]);
+
+        let mut word = vec![1_u32];
+        bigint_shl(&mut word, 32);
+        assert_eq!(word, vec![0, 1]);
+
+        assert_eq!(bigint_cmp(&[1, 0, 0], &[1, 0]), Ordering::Equal);
+        assert_eq!(bigint_cmp(&[0, 0], &[]), Ordering::Equal);
+        assert_eq!(bigint_cmp(&[], &[0, 0]), Ordering::Equal);
+    }
+
+    #[test]
+    fn f128_predicates_and_pack_edge_cases() {
+        assert!(f128_is_nan(F128_QNAN));
+        assert!(!f128_is_nan(F128_INF_EXP));
+        assert!(!f128_is_nan(0));
+
+        assert!(f128_is_finite(0));
+        assert!(!f128_is_finite(F128_INF_EXP));
+        assert!(!f128_is_finite(F128_QNAN));
+
+        assert!(f128_is_zero(0));
+        assert!(f128_is_zero(F128_SIGN_BIT));
+        assert!(!f128_is_zero(1));
+
+        // Normal overflow via biased >= 0x7fff.
+        assert_eq!(
+            pack_f128(false, 16384, F128_IMPLICIT_BIT, false, false),
+            F128_INF_EXP
+        );
+        assert_eq!(
+            pack_f128(true, 16384, F128_IMPLICIT_BIT, false, false),
+            F128_SIGN_BIT | F128_INF_EXP
+        );
+
+        // Normal rounding: round=false, round+sticky, round+odd, round+even, carry out & overflow.
+        let all_ones = (F128_IMPLICIT_BIT << 1) - 1;
+        assert_eq!(
+            pack_f128(false, 0, F128_IMPLICIT_BIT, false, false),
+            0x3fff_0000_0000_0000_0000_0000_0000_0000
+        );
+        assert_eq!(
+            pack_f128(false, 0, F128_IMPLICIT_BIT, true, true),
+            0x3fff_0000_0000_0000_0000_0000_0000_0001
+        );
+        assert_eq!(
+            pack_f128(false, 0, F128_IMPLICIT_BIT | 1, true, false),
+            0x3fff_0000_0000_0000_0000_0000_0000_0002
+        );
+        assert_eq!(
+            pack_f128(false, 0, F128_IMPLICIT_BIT, true, false),
+            0x3fff_0000_0000_0000_0000_0000_0000_0000
+        );
+        assert_eq!(
+            pack_f128(false, 0, all_ones, true, false),
+            0x4000_0000_0000_0000_0000_0000_0000_0000
+        );
+        assert_eq!(pack_f128(false, 16383, all_ones, true, false), F128_INF_EXP);
+
+        // Subnormal underflow beyond rshift > 113.
+        assert_eq!(
+            pack_f128(true, -16500, F128_IMPLICIT_BIT, false, false),
+            F128_SIGN_BIT
+        );
+
+        // Subnormal rshift == 1 (biased == 0 => unbiased_exp == -16383).
+        assert_eq!(
+            pack_f128(false, -16383, F128_IMPLICIT_BIT, false, false),
+            F128_IMPLICIT_BIT >> 1
+        );
+        assert_eq!(
+            pack_f128(false, -16383, F128_IMPLICIT_BIT | 1, true, false),
+            (F128_IMPLICIT_BIT >> 1) + 1
+        );
+        assert_eq!(
+            pack_f128(false, -16383, F128_IMPLICIT_BIT | 1, false, true),
+            (F128_IMPLICIT_BIT >> 1) + 1
+        );
+        assert_eq!(
+            pack_f128(false, -16383, F128_IMPLICIT_BIT | 1, false, false),
+            F128_IMPLICIT_BIT >> 1
+        );
+        assert_eq!(
+            pack_f128(false, -16383, F128_IMPLICIT_BIT | 3, false, false),
+            (F128_IMPLICIT_BIT >> 1) + 2
+        );
+
+        // Subnormal rshift == 2 (biased == -1 => unbiased_exp == -16384), testing low_mask bits.
+        assert_eq!(
+            pack_f128(false, -16384, F128_IMPLICIT_BIT | 3, false, false),
+            (F128_IMPLICIT_BIT >> 2) + 1
+        );
+        assert_eq!(
+            pack_f128(false, -16384, F128_IMPLICIT_BIT | 2, false, false),
+            F128_IMPLICIT_BIT >> 2
+        );
+    }
 }

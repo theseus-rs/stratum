@@ -309,6 +309,67 @@ struct SavedScope {
     value_scopes: Vec<(CSymbol, stratum_arena::Symbol)>,
 }
 
+#[derive(Debug)]
+struct ScopeStack<T> {
+    root: Vec<T>,
+    nested: Vec<Vec<T>>,
+}
+
+impl<T> ScopeStack<T> {
+    const fn new() -> Self {
+        Self {
+            root: Vec::new(),
+            nested: Vec::new(),
+        }
+    }
+
+    fn push(&mut self, frame: Vec<T>) {
+        self.nested.push(frame);
+    }
+
+    fn pop(&mut self) -> Vec<T> {
+        self.nested.pop().unwrap_or_default()
+    }
+
+    fn current(&self) -> &[T] {
+        self.nested.last().map_or(&self.root, Vec::as_slice)
+    }
+
+    fn current_mut(&mut self) -> &mut Vec<T> {
+        self.nested.last_mut().unwrap_or(&mut self.root)
+    }
+
+    fn iter_rev(&self) -> impl Iterator<Item = &[T]> {
+        self.nested
+            .iter()
+            .rev()
+            .map(Vec::as_slice)
+            .chain(core::iter::once(self.root.as_slice()))
+    }
+
+    fn iter_mut(&mut self) -> impl Iterator<Item = &mut Vec<T>> {
+        core::iter::once(&mut self.root).chain(self.nested.iter_mut())
+    }
+
+    fn outer_iter_rev(&self) -> impl Iterator<Item = &[T]> {
+        self.nested
+            .split_last()
+            .map(|(_, init)| init)
+            .into_iter()
+            .flat_map(|init| {
+                init.iter()
+                    .rev()
+                    .map(Vec::as_slice)
+                    .chain(core::iter::once(self.root.as_slice()))
+            })
+    }
+
+    #[cfg(test)]
+    const fn len(&self) -> usize {
+        1 + self.nested.len()
+    }
+}
+
 /// The lowering driver for the C frontend.
 ///
 /// It walks the [`CAst`] and emits HIR nodes into a [`HirContext`], accumulating diagnostics
@@ -319,20 +380,20 @@ pub struct CLowering<'a> {
     pub(crate) ast: &'a CAst,
     pub(crate) diagnostics: Vec<Diagnostic>,
     pub(crate) data_model: CDataModel,
-    scopes: Vec<Vec<(CSymbol, CGenericType)>>,
-    type_aliases: Vec<Vec<(CSymbol, CGenericType)>>,
-    func_typedefs: Vec<Vec<(CSymbol, Option<FuncTypedefInfo>)>>,
-    tag_scopes: Vec<Vec<(CSymbol, TagScopeEntry)>>,
+    scopes: ScopeStack<(CSymbol, CGenericType)>,
+    type_aliases: ScopeStack<(CSymbol, CGenericType)>,
+    func_typedefs: ScopeStack<(CSymbol, Option<FuncTypedefInfo>)>,
+    tag_scopes: ScopeStack<(CSymbol, TagScopeEntry)>,
     tags: Vec<TagInfo>,
     last_anon_tag_id: Option<(stratum_hir::TagKind, u32)>,
-    value_scopes: Vec<Vec<(CSymbol, stratum_arena::Symbol)>>,
+    value_scopes: ScopeStack<(CSymbol, stratum_arena::Symbol)>,
     anon_tag_counter: u32,
     scoped_tag_counter: u32,
     scoped_enum_counter: u32,
     pub(crate) param_scope_depth: u32,
     pub(crate) inline_decl_epoch: u64,
-    hoisted_items: Vec<Vec<HirNodeId>>,
-    hoisted_incomplete_reqs: Vec<Vec<(u32, Span, &'static str)>>,
+    hoisted_items: ScopeStack<HirNodeId>,
+    hoisted_incomplete_reqs: ScopeStack<(u32, Span, &'static str)>,
     pub(crate) current_span: Span,
 }
 
@@ -354,20 +415,20 @@ impl<'a> CLowering<'a> {
             ast,
             diagnostics: Vec::new(),
             data_model,
-            scopes: vec![Vec::new()],
-            type_aliases: vec![Vec::new()],
-            func_typedefs: vec![Vec::new()],
-            tag_scopes: vec![Vec::new()],
+            scopes: ScopeStack::new(),
+            type_aliases: ScopeStack::new(),
+            func_typedefs: ScopeStack::new(),
+            tag_scopes: ScopeStack::new(),
             tags: Vec::new(),
             last_anon_tag_id: None,
-            value_scopes: vec![Vec::new()],
+            value_scopes: ScopeStack::new(),
             anon_tag_counter: 0,
             scoped_tag_counter: 0,
             scoped_enum_counter: 0,
             param_scope_depth: 0,
             inline_decl_epoch: 0,
-            hoisted_items: vec![Vec::new()],
-            hoisted_incomplete_reqs: vec![Vec::new()],
+            hoisted_items: ScopeStack::new(),
+            hoisted_incomplete_reqs: ScopeStack::new(),
             current_span: initial_span,
         }
     }
@@ -379,36 +440,26 @@ impl<'a> CLowering<'a> {
 
     pub(crate) fn pop_hoist_frame(&mut self) -> Vec<HirNodeId> {
         let _ = self.hoisted_incomplete_reqs.pop();
-        self.hoisted_items.pop().unwrap_or_default()
+        self.hoisted_items.pop()
     }
 
     pub(crate) fn pop_hoist_frame_preserving_reqs(&mut self) -> Vec<HirNodeId> {
-        let reqs = self.hoisted_incomplete_reqs.pop().unwrap_or_default();
-        if let Some(parent) = self.hoisted_incomplete_reqs.last_mut() {
-            parent.extend(reqs);
-        }
-        self.hoisted_items.pop().unwrap_or_default()
+        let reqs = self.hoisted_incomplete_reqs.pop();
+        self.hoisted_incomplete_reqs.current_mut().extend(reqs);
+        self.hoisted_items.pop()
     }
 
     pub(crate) fn drain_hoisted_into(&mut self, out: &mut Vec<HirNodeId>) {
-        if let Some(frame) = self.hoisted_items.last_mut() {
-            out.append(frame);
-        }
-        if let Some(frame) = self.hoisted_incomplete_reqs.last_mut() {
-            frame.clear();
-        }
+        out.append(self.hoisted_items.current_mut());
+        self.hoisted_incomplete_reqs.current_mut().clear();
     }
 
     fn drain_hoisted_items_preserving_reqs(&mut self, out: &mut Vec<HirNodeId>) {
-        if let Some(frame) = self.hoisted_items.last_mut() {
-            out.append(frame);
-        }
+        out.append(self.hoisted_items.current_mut());
     }
 
     pub(crate) fn push_hoisted(&mut self, items: Vec<HirNodeId>) {
-        if let Some(frame) = self.hoisted_items.last_mut() {
-            frame.extend(items);
-        }
+        self.hoisted_items.current_mut().extend(items);
     }
 
     fn alloc_tag_info(&mut self, complete: bool, fields: TagFieldList) -> u32 {
@@ -589,9 +640,8 @@ impl<'a> CLowering<'a> {
         span: Span,
         message: &'static str,
     ) {
-        if let Some(frame) = self.hoisted_incomplete_reqs.last_mut()
-            && !frame.iter().any(|&(id, sp, _)| id == tag_id && sp == span)
-        {
+        let frame = self.hoisted_incomplete_reqs.current_mut();
+        if !frame.iter().any(|&(id, sp, _)| id == tag_id && sp == span) {
             frame.push((tag_id, span, message));
         }
     }
@@ -698,7 +748,7 @@ impl<'a> CLowering<'a> {
 
     fn diagnose_hoisted_completion(&mut self, tag_id: u32) {
         let mut matched = Vec::new();
-        for frame in &mut self.hoisted_incomplete_reqs {
+        for frame in self.hoisted_incomplete_reqs.iter_mut() {
             frame.retain(|&(id, sp, msg)| {
                 if id == tag_id {
                     matched.push((sp, msg));
@@ -779,32 +829,28 @@ impl<'a> CLowering<'a> {
         Ok((hir_tag, enum_id))
     }
 
+    const fn hir_int_rank(rank: IntegerRank) -> stratum_hir::IntRank {
+        match rank {
+            IntegerRank::Char => stratum_hir::IntRank::Char,
+            IntegerRank::Short => stratum_hir::IntRank::Short,
+            IntegerRank::Int => stratum_hir::IntRank::Int,
+            IntegerRank::Long => stratum_hir::IntRank::Long,
+            IntegerRank::LongLong => stratum_hir::IntRank::LongLong,
+        }
+    }
+
     /// Lowers the whole translation unit, returning the module node id and diagnostics.
     pub(crate) fn run(
         mut self,
         cx: &mut HirContext,
     ) -> crate::error::Result<(HirNodeId, Vec<Diagnostic>)> {
-        let size_hir_rank = match self.data_model.size_rank() {
-            IntegerRank::Char => stratum_hir::IntRank::Char,
-            IntegerRank::Short => stratum_hir::IntRank::Short,
-            IntegerRank::Int => stratum_hir::IntRank::Int,
-            IntegerRank::Long => stratum_hir::IntRank::Long,
-            IntegerRank::LongLong => stratum_hir::IntRank::LongLong,
-        };
-        cx.set_size_type_rank(size_hir_rank);
+        cx.set_size_type_rank(Self::hir_int_rank(self.data_model.size_rank()));
         cx.set_int_width(self.data_model.int_width);
         cx.set_pointer_width(self.data_model.ptr_width);
         cx.set_plain_char_signed(self.data_model.plain_char_signed);
         cx.set_utf8_string_unsigned(self.data_model.utf8_string_unsigned);
         let (wchar_signed, wchar_width, wchar_rank) = self.data_model.wchar_spec();
-        let wchar_hir_rank = match wchar_rank {
-            IntegerRank::Char => stratum_hir::IntRank::Char,
-            IntegerRank::Short => stratum_hir::IntRank::Short,
-            IntegerRank::Int => stratum_hir::IntRank::Int,
-            IntegerRank::Long => stratum_hir::IntRank::Long,
-            IntegerRank::LongLong => stratum_hir::IntRank::LongLong,
-        };
-        cx.set_wchar_type(wchar_signed, wchar_width, wchar_hir_rank);
+        cx.set_wchar_type(wchar_signed, wchar_width, Self::hir_int_rank(wchar_rank));
         let root = self.lower_module(cx)?;
         Ok((root, self.diagnostics))
     }
@@ -1061,11 +1107,10 @@ impl<'a> CLowering<'a> {
             CNode::Call { callee, .. } => {
                 let callee_ty = self.expr_type_inner(*callee, mode)?;
                 let canon = self.canonical_generic_type(&callee_ty, 0);
-                match Self::unqualified_generic_type(&canon) {
-                    CGenericType::Pointer(inner) => match Self::unqualified_generic_type(inner) {
-                        CGenericType::Function { ret, .. } => Some((**ret).clone()),
-                        _ => None,
-                    },
+                let CGenericType::Pointer(inner) = Self::unqualified_generic_type(&canon) else {
+                    return None;
+                };
+                match Self::unqualified_generic_type(inner) {
                     CGenericType::Function { ret, .. } => Some((**ret).clone()),
                     _ => None,
                 }
@@ -1718,50 +1763,20 @@ impl<'a> CLowering<'a> {
     }
 
     pub(crate) fn pop_scope(&mut self) {
-        if self.scopes.len() > 1 {
-            self.scopes.pop();
-        }
-        if self.type_aliases.len() > 1 {
-            self.type_aliases.pop();
-        }
-        if self.func_typedefs.len() > 1 {
-            self.func_typedefs.pop();
-        }
-        if self.tag_scopes.len() > 1 {
-            self.tag_scopes.pop();
-        }
-        if self.value_scopes.len() > 1 {
-            self.value_scopes.pop();
-        }
+        let _ = self.scopes.pop();
+        let _ = self.type_aliases.pop();
+        let _ = self.func_typedefs.pop();
+        let _ = self.tag_scopes.pop();
+        let _ = self.value_scopes.pop();
     }
 
     fn pop_scope_saved(&mut self) -> SavedScope {
         SavedScope {
-            scopes: if self.scopes.len() > 1 {
-                self.scopes.pop().unwrap_or_default()
-            } else {
-                Vec::new()
-            },
-            type_aliases: if self.type_aliases.len() > 1 {
-                self.type_aliases.pop().unwrap_or_default()
-            } else {
-                Vec::new()
-            },
-            func_typedefs: if self.func_typedefs.len() > 1 {
-                self.func_typedefs.pop().unwrap_or_default()
-            } else {
-                Vec::new()
-            },
-            tag_scopes: if self.tag_scopes.len() > 1 {
-                self.tag_scopes.pop().unwrap_or_default()
-            } else {
-                Vec::new()
-            },
-            value_scopes: if self.value_scopes.len() > 1 {
-                self.value_scopes.pop().unwrap_or_default()
-            } else {
-                Vec::new()
-            },
+            scopes: self.scopes.pop(),
+            type_aliases: self.type_aliases.pop(),
+            func_typedefs: self.func_typedefs.pop(),
+            tag_scopes: self.tag_scopes.pop(),
+            value_scopes: self.value_scopes.pop(),
         }
     }
 
@@ -1791,8 +1806,7 @@ impl<'a> CLowering<'a> {
 
     fn lookup_tag_entry(&self, tag: CSymbol) -> Option<TagScopeEntry> {
         self.tag_scopes
-            .iter()
-            .rev()
+            .iter_rev()
             .find_map(|scope| scope.iter().rev().find(|(sym, _)| *sym == tag))
             .map(|(_, entry)| *entry)
     }
@@ -1803,8 +1817,7 @@ impl<'a> CLowering<'a> {
         kind: stratum_hir::TagKind,
     ) -> Option<TagScopeEntry> {
         self.tag_scopes
-            .iter()
-            .rev()
+            .iter_rev()
             .find_map(|scope| {
                 scope
                     .iter()
@@ -1820,8 +1833,10 @@ impl<'a> CLowering<'a> {
 
     fn lookup_tag_current_scope_entry(&self, tag: CSymbol) -> Option<TagScopeEntry> {
         self.tag_scopes
-            .last()
-            .and_then(|scope| scope.iter().rev().find(|(sym, _)| *sym == tag))
+            .current()
+            .iter()
+            .rev()
+            .find(|(sym, _)| *sym == tag)
             .map(|(_, entry)| *entry)
     }
 
@@ -1831,15 +1846,8 @@ impl<'a> CLowering<'a> {
     }
 
     fn lookup_tag_outer_scope_entry(&self, tag: CSymbol) -> Option<TagScopeEntry> {
-        let len = self.tag_scopes.len();
-        if len <= 1 {
-            return None;
-        }
         self.tag_scopes
-            .get(..len - 1)
-            .into_iter()
-            .flatten()
-            .rev()
+            .outer_iter_rev()
             .find_map(|scope| scope.iter().rev().find(|(sym, _)| *sym == tag))
             .map(|(_, entry)| *entry)
     }
@@ -1856,36 +1864,23 @@ impl<'a> CLowering<'a> {
         kind: stratum_hir::TagKind,
     ) {
         self.inline_decl_epoch = self.inline_decl_epoch.wrapping_add(1);
-        if self.tag_scopes.is_empty() {
-            self.tag_scopes.push(Vec::new());
-        }
         let tag_id = self.alloc_tag_info(false, Vec::new());
-        if let Some(scope) = self.tag_scopes.last_mut() {
-            let entry = TagScopeEntry {
+        self.tag_scopes.current_mut().push((
+            tag,
+            TagScopeEntry {
                 tag_id,
                 hir_tag,
                 kind,
-            };
-            if let Some((_, existing)) = scope.iter_mut().find(|(sym, _)| *sym == tag) {
-                *existing = entry;
-            } else {
-                scope.push((tag, entry));
-            }
-        }
+            },
+        ));
     }
 
     fn mark_tag_complete(&mut self, tag: CSymbol, kind: stratum_hir::TagKind) -> Option<u32> {
-        let entry = self
-            .tag_scopes
-            .last()
-            .and_then(|scope| scope.iter().rev().find(|(sym, _)| *sym == tag))
-            .map(|(_, entry)| *entry)?;
+        let entry = self.lookup_tag_current_scope_entry(tag)?;
         if entry.kind != kind {
             return None;
         }
-        if let Some(info) = self.tags.get_mut(entry.tag_id as usize) {
-            info.complete = true;
-        }
+        self.tags.get_mut(entry.tag_id as usize)?.complete = true;
         Some(entry.tag_id)
     }
 
@@ -1963,16 +1958,17 @@ impl<'a> CLowering<'a> {
 
     fn lookup_value_name(&self, name: CSymbol) -> Option<stratum_arena::Symbol> {
         self.value_scopes
-            .iter()
-            .rev()
+            .iter_rev()
             .find_map(|scope| scope.iter().rev().find(|(sym, _)| *sym == name))
             .map(|(_, hir_name)| *hir_name)
     }
 
     fn lookup_value_name_current_scope(&self, name: CSymbol) -> Option<stratum_arena::Symbol> {
         self.value_scopes
-            .last()
-            .and_then(|scope| scope.iter().rev().find(|(sym, _)| *sym == name))
+            .current()
+            .iter()
+            .rev()
+            .find(|(sym, _)| *sym == name)
             .map(|(_, hir_name)| *hir_name)
     }
 
@@ -1982,16 +1978,7 @@ impl<'a> CLowering<'a> {
         hir_name: stratum_arena::Symbol,
     ) {
         self.inline_decl_epoch = self.inline_decl_epoch.wrapping_add(1);
-        if self.value_scopes.is_empty() {
-            self.value_scopes.push(Vec::new());
-        }
-        if let Some(scope) = self.value_scopes.last_mut() {
-            if let Some((_, existing)) = scope.iter_mut().find(|(sym, _)| *sym == name) {
-                *existing = hir_name;
-            } else {
-                scope.push((name, hir_name));
-            }
-        }
+        self.value_scopes.current_mut().push((name, hir_name));
     }
 
     pub(crate) fn resolve_value_ref(
@@ -2010,31 +1997,11 @@ impl<'a> CLowering<'a> {
         cx: &mut HirContext,
         name: CSymbol,
     ) -> crate::error::Result<stratum_arena::Symbol> {
-        self.declare_in_place_value_at_depth(cx, 0, name)
-    }
-
-    fn declare_in_place_value_at_depth(
-        &mut self,
-        cx: &mut HirContext,
-        depth_from_top: usize,
-        name: CSymbol,
-    ) -> crate::error::Result<stratum_arena::Symbol> {
-        if self.value_scopes.is_empty() {
-            self.value_scopes.push(Vec::new());
-        }
-        let idx = self.value_scopes.len().saturating_sub(1 + depth_from_top);
-        if let Some(existing) = self
-            .value_scopes
-            .get(idx)
-            .and_then(|scope| scope.iter().rev().find(|(sym, _)| *sym == name))
-            .map(|(_, hir_name)| *hir_name)
-        {
+        if let Some(existing) = self.lookup_value_name_current_scope(name) {
             return Ok(existing);
         }
         let hir_name = self.lower_symbol(cx, name)?;
-        if let Some(scope) = self.value_scopes.get_mut(idx) {
-            scope.push((name, hir_name));
-        }
+        self.value_scopes.current_mut().push((name, hir_name));
         Ok(hir_name)
     }
 
@@ -2080,80 +2047,50 @@ impl<'a> CLowering<'a> {
     }
 
     fn define_type(&mut self, name: CSymbol, ty: CGenericType) {
-        self.define_type_at_depth(0, name, ty);
-    }
-
-    fn define_type_at_depth(&mut self, depth_from_top: usize, name: CSymbol, ty: CGenericType) {
         self.inline_decl_epoch = self.inline_decl_epoch.wrapping_add(1);
-        if self.scopes.is_empty() {
-            self.scopes.push(Vec::new());
-        }
-        let idx = self.scopes.len().saturating_sub(1 + depth_from_top);
-        if let Some(scope) = self.scopes.get_mut(idx) {
-            if let Some((_, existing)) = scope.iter_mut().find(|(symbol, _)| *symbol == name) {
-                *existing = ty;
-            } else {
-                scope.push((name, ty));
-            }
-        }
-    }
-
-    fn lookup_type(&self, name: CSymbol) -> Option<CGenericType> {
-        self.scopes
-            .iter()
-            .rev()
-            .find_map(|scope| scope.iter().rev().find(|(symbol, _)| *symbol == name))
-            .map(|(_, ty)| ty.clone())
-    }
-
-    fn define_alias(&mut self, name: CSymbol, ty: CGenericType) {
-        if self.type_aliases.is_empty() {
-            self.type_aliases.push(Vec::new());
-        }
-        let mut scope = self.type_aliases.pop().unwrap_or_default();
+        let scope = self.scopes.current_mut();
         if let Some((_, existing)) = scope.iter_mut().find(|(symbol, _)| *symbol == name) {
             *existing = ty;
         } else {
             scope.push((name, ty));
         }
-        self.type_aliases.push(scope);
+    }
+
+    fn lookup_type(&self, name: CSymbol) -> Option<CGenericType> {
+        self.scopes
+            .iter_rev()
+            .find_map(|scope| scope.iter().rev().find(|(symbol, _)| *symbol == name))
+            .map(|(_, ty)| ty.clone())
+    }
+
+    fn define_alias(&mut self, name: CSymbol, ty: CGenericType) {
+        let scope = self.type_aliases.current_mut();
+        if let Some((_, existing)) = scope.iter_mut().find(|(symbol, _)| *symbol == name) {
+            *existing = ty;
+        } else {
+            scope.push((name, ty));
+        }
     }
 
     fn lookup_alias(&self, name: CSymbol) -> Option<CGenericType> {
         self.type_aliases
-            .iter()
-            .rev()
+            .iter_rev()
             .find_map(|scope| scope.iter().rev().find(|(symbol, _)| *symbol == name))
             .map(|(_, ty)| ty.clone())
     }
 
     fn define_func_typedef(&mut self, name: CSymbol, info: Option<FuncTypedefInfo>) {
-        self.define_func_typedef_at_depth(0, name, info);
-    }
-
-    fn define_func_typedef_at_depth(
-        &mut self,
-        depth_from_top: usize,
-        name: CSymbol,
-        info: Option<FuncTypedefInfo>,
-    ) {
-        if self.func_typedefs.is_empty() {
-            self.func_typedefs.push(Vec::new());
-        }
-        let idx = self.func_typedefs.len().saturating_sub(1 + depth_from_top);
-        if let Some(scope) = self.func_typedefs.get_mut(idx) {
-            if let Some((_, existing)) = scope.iter_mut().find(|(symbol, _)| *symbol == name) {
-                *existing = info;
-            } else {
-                scope.push((name, info));
-            }
+        let scope = self.func_typedefs.current_mut();
+        if let Some((_, existing)) = scope.iter_mut().find(|(symbol, _)| *symbol == name) {
+            *existing = info;
+        } else {
+            scope.push((name, info));
         }
     }
 
     fn lookup_func_typedef(&self, name: CSymbol) -> Option<FuncTypedefInfo> {
         self.func_typedefs
-            .iter()
-            .rev()
+            .iter_rev()
             .find_map(|scope| scope.iter().rev().find(|(symbol, _)| *symbol == name))
             .and_then(|(_, info)| info.clone())
     }
@@ -2356,7 +2293,7 @@ impl<'a> CLowering<'a> {
         self.current_span = decl_span;
         self.validate_storage_classes(specifiers, decl_span);
         self.lower_aggregate_defs(cx, specifiers, node, out)?;
-        let base_ty = if declarators.is_empty() {
+        if declarators.is_empty() {
             let span = self.ast.span(node);
             let specs_valid = self.validate_type_specifiers(specifiers, span);
             if specs_valid {
@@ -2453,17 +2390,15 @@ impl<'a> CLowering<'a> {
                     _ => {}
                 }
             }
-            None
-        } else {
-            let ty = self.lower_base_type_after_aggregate_defs(cx, specifiers)?;
-            self.drain_hoisted_into(out);
-            if declarators.len() > 1 {
-                cx.mark_decl_specifier_type(ty);
-            }
-            Some(ty)
-        };
+            return Ok(());
+        }
+        let base_ty = self.lower_base_type_after_aggregate_defs(cx, specifiers)?;
+        self.drain_hoisted_into(out);
+        if declarators.len() > 1 {
+            cx.mark_decl_specifier_type(base_ty);
+        }
         let is_typedef = specifiers.storage.contains(&StorageClass::Typedef);
-        if !declarators.is_empty() && is_typedef && (specifiers.inline || specifiers.noreturn) {
+        if is_typedef && (specifiers.inline || specifiers.noreturn) {
             self.error(
                 decl_span,
                 "function specifier is not allowed in `typedef` declaration",
@@ -2478,7 +2413,6 @@ impl<'a> CLowering<'a> {
             if is_typedef {
                 self.lower_typedef(
                     cx,
-                    specifiers,
                     base_ty,
                     &spec_generic_base,
                     spec_func_typedef.as_ref(),
@@ -2497,7 +2431,7 @@ impl<'a> CLowering<'a> {
                 let fn_res = self.lower_function(
                     cx,
                     specifiers,
-                    base_ty,
+                    Some(base_ty),
                     &spec_generic_base,
                     &init.declarator,
                     None,
@@ -2559,8 +2493,7 @@ impl<'a> CLowering<'a> {
     fn lower_typedef(
         &mut self,
         cx: &mut HirContext,
-        specifiers: &DeclSpecifiers,
-        base_ty: Option<stratum_hir::HirTypeId>,
+        base_ty: stratum_hir::HirTypeId,
         spec_generic_base: &CGenericType,
         spec_func_typedef: Option<&FuncTypedefInfo>,
         init: &InitDeclarator,
@@ -2577,12 +2510,7 @@ impl<'a> CLowering<'a> {
         if attach_decl_hoisted {
             self.push_hoist_frame();
         }
-        let ty_res = match base_ty {
-            Some(base) => self.apply_derivations(cx, base, &init.declarator.derivations),
-            None => {
-                self.lower_type_after_aggregate_defs(cx, specifiers, &init.declarator.derivations)
-            }
-        };
+        let ty_res = self.apply_derivations(cx, base_ty, &init.declarator.derivations);
         let decl_hoisted = if attach_decl_hoisted {
             self.pop_hoist_frame()
         } else {
@@ -2640,7 +2568,7 @@ impl<'a> CLowering<'a> {
         &mut self,
         cx: &mut HirContext,
         specifiers: &DeclSpecifiers,
-        base_ty: Option<stratum_hir::HirTypeId>,
+        base_ty: stratum_hir::HirTypeId,
         spec_generic_base: &CGenericType,
         init: &InitDeclarator,
         attach_decl_hoisted: bool,
@@ -2656,12 +2584,7 @@ impl<'a> CLowering<'a> {
         if attach_decl_hoisted {
             self.push_hoist_frame();
         }
-        let ty_res = match base_ty {
-            Some(base) => self.apply_derivations(cx, base, &init.declarator.derivations),
-            None => {
-                self.lower_type_after_aggregate_defs(cx, specifiers, &init.declarator.derivations)
-            }
-        };
+        let ty_res = self.apply_derivations(cx, base_ty, &init.declarator.derivations);
         let decl_hoisted = if attach_decl_hoisted {
             self.pop_hoist_frame()
         } else {
@@ -3238,7 +3161,7 @@ impl<'a> CLowering<'a> {
         &mut self,
         cx: &mut HirContext,
         specifiers: &DeclSpecifiers,
-        base_ty: Option<stratum_hir::HirTypeId>,
+        base_ty: stratum_hir::HirTypeId,
         declarator: &Declarator,
         info: &FuncTypedefInfo,
         node: CNodeId,
@@ -3278,10 +3201,8 @@ impl<'a> CLowering<'a> {
             )
             .map_err(crate::error::Error::from)?;
         cx.set_func_typedef_alias(fn_id, info.alias_node);
-        if let Some(bty) = base_ty
-            && cx.is_decl_specifier_type(bty)
-        {
-            cx.set_func_decl_specifier_type(fn_id, bty);
+        if cx.is_decl_specifier_type(base_ty) {
+            cx.set_func_decl_specifier_type(fn_id, base_ty);
         }
         if !info.has_prototype {
             cx.mark_unprototyped_function(fn_id);
@@ -3292,17 +3213,13 @@ impl<'a> CLowering<'a> {
     fn register_function_name_in_scope(
         &mut self,
         cx: &mut HirContext,
-        name: Option<CSymbol>,
-        fn_generic_ty: Option<CGenericType>,
-        depth_from_top: usize,
+        name_and_ty: Option<(CSymbol, CGenericType)>,
     ) -> crate::error::Result<stratum_arena::Symbol> {
-        match name {
-            Some(n) => {
-                if let Some(ty) = fn_generic_ty {
-                    self.define_type_at_depth(depth_from_top, n, ty);
-                }
-                self.define_func_typedef_at_depth(depth_from_top, n, None);
-                self.declare_in_place_value_at_depth(cx, depth_from_top, n)
+        match name_and_ty {
+            Some((n, ty)) => {
+                self.define_type(n, ty);
+                self.define_func_typedef(n, None);
+                self.declare_in_place_value(cx, n)
             }
             None => Ok(cx.intern("<anonymous>")?),
         }
@@ -3337,8 +3254,11 @@ impl<'a> CLowering<'a> {
         // Compute the function's generic type from the enclosing scope's aliases before pushing
         // parameter scope, but defer binding the function identifier until its declarator
         // completes (ISO C11 §6.2.1p7).
-        let fn_generic_ty = declarator.name.map(|_| {
-            self.generic_type_from_base(spec_generic_base.clone(), &declarator.derivations)
+        let fn_name_and_ty = declarator.name.map(|n| {
+            (
+                n,
+                self.generic_type_from_base(spec_generic_base.clone(), &declarator.derivations),
+            )
         });
         let base = match base_ty {
             Some(base) => base,
@@ -3372,7 +3292,7 @@ impl<'a> CLowering<'a> {
         let flags = Self::decl_flags(specifiers);
         // Register the function name in the enclosing scope after its declarator completes so a
         // function body can call itself while same-named parameters still shadow it (§6.2.1p4,p7).
-        let name = self.register_function_name_in_scope(cx, declarator.name, fn_generic_ty, 0)?;
+        let name = self.register_function_name_in_scope(cx, fn_name_and_ty)?;
         let body = if let Some(b) = body {
             self.restore_scope(saved_param_scope);
             let lowered = self.lower_block_in_current_scope(cx, b);
@@ -3530,26 +3450,22 @@ impl<'a> CLowering<'a> {
                 }
             }
         }
-        let valid_pair = storage.len() == 2
-            && match (storage.first(), storage.get(1)) {
-                (Some(a), Some(b)) => matches!(
-                    (a, b),
-                    (
-                        StorageClass::ThreadLocal,
-                        StorageClass::Static | StorageClass::Extern
-                    ) | (
-                        StorageClass::Static | StorageClass::Extern,
-                        StorageClass::ThreadLocal
-                    ) | (
-                        StorageClass::Constexpr,
-                        StorageClass::Auto | StorageClass::Register | StorageClass::Static
-                    ) | (
-                        StorageClass::Auto | StorageClass::Register | StorageClass::Static,
-                        StorageClass::Constexpr
-                    )
-                ),
-                _ => false,
-            };
+        let valid_pair = matches!(
+            storage.as_slice(),
+            [
+                StorageClass::ThreadLocal,
+                StorageClass::Static | StorageClass::Extern
+            ] | [
+                StorageClass::Static | StorageClass::Extern,
+                StorageClass::ThreadLocal
+            ] | [
+                StorageClass::Constexpr,
+                StorageClass::Auto | StorageClass::Register | StorageClass::Static
+            ] | [
+                StorageClass::Auto | StorageClass::Register | StorageClass::Static,
+                StorageClass::Constexpr
+            ]
+        );
         if !valid_pair {
             self.error(span, "conflicting storage-class specifiers in declaration");
         }
@@ -4606,10 +4522,8 @@ mod tests {
             );
         }
 
-        lowering.scopes.clear();
         lowering.define_type(alias, CGenericType::Bool);
         assert_eq!(lowering.lookup_type(alias), Some(CGenericType::Bool));
-        lowering.type_aliases.clear();
         lowering.define_alias(alias, CGenericType::PlainChar);
         assert!(
             lowering
@@ -5233,5 +5147,531 @@ mod tests {
                 res.diagnostics()
             );
         }
+    }
+
+    #[test]
+    #[expect(
+        clippy::too_many_lines,
+        reason = "covers data-model ranks, _Generic types, and incomplete-check expr type edges"
+    )]
+    fn data_model_generic_and_expression_type_edge_cases() {
+        use super::{CDataModel, lower_with_data_model};
+        use stratum_hir::{IntRank, IntWidth};
+
+        // Custom data models for `size_rank` Short/Char and `char32_rank` Int/Long.
+        let short_ptr_dm = CDataModel {
+            ptr_width: IntWidth::W16,
+            short_width: IntWidth::W16,
+            int_width: IntWidth::W32,
+            long_width: IntWidth::W32,
+            long_long_width: IntWidth::W64,
+            ..CDataModel::lp64()
+        };
+        let char_ptr_dm = CDataModel {
+            ptr_width: IntWidth::W8,
+            ..short_ptr_dm
+        };
+        assert_eq!(short_ptr_dm.size_rank(), IntegerRank::Short);
+        assert_eq!(char_ptr_dm.size_rank(), IntegerRank::Char);
+        assert_eq!(CDataModel::lp64().char32_rank(), IntegerRank::Int);
+        assert_eq!(CDataModel::avr16().char32_rank(), IntegerRank::Long);
+
+        let empty_ast = build("int x;");
+        let r_short = lower_with_data_model(&empty_ast, short_ptr_dm).unwrap();
+        assert_eq!(r_short.hir.size_type_rank(), Some(IntRank::Short));
+        let r_char = lower_with_data_model(&empty_ast, char_ptr_dm).unwrap();
+        assert_eq!(r_char.hir.size_type_rank(), Some(IntRank::Char));
+
+        // `_Generic` over char/string encodings, floats, decimal32, promotions, pre-inc,
+        // conditional unknown arms, void typedef param, uncertain return, and fn-typedef param.
+        let gen_src = "
+            typedef void VoidT;
+            typedef int FnT(int);
+            struct Tag { int x; };
+            struct Tag ret_tag(int);
+            int take_void(VoidT);
+            int f(double d, int a, _Decimal32 d32, FnT fn_param) {
+                return _Generic(-d, double: 1, default: 2)
+                    + _Generic(++a, int: 1, default: 2)
+                    + _Generic(1 ? 1 : undecl, default: 1)
+                    + _Generic(1 ? undecl : 1, default: 1)
+                    + _Generic(u8'a', unsigned char: 1, default: 2)
+                    + _Generic(u'a', unsigned short: 1, default: 2)
+                    + _Generic(U'a', unsigned int: 1, unsigned long: 2, default: 3)
+                    + _Generic(L'a', int: 1, unsigned short: 2, default: 3)
+                    + _Generic(L\"a\", int *: 1, unsigned short *: 2, default: 3)
+                    + _Generic(u\"a\", unsigned short *: 1, default: 2)
+                    + _Generic(U\"a\", unsigned int *: 1, unsigned long *: 2, default: 3)
+                    + _Generic(1.0 + 1, double: 1, default: 2)
+                    + _Generic(1LL + 1UL, unsigned long long: 1, default: 2)
+                    + _Generic(1L + 1U, unsigned long: 1, long: 2, default: 3)
+                    + _Generic(d32 + d32, _Decimal32: 1, default: 2)
+                    + _Generic(&ret_tag, int *: 1, default: 2)
+                    + _Generic(&take_void, int (*)(void): 1, default: 2)
+                    + _Generic(fn_param, int (*)(int): 1, default: 2);
+            }
+        ";
+        let gen_ast = build(gen_src);
+        for dm in [
+            CDataModel::lp64(),
+            CDataModel::llp64(),
+            CDataModel::ilp32(),
+            CDataModel::avr16(),
+        ] {
+            let res = lower_with_data_model(&gen_ast, dm).unwrap();
+            assert!(!res.has_errors(), "{dm:?}: {:?}", res.diagnostics);
+        }
+
+        // `IncompleteCheck` expression-type paths: pointer/zero ternary, pointer +/- unknown,
+        // non-pointer member/call, undeclared postfix.
+        let inc_expr_src = "
+            void f(int *p, int *q, int x) {
+                (void)(1 ? p : 0);
+                (void)(1 ? p : 1);
+                (void)(1 ? 0 : p);
+                (void)(1 ? 1 : p);
+                (void)(1 ? p : false);
+                (void)(1 ? p : '\\0');
+                (void)(1 ? p : q);
+                (void)(p + undecl);
+                (void)(undecl + p);
+                (void)(p - undecl);
+                (void)(p - q);
+                (void)(undecl - p);
+                (void)x->a;
+                (void)x.a;
+                (void)(p() + 1);
+                (void)(x() + 1);
+                undecl++;
+            }
+        ";
+        let res_inc = lower(&build(inc_expr_src)).unwrap();
+        assert!(!res_inc.has_errors(), "{:?}", res_inc.diagnostics);
+
+        // Direct unit checks on internal generic-type helpers.
+        let mut ast = CAst::new();
+        let unk = ast.intern("Unk").unwrap();
+        let cyc = ast.intern("Cyc").unwrap();
+        let brk = ast.alloc(CNode::Break, span()).unwrap();
+        let mut lowering = CLowering::new(&ast);
+        lowering.define_alias(cyc, CGenericType::Named(cyc));
+
+        assert_eq!(lowering.expr_type_for_incomplete_check(brk), None);
+        assert_eq!(
+            lowering.adjust_generic_type(CGenericType::Named(unk)),
+            CGenericType::Named(unk)
+        );
+        assert_eq!(
+            lowering.adjust_generic_type(CGenericType::Named(cyc)),
+            CGenericType::Named(cyc)
+        );
+        assert_eq!(
+            lowering.adjust_param_generic_type(CGenericType::Named(unk)),
+            CGenericType::Named(unk)
+        );
+        assert_eq!(
+            lowering.adjust_param_generic_type(CGenericType::Named(cyc)),
+            CGenericType::Named(cyc)
+        );
+        assert_eq!(lowering.rank_width(IntegerRank::Char), IntWidth::W8);
+        assert_eq!(lowering.rank_width(IntegerRank::Short), IntWidth::W16);
+        assert_eq!(lowering.rank_width(IntegerRank::Int), IntWidth::W32);
+        assert_eq!(lowering.rank_width(IntegerRank::Long), IntWidth::W64);
+        assert_eq!(lowering.rank_width(IntegerRank::LongLong), IntWidth::W64);
+        assert_eq!(CLowering::integer_rank_ord(IntegerRank::Char), 0);
+        assert_eq!(CLowering::integer_rank_ord(IntegerRank::Short), 1);
+        assert_eq!(CLowering::integer_rank_ord(IntegerRank::Int), 2);
+        assert_eq!(CLowering::integer_rank_ord(IntegerRank::Long), 3);
+        assert_eq!(CLowering::integer_rank_ord(IntegerRank::LongLong), 4);
+
+        lowering.define_declarator_type_with_base(&CGenericType::Void, &Declarator::default());
+        lowering.define_function_parameters(&Declarator {
+            name: None,
+            derivations: vec![
+                Derivation::Pointer {
+                    qualifiers: Vec::new(),
+                },
+                Derivation::Function {
+                    params: vec![ParamDecl {
+                        specifiers: int_specs(),
+                        declarator: Declarator {
+                            name: Some(unk),
+                            derivations: Vec::new(),
+                        },
+                    }],
+                    variadic: false,
+                    has_prototype: true,
+                },
+            ],
+        });
+        assert!(lowering.lookup_type(unk).is_some());
+    }
+
+    #[test]
+    fn incomplete_tag_tracking_and_completion_edge_cases() {
+        use stratum_hir::{HirType, IntWidth, TagKind};
+
+        // 1. Unnamed non-tag field (bitfield) before member access.
+        let bf = lower(&build(
+            "struct S { int : 3; int x; }; void f(struct S s) { (void)s.x; }",
+        ))
+        .unwrap();
+        assert!(!bf.has_errors(), "{:?}", bf.diagnostics);
+
+        // 2. Incomplete type-name checks (union, enum, kind mismatch, undeclared, self-completing).
+        for src in [
+            "union U; int f(void) { return (int)sizeof(union U); }",
+            "enum E *p; int f(void) { return (int)sizeof(enum E); }",
+            "union U; int f(void) { return (int)sizeof(struct U); }",
+            "int f(void) { return (int)sizeof(struct Unseen); }",
+            "struct Inc; int f(void) { return (int)sizeof(struct Inc[sizeof(struct Inc { int x; })]); }",
+            "int f(void) { return (int)sizeof(struct Unseen2[sizeof(struct Unseen2 { int x; })]); }",
+            "int f(void) { return (int)sizeof(struct Mismatch[sizeof(union Mismatch { int x; })]); }",
+            "struct S; void f(struct S *p) { (void)((*p) + (*p)); }",
+            "struct S; void f(struct S *p) { (void)((*p) + ((*p) + (int)sizeof(struct S { int x; }))); }",
+            "struct S1; struct S2; void f(struct S1 *p, struct S2 *q) { (void)((*p) + (*q) + (int)sizeof(struct S1 { int x; })); }",
+            "struct S; void f(struct S *p) { (void)sizeof(*p); (void)+(*p); (void)(p + 1); }",
+            "struct S; struct S g(void); void f(void) { (void)g(); }",
+            "struct S; union S { int a; };",
+            "struct S; int x = (int)sizeof(union S { int a; });",
+            "struct S; int x = (int)sizeof(enum S { A });",
+            "union S; struct Outer { struct S { int a; } s; };",
+            "struct S; struct Outer { union S { int a; } u; };",
+            "struct S; struct Outer { enum S { A } e; };",
+            "void f(void) { struct S; struct S a[sizeof(struct S { int x; })]; }",
+            "struct S; struct Outer { struct S f[sizeof(struct S { int x; })]; };",
+            "struct S; struct Outer { struct S f; };",
+        ] {
+            let _ = lower(&build(src)).unwrap();
+        }
+
+        // 3. Direct unit tests for depth caps, invalid tag_id, HirType::Array unwrapping,
+        //    `lookup_tag_entry_by_hir_tag` kind mismatch, `record_incomplete_call_return_type_if_needed`,
+        //    and mangling collisions in both `ast` and `cx` interners.
+        let mut ast = CAst::new();
+        let s_sym = ast.intern("S").unwrap();
+        let a_sym = ast.intern("A").unwrap();
+        let _ast_tag_col = ast.intern("__c_tag_0_S").unwrap();
+        let _ast_enum_col = ast.intern("__c_enum_0_A").unwrap();
+        let _ast_anon_col = ast.intern("__c_anon_0").unwrap();
+        let mut lowering = CLowering::new(&ast);
+        let mut hir = HirContext::new();
+        let _cx_tag_col = hir.intern("__c_tag_1_S").unwrap();
+        let _cx_enum_col = hir.intern("__c_enum_1_A").unwrap();
+        let _cx_anon_col = hir.intern("__c_anon_1").unwrap();
+
+        let scoped_tag = lowering.alloc_scoped_tag(&mut hir, s_sym).unwrap();
+        assert_eq!(hir.resolve(scoped_tag).unwrap(), "__c_tag_2_S");
+        let scoped_enum = lowering.alloc_scoped_enumerator(&mut hir, a_sym).unwrap();
+        assert_eq!(hir.resolve(scoped_enum).unwrap(), "__c_enum_2_A");
+        let anon_tag = lowering.alloc_anon_tag(&mut hir).unwrap();
+        assert_eq!(hir.resolve(anon_tag).unwrap(), "__c_anon_2");
+
+        lowering.define_tag_in_current_scope(s_sym, scoped_tag, TagKind::Struct);
+        lowering.record_incomplete_type_name_after_lower(
+            Some(super::PreLowerIncompleteTag::Undeclared(
+                s_sym,
+                TagKind::Union,
+            )),
+            span(),
+            "incomplete",
+        );
+        assert!(
+            lowering
+                .lookup_tag_entry_by_hir_tag(scoped_tag, TagKind::Union)
+                .is_none()
+        );
+        lowering.set_tag_fields(u32::MAX, Vec::new());
+        assert_eq!(lowering.lookup_tag_field_type(0, s_sym, 33), None);
+
+        let mut deep_ty = hir
+            .alloc_type(HirType::Int {
+                signed: true,
+                width: IntWidth::W32,
+            })
+            .unwrap();
+        for _ in 0..65 {
+            deep_ty = hir
+                .alloc_type(HirType::Array {
+                    element: deep_ty,
+                    length: Some(1),
+                })
+                .unwrap();
+        }
+        assert_eq!(lowering.incomplete_hir_object_tag(&hir, deep_ty), None);
+
+        let int_g = CGenericType::SignedInteger(IntegerRank::Int);
+        lowering.record_incomplete_call_return_type_if_needed(
+            &CGenericType::Function {
+                params: Vec::new(),
+                ret: Box::new(int_g.clone()),
+                variadic: false,
+                has_prototype: true,
+            },
+            span(),
+        );
+        lowering.record_incomplete_call_return_type_if_needed(
+            &CGenericType::Pointer(Box::new(int_g.clone())),
+            span(),
+        );
+        lowering.record_incomplete_call_return_type_if_needed(&int_g, span());
+    }
+
+    #[test]
+    #[expect(
+        clippy::too_many_lines,
+        reason = "covers declaratorless enums/unions, nested records, typedef-fn, and specifier validation"
+    )]
+    fn declarations_records_enums_and_specifier_validation_edge_cases() {
+        use stratum_arena::Symbol;
+        use stratum_c_ast::{FieldDecl, TypeQualifier};
+
+        // 1. Declaratorless `enum` validation (all 6 paths + inside struct), declaratorless
+        //    `struct`/`union`/`_Atomic`, typedef errors, nested records, and storage validation.
+        for src in [
+            "struct E1; enum E1;",
+            "enum E2 *p; enum E2;",
+            "enum E3 { A3 }; enum E3;",
+            "struct E4 { int x; }; void f4(void) { enum E4; }",
+            "enum E5 { A5 }; void f5(void) { enum E5; }",
+            "enum E6;",
+            "struct OuterEnum { enum E7; int x; };",
+            "inline struct S1 { int x; };",
+            "_Noreturn struct S2 { int x; };",
+            "static struct S3 { int x; };",
+            "struct S4 { int x; }; void f_s4(void) { struct S4; }",
+            "union U1;",
+            "union U2 { int x; }; void f_u2(void) { union U2; }",
+            "_Atomic(struct S5 { int x; });",
+            "typedef inline int T1;",
+            "typedef _Noreturn int T2;",
+            "typedef int T3 = 1;",
+            "typedef int FnT(void); _Atomic FnT fn_atomic;",
+            "struct Inner { int x; }; void f_in(void) { struct Outer { struct Inner { int y; } a; }; }",
+            "struct Fwd { int x; }; void f_fwd(void) { struct Outer { struct Fwd; union U; int y; }; }",
+            "struct SA { _Static_assert(1, \"ok\"); int x; };",
+            "typedef int T; struct BadField { T struct Inner { int x; } y; };",
+            "struct S { int a; }; void f_shad(void) { struct S { struct Inner { int b; } x; }; }",
+            "static static int d1;",
+            "static extern int d2;",
+            "static extern auto int d3;",
+            "void p1(static int x);",
+            "void p2(register register int x);",
+            "void p3(inline int x);",
+            "void p4(_Noreturn int x);",
+        ] {
+            let _ = lower(&build(src)).unwrap();
+        }
+
+        // 2. Hand-constructed AST edge cases:
+        //    - StaticAssert with `message: None`
+        //    - Record with: `FieldDecl { static_assert: Some(non_sa) }`,
+        //      first field having `continues_declaration: true`,
+        //      and unnamed field with pointer derivation to `struct S`
+        //    - Unprototyped and unnamed `lower_typedef_function`
+        //    - `lower_function` propagating error from `lower_function_params`
+        //    - `validate_specifier_qualifier_list` rejecting storage / inline / noreturn
+        let mut ast = CAst::new();
+        let s_sym = ast.intern("S").unwrap();
+        let f_sym = ast.intern("F").unwrap();
+        let decl_fn_sym = ast.intern("fn_u").unwrap();
+        let one_sym = ast.intern("1").unwrap();
+        let one = ast.alloc(CNode::IntLiteral(one_sym), span()).unwrap();
+        let brk = ast.alloc(CNode::Break, span()).unwrap();
+        let sa_none = ast
+            .alloc(
+                CNode::StaticAssert {
+                    cond: one,
+                    message: None,
+                },
+                span(),
+            )
+            .unwrap();
+
+        let weird_struct_decl = ast
+            .alloc(
+                CNode::Declaration {
+                    specifiers: specs(vec![TypeSpecifier::Struct {
+                        tag: Some(s_sym),
+                        fields: Some(vec![
+                            FieldDecl {
+                                specifiers: DeclSpecifiers::default(),
+                                declarator: Declarator::default(),
+                                bit_width: None,
+                                static_assert: Some(brk),
+                                continues_declaration: false,
+                            },
+                            FieldDecl {
+                                specifiers: int_specs(),
+                                declarator: Declarator {
+                                    name: Some(decl_fn_sym),
+                                    derivations: Vec::new(),
+                                },
+                                bit_width: None,
+                                static_assert: None,
+                                continues_declaration: true,
+                            },
+                            FieldDecl {
+                                specifiers: specs(vec![TypeSpecifier::Struct {
+                                    tag: Some(s_sym),
+                                    fields: None,
+                                }]),
+                                declarator: Declarator {
+                                    name: None,
+                                    derivations: vec![Derivation::Pointer {
+                                        qualifiers: Vec::new(),
+                                    }],
+                                },
+                                bit_width: None,
+                                static_assert: None,
+                                continues_declaration: false,
+                            },
+                        ]),
+                    }]),
+                    declarators: Vec::new(),
+                },
+                span(),
+            )
+            .unwrap();
+
+        // Unprototyped `typedef int F(); F fn_u; F;` (unnamed + named typedef-function).
+        let unproto_typedef = ast
+            .alloc(
+                CNode::Declaration {
+                    specifiers: DeclSpecifiers {
+                        storage: vec![StorageClass::Typedef],
+                        type_specifiers: vec![TypeSpecifier::Int],
+                        ..DeclSpecifiers::default()
+                    },
+                    declarators: vec![InitDeclarator {
+                        declarator: Declarator {
+                            name: Some(f_sym),
+                            derivations: vec![Derivation::Function {
+                                params: Vec::new(),
+                                variadic: false,
+                                has_prototype: false,
+                            }],
+                        },
+                        init: None,
+                    }],
+                },
+                span(),
+            )
+            .unwrap();
+        let unproto_use = ast
+            .alloc(
+                CNode::Declaration {
+                    specifiers: DeclSpecifiers {
+                        qualifiers: vec![TypeQualifier::Atomic],
+                        type_specifiers: vec![TypeSpecifier::TypedefName(f_sym)],
+                        ..DeclSpecifiers::default()
+                    },
+                    declarators: vec![
+                        InitDeclarator {
+                            declarator: Declarator {
+                                name: Some(decl_fn_sym),
+                                derivations: Vec::new(),
+                            },
+                            init: None,
+                        },
+                        InitDeclarator {
+                            declarator: Declarator {
+                                name: None,
+                                derivations: Vec::new(),
+                            },
+                            init: None,
+                        },
+                    ],
+                },
+                span(),
+            )
+            .unwrap();
+
+        let root = ast
+            .alloc(
+                CNode::TranslationUnit(vec![
+                    sa_none,
+                    weird_struct_decl,
+                    unproto_typedef,
+                    unproto_use,
+                ]),
+                span(),
+            )
+            .unwrap();
+        ast.set_root(root);
+        let lowered = lower(&ast).unwrap();
+        assert!(lowered.has_errors());
+
+        // `lower_function` parameter error propagation + `validate_specifier_qualifier_list`.
+        let mut empty_ast = CAst::new();
+        let empty_brk = empty_ast.alloc(CNode::Break, span()).unwrap();
+        let bad_param_fn = empty_ast
+            .alloc(
+                CNode::FunctionDef {
+                    specifiers: int_specs(),
+                    declarator: Declarator {
+                        name: None,
+                        derivations: vec![Derivation::Function {
+                            params: vec![ParamDecl {
+                                specifiers: specs(vec![TypeSpecifier::TypedefName(
+                                    Symbol::default(),
+                                )]),
+                                declarator: Declarator::default(),
+                            }],
+                            variadic: false,
+                            has_prototype: true,
+                        }],
+                    },
+                    body: empty_brk,
+                },
+                span(),
+            )
+            .unwrap();
+        let mut lowering = CLowering::new(&empty_ast);
+        let mut hir = HirContext::new();
+        assert!(
+            lowering
+                .lower_function(
+                    &mut hir,
+                    &int_specs(),
+                    None,
+                    &CGenericType::SignedInteger(IntegerRank::Int),
+                    &Declarator {
+                        name: None,
+                        derivations: vec![Derivation::Function {
+                            params: vec![ParamDecl {
+                                specifiers: specs(vec![TypeSpecifier::TypedefName(
+                                    Symbol::default(),
+                                )]),
+                                declarator: Declarator::default(),
+                            }],
+                            variadic: false,
+                            has_prototype: true,
+                        }],
+                    },
+                    None,
+                    bad_param_fn,
+                )
+                .is_err()
+        );
+
+        lowering.validate_specifier_qualifier_list(
+            &DeclSpecifiers {
+                storage: vec![StorageClass::Static],
+                inline: true,
+                ..int_specs()
+            },
+            span(),
+            "type name",
+        );
+        lowering.validate_specifier_qualifier_list(
+            &DeclSpecifiers {
+                noreturn: true,
+                ..int_specs()
+            },
+            span(),
+            "type name",
+        );
+        assert_eq!(lowering.diagnostics.len(), 3);
     }
 }

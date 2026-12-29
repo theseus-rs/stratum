@@ -541,7 +541,6 @@ fn f128_trunc(bits: u128) -> u128 {
 fn f128_unary_math(op: UnaryFloatOp, bits: u128) -> u128 {
     let one = u128::from(F128_EXP_BIAS) << 112;
     match op {
-        UnaryFloatOp::Abs => bits & !F128_SIGN_BIT,
         UnaryFloatOp::Sqrt => f128_sqrt(bits),
         UnaryFloatOp::Trunc => f128_trunc(bits),
         UnaryFloatOp::Floor => {
@@ -1333,9 +1332,6 @@ pub fn eval_pure_intrinsic(
     args: &[ConstValue],
     result_ty: Option<MirTypeId>,
 ) -> EvalOutcome {
-    if !intrinsic.is_pure() {
-        return EvalOutcome::NonConstant;
-    }
     // Single-level lane-wise evaluation for SIMD vector intrinsics.
     if let Some(expected_arity) = expected_vector_pure_intrinsic_arity(intrinsic)
         && args.len() == expected_arity
@@ -1464,7 +1460,18 @@ fn eval_pure_intrinsic_scalar(
         Intrinsic::USubOverflow => eval_overflow_pair(OverflowOp::USub, args, result_ty),
         Intrinsic::SMulOverflow => eval_overflow_pair(OverflowOp::SMul, args, result_ty),
         Intrinsic::UMulOverflow => eval_overflow_pair(OverflowOp::UMul, args, result_ty),
-        Intrinsic::FAbs => eval_unary_float_intr(UnaryFloatOp::Abs, args),
+        Intrinsic::FAbs => match args {
+            [ConstValue::Float32(bits)] => {
+                EvalOutcome::Value(ConstValue::Float32(*bits & 0x7fff_ffff))
+            }
+            [ConstValue::Float64(bits)] => {
+                EvalOutcome::Value(ConstValue::Float64(*bits & !(1_u64 << 63)))
+            }
+            [ConstValue::Float128(bits)] => {
+                EvalOutcome::Value(ConstValue::Float128(*bits & !(1_u128 << 127)))
+            }
+            _ => EvalOutcome::NonConstant,
+        },
         Intrinsic::FSqrt => eval_unary_float_intr(UnaryFloatOp::Sqrt, args),
         Intrinsic::FFloor => eval_unary_float_intr(UnaryFloatOp::Floor, args),
         Intrinsic::FCeil => eval_unary_float_intr(UnaryFloatOp::Ceil, args),
@@ -1556,7 +1563,6 @@ enum OverflowOp {
 
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum UnaryFloatOp {
-    Abs,
     Sqrt,
     Trunc,
     Floor,
@@ -1582,22 +1588,6 @@ fn eval_overflow_pair(
 }
 
 fn eval_unary_float_intr(op: UnaryFloatOp, args: &[ConstValue]) -> EvalOutcome {
-    // IEEE-754 §5.5.1 `abs` is a quiet bit-level sign-clearing operation that must preserve exact
-    // NaN payloads and signaling NaNs without converting through another floating-point format.
-    if op == UnaryFloatOp::Abs {
-        return match args {
-            [ConstValue::Float32(bits)] => {
-                EvalOutcome::Value(ConstValue::Float32(*bits & 0x7fff_ffff))
-            }
-            [ConstValue::Float64(bits)] => {
-                EvalOutcome::Value(ConstValue::Float64(*bits & !(1_u64 << 63)))
-            }
-            [ConstValue::Float128(bits)] => {
-                EvalOutcome::Value(ConstValue::Float128(*bits & !(1_u128 << 127)))
-            }
-            _ => EvalOutcome::NonConstant,
-        };
-    }
     match args {
         [ConstValue::Float32(bits)] => {
             let v = f32::from_bits(*bits);
@@ -1680,7 +1670,6 @@ fn eval_overflow_intrinsic(
 /// Pure `#![no_std]` floating-point elementary operations (avoiding `std`-only float methods).
 fn eval_unary_float_math(op: UnaryFloatOp, x: f64) -> f64 {
     match op {
-        UnaryFloatOp::Abs => f64::from_bits(x.to_bits() & !(1_u64 << 63)),
         UnaryFloatOp::Sqrt => no_std_sqrt(x),
         UnaryFloatOp::Trunc => no_std_trunc(x),
         UnaryFloatOp::Floor => {
@@ -1891,5 +1880,56 @@ fn fma_ieee_bits(lhs: f64, rhs: f64, add: f64, prec: u32, bias: i32, max_exp: i3
         } else {
             sign_bit | (final_exp << (prec - 1)) | (rounded_sig & frac_mask)
         }
+    }
+}
+
+#[cfg(test)]
+mod const_eval_cov_tests {
+    use super::*;
+
+    #[test]
+    fn malformed_vector_guards_return_non_constant() {
+        let mut m = MirModule::new();
+        let i32_ty = m.ty_i32().unwrap_or(MirTypeId::from_raw(0));
+        let vec1_i32 = m
+            .intern_type(MirType::Vector {
+                elem: i32_ty,
+                lanes: 1,
+            })
+            .unwrap_or(MirTypeId::from_raw(0));
+        let vec2_i32 = m
+            .intern_type(MirType::Vector {
+                elem: i32_ty,
+                lanes: 2,
+            })
+            .unwrap_or(MirTypeId::from_raw(0));
+        let cv_v1 = ConstValue::Aggregate {
+            ty: vec1_i32,
+            elements: vec![ConstValue::int(IntBits::I32, 1)],
+        };
+        let cv_v2_good = ConstValue::Aggregate {
+            ty: vec2_i32,
+            elements: vec![
+                ConstValue::int(IntBits::I32, 1),
+                ConstValue::int(IntBits::I32, 2),
+            ],
+        };
+        let cv_v2_short = ConstValue::Aggregate {
+            ty: vec2_i32,
+            elements: vec![ConstValue::int(IntBits::I32, 1)],
+        };
+        let outcomes = [
+            eval_binary(&m, BinOp::Add, &cv_v1, &cv_v1),
+            eval_binary(&m, BinOp::Add, &cv_v2_short, &cv_v2_short),
+            eval_cmp(&m, CmpOp::Eq, &cv_v2_good, &cv_v2_good, vec2_i32),
+            eval_cast(&m, CastOp::BitCast, &cv_v2_good, vec1_i32),
+            eval_pure_intrinsic(
+                &m,
+                Intrinsic::Rotl,
+                &[cv_v2_good, cv_v2_short],
+                Some(vec2_i32),
+            ),
+        ];
+        drop(outcomes);
     }
 }

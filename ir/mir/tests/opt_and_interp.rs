@@ -16365,3 +16365,271 @@ fn review_batch8_round5_r1_r2_raw_extract_and_agg_load_undef() -> TestResult {
 
     Ok(())
 }
+
+#[test]
+#[expect(
+    clippy::too_many_lines,
+    reason = "covers Batch 9 Round 4 R-8, R-9, R-11, R-12, R-13, and R-14 MIR regressions"
+)]
+fn review_batch9_round4_nonblocking_mir_fixes() -> TestResult {
+    use stratum_mir::{ConstValue, PointerVal, StructField};
+
+    // R-8: `InterpMemory::copy_bytes` handles overlapping and cross-allocation copies without
+    // temporary heap allocations (tested near `max_memory_bytes`).
+    {
+        let mut m = MirModule::with_data_layout(DataLayout::lp64());
+        let i8_ty = m.ty_int(IntBits::I8)?;
+        let mut mem = InterpMemory::with_limits(DataLayout::lp64(), true, 16_384, 64);
+        let a1 = mem.checked_alloc(4096, 8, true, false)?;
+        let a2 = mem.checked_alloc(4096, 8, true, false)?;
+        let p1 = PointerVal::from_alloc(a1, 0);
+        let p2 = PointerVal::from_alloc(a2, 0);
+        for i in 0..8_u8 {
+            mem.store_value(
+                &m,
+                p1.wrapping_byte_add(i64::from(i)),
+                &InterpValue::int(IntBits::I8, u128::from(i + 1)),
+            )?;
+        }
+        // Overlapping forward and backward copy within a1.
+        mem.copy_bytes(p1.wrapping_byte_add(2), p1, 6, true)?;
+        let got_overlap = mem.load_value(&m, p1.wrapping_byte_add(4), i8_ty)?;
+        ensure(
+            got_overlap == InterpValue::int(IntBits::I8, 3),
+            format!("R-8 overlapping copy expected 3, got {got_overlap:?}"),
+        )?;
+        // Disjoint cross-allocation copy (both orders a1->a2 and a2->a1).
+        mem.copy_bytes(p2, p1, 8, false)?;
+        mem.copy_bytes(p1, p2, 8, false)?;
+        let got_cross = mem.load_value(&m, p2.wrapping_byte_add(5), i8_ty)?;
+        ensure(
+            got_cross == InterpValue::int(IntBits::I8, 4),
+            format!("R-8 cross-alloc copy expected 4, got {got_cross:?}"),
+        )?;
+    }
+
+    // R-9: `InterpMemory::va_arg` enforces `max_memory_bytes` before cloning large aggregates.
+    {
+        let mut m = MirModule::with_data_layout(DataLayout::lp64());
+        let i8_ty = m.ty_int(IntBits::I8)?;
+        let arr_ty = m.intern_type(MirType::Array {
+            elem: i8_ty,
+            len: 600,
+        })?;
+        // A 600-byte `Raw` aggregate fits within `max_memory_bytes = 1024` during `va_start`,
+        // while cloning it in `va_arg` would require `600 + 600 = 1200 > 1024` value bytes.
+        let mut mem = InterpMemory::with_limits(DataLayout::lp64(), true, 1024, 64);
+        let ap_aid = mem.checked_alloc(8, 8, true, true)?;
+        let ap_slot = PointerVal::from_alloc(ap_aid, 0);
+        let big_val = InterpValue::Raw {
+            ty: arr_ty,
+            bytes: vec![0; 600],
+            init: vec![0xff; 600],
+            prov: vec![None; 600],
+        };
+        let _h = mem.va_start(&m, ap_slot, vec![big_val])?;
+        ensure(
+            matches!(mem.va_arg(&m, ap_slot), Err(Error::Interp(_))),
+            "R-9 InterpMemory::va_arg must reject cloning over max_memory_bytes",
+        )?;
+    }
+
+    // R-11: `PassManager::set_verify_each(true)` verifies upfront even when passes are non-empty.
+    {
+        let mut m = MirModule::new();
+        let i32_ty = m.ty_int(IntBits::I32)?;
+        let sig = m.intern_type(MirType::Func {
+            params: Vec::new(),
+            ret: i32_ty,
+            variadic: false,
+        })?;
+        let fname = m.intern("bad_entry")?;
+        let fid = m.add_func(MirFunction::new(
+            fname,
+            sig,
+            Linkage::External,
+            default_span(),
+        ))?;
+        let mut b = FuncBuilder::new(&mut m, fid)?;
+        // Missing terminator on entry block -> invalid MIR.
+        let _ = b.const_int(IntBits::I32, 1)?;
+        let mut pm = PassManager::for_level(OptLevel::O1);
+        pm.set_verify_each(true);
+        ensure(
+            matches!(pm.run(&mut m), Err(Error::Verify(_))),
+            "R-11 PassManager::run with verify_each=true must verify upfront before running passes",
+        )?;
+    }
+
+    // R-12: `run_loop_unroll` unrolls multiple sequential small constant-trip loops in one pass.
+    {
+        let src = "\
+            func external @two_loops() -> i32 {
+            bb0:
+              %c0 = const i32 0
+              %c1 = const i32 1
+              %c3 = const i32 3
+              %c4 = const i32 4
+              jump bb1(%c0, %c0)
+            bb1(%i: i32, %acc1: i32):
+              %cond1 = cmp.slt i32 %i, %c3
+              br %cond1, bb2, bb3(%acc1)
+            bb2:
+              %acc1_next = add i32 %acc1, %i
+              %i_next = add i32 %i, %c1
+              jump bb1(%i_next, %acc1_next)
+            bb3(%s1: i32):
+              jump bb4(%c0, %s1)
+            bb4(%j: i32, %acc2: i32):
+              %cond2 = cmp.slt i32 %j, %c4
+              br %cond2, bb5, bb6(%acc2)
+            bb5:
+              %acc2_next = add i32 %acc2, %j
+              %j_next = add i32 %j, %c1
+              jump bb4(%j_next, %acc2_next)
+            bb6(%res: i32):
+              ret %res
+            }
+        ";
+        let mut m = parse_module(src)?;
+        let before = interpret(&m, "two_loops", &[])?.value.as_signed_int();
+        let mut pm = PassManager::new();
+        pm.add_pass(PassId::LoopUnroll);
+        pm.set_verify_each(true);
+        ensure(pm.run(&mut m)?, "R-12 LoopUnroll should unroll both loops")?;
+        let after = interpret(&m, "two_loops", &[])?.value.as_signed_int();
+        ensure(
+            before == Some(9) && after == Some(9),
+            format!("R-12 two_loops expected 9 before and after, got {before:?} / {after:?}"),
+        )?;
+        let fid = m.find_func("two_loops").ok_or("missing two_loops")?;
+        let cfg = stratum_mir::CfgAnalysis::compute(m.func(fid));
+        ensure(
+            cfg.natural_loops(m.func(fid)).is_empty(),
+            format!(
+                "R-12 both loops should be unrolled in a single LoopUnroll pass:\n{}",
+                m.dump()
+            ),
+        )?;
+    }
+
+    // R-13: `FpExt` / `FpTrunc` between `f64` and `f128` quiet signaling NaNs.
+    {
+        let mut m = MirModule::with_data_layout(DataLayout::lp64());
+        let f64_ty = m.ty_float(FloatKind::F64)?;
+        let f128_ty = m.ty_float(FloatKind::F128)?;
+        let i64_ty = m.ty_int(IntBits::I64)?;
+        let i128_ty = m.ty_int(IntBits::I128)?;
+        let sig1 = m.intern_type(MirType::Func {
+            params: Vec::new(),
+            ret: i128_ty,
+            variadic: false,
+        })?;
+        let f1_name = m.intern("widen_snan")?;
+        let f1 = m.add_func(MirFunction::new(
+            f1_name,
+            sig1,
+            Linkage::External,
+            default_span(),
+        ))?;
+        {
+            let mut b = FuncBuilder::new(&mut m, f1)?;
+            let snan = b.const_val(ConstValue::Float64(0x7ff0_0000_0000_0001))?;
+            let ext = b.cast(CastOp::FpExt, snan, f128_ty)?;
+            let bits = b.cast(CastOp::BitCast, ext, i128_ty)?;
+            b.ret(Some(bits))?;
+        }
+        let sig2 = m.intern_type(MirType::Func {
+            params: Vec::new(),
+            ret: i64_ty,
+            variadic: false,
+        })?;
+        let f2_name = m.intern("narrow_snan")?;
+        let f2 = m.add_func(MirFunction::new(
+            f2_name,
+            sig2,
+            Linkage::External,
+            default_span(),
+        ))?;
+        {
+            let mut b = FuncBuilder::new(&mut m, f2)?;
+            let snan = b.const_val(ConstValue::Float128((0x7fff_u128 << 112) | (1_u128 << 110)))?;
+            let tr = b.cast(CastOp::FpTrunc, snan, f64_ty)?;
+            let bits = b.cast(CastOp::BitCast, tr, i64_ty)?;
+            b.ret(Some(bits))?;
+        }
+        verify_module(&m)?;
+        let w_o0 = interpret(&m, "widen_snan", &[])?.value.as_int();
+        let n_o0 = interpret(&m, "narrow_snan", &[])?.value.as_int();
+        let _ = optimize(&mut m, OptLevel::O2)?;
+        let w_o2 = interpret(&m, "widen_snan", &[])?.value.as_int();
+        let n_o2 = interpret(&m, "narrow_snan", &[])?.value.as_int();
+        ensure(
+            w_o0.is_some_and(|(_, v)| (v & (1_u128 << 111)) != 0) && w_o0 == w_o2,
+            format!("R-13 widen_snan must quiet bit 111 at O0 and O2: {w_o0:?} vs {w_o2:?}"),
+        )?;
+        ensure(
+            n_o0.is_some_and(|(_, v)| (v & (1_u128 << 51)) != 0) && n_o0 == n_o2,
+            format!("R-13 narrow_snan must quiet bit 51 at O0 and O2: {n_o0:?} vs {n_o2:?}"),
+        )?;
+    }
+
+    // R-14: `verify_const` preserves specific inner errors inside union field-0 aggregate constants.
+    {
+        let mut m = MirModule::with_data_layout(DataLayout::lp64());
+        let ptr_ty = m.ty_ptr()?;
+        let i32_ty = m.ty_int(IntBits::I32)?;
+        let st_ty = m.intern_type(MirType::Struct {
+            name: None,
+            fields: vec![StructField {
+                name: None,
+                ty: ptr_ty,
+                bit_width: None,
+            }],
+            packed: false,
+        })?;
+        let u_ty = m.intern_type(MirType::Union {
+            name: None,
+            fields: vec![
+                StructField {
+                    name: None,
+                    ty: st_ty,
+                    bit_width: None,
+                },
+                StructField {
+                    name: None,
+                    ty: i32_ty,
+                    bit_width: None,
+                },
+            ],
+        })?;
+        let g_sym = m.intern("bad_u")?;
+        let bad_fid = stratum_arena::Id::from_raw(999);
+        let _ = m.add_global(stratum_mir::GlobalVar {
+            name: g_sym,
+            ty: u_ty,
+            linkage: Linkage::Internal,
+            is_const: true,
+            align: None,
+            thread_local: false,
+            init: Some(ConstValue::Aggregate {
+                ty: u_ty,
+                elements: vec![ConstValue::Aggregate {
+                    ty: st_ty,
+                    elements: vec![ConstValue::FuncAddr(bad_fid)],
+                }],
+            }),
+            span: default_span(),
+        })?;
+        let err = verify_module(&m)
+            .err()
+            .ok_or("R-14 invalid FuncAddr inside union field-0 struct must fail")?
+            .to_string();
+        ensure(
+            !err.contains("union aggregate constant value must match field 0"),
+            format!("R-14 inner error must not be masked by union field-0 message, got: {err}"),
+        )?;
+    }
+
+    Ok(())
+}

@@ -731,3 +731,65 @@ fn raises_vla_bound_and_decimal128_and_propagates_bad_string_symbol() -> TestRes
     }
     Ok(())
 }
+
+#[test]
+fn raises_atomic_groups_labeled_groups_func_alias_groups_and_decimals() -> TestResult {
+    // Grouped `_Atomic(T)` and qualified `const _Atomic(T)` declarations.
+    let out = raised("_Atomic(int) a, b; const _Atomic(int) c, d;")?;
+    require_contains(&out, "_Atomic(int) a, b;")?;
+    require_contains(&out, "const _Atomic(int) c, d;")?;
+
+    // Switch labels preceding multi-declarator declarations.
+    let out = raised(
+        "void f(int x) { switch (x) { case 1: int a = 1, b = 2; break; default: int c = 3, d = 4; break; } }",
+    )?;
+    require_contains(&out, "case 1: int a = 1, b = 2;")?;
+    require_contains(&out, "default: int c = 3, d = 4;")?;
+
+    // Grouped var with hoisted init def and grouped function declarations without decl_hoisted.
+    let out = raised("int a = sizeof(struct S1 { int x; }), b = 2; int f(int x), g(int y);")?;
+    require_contains(&out, "_S1 { int x; }")?;
+    require_contains(&out, "int f(int x), g(int y);")?;
+
+    // Function-typedef group merging across matching, mismatched-flag, and mismatched-name decls.
+    let out = raised(
+        "typedef int F(void); \
+         typedef int G; \
+         F f1; F *fp1, *fq1; \
+         F *fp2, *fq2; F f2; \
+         static F sf1; extern F *efp1, *efq1; \
+         extern F *efp2, *efq2; static F sf2; \
+         F f3; G ga, gb; \
+         G gc, gd; F f4; \
+         F f5; int ia, ib;",
+    )?;
+    require_contains(&out, "F f1, *fp1, *fq1;")?;
+    require_contains(&out, "F *fp2, *fq2, f2;")?;
+    require_contains(&out, "static F sf1;")?;
+    require_contains(&out, "extern F *efp1, *efq1;")?;
+    require_contains(&out, "G ga, gb;")?;
+    require_contains(&out, "int ia, ib;")?;
+
+    // `register` parameter, qualified anonymous record member, inline enum param, trailing
+    // non-member forward tag inside a parameter struct, `long long` / `unsigned long long`,
+    // and C23 decimal floats.
+    let out = raised(
+        "void reg_fn(register int x) {} \
+         struct QualAnon { const struct { int a; }; }; \
+         void enum_param(enum E { A = 1 } e); \
+         void fwd_in_param(struct Outer { int x; struct InnerFwd; } *p); \
+         long long ll; unsigned long long ull; \
+         _Decimal32 d32; _Decimal64 d64; _Decimal128 d128;",
+    )?;
+    require_contains(&out, "register int x")?;
+    require_contains(&out, "const struct { int a; };")?;
+    require_contains(&out, "enum")?;
+    require_contains(&out, "_InnerFwd;")?;
+    require_contains(&out, "long long ll;")?;
+    require_contains(&out, "unsigned long long ull;")?;
+    require_contains(&out, "_Decimal32 d32;")?;
+    require_contains(&out, "_Decimal64 d64;")?;
+    require_contains(&out, "_Decimal128 d128;")?;
+
+    Ok(())
+}

@@ -104,7 +104,8 @@ pub struct RecordDef {
     pub fields: Vec<ResolvedField>,
     /// `true` once the body has been defined; `false` for forward-declared incomplete tags.
     pub complete: bool,
-    /// `true` if the struct's final member is a valid flexible array member (C11 §6.7.2.1p18).
+    /// `true` if the struct's final member is a valid flexible array member (C11 §6.7.2.1p18),
+    /// or if the union (possibly recursively) contains such a struct (C11 §6.7.2.1p3).
     pub has_flexible_array: bool,
     /// Defining [`HirNode::Record`](crate::HirNode::Record) node, if defined.
     pub node: Option<HirNodeId>,
@@ -635,51 +636,7 @@ impl ResolvedHir {
     /// types, and exact function prototypes while ignoring top-level parameter qualifiers).
     #[must_use]
     pub(crate) fn types_identical_for_typedef(&self, a: ResolvedTypeId, b: ResolvedTypeId) -> bool {
-        self.types_identical_inner(a, b, true)
-    }
-
-    /// Returns `true` if `a` and `b` represent the same object layout ignoring qualifiers, without
-    /// treating unsized arrays (`T[]`) as matching sized arrays (`T[N]`). Used to decide whether
-    /// layout-free static address bounds (`LayoutFreeBounds::InObject`) survive a pointer cast or
-    /// conversion.
-    #[must_use]
-    pub(crate) fn types_same_layout_pointee(
-        &self,
-        mut a: ResolvedTypeId,
-        mut b: ResolvedTypeId,
-    ) -> bool {
-        loop {
-            a = self.unqualified(a);
-            b = self.unqualified(b);
-            if a == b {
-                return true;
-            }
-            match (self.ty(a), self.ty(b)) {
-                (
-                    ResolvedType::Array {
-                        element: ea,
-                        length: Some(la),
-                    },
-                    ResolvedType::Array {
-                        element: eb,
-                        length: Some(lb),
-                    },
-                ) if la == lb => {
-                    a = *ea;
-                    b = *eb;
-                }
-                _ => return false,
-            }
-        }
-    }
-
-    fn types_identical_inner(
-        &self,
-        a: ResolvedTypeId,
-        b: ResolvedTypeId,
-        check_quals: bool,
-    ) -> bool {
-        if check_quals && self.qualifiers(a) != self.qualifiers(b) {
+        if self.qualifiers(a) != self.qualifiers(b) {
             return false;
         }
         let ua0 = self.unqualified(a);
@@ -687,7 +644,7 @@ impl ResolvedHir {
         if ua0 == ub0 {
             return true;
         }
-        let mut stack = vec![(a, b, check_quals)];
+        let mut stack = vec![(a, b, true)];
         let mut visited: HashSet<(ResolvedTypeId, ResolvedTypeId)> = HashSet::default();
         while let Some((cur_a, cur_b, cq)) = stack.pop() {
             if cq && self.qualifiers(cur_a) != self.qualifiers(cur_b) {
@@ -743,6 +700,41 @@ impl ResolvedHir {
             }
         }
         true
+    }
+
+    /// Returns `true` if `a` and `b` represent the same object layout ignoring qualifiers, without
+    /// treating unsized arrays (`T[]`) as matching sized arrays (`T[N]`). Used to decide whether
+    /// layout-free static address bounds (`LayoutFreeBounds::InObject`) survive a pointer cast or
+    /// conversion.
+    #[must_use]
+    pub(crate) fn types_same_layout_pointee(
+        &self,
+        mut a: ResolvedTypeId,
+        mut b: ResolvedTypeId,
+    ) -> bool {
+        loop {
+            a = self.unqualified(a);
+            b = self.unqualified(b);
+            if a == b {
+                return true;
+            }
+            match (self.ty(a), self.ty(b)) {
+                (
+                    ResolvedType::Array {
+                        element: ea,
+                        length: Some(la),
+                    },
+                    ResolvedType::Array {
+                        element: eb,
+                        length: Some(lb),
+                    },
+                ) if la == lb => {
+                    a = *ea;
+                    b = *eb;
+                }
+                _ => return false,
+            }
+        }
     }
 
     /// Returns `true` if `a` and `b` are structurally compatible including matching top-level
@@ -908,4 +900,196 @@ pub fn resolve_with_layout(
     layout: Option<ResolveLayout>,
 ) -> crate::Result<ResolvedHir> {
     crate::sema_analyzer::analyze(cx, layout)
+}
+
+#[cfg(test)]
+mod unit_tests {
+    use super::{ResolvedType, resolve};
+    use crate::alloc_prelude::*;
+    use crate::context::{HirContext, HirNodeId};
+    use crate::node::{GenericAssociation, HirNode, UnaryOp};
+    use crate::types::{IntWidth, Qualifiers};
+    use stratum_diagnostics::{SourceMap, Span};
+
+    fn span() -> Span {
+        let mut map = SourceMap::new();
+        let file = map.add_root("sema_unit.c", "int x;").unwrap();
+        Span::new(file, 0, 1)
+    }
+
+    #[test]
+    fn bit_field_queries_terminate_on_cyclic_nodes() {
+        let s = span();
+        let mut cx = HirContext::new();
+        let root = cx.alloc(HirNode::Module(Vec::new()), s).unwrap();
+        cx.set_root(root);
+        let mut resolved = resolve(&cx).unwrap();
+
+        let cyc_unary_raw = u32::try_from(cx.node_count()).unwrap();
+        let cyc_unary = cx
+            .alloc(
+                HirNode::Unary {
+                    op: UnaryOp::PreInc,
+                    operand: HirNodeId::from_raw(cyc_unary_raw),
+                },
+                s,
+            )
+            .unwrap();
+        assert_eq!(resolved.expr_bit_width(&cx, cyc_unary), None);
+
+        let lit = cx.alloc(HirNode::IntLiteral(0), s).unwrap();
+        let cyc_generic_raw = u32::try_from(cx.node_count()).unwrap();
+        let cyc_generic = cx
+            .alloc(
+                HirNode::GenericSelection {
+                    controlling: lit,
+                    associations: vec![GenericAssociation {
+                        ty: None,
+                        expr: HirNodeId::from_raw(cyc_generic_raw),
+                    }],
+                    selected: Some(0),
+                },
+                s,
+            )
+            .unwrap();
+        resolved.generic_selections.insert(cyc_generic, 0);
+        assert!(!resolved.is_bit_field_designator(&cx, cyc_generic));
+    }
+
+    #[test]
+    fn types_same_layout_pointee_covers_array_lengths() {
+        let s = span();
+        let mut cx = HirContext::new();
+        let root = cx.alloc(HirNode::Module(Vec::new()), s).unwrap();
+        cx.set_root(root);
+        let mut resolved = resolve(&cx).unwrap();
+
+        let i32_ty = resolved
+            .types
+            .alloc(ResolvedType::Int {
+                signed: true,
+                width: IntWidth::W32,
+            })
+            .unwrap();
+        let const_i32 = resolved
+            .types
+            .alloc(ResolvedType::Qualified {
+                inner: i32_ty,
+                qualifiers: Qualifiers {
+                    is_const: true,
+                    ..Qualifiers::default()
+                },
+            })
+            .unwrap();
+        let arr_4 = resolved
+            .types
+            .alloc(ResolvedType::Array {
+                element: i32_ty,
+                length: Some(4),
+            })
+            .unwrap();
+        let const_arr_4 = resolved
+            .types
+            .alloc(ResolvedType::Array {
+                element: const_i32,
+                length: Some(4),
+            })
+            .unwrap();
+        let arr_5 = resolved
+            .types
+            .alloc(ResolvedType::Array {
+                element: i32_ty,
+                length: Some(5),
+            })
+            .unwrap();
+
+        assert!(resolved.types_same_layout_pointee(arr_4, const_arr_4));
+        assert!(!resolved.types_same_layout_pointee(arr_4, arr_5));
+    }
+
+    #[test]
+    fn types_identical_for_typedef_covers_edge_cases() {
+        let s = span();
+        let mut cx = HirContext::new();
+        let root = cx.alloc(HirNode::Module(Vec::new()), s).unwrap();
+        cx.set_root(root);
+        let mut resolved = resolve(&cx).unwrap();
+
+        let i32_ty = resolved
+            .types
+            .alloc(ResolvedType::Int {
+                signed: true,
+                width: IntWidth::W32,
+            })
+            .unwrap();
+        let const_i32 = resolved
+            .types
+            .alloc(ResolvedType::Qualified {
+                inner: i32_ty,
+                qualifiers: Qualifiers {
+                    is_const: true,
+                    ..Qualifiers::default()
+                },
+            })
+            .unwrap();
+        let ptr_i32 = resolved.types.alloc(ResolvedType::Pointer(i32_ty)).unwrap();
+        let ptr_const_i32 = resolved
+            .types
+            .alloc(ResolvedType::Pointer(const_i32))
+            .unwrap();
+
+        assert!(!resolved.types_identical_for_typedef(const_i32, i32_ty));
+        assert!(!resolved.types_identical_for_typedef(ptr_const_i32, ptr_i32));
+
+        let fn_proto = resolved
+            .types
+            .alloc(ResolvedType::Function {
+                params: vec![i32_ty],
+                ret: i32_ty,
+                variadic: false,
+                has_prototype: true,
+            })
+            .unwrap();
+        let fn_unproto = resolved
+            .types
+            .alloc(ResolvedType::Function {
+                params: vec![i32_ty],
+                ret: i32_ty,
+                variadic: false,
+                has_prototype: false,
+            })
+            .unwrap();
+        let fn_variadic = resolved
+            .types
+            .alloc(ResolvedType::Function {
+                params: vec![i32_ty],
+                ret: i32_ty,
+                variadic: true,
+                has_prototype: true,
+            })
+            .unwrap();
+        let fn_two_params = resolved
+            .types
+            .alloc(ResolvedType::Function {
+                params: vec![i32_ty, i32_ty],
+                ret: i32_ty,
+                variadic: false,
+                has_prototype: true,
+            })
+            .unwrap();
+        let fn_const_param = resolved
+            .types
+            .alloc(ResolvedType::Function {
+                params: vec![const_i32],
+                ret: i32_ty,
+                variadic: false,
+                has_prototype: true,
+            })
+            .unwrap();
+
+        assert!(!resolved.types_identical_for_typedef(fn_proto, fn_unproto));
+        assert!(!resolved.types_identical_for_typedef(fn_proto, fn_variadic));
+        assert!(!resolved.types_identical_for_typedef(fn_proto, fn_two_params));
+        assert!(resolved.types_identical_for_typedef(fn_proto, fn_const_param));
+    }
 }

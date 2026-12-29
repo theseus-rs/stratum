@@ -22487,3 +22487,452 @@ fn review_batch9_round3_r1_r2_hir_sema_regressions() {
         }
     }
 }
+
+#[test]
+#[expect(
+    clippy::too_many_lines,
+    reason = "covers Batch 9 Round 4 R-3, R-4, R-5, R-6, and R-13 HIR regressions"
+)]
+fn review_batch9_round4_nonblocking_hir_fixes() {
+    use crate::sema::{ResolveLayout, resolve_with_layout};
+
+    let s = make_span();
+    let lp64 = ResolveLayout {
+        pointer_bytes: 8,
+        pointer_align: 8,
+        max_int_align: 8,
+        f128_align: 16,
+        int_width: IntWidth::W32,
+    };
+
+    // R-3: `resolve_function` must not clobber top-level return alias resolution with parameter typedefs.
+    {
+        let mut cx = HirContext::new();
+        let i32_ty = cx
+            .alloc_type(HirType::Int {
+                signed: true,
+                width: IntWidth::W32,
+            })
+            .unwrap();
+        let f64_ty = cx.alloc_type(HirType::Float { bits: 64 }).unwrap();
+        let ret_sym = cx.intern("RetT").unwrap();
+        let param_sym = cx.intern("ParamT").unwrap();
+        let td_ret = cx
+            .alloc(
+                HirNode::TypeAlias {
+                    name: ret_sym,
+                    ty: i32_ty,
+                },
+                s,
+            )
+            .unwrap();
+        let td_param = cx
+            .alloc(
+                HirNode::TypeAlias {
+                    name: param_sym,
+                    ty: f64_ty,
+                },
+                s,
+            )
+            .unwrap();
+        let ret_named = cx.alloc_type(HirType::Named(ret_sym)).unwrap();
+        let param_named = cx.alloc_type(HirType::Named(param_sym)).unwrap();
+        let f_sym = cx.intern("f").unwrap();
+        let h_sym = cx.intern("h").unwrap();
+        let x_sym = cx.intern("x").unwrap();
+        let void_ty = cx.alloc_type(HirType::Void).unwrap();
+        let fn_f = cx
+            .alloc(
+                HirNode::Function {
+                    name: f_sym,
+                    params: vec![Param {
+                        name: Some(x_sym),
+                        ty: param_named,
+                    }],
+                    ret: ret_named,
+                    variadic: false,
+                    flags: DeclFlags::default(),
+                    body: None,
+                },
+                s,
+            )
+            .unwrap();
+        let fn_h = cx
+            .alloc(
+                HirNode::Function {
+                    name: h_sym,
+                    params: vec![Param {
+                        name: Some(x_sym),
+                        ty: param_named,
+                    }],
+                    ret: void_ty,
+                    variadic: false,
+                    flags: DeclFlags::default(),
+                    body: None,
+                },
+                s,
+            )
+            .unwrap();
+        let root = cx
+            .alloc(HirNode::Module(vec![td_ret, td_param, fn_f, fn_h]), s)
+            .unwrap();
+        cx.set_root(root);
+        let res = resolve(&cx).unwrap();
+        assert!(
+            !res.has_errors(),
+            "unexpected errors: {:?}",
+            res.diagnostics()
+        );
+        let ret_sym_id = res.resolution(td_ret).unwrap();
+        let param_sym_id = res.resolution(td_param).unwrap();
+        assert_eq!(res.node_type_alias_resolution(fn_f), Some(ret_sym_id));
+        assert_eq!(res.node_type_alias_resolution(fn_h), None);
+        assert_eq!(
+            res.node_type_alias_resolution_for(fn_f, param_named),
+            Some(param_sym_id)
+        );
+        assert_eq!(
+            res.node_type_alias_resolution_for(fn_h, param_named),
+            Some(param_sym_id)
+        );
+    }
+
+    // R-4: `resolve_var` refining file-scope symbol bumps `env_epoch` before resolving its
+    // initializer so shared `HirNode::Name` DAG expressions see the refined complete type.
+    {
+        let mut cx = HirContext::new();
+        let i32_ty = cx
+            .alloc_type(HirType::Int {
+                signed: true,
+                width: IntWidth::W32,
+            })
+            .unwrap();
+        let x_sym = cx.intern("x").unwrap();
+        let arr_unsized = cx
+            .alloc_type(HirType::Array {
+                element: i32_ty,
+                length: None,
+            })
+            .unwrap();
+        let decl1 = cx
+            .alloc(
+                HirNode::Var {
+                    name: x_sym,
+                    ty: arr_unsized,
+                    flags: DeclFlags {
+                        storage: Some(StorageClass::Extern),
+                        ..DeclFlags::default()
+                    },
+                    init: None,
+                },
+                s,
+            )
+            .unwrap();
+        let shared_x = cx.alloc(HirNode::Name(x_sym), s).unwrap();
+        let addr_x = cx
+            .alloc(
+                HirNode::Unary {
+                    op: UnaryOp::AddressOf,
+                    operand: shared_x,
+                },
+                s,
+            )
+            .unwrap();
+        let sz_addr = cx.alloc(HirNode::SizeofExpr(addr_x), s).unwrap();
+        let arr_sized = cx
+            .alloc_type(HirType::Array {
+                element: i32_ty,
+                length: None,
+            })
+            .unwrap();
+        cx.set_array_length_expr(arr_sized, sz_addr);
+        let sz_x = cx.alloc(HirNode::SizeofExpr(shared_x), s).unwrap();
+        let eight = cx.alloc(HirNode::IntLiteral(8), s).unwrap();
+        let idx_expr = cx
+            .alloc(
+                HirNode::Binary {
+                    op: BinaryOp::Div,
+                    lhs: sz_x,
+                    rhs: eight,
+                },
+                s,
+            )
+            .unwrap();
+        let one = cx.alloc(HirNode::IntLiteral(1), s).unwrap();
+        let decl2 = cx
+            .alloc(
+                HirNode::Var {
+                    name: x_sym,
+                    ty: arr_sized,
+                    flags: DeclFlags::default(),
+                    init: Some(HirInit::List(vec![InitEntry {
+                        designators: vec![Designator::Index(idx_expr)],
+                        value: HirInit::Expr(one),
+                    }])),
+                },
+                s,
+            )
+            .unwrap();
+        let root = cx.alloc(HirNode::Module(vec![decl1, decl2]), s).unwrap();
+        cx.set_root(root);
+        let res = resolve_with_layout(&cx, Some(lp64)).unwrap();
+        assert!(
+            !res.has_errors(),
+            "R-4 refined file-scope variable must see updated env_epoch in shared DAG init: {:?}",
+            res.diagnostics()
+        );
+        assert_eq!(res.const_value(idx_expr), Some(4));
+        assert!(matches!(
+            res.ty(res.node_type(shared_x).unwrap()),
+            ResolvedType::Array {
+                length: Some(8),
+                ..
+            }
+        ));
+    }
+
+    // R-5: `restrict` requires a pointer to an object (non-function) type.
+    {
+        let mut cx = HirContext::new();
+        let i32_ty = cx
+            .alloc_type(HirType::Int {
+                signed: true,
+                width: IntWidth::W32,
+            })
+            .unwrap();
+        let void_ty = cx.alloc_type(HirType::Void).unwrap();
+        let ptr_void = cx.alloc_type(HirType::Pointer(void_ty)).unwrap();
+        let ptr_i32 = cx.alloc_type(HirType::Pointer(i32_ty)).unwrap();
+        let fn_ty = cx
+            .alloc_type(HirType::Function {
+                params: Vec::new(),
+                ret: i32_ty,
+                variadic: false,
+            })
+            .unwrap();
+        let ptr_fn = cx.alloc_type(HirType::Pointer(fn_ty)).unwrap();
+        let restrict_q = Qualifiers {
+            is_restrict: true,
+            ..Qualifiers::default()
+        };
+        let ok_void_p = cx
+            .alloc_type(HirType::Qualified {
+                inner: ptr_void,
+                qualifiers: restrict_q,
+            })
+            .unwrap();
+        let ok_int_p = cx
+            .alloc_type(HirType::Qualified {
+                inner: ptr_i32,
+                qualifiers: restrict_q,
+            })
+            .unwrap();
+        let arr_ptr = cx
+            .alloc_type(HirType::Array {
+                element: ptr_i32,
+                length: Some(2),
+            })
+            .unwrap();
+        let ok_arr_ptr = cx
+            .alloc_type(HirType::Qualified {
+                inner: arr_ptr,
+                qualifiers: restrict_q,
+            })
+            .unwrap();
+        let v1 = alloc_var(&mut cx, "vp", ok_void_p, None, s);
+        let v2 = alloc_var(&mut cx, "ip", ok_int_p, None, s);
+        let v3 = alloc_var(&mut cx, "ap", ok_arr_ptr, None, s);
+        let root = cx.alloc(HirNode::Module(vec![v1, v2, v3]), s).unwrap();
+        cx.set_root(root);
+        let res = resolve(&cx).unwrap();
+        assert!(
+            !res.has_errors(),
+            "valid restrict pointers failed: {:?}",
+            res.diagnostics()
+        );
+
+        for bad_inner in [i32_ty, ptr_fn] {
+            let mut bad_cx = HirContext::new();
+            let b_i32 = bad_cx
+                .alloc_type(HirType::Int {
+                    signed: true,
+                    width: IntWidth::W32,
+                })
+                .unwrap();
+            let b_fn = bad_cx
+                .alloc_type(HirType::Function {
+                    params: Vec::new(),
+                    ret: b_i32,
+                    variadic: false,
+                })
+                .unwrap();
+            let b_fn_ptr = bad_cx.alloc_type(HirType::Pointer(b_fn)).unwrap();
+            let target = if bad_inner == i32_ty { b_i32 } else { b_fn_ptr };
+            let bad_q = bad_cx
+                .alloc_type(HirType::Qualified {
+                    inner: target,
+                    qualifiers: restrict_q,
+                })
+                .unwrap();
+            let v = alloc_var(&mut bad_cx, "bad", bad_q, None, s);
+            let r = bad_cx.alloc(HirNode::Module(vec![v]), s).unwrap();
+            bad_cx.set_root(r);
+            let bres = resolve(&bad_cx).unwrap();
+            assert!(
+                bres.diagnostics()
+                    .iter()
+                    .any(|d| d.message().contains("restrict")),
+                "R-5 invalid restrict target must be diagnosed, got: {:?}",
+                bres.diagnostics()
+            );
+        }
+    }
+
+    // R-6: Union containing struct with flexible array member is valid (C11 §6.7.2.1p3),
+    // while embedding that union in a struct or array remains rejected.
+    {
+        let mut cx = HirContext::new();
+        let i32_ty = cx
+            .alloc_type(HirType::Int {
+                signed: true,
+                width: IntWidth::W32,
+            })
+            .unwrap();
+        let fam_arr = cx
+            .alloc_type(HirType::Array {
+                element: i32_ty,
+                length: None,
+            })
+            .unwrap();
+        let fam_sym = cx.intern("Fam").unwrap();
+        let u_sym = cx.intern("U").unwrap();
+        let n_sym = cx.intern("n").unwrap();
+        let d_sym = cx.intern("data").unwrap();
+        let f_sym = cx.intern("f").unwrap();
+        let k_sym = cx.intern("k").unwrap();
+        let rec_fam = cx
+            .alloc(
+                HirNode::Record {
+                    kind: RecordKind::Struct,
+                    tag: Some(fam_sym),
+                    fields: vec![
+                        Field {
+                            name: Some(n_sym),
+                            ty: i32_ty,
+                            bit_width: None,
+                        },
+                        Field {
+                            name: Some(d_sym),
+                            ty: fam_arr,
+                            bit_width: None,
+                        },
+                    ],
+                },
+                s,
+            )
+            .unwrap();
+        let fam_ty = cx
+            .alloc_type(HirType::Tag {
+                kind: TagKind::Struct,
+                name: Some(fam_sym),
+            })
+            .unwrap();
+        let rec_u = cx
+            .alloc(
+                HirNode::Record {
+                    kind: RecordKind::Union,
+                    tag: Some(u_sym),
+                    fields: vec![
+                        Field {
+                            name: Some(f_sym),
+                            ty: fam_ty,
+                            bit_width: None,
+                        },
+                        Field {
+                            name: Some(k_sym),
+                            ty: i32_ty,
+                            bit_width: None,
+                        },
+                    ],
+                },
+                s,
+            )
+            .unwrap();
+        let u_ty = cx
+            .alloc_type(HirType::Tag {
+                kind: TagKind::Union,
+                name: Some(u_sym),
+            })
+            .unwrap();
+        let v_u = alloc_var(&mut cx, "gv", u_ty, None, s);
+        let root = cx
+            .alloc(HirNode::Module(vec![rec_fam, rec_u, v_u]), s)
+            .unwrap();
+        cx.set_root(root);
+        let res = resolve_with_layout(&cx, Some(lp64)).unwrap();
+        assert!(
+            !res.has_errors(),
+            "R-6 union containing FAM struct must be accepted: {:?}",
+            res.diagnostics()
+        );
+
+        // Embedding `union U` in a `struct` or array must still be rejected.
+        let bad_s_sym = cx.intern("BadS").unwrap();
+        let rec_bad_s = cx
+            .alloc(
+                HirNode::Record {
+                    kind: RecordKind::Struct,
+                    tag: Some(bad_s_sym),
+                    fields: vec![Field {
+                        name: Some(f_sym),
+                        ty: u_ty,
+                        bit_width: None,
+                    }],
+                },
+                s,
+            )
+            .unwrap();
+        let bad_arr = cx
+            .alloc_type(HirType::Array {
+                element: u_ty,
+                length: Some(2),
+            })
+            .unwrap();
+        let v_bad_arr = alloc_var(&mut cx, "ba", bad_arr, None, s);
+        let root2 = cx
+            .alloc(
+                HirNode::Module(vec![rec_fam, rec_u, rec_bad_s, v_bad_arr]),
+                s,
+            )
+            .unwrap();
+        cx.set_root(root2);
+        let res2 = resolve_with_layout(&cx, Some(lp64)).unwrap();
+        assert!(
+            res2.diagnostics()
+                .iter()
+                .filter(|d| d.message().contains("flexible array member"))
+                .count()
+                >= 2,
+            "R-6 embedding FAM-containing union in struct or array must fail: {:?}",
+            res2.diagnostics()
+        );
+    }
+
+    // R-13: `f64_to_f128_bits` and `f128_bits_to_f64` quiet signaling NaNs unconditionally.
+    {
+        let f64_snan = f64::from_bits(0x7ff0_0000_0000_0001);
+        let widened = crate::float_lit::f64_to_f128_bits(f64_snan);
+        assert_ne!(
+            widened & (1_u128 << 111),
+            0,
+            "R-13 f64 sNaN must quiet bit 111 in f128: {widened:#034x}"
+        );
+        let f128_snan = (0x7fff_u128 << 112) | (1_u128 << 110);
+        let narrowed = crate::float_lit::f128_bits_to_f64(f128_snan).to_bits();
+        assert_ne!(
+            narrowed & (1_u64 << 51),
+            0,
+            "R-13 f128 sNaN must quiet bit 51 in f64: {narrowed:#018x}"
+        );
+    }
+}

@@ -597,4 +597,66 @@ mod tests {
         let block = lowering.lower_block(&mut hir, literal).unwrap();
         assert!(hir.dump(block).contains("expr-stmt"));
     }
+
+    #[test]
+    fn hoisted_inline_defs_in_control_flow_and_labelled_statements() {
+        use stratum_c_ast::{DeclSpecifiers, TypeSpecifier};
+
+        let out = dump(
+            "void f(void) { \
+                if (sizeof(struct SIf { int x; })) { } \
+                while (sizeof(struct SWhile { int x; })) { break; } \
+                do { break; } while (sizeof(struct SDo { int x; })); \
+                for (; sizeof(struct SForNone { int x; }); ) { break; } \
+                for (int i = 0; i < (int)sizeof(struct SForOne { int x; }); i++) { } \
+                for (int i = 0, j = 1; i < (int)sizeof(struct SForMany { int x; }); i++) { } \
+                switch (sizeof(struct SSw { int x; })) { default: break; } \
+                L: struct SLbl { int x; } v; \
+                (void)v; \
+            }",
+        );
+        assert!(out.contains("_SIf"), "got: {out}");
+        assert!(out.contains("_SWhile"), "got: {out}");
+        assert!(out.contains("_SDo"), "got: {out}");
+        assert!(out.contains("_SForNone"), "got: {out}");
+        assert!(out.contains("_SForOne"), "got: {out}");
+        assert!(out.contains("_SForMany"), "got: {out}");
+        assert!(out.contains("_SSw"), "got: {out}");
+        assert!(out.contains("struct SLbl"), "got: {out}");
+
+        // Labeled empty declaration yields zero body items and attaches an empty stmt to the label.
+        let mut ast = CAst::new();
+        let lbl = ast.intern("empty_lbl").unwrap();
+        let empty_decl = ast
+            .alloc(
+                CNode::Declaration {
+                    specifiers: DeclSpecifiers {
+                        type_specifiers: crate::alloc_prelude::vec![TypeSpecifier::Int],
+                        ..DeclSpecifiers::default()
+                    },
+                    declarators: crate::alloc_prelude::Vec::new(),
+                },
+                span(),
+            )
+            .unwrap();
+        let labeled = ast
+            .alloc(
+                CNode::Label {
+                    name: lbl,
+                    body: empty_decl,
+                },
+                span(),
+            )
+            .unwrap();
+        let mut lowering = CLowering::new(&ast);
+        let mut hir = HirContext::new();
+        let mut items = crate::alloc_prelude::Vec::new();
+        lowering
+            .lower_labelled_into(&mut hir, labeled, &mut items)
+            .unwrap();
+        assert_eq!(items.len(), 1);
+        let first = *items.first().unwrap();
+        assert!(hir.dump(first).contains("label empty_lbl"));
+        assert!(hir.dump(first).contains("empty-stmt"));
+    }
 }

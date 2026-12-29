@@ -72,9 +72,6 @@ pub(crate) fn eliminate_inlined_slots_with_graph(
         .skip(pre_inline_slots)
         .map(|(sid, _)| sid)
         .collect();
-    if cloned_slots.is_empty() {
-        return Ok(false);
-    }
     let mut ignored_callees: Option<HashSet<FuncId>> = None;
     let mut changed = run_sroa_with_graph(
         module,
@@ -90,16 +87,14 @@ pub(crate) fn eliminate_inlined_slots_with_graph(
         .skip(pre_inline_slots)
         .map(|(sid, _)| sid)
         .collect();
-    if !mem2reg_slots.is_empty() {
-        changed |= run_mem2reg_filtered_with_graph(
-            module,
-            fid,
-            Some(&mem2reg_slots),
-            SlotPrunePolicy::NewlyCreatedSlots,
-            &mut ignored_callees,
-            call_graph,
-        )?;
-    }
+    changed |= run_mem2reg_filtered_with_graph(
+        module,
+        fid,
+        Some(&mem2reg_slots),
+        SlotPrunePolicy::NewlyCreatedSlots,
+        &mut ignored_callees,
+        call_graph,
+    )?;
     Ok(changed)
 }
 
@@ -117,9 +112,9 @@ fn run_sroa_with_graph(
     ignored_callees: &mut Option<HashSet<FuncId>>,
     call_graph: &mut Option<CallGraph>,
 ) -> Result<bool> {
-    if module.func(fid).is_declaration() {
+    let Some(entry) = module.func(fid).entry else {
         return Ok(false);
-    }
+    };
     let escape = EscapeAnalysis::compute(module.func(fid), module);
     if escape.sroa_candidates.is_empty() {
         return Ok(false);
@@ -137,33 +132,6 @@ fn run_sroa_with_graph(
                 }
                 (InstKind::Const(c), Some(res)) => {
                     const_of_val.insert(res, c.clone());
-                }
-                _ => {}
-            }
-        }
-    }
-
-    // Verify any whole-slot store is a ConstValue::Zero (safe to expand per field when every used
-    // field is scalar) or ConstValue::Undef; if a slot has a non-zero whole-struct load/store,
-    // skip replacing that slot BEFORE allocating field slots.
-    let mut unsafe_slots = HashSet::default();
-    for &bid in &block_ids {
-        for &iid in &module.func(fid).block(bid).insts {
-            match &module.func(fid).inst(iid).kind {
-                InstKind::Load { ptr, .. } => {
-                    if let Some(&sid) = slot_of_val.get(ptr) {
-                        unsafe_slots.insert(sid);
-                    }
-                }
-                InstKind::Store { ptr, val, .. } => {
-                    if let Some(&sid) = slot_of_val.get(ptr)
-                        && !matches!(
-                            const_of_val.get(val),
-                            Some(ConstValue::Zero(_) | ConstValue::Undef(_))
-                        )
-                    {
-                        unsafe_slots.insert(sid);
-                    }
                 }
                 _ => {}
             }
@@ -199,10 +167,7 @@ fn run_sroa_with_graph(
             }
             let slot = *module.func(fid).slot(*sid);
             let fields = module.ty(slot.ty).struct_fields();
-            if unsafe_slots.contains(sid)
-                || fields.is_empty()
-                || !slot_alloc_is_proven_safe(module, slot)
-            {
+            if !slot_alloc_is_proven_safe(module, slot) {
                 return false;
             }
             used_fields
@@ -246,10 +211,10 @@ fn run_sroa_with_graph(
         let promotable_fields = sroa_promotable_fields(
             module,
             fid,
+            entry,
             &slot_of_val,
             &const_of_val,
             &used_fields,
-            &unsafe_slots,
             ignored_callees,
             true,
         );
@@ -343,32 +308,23 @@ fn run_sroa_with_graph(
         }
     }
 
-    let mut changed = false;
     for &bid in &block_ids {
         let old_insts = module.func(fid).block(bid).insts.clone();
         let mut new_insts = Vec::with_capacity(old_insts.len());
         for iid in old_insts {
             let inst = module.func(fid).inst(iid).clone();
             match &inst.kind {
-                InstKind::StackAddr(sid) if valid_candidates.contains(sid) => {
-                    changed = true;
-                }
+                InstKind::StackAddr(sid) if valid_candidates.contains(sid) => {}
                 InstKind::FieldAddr { base, field, .. } => {
                     if let Some(&sid) = slot_of_val.get(base) {
                         let fslot = *field_slots.index(&(sid, *field));
                         module.func_mut(fid).inst_mut(iid).kind = InstKind::StackAddr(fslot);
-                        changed = true;
                     }
                     new_insts.push(iid);
                 }
                 InstKind::Store { ptr, val, .. } => {
-                    if let Some(&sid) = slot_of_val.get(ptr)
-                        && let Some(is_undef) = match const_of_val.get(val) {
-                            Some(ConstValue::Zero(_)) => Some(false),
-                            Some(ConstValue::Undef(_)) => Some(true),
-                            _ => None,
-                        }
-                    {
+                    if let Some(&sid) = slot_of_val.get(ptr) {
+                        let is_undef = matches!(const_of_val.get(val), Some(ConstValue::Undef(_)));
                         let fields = module
                             .ty(module.func(fid).slot(sid).ty)
                             .struct_fields()
@@ -411,7 +367,6 @@ fn run_sroa_with_graph(
                             new_insts.push(const_iid);
                             new_insts.push(st_iid);
                         }
-                        changed = true;
                         continue;
                     }
                     new_insts.push(iid);
@@ -421,48 +376,44 @@ fn run_sroa_with_graph(
         }
         module.func_mut(fid).block_mut(bid).insts = new_insts;
     }
-    if changed {
-        let replace_policy = if only_slots.is_some() {
-            SlotPrunePolicy::NewlyCreatedSlots
-        } else {
-            SlotPrunePolicy::CheckFrameSafety
-        };
-        let _ = prune_unused_slots_inner_with_graph(
+    let replace_policy = if only_slots.is_some() {
+        SlotPrunePolicy::NewlyCreatedSlots
+    } else {
+        SlotPrunePolicy::CheckFrameSafety
+    };
+    let _ = prune_unused_slots_inner_with_graph(
+        module,
+        fid,
+        &valid_candidates,
+        &added_field_slots,
+        replace_policy,
+        call_graph,
+    )?;
+    let _ = call_graph.as_mut().map(|cg| cg.refresh_func(module, fid));
+    // When SROA increases the function's surviving stack-slot count, immediately promote
+    // newly split scalar field slots (even when `fid` has no intra-module callers, since
+    // exported entry functions can be invoked repeatedly by the host) so standalone
+    // `PassId::Sroa` cannot introduce a cumulative `ALLOC_META_BYTES` budget trap.
+    if only_slots.is_none() && added_field_slots.len() > valid_candidates.len() {
+        let total_slots = module.func(fid).slots.len();
+        let start = total_slots.saturating_sub(added_field_slots.len());
+        let new_field_slots: HashSet<StackSlotId> = module
+            .func(fid)
+            .slots
+            .iter()
+            .skip(start)
+            .map(|(sid, _)| sid)
+            .collect();
+        let _ = run_mem2reg_filtered_with_graph(
             module,
             fid,
-            &valid_candidates,
-            &added_field_slots,
-            replace_policy,
+            Some(&new_field_slots),
+            SlotPrunePolicy::NewlyCreatedSlots,
+            ignored_callees,
             call_graph,
         )?;
-        if let Some(cg) = call_graph.as_mut() {
-            cg.refresh_func(module, fid);
-        }
-        // When SROA increases the function's surviving stack-slot count, immediately promote
-        // newly split scalar field slots (even when `fid` has no intra-module callers, since
-        // exported entry functions can be invoked repeatedly by the host) so standalone
-        // `PassId::Sroa` cannot introduce a cumulative `ALLOC_META_BYTES` budget trap.
-        if only_slots.is_none() && added_field_slots.len() > valid_candidates.len() {
-            let total_slots = module.func(fid).slots.len();
-            let start = total_slots.saturating_sub(added_field_slots.len());
-            let new_field_slots: HashSet<StackSlotId> = module
-                .func(fid)
-                .slots
-                .iter()
-                .skip(start)
-                .map(|(sid, _)| sid)
-                .collect();
-            let _ = run_mem2reg_filtered_with_graph(
-                module,
-                fid,
-                Some(&new_field_slots),
-                SlotPrunePolicy::NewlyCreatedSlots,
-                ignored_callees,
-                call_graph,
-            )?;
-        }
     }
-    Ok(changed)
+    Ok(true)
 }
 
 fn build_post_sroa_slots(
@@ -547,6 +498,14 @@ impl FrameFootprint {
         }
     }
 
+    fn saturating_add(self, other: Self) -> Self {
+        Self {
+            data_bytes: self.data_bytes.saturating_add(other.data_bytes),
+            meta_bytes: self.meta_bytes.saturating_add(other.meta_bytes),
+            addr_span: self.addr_span.saturating_add(other.addr_span),
+        }
+    }
+
     fn checked_add(self, other: Self) -> Option<Self> {
         Some(Self {
             data_bytes: self.data_bytes.checked_add(other.data_bytes)?,
@@ -624,13 +583,13 @@ impl CallGraph {
         let mut calls_external: HashSet<FuncId> = HashSet::default();
 
         for (fid, func) in module.funcs() {
-            if func.is_declaration() {
+            let Some(entry_bb) = func.entry else {
                 continue;
-            }
-            if compute_func_has_cfg_loop(func) {
+            };
+            if compute_func_has_cfg_loop(func, entry_bb) {
                 has_cfg_loop.insert(fid);
             }
-            min_non_call_steps.insert(fid, compute_min_non_call_steps(func));
+            min_non_call_steps.insert(fid, compute_min_non_call_steps(func, entry_bb));
             let entry = raw_callees.entry(fid).or_default();
             let direct_counts = direct_call_counts.entry(fid).or_default();
             for (_, bb) in &func.blocks {
@@ -801,14 +760,12 @@ impl CallGraph {
 
     fn compute_sig_targets(module: &MirModule, sig: MirTypeId) -> (Vec<FuncId>, bool) {
         let (_, c_ret, c_var) = module.func_sig_info(sig);
-        let sig_ty = module.ty(sig);
         let mut matched: Vec<FuncId> = Vec::new();
         let mut hits_decl = false;
         let mut matched_defined = false;
         for (target, tf) in module.funcs() {
             let is_decl = tf.is_declaration();
             let compatible = tf.sig == sig
-                || module.ty(tf.sig) == sig_ty
                 || (is_decl && {
                     let (t_params, t_ret, t_var) = module.func_sig_info(tf.sig);
                     t_params == 0 && t_var && !c_var && t_ret == c_ret
@@ -844,21 +801,21 @@ impl CallGraph {
             }
         }
         let func = module.func(fid);
-        if func.is_declaration() {
+        let Some(entry_bb) = func.entry else {
             let _ = self.indirect_callers.remove(&fid);
             let _ = self.has_alloca.remove(&fid);
             let _ = self.has_cfg_loop.remove(&fid);
             let _ = self.has_return_call.remove(&fid);
             let _ = self.min_non_call_steps.remove(&fid);
             return;
-        }
-        if compute_func_has_cfg_loop(func) {
+        };
+        if compute_func_has_cfg_loop(func, entry_bb) {
             self.has_cfg_loop.insert(fid);
         } else {
             let _ = self.has_cfg_loop.remove(&fid);
         }
         self.min_non_call_steps
-            .insert(fid, compute_min_non_call_steps(func));
+            .insert(fid, compute_min_non_call_steps(func, entry_bb));
         let mut new_callees: HashSet<FuncId> = HashSet::default();
         let mut new_direct_counts: HashMap<FuncId, u64> = HashMap::default();
         let mut indirect_sigs: HashSet<MirTypeId> = HashSet::default();
@@ -941,9 +898,8 @@ impl CallGraph {
         let reaches_ext = direct_ext || list.iter().any(|c| self.calls_external.contains(c));
         for &callee in &list {
             let preds = self.callers.entry(callee).or_default();
-            if let Err(pos) = preds.binary_search_by_key(&fid.raw(), |f| f.raw()) {
-                preds.insert(pos, fid);
-            }
+            let pos = preds.partition_point(|f| f.raw() < fid.raw());
+            preds.insert(pos, fid);
         }
         self.callees.insert(fid, list);
         if reaches_ext && self.calls_external.insert(fid) {
@@ -1085,9 +1041,8 @@ impl CallGraph {
                 if next == fid || self.indirect_callers.contains(&next) {
                     return true;
                 }
-                if visited.insert(next) {
-                    worklist.push(next);
-                }
+                visited.insert(next);
+                worklist.push(next);
             }
         }
         while let Some(cur) = worklist.pop() {
@@ -1109,11 +1064,8 @@ impl CallGraph {
         let mut ancestors: HashSet<FuncId> = HashSet::default();
         let mut worklist: Vec<FuncId> = Vec::new();
         if let Some(preds) = self.callers.get(&target) {
-            for &p in preds {
-                if ancestors.insert(p) {
-                    worklist.push(p);
-                }
-            }
+            ancestors.extend(preds.iter().copied());
+            worklist.extend(preds.iter().copied());
         }
         while let Some(cur) = worklist.pop() {
             if let Some(preds) = self.callers.get(&cur) {
@@ -1131,11 +1083,8 @@ impl CallGraph {
         let mut descendants: HashSet<FuncId> = HashSet::default();
         let mut worklist: Vec<FuncId> = Vec::new();
         if let Some(nexts) = self.callees.get(&target) {
-            for &n in nexts {
-                if descendants.insert(n) {
-                    worklist.push(n);
-                }
-            }
+            descendants.extend(nexts.iter().copied());
+            worklist.extend(nexts.iter().copied());
         }
         while let Some(cur) = worklist.pop() {
             if let Some(nexts) = self.callees.get(&cur) {
@@ -1231,10 +1180,7 @@ impl CallGraph {
 
         let mut costs: HashMap<FuncId, FrameFootprint> = HashMap::default();
         for &u in &ancestors {
-            if module.func(u).is_declaration()
-                || self.has_alloca.contains(&u)
-                || self.calls_external.contains(&u)
-            {
+            if self.has_alloca.contains(&u) {
                 return None;
             }
             let cost = if u == target {
@@ -1287,9 +1233,8 @@ impl CallGraph {
             for &u in comp {
                 if let Some(preds) = self.callers.get(&u) {
                     for &p in preds {
-                        if let Some(&pcid) = scc_id.get(&p)
-                            && pcid != cid
-                        {
+                        let pcid = *scc_id.index(&p);
+                        if pcid != cid {
                             pred_cost = pred_cost.component_max(*dp.index(pcid));
                         }
                     }
@@ -1303,21 +1248,17 @@ impl CallGraph {
         }
 
         let mut max_fp = FrameFootprint::ZERO;
-        if let Some(preds) = self.callers.get(&target) {
-            for &p in preds {
-                if let Some(&pcid) = scc_id.get(&p) {
-                    max_fp = max_fp.component_max(*dp.index(pcid));
-                }
-            }
+        for &p in self.callers.index(&target) {
+            let pcid = *scc_id.index(&p);
+            max_fp = max_fp.component_max(*dp.index(pcid));
         }
         Some(max_fp)
     }
 
     /// Computes a sound conservative upper bound on peak descendant stack-frame allocations (data
     /// bytes, `ALLOC_META_BYTES`, and virtual address span) that could execute while `target`'s
-    /// frame is live, returning `None` if any reachable descendant is an external declaration,
-    /// performs `alloca`, calls an external declaration, has an unsafe slot, or exceeds `max_host`
-    /// / `u64` bounds.
+    /// frame is live, returning `None` if any reachable descendant performs `alloca`, has an
+    /// unsafe slot, or exceeds `max_host` / `u64` bounds.
     #[expect(
         clippy::too_many_arguments,
         reason = "bounds worst-case descendant stack footprint over SCC condensation"
@@ -1344,10 +1285,7 @@ impl CallGraph {
 
         let mut costs: HashMap<FuncId, FrameFootprint> = HashMap::default();
         for &u in &descendants {
-            if module.func(u).is_declaration()
-                || self.has_alloca.contains(&u)
-                || self.calls_external.contains(&u)
-            {
+            if self.has_alloca.contains(&u) {
                 return None;
             }
             let cost = if u == target {
@@ -1398,13 +1336,10 @@ impl CallGraph {
 
             let mut child_cost = FrameFootprint::ZERO;
             for &u in comp {
-                if let Some(nexts) = self.callees.get(&u) {
-                    for &v in nexts {
-                        if let Some(&scid) = scc_id.get(&v)
-                            && scid != cid
-                        {
-                            child_cost = child_cost.component_max(*dp.index(scid));
-                        }
+                for &v in self.callees.index(&u) {
+                    let scid = *scc_id.index(&v);
+                    if scid != cid {
+                        child_cost = child_cost.component_max(*dp.index(scid));
                     }
                 }
             }
@@ -1416,19 +1351,16 @@ impl CallGraph {
         }
 
         let mut max_fp = FrameFootprint::ZERO;
-        if let Some(nexts) = self.callees.get(&target) {
-            for &c in nexts {
-                if let Some(&scid) = scc_id.get(&c) {
-                    max_fp = max_fp.component_max(*dp.index(scid));
-                }
-            }
+        for &c in self.callees.index(&target) {
+            let scid = *scc_id.index(&c);
+            max_fp = max_fp.component_max(*dp.index(scid));
         }
         Some(max_fp)
     }
 }
 
 /// Returns `true` if `func`'s CFG contains any reachable cycle.
-fn compute_func_has_cfg_loop(func: &crate::model::MirFunction) -> bool {
+fn compute_func_has_cfg_loop(func: &crate::model::MirFunction, entry: BlockId) -> bool {
     #[derive(Clone, Copy, PartialEq, Eq)]
     enum Color {
         Gray,
@@ -1439,31 +1371,27 @@ fn compute_func_has_cfg_loop(func: &crate::model::MirFunction) -> bool {
         Leave(BlockId),
     }
 
-    let Some(entry) = func.entry else {
-        return false;
-    };
     let mut colors: HashMap<BlockId, Color> = HashMap::default();
     let mut stack = vec![Action::Enter(entry)];
     while let Some(act) = stack.pop() {
         match act {
-            Action::Enter(bid) => match colors.get(&bid).copied() {
-                Some(Color::Gray) => return true,
-                Some(Color::Black) => {}
-                None => {
-                    colors.insert(bid, Color::Gray);
-                    stack.push(Action::Leave(bid));
-                    let mut succs = Vec::new();
-                    func.block(bid).for_each_successor(|s| succs.push(s));
-                    for s in succs {
-                        if colors.get(&s).copied() == Some(Color::Gray) {
-                            return true;
-                        }
-                        if !colors.contains_key(&s) {
-                            stack.push(Action::Enter(s));
-                        }
+            Action::Enter(bid) => {
+                if colors.contains_key(&bid) {
+                    continue;
+                }
+                colors.insert(bid, Color::Gray);
+                stack.push(Action::Leave(bid));
+                let mut succs = Vec::new();
+                func.block(bid).for_each_successor(|s| succs.push(s));
+                for s in succs {
+                    if colors.get(&s).copied() == Some(Color::Gray) {
+                        return true;
+                    }
+                    if !colors.contains_key(&s) {
+                        stack.push(Action::Enter(s));
                     }
                 }
-            },
+            }
             Action::Leave(bid) => {
                 colors.insert(bid, Color::Black);
             }
@@ -1475,10 +1403,7 @@ fn compute_func_has_cfg_loop(func: &crate::model::MirFunction) -> bool {
 /// Computes a sound lower bound on the number of non-call interpreter steps executed by every
 /// invocation of `func` from its entry block before it can return, unwind, trap, tail-call, or
 /// invoke any callee.
-fn compute_min_non_call_steps(func: &crate::model::MirFunction) -> u64 {
-    let Some(entry) = func.entry else {
-        return 0;
-    };
+fn compute_min_non_call_steps(func: &crate::model::MirFunction, entry: BlockId) -> u64 {
     let mut dist: HashMap<BlockId, u64> = HashMap::default();
     let mut heap: BinaryHeap<Reverse<(u64, u32)>> = BinaryHeap::new();
     dist.insert(entry, 0);
@@ -1568,7 +1493,10 @@ fn slot_size_and_align(
     align: Option<u32>,
 ) -> Option<(u64, u64)> {
     let sz = dl.checked_size_of(module, ty)?;
-    if usize::try_from(sz).is_err() || i64::try_from(sz).is_err() {
+    let max_sz = u64::try_from(usize::MAX)
+        .unwrap_or(u64::MAX)
+        .min(i64::MAX.cast_unsigned());
+    if sz > max_sz {
         return None;
     }
     let nat_align = dl.align_of(module, ty).max(1);
@@ -1818,14 +1746,12 @@ pub(crate) fn func_frame_peak_is_proven_safe_with_graph(
     ) else {
         return false;
     };
-    let Some(next_fp) = (FrameFootprint {
+    let next_fp = (FrameFootprint {
         data_bytes: total_bytes,
         meta_bytes: total_meta,
         addr_span: cursor,
     })
-    .checked_add(caller_fp) else {
-        return false;
-    };
+    .saturating_add(caller_fp);
     if !next_fp.within_host(max_host) || next_fp.addr_span > data_limit.saturating_add(1) {
         return false;
     }
@@ -1901,19 +1827,23 @@ fn classify_scc_call_bounds(
                     if let Some(&pcid) = scc_id.get(&p)
                         && pcid != cid
                     {
-                        if matches!(*scc_bound.index(pcid), SccCallBound::Unbounded)
-                            || call_graph.has_cfg_loop.contains(&p)
-                            || call_graph.indirect_callers.contains(&p)
-                        {
-                            caller_unbounded = true;
-                        } else if let SccCallBound::Bounded(p_calls) = *scc_bound.index(pcid) {
-                            let edge_mult = call_graph.direct_call_count(p, u).max(1);
-                            match p_calls
-                                .checked_mul(edge_mult)
-                                .and_then(|v| in_calls.checked_add(v))
+                        match *scc_bound.index(pcid) {
+                            SccCallBound::Unbounded => caller_unbounded = true,
+                            SccCallBound::Bounded(_)
+                                if call_graph.has_cfg_loop.contains(&p)
+                                    || call_graph.indirect_callers.contains(&p) =>
                             {
-                                Some(next) if next <= max_steps_u64 => in_calls = next,
-                                _ => caller_unbounded = true,
+                                caller_unbounded = true;
+                            }
+                            SccCallBound::Bounded(p_calls) => {
+                                let edge_mult = call_graph.direct_call_count(p, u).max(1);
+                                match p_calls
+                                    .checked_mul(edge_mult)
+                                    .and_then(|v| in_calls.checked_add(v))
+                                {
+                                    Some(next) if next <= max_steps_u64 => in_calls = next,
+                                    _ => caller_unbounded = true,
+                                }
                             }
                         }
                     }
@@ -1955,11 +1885,7 @@ fn classify_scc_call_bounds(
                 SccCallBound::Unbounded
             };
         } else {
-            *scc_bound.index_mut(cid) = if entries <= max_steps_u64 {
-                SccCallBound::Bounded(entries)
-            } else {
-                SccCallBound::Unbounded
-            };
+            *scc_bound.index_mut(cid) = SccCallBound::Bounded(entries);
         }
     }
     scc_bound
@@ -1975,7 +1901,7 @@ pub(crate) fn func_cumulative_meta_is_proven_safe_with_graph(
     proposed_slots: &[StackSlot],
     call_graph: &mut CallGraph,
 ) -> bool {
-    if call_graph.has_alloca.contains(&fid) || !call_graph.calls_external.is_empty() {
+    if !call_graph.calls_external.is_empty() {
         return false;
     }
     let is_target_neutral = module.data_layout().is_none();
@@ -2004,10 +1930,7 @@ pub(crate) fn func_cumulative_meta_is_proven_safe_with_graph(
 
     let closure = call_graph.execution_closure_of(fid);
     for &u in &closure {
-        if module.func(u).is_declaration()
-            || call_graph.has_alloca.contains(&u)
-            || call_graph.calls_external.contains(&u)
-        {
+        if call_graph.has_alloca.contains(&u) {
             return false;
         }
     }
@@ -2101,10 +2024,7 @@ fn prune_unused_slots_inner_with_graph(
     policy: SlotPrunePolicy,
     call_graph: &mut Option<CallGraph>,
 ) -> Result<bool> {
-    if module.func(fid).is_declaration()
-        || module.func(fid).slots.is_empty()
-        || removable.is_empty()
-    {
+    if module.func(fid).slots.is_empty() || removable.is_empty() {
         return Ok(false);
     }
     let mut used: HashSet<StackSlotId> = HashSet::default();
@@ -2147,18 +2067,14 @@ fn prune_unused_slots_inner_with_graph(
     for bid in block_ids {
         let insts = module.func(fid).block(bid).insts.clone();
         for iid in insts {
-            if let InstKind::StackAddr(sid) = &mut module.func_mut(fid).inst_mut(iid).kind
-                && let Some(&new_sid) = remap.get(sid)
-            {
-                *sid = new_sid;
+            if let InstKind::StackAddr(sid) = &mut module.func_mut(fid).inst_mut(iid).kind {
+                *sid = *remap.index(sid);
             }
         }
     }
     module.func_mut(fid).slots = new_slots;
     module.debug_mut().remap_slots(fid, &remap);
-    if let Some(cg) = call_graph.as_mut() {
-        cg.invalidate_func_slots(fid);
-    }
+    let _ = call_graph.as_mut().map(|cg| cg.invalidate_func_slots(fid));
     Ok(true)
 }
 
@@ -2317,9 +2233,7 @@ fn run_mem2reg_filtered_with_graph(
         for &bid in cfg.rpo.iter().rev() {
             let mut next_in: HashSet<StackSlotId> = HashSet::default();
             module.func(fid).block(bid).for_each_successor(|succ| {
-                if let Some(s_in) = live_in.get(&succ) {
-                    next_in.extend(s_in.iter().copied());
-                }
+                next_in.extend(live_in.index(&succ).iter().copied());
             });
             let defs = block_def.index(&bid);
             next_in.retain(|s| !defs.contains(s));
@@ -2445,26 +2359,24 @@ fn run_mem2reg_filtered_with_graph(
     // Drop entry-block fallback `const undef` instructions that were never referenced after
     // renaming so standalone `mem2reg`/`sroa`/`inline` never bloat hot entry blocks with dead
     // instructions.
-    if !undef_inst_ids.is_empty() {
-        let mut used_vals: HashSet<ValueId> = HashSet::default();
-        let func = module.func(fid);
-        for &bid in &cfg.rpo {
-            let bb = func.block(bid);
-            for &iid in &bb.insts {
-                func.inst(iid).kind.for_each_use(|v| {
-                    used_vals.insert(v);
-                });
-            }
-            bb.for_each_term_use(|v| {
+    let mut used_vals: HashSet<ValueId> = HashSet::default();
+    let func = module.func(fid);
+    for &bid in &cfg.rpo {
+        let bb = func.block(bid);
+        for &iid in &bb.insts {
+            func.inst(iid).kind.for_each_use(|v| {
                 used_vals.insert(v);
             });
         }
-        module.func_mut(fid).block_mut(entry).insts.retain(|iid| {
-            undef_inst_ids
-                .get(iid)
-                .is_none_or(|v| used_vals.contains(v))
+        bb.for_each_term_use(|v| {
+            used_vals.insert(v);
         });
     }
+    module.func_mut(fid).block_mut(entry).insts.retain(|iid| {
+        undef_inst_ids
+            .get(iid)
+            .is_none_or(|v| used_vals.contains(v))
+    });
     if pre_mem2reg_frame_safe {
         let _ = prune_unused_slots_inner_with_graph(
             module,
@@ -2475,9 +2387,7 @@ fn run_mem2reg_filtered_with_graph(
             call_graph,
         )?;
     }
-    if let Some(cg) = call_graph.as_mut() {
-        cg.refresh_func(module, fid);
-    }
+    let _ = call_graph.as_mut().map(|cg| cg.refresh_func(module, fid));
 
     Ok(true)
 }
@@ -2531,9 +2441,7 @@ fn compute_may_be_undef_impl(
     include_scalar_loads: bool,
 ) -> HashSet<ValueId> {
     let mut undef: HashSet<ValueId> = HashSet::default();
-    if let Some(entry) = func.entry {
-        undef.extend(func.block(entry).params.iter().copied());
-    }
+    undef.extend(func.block(*cfg.rpo.index(0)).params.iter().copied());
     let mut changed = true;
     while changed {
         changed = false;
@@ -2909,14 +2817,12 @@ impl NumericLoadUseSummary {
                         .is_some_and(|r| has_later_sink_no_ret.contains(&r));
                 let cannot_elim_with_ret =
                     cannot_elim_no_ret || inst.result.is_some_and(|r| used_in_ret.contains(&r));
-                if can_safely_materialize && (cannot_elim_no_ret || cannot_elim_with_ret) {
+                if can_safely_materialize && cannot_elim_with_ret {
                     kind.for_each_use(|v| {
                         if cannot_elim_no_ret {
                             earliest_sink_no_ret.insert((bid, v), pos);
                         }
-                        if cannot_elim_with_ret {
-                            earliest_sink_with_ret.insert((bid, v), pos);
-                        }
+                        earliest_sink_with_ret.insert((bid, v), pos);
                     });
                 }
                 if inst_is_non_eliminable_sink(kind) {
@@ -3069,20 +2975,10 @@ where
                     } else if let Some(whole) = whole_slot_stores
                         && let Some(keys) = whole.keys.get(ptr)
                     {
-                        match whole.consts.get(val) {
-                            Some(ConstValue::Zero(_)) => {
-                                for &k in keys {
-                                    local_state.insert(k, true);
-                                    block_any.insert(k);
-                                }
-                            }
-                            Some(ConstValue::Undef(_)) => {
-                                for &k in keys {
-                                    local_state.insert(k, false);
-                                    block_any.insert(k);
-                                }
-                            }
-                            _ => {}
+                        let is_zero = matches!(whole.consts.get(val), Some(ConstValue::Zero(_)));
+                        for &k in keys {
+                            local_state.insert(k, is_zero);
+                            block_any.insert(k);
                         }
                     }
                 }
@@ -3193,21 +3089,21 @@ where
                 }
             }
             let new_def_in = next_def_in.unwrap_or_default();
-            let mut new_def_out = new_def_in.clone();
-            for s in kill_def.index(&bid) {
-                let _ = new_def_out.remove(s);
-            }
-            new_def_out.extend(gen_def.index(&bid).iter().copied());
-            if new_def_in != *def_in.index(&bid) || new_def_out != *def_out.index(&bid) {
+            if new_def_in != *def_in.index(&bid) {
+                let mut new_def_out = new_def_in.clone();
+                for s in kill_def.index(&bid) {
+                    let _ = new_def_out.remove(s);
+                }
+                new_def_out.extend(gen_def.index(&bid).iter().copied());
                 def_in.insert(bid, new_def_in);
                 def_out.insert(bid, new_def_out);
                 changed = true;
             }
 
             let new_any_in = next_any_in.unwrap_or_default();
-            let mut new_any_out = new_any_in.clone();
-            new_any_out.extend(gen_any.index(&bid).iter().copied());
-            if new_any_in != *any_in.index(&bid) || new_any_out != *any_out.index(&bid) {
+            if new_any_in != *any_in.index(&bid) {
+                let mut new_any_out = new_any_in.clone();
+                new_any_out.extend(gen_any.index(&bid).iter().copied());
                 any_in.insert(bid, new_any_in);
                 any_out.insert(bid, new_any_out);
                 changed = true;
@@ -3259,26 +3155,19 @@ where
 fn sroa_promotable_fields(
     module: &MirModule,
     fid: FuncId,
+    entry: BlockId,
     slot_of_val: &HashMap<ValueId, StackSlotId>,
     const_of_val: &HashMap<ValueId, ConstValue>,
     used_fields: &HashSet<(StackSlotId, usize)>,
-    unsafe_slots: &HashSet<StackSlotId>,
     ignored_callees: &mut Option<HashSet<FuncId>>,
     allow_ret_used: bool,
 ) -> HashSet<(StackSlotId, usize)> {
     let func = module.func(fid);
-    let Some(entry) = func.entry else {
-        return HashSet::default();
-    };
     let mut field_of_val: HashMap<ValueId, (StackSlotId, usize)> = HashMap::default();
     let mut any_ptr_field = false;
     for &(sid, fidx) in used_fields {
-        if unsafe_slots.contains(&sid) {
-            continue;
-        }
-        if let Some(f) = module.ty(func.slot(sid).ty).struct_fields().get(fidx)
-            && *module.ty(f.ty) == MirType::Ptr
-        {
+        let f = module.ty(func.slot(sid).ty).struct_fields().index(fidx);
+        if *module.ty(f.ty) == MirType::Ptr {
             any_ptr_field = true;
         }
     }
@@ -3287,7 +3176,6 @@ fn sroa_promotable_fields(
             let inst = func.inst(iid);
             if let (InstKind::FieldAddr { base, field, .. }, Some(res)) = (&inst.kind, inst.result)
                 && let Some(&sid) = slot_of_val.get(base)
-                && !unsafe_slots.contains(&sid)
             {
                 field_of_val.insert(res, (sid, *field));
             }
@@ -3319,8 +3207,7 @@ fn sroa_promotable_fields(
         }
     }
     let is_scalar_safe = |(sid, fidx): (StackSlotId, usize)| -> bool {
-        !unsafe_slots.contains(&sid)
-            && !unsafe_ptr_fields.contains(&(sid, fidx))
+        !unsafe_ptr_fields.contains(&(sid, fidx))
             && module
                 .ty(func.slot(sid).ty)
                 .struct_fields()
@@ -3330,9 +3217,6 @@ fn sroa_promotable_fields(
     field_of_val.retain(|_, &mut key| is_scalar_safe(key));
     let mut whole_slot_keys: HashMap<ValueId, Vec<(StackSlotId, usize)>> = HashMap::default();
     for (&addr, &sid) in slot_of_val {
-        if unsafe_slots.contains(&sid) {
-            continue;
-        }
         let keys: Vec<(StackSlotId, usize)> = used_fields
             .iter()
             .copied()
@@ -3409,9 +3293,6 @@ pub(crate) fn callee_slots_all_eliminable_after_inline(
     escape: &EscapeAnalysis,
 ) -> Option<Vec<StackSlot>> {
     let func = module.func(fid);
-    if func.slots.is_empty() {
-        return Some(Vec::new());
-    }
     let entry = func.entry?;
     let cfg = CfgAnalysis::compute(func);
 
@@ -3423,13 +3304,11 @@ pub(crate) fn callee_slots_all_eliminable_after_inline(
         for &bid in &cfg.rpo {
             for &iid in &func.block(bid).insts {
                 let inst = func.inst(iid);
-                match &inst.kind {
-                    InstKind::StackAddr(slot) if escape.promotable.contains(slot) => {
-                        if let Some(res) = inst.result {
-                            slot_of_addr.insert(res, *slot);
-                        }
+                match (&inst.kind, inst.result) {
+                    (InstKind::StackAddr(slot), Some(res)) if escape.promotable.contains(slot) => {
+                        slot_of_addr.insert(res, *slot);
                     }
-                    InstKind::Load { ptr, .. } | InstKind::Store { ptr, .. } => {
+                    (InstKind::Load { ptr, .. } | InstKind::Store { ptr, .. }, _) => {
                         if let Some(&slot) = slot_of_addr.get(ptr) {
                             reachable_used.insert(slot);
                         }
@@ -3486,87 +3365,35 @@ pub(crate) fn callee_slots_all_eliminable_after_inline(
                 }
             }
         }
-        let mut unsafe_slots: HashSet<StackSlotId> = HashSet::default();
         for (_, bb) in &func.blocks {
             for &iid in &bb.insts {
-                match &func.inst(iid).kind {
-                    InstKind::Load { ptr, .. } => {
-                        if let Some(&sid) = slot_of_val.get(ptr) {
-                            unsafe_slots.insert(sid);
-                        }
-                    }
-                    InstKind::Store { ptr, val, .. } => {
-                        if let Some(&sid) = slot_of_val.get(ptr)
-                            && !matches!(
-                                const_of_val.get(val),
-                                Some(ConstValue::Zero(_) | ConstValue::Undef(_))
-                            )
-                        {
-                            unsafe_slots.insert(sid);
-                        }
-                    }
-                    InstKind::FieldAddr { base, field, .. } => {
-                        if let Some(&sid) = slot_of_val.get(base) {
-                            used_fields.insert((sid, *field));
-                        }
-                    }
-                    _ => {}
+                if let InstKind::FieldAddr { base, field, .. } = &func.inst(iid).kind
+                    && let Some(&sid) = slot_of_val.get(base)
+                {
+                    used_fields.insert((sid, *field));
                 }
             }
         }
-        let dl = module
-            .data_layout()
-            .unwrap_or_else(crate::layout::DataLayout::worst_case_upper_bound);
         for &sid in &escape.sroa_candidates {
             let slot = *func.slot(sid);
-            let fields = module.ty(slot.ty).struct_fields();
-            if unsafe_slots.contains(&sid)
-                || fields.is_empty()
-                || !slot_alloc_is_proven_safe(module, slot)
-            {
+            if !slot_alloc_is_proven_safe(module, slot) {
                 return None;
-            }
-            for &(s, fidx) in &used_fields {
-                if s != sid {
-                    continue;
-                }
-                if !fields
-                    .get(fidx)
-                    .is_some_and(|f| module.ty(f.ty).is_scalar())
-                    || dl
-                        .field_offset(module, slot.ty, fidx)
-                        .and_then(|off| i64::try_from(off).ok())
-                        .is_none()
-                {
-                    return None;
-                }
             }
         }
         let mut ignored_callees: Option<HashSet<FuncId>> = None;
         let promotable_fields = sroa_promotable_fields(
             module,
             fid,
+            entry,
             &slot_of_val,
             &const_of_val,
             &used_fields,
-            &unsafe_slots,
             &mut ignored_callees,
             false,
         );
-        if !used_fields
-            .iter()
-            .all(|k| !escape.sroa_candidates.contains(&k.0) || promotable_fields.contains(k))
-        {
+        if !used_fields.iter().all(|k| promotable_fields.contains(k)) {
             return None;
         }
-    }
-
-    if !func
-        .slots
-        .iter()
-        .all(|(sid, _)| escape.promotable.contains(&sid) || escape.sroa_candidates.contains(&sid))
-    {
-        return None;
     }
 
     let mut post_sroa_slots = Vec::with_capacity(func.slots.len());
@@ -3990,8 +3817,7 @@ pub(crate) fn run_dse(module: &mut MirModule, fid: FuncId) -> bool {
                     known_val.clear();
                     pending_store.clear();
                 }
-                kind if kind.may_trap()
-                    || crate::opt_scalar::inst_may_trap_on_undef(kind, &may_be_undef)
+                kind if crate::opt_scalar::inst_may_trap_on_undef(kind, &may_be_undef)
                     || crate::opt_scalar::inst_may_trap_layout_or_budget(
                         module,
                         module.func(fid),
@@ -4052,4 +3878,277 @@ fn alloc_detached_void(
         result: None,
         span,
     })?)
+}
+
+#[cfg(test)]
+mod opt_mem_cov_tests {
+    use super::*;
+
+    #[test]
+    #[expect(
+        clippy::too_many_lines,
+        reason = "exercises CallGraph::refresh_func and compute_sig_targets branches in a single fixture"
+    )]
+    fn call_graph_refresh_and_sig_targets() {
+        // Exercise `CallGraph::refresh_func` + `compute_sig_targets` across:
+        // - fresh indirect signature not present at `CallGraph::compute` time
+        //   (matching defined func, matching decl, matching unprototyped decl `fn(...) -> i32`,
+        //    non-matching decl, and unmatched sig where `matched_defined == false`)
+        // - `ReturnCall` (direct decl & indirect) and `Invoke` (direct defined & indirect)
+        // - `address_taken_has_decl` propagation and `calls_external` reverse worklist
+        // - refreshing a declaration (`func.entry.is_none()`) and a newly added func (`old_callees == None`)
+        // - `is_func_potentially_recursive` / `execution_closure_of` / `descendants_of` on a declaration
+        let mut m = crate::parse::parse_module(
+            "declare @ext_i32(i32) -> i32\n\
+             declare @unproto(...) -> i32\n\
+             declare @ext_void() -> void\n\
+             func @def_i32(%x: i32) -> i32 {\n\
+             bb0(%x: i32):\n\
+               ret %x\n\
+             }\n\
+             func @addr_holder() -> ptr {\n\
+             bb0:\n\
+               %p = func_addr @ext_void\n\
+               ret %p\n\
+             }\n\
+             func @top() -> i32 {\n\
+             bb0:\n\
+               %k = const i32 1\n\
+               %r = call @mid(%k)\n\
+               ret %r\n\
+             }\n\
+             func @mid(%x: i32) -> i32 {\n\
+             bb0(%x: i32):\n\
+               %r = call @leaf(%x)\n\
+               ret %r\n\
+             }\n\
+             func @leaf(%x: i32) -> i32 {\n\
+             bb0(%x: i32):\n\
+               ret %x\n\
+             }\n",
+        )
+        .unwrap_or_default();
+
+        let ext_i32 = m.find_func("ext_i32").unwrap_or(FuncId::from_raw(0));
+        let def_i32 = m.find_func("def_i32").unwrap_or(FuncId::from_raw(0));
+        let top = m.find_func("top").unwrap_or(FuncId::from_raw(0));
+        let mid = m.find_func("mid").unwrap_or(FuncId::from_raw(0));
+        let leaf = m.find_func("leaf").unwrap_or(FuncId::from_raw(0));
+        let sig_i32 = m.func(def_i32).sig;
+        let i32_ty = m.ty_i32().unwrap_or(MirTypeId::from_raw(0));
+        let i64_ty = m.ty_i64().unwrap_or(MirTypeId::from_raw(0));
+        let ptr_ty = m.ty_ptr().unwrap_or(MirTypeId::from_raw(0));
+        let sig_unmatched = m
+            .intern_type(MirType::Func {
+                params: vec![i64_ty],
+                ret: i64_ty,
+                variadic: false,
+            })
+            .unwrap_or(MirTypeId::from_raw(0));
+        let sig_var_i32 = m
+            .intern_type(MirType::Func {
+                params: vec![i32_ty],
+                ret: i32_ty,
+                variadic: true,
+            })
+            .unwrap_or(MirTypeId::from_raw(0));
+
+        let mut cg = CallGraph::compute(&m);
+        // Querying a declaration hits `callees.get(&fid) == None` in helpers.
+        let _ = cg.is_func_potentially_recursive(ext_i32);
+        let _ = cg.descendants_of(ext_i32);
+        let _ = cg.execution_closure_of(ext_i32);
+
+        // Mutate `leaf` to add indirect calls (with brand-new sigs not in `cg.sig_targets`!)
+        // and a direct ReturnCall to `ext_i32`, plus a block with `terminator: None`.
+        let leaf_entry = m.func(leaf).entry.unwrap_or(BlockId::from_raw(0));
+        let leaf_p0 = *m.func(leaf).block(leaf_entry).params.index(0);
+        let (_, fp_opt) = m
+            .func_mut(leaf)
+            .append_inst(
+                leaf_entry,
+                InstKind::Const(ConstValue::NullPtr),
+                Some(ptr_ty),
+                synthetic_span(),
+            )
+            .unwrap_or((InstId::from_raw(0), None));
+        let fp = fp_opt.unwrap_or(leaf_p0);
+        let _ = m
+            .func_mut(leaf)
+            .append_inst(
+                leaf_entry,
+                InstKind::Call {
+                    callee: Callee::Direct(ext_i32),
+                    args: vec![leaf_p0],
+                    tail: false,
+                },
+                Some(i32_ty),
+                synthetic_span(),
+            )
+            .unwrap_or((InstId::from_raw(0), None));
+        let _ = m
+            .func_mut(leaf)
+            .append_inst(
+                leaf_entry,
+                InstKind::Call {
+                    callee: Callee::Indirect {
+                        ptr: fp,
+                        sig: sig_i32,
+                    },
+                    args: vec![leaf_p0],
+                    tail: false,
+                },
+                Some(i32_ty),
+                synthetic_span(),
+            )
+            .unwrap_or((InstId::from_raw(0), None));
+        let _ = m
+            .func_mut(leaf)
+            .append_inst(
+                leaf_entry,
+                InstKind::Call {
+                    callee: Callee::Indirect {
+                        ptr: fp,
+                        sig: sig_unmatched,
+                    },
+                    args: Vec::new(),
+                    tail: false,
+                },
+                Some(i64_ty),
+                synthetic_span(),
+            )
+            .unwrap_or((InstId::from_raw(0), None));
+        let _ = m
+            .func_mut(leaf)
+            .append_inst(
+                leaf_entry,
+                InstKind::Call {
+                    callee: Callee::Indirect {
+                        ptr: fp,
+                        sig: sig_var_i32,
+                    },
+                    args: vec![leaf_p0],
+                    tail: false,
+                },
+                Some(i32_ty),
+                synthetic_span(),
+            )
+            .unwrap_or((InstId::from_raw(0), None));
+        m.func_mut(leaf).set_terminator(
+            leaf_entry,
+            Terminator::ReturnCall {
+                callee: Callee::Direct(ext_i32),
+                args: vec![leaf_p0],
+            },
+        );
+        let _ = m
+            .func_mut(leaf)
+            .add_block(None, synthetic_span())
+            .unwrap_or(BlockId::from_raw(0));
+        cg.refresh_func(&m, leaf);
+        let _ = cg.descendants_of(leaf);
+
+        m.func_mut(leaf).set_terminator(
+            leaf_entry,
+            Terminator::ReturnCall {
+                callee: Callee::Indirect {
+                    ptr: fp,
+                    sig: sig_i32,
+                },
+                args: vec![leaf_p0],
+            },
+        );
+        cg.refresh_func(&m, leaf);
+        let _ = cg.descendants_of(leaf);
+
+        let mid_entry = m.func(mid).entry.unwrap_or(BlockId::from_raw(0));
+        let mid_p0 = *m.func(mid).block(mid_entry).params.index(0);
+        m.func_mut(mid).set_terminator(
+            mid_entry,
+            Terminator::ReturnCall {
+                callee: Callee::Direct(def_i32),
+                args: vec![mid_p0],
+            },
+        );
+        cg.refresh_func(&m, mid);
+
+        cg.refresh_func(&m, ext_i32);
+
+        let _ = cg.callers.remove(&mid);
+        cg.refresh_func(&m, top);
+
+        let m_def_only = crate::parse::parse_module(
+            "func @only_def(%x: i32) -> i32 {\nbb0(%x: i32):\n  ret %x\n}\n",
+        )
+        .unwrap_or_default();
+        let only_def = m_def_only
+            .find_func("only_def")
+            .unwrap_or(FuncId::from_raw(0));
+        let _ = CallGraph::compute_sig_targets(&m_def_only, m_def_only.func(only_def).sig);
+    }
+
+    #[test]
+    fn alloc_simulation_and_global_bounds() {
+        let mut m = MirModule::with_data_layout(crate::layout::DataLayout::lp64());
+        let i32_ty = m.ty_i32().unwrap_or(MirTypeId::from_raw(0));
+        let dl = crate::layout::DataLayout::lp64();
+        let slot_i32 = StackSlot {
+            name: None,
+            ty: i32_ty,
+            align: None,
+            span: synthetic_span(),
+        };
+        let _ = frame_worst_case_cost(&m, [slot_i32].into_iter(), dl, false, 16, 16, 1);
+        let _ = frame_worst_case_cost(&m, [slot_i32].into_iter(), dl, false, 16, 16, 8);
+
+        let mut tb = u64::MAX;
+        let mut tm = 0_u64;
+        let mut cur = 16_u64;
+        let _ = simulate_alloc_step(&mut tb, &mut tm, &mut cur, 4, 4, u64::MAX, 16, 16, u64::MAX);
+
+        tb = 0;
+        tm = u64::MAX;
+        let _ = simulate_alloc_step(&mut tb, &mut tm, &mut cur, 4, 4, u64::MAX, 16, 16, u64::MAX);
+
+        tb = 0;
+        tm = 0;
+        let _ = simulate_alloc_step(&mut tb, &mut tm, &mut cur, 4, 4, 8, 16, 16, 1024);
+
+        tb = 0;
+        tm = 0;
+        cur = u64::MAX - 1;
+        let _ = simulate_alloc_step(&mut tb, &mut tm, &mut cur, 4, 16, 1024, 16, 16, u64::MAX);
+
+        tb = 0;
+        tm = 0;
+        cur = u64::MAX - 15;
+        let _ = simulate_alloc_step(&mut tb, &mut tm, &mut cur, 32, 1, 1024, 1, 1, u64::MAX);
+
+        tb = 0;
+        tm = 0;
+        cur = u64::MAX;
+        let _ = simulate_alloc_step(&mut tb, &mut tm, &mut cur, 0, 1, 1024, 1, 1, u64::MAX);
+
+        let mut m_bad_g = MirModule::with_data_layout(dl);
+        let g_i32 = m_bad_g.ty_i32().unwrap_or(MirTypeId::from_raw(0));
+        let g_sym = m_bad_g.intern("bad_align_g").unwrap_or_default();
+        let _ = m_bad_g
+            .add_global(crate::model::GlobalVar {
+                name: g_sym,
+                ty: g_i32,
+                linkage: crate::model::Linkage::External,
+                is_const: false,
+                thread_local: false,
+                align: Some(3),
+                init: None,
+                span: synthetic_span(),
+            })
+            .unwrap_or(crate::model::GlobalId::from_raw(0));
+        tb = 0;
+        tm = 0;
+        cur = 16;
+        let _ = seed_module_globals(
+            &m_bad_g, dl, false, 1024, 16, 16, 1024, &mut tb, &mut tm, &mut cur,
+        );
+    }
 }

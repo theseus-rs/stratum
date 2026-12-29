@@ -28,7 +28,6 @@ jobs:
     runs-on: macos-26
     env:
       CARGO_INCREMENTAL: 0
-      CARGO_LLVM_COV_TARGET_DIR: ${{ runner.temp }}/stratum-llvm-cov-target
       CARGO_TERM_COLOR: always
       GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
       RUST_BACKTRACE: 1
@@ -48,6 +47,8 @@ jobs:
           tool: cargo-llvm-cov,cargo-nextest
 
       - name: Coverage tests
+        env:
+          CARGO_LLVM_COV_TARGET_DIR: ${{ runner.temp }}/stratum-llvm-cov-target
         run: |
           python3 scripts/test-llvm-cov-lcov.py
           cargo +nightly llvm-cov clean --workspace
@@ -191,7 +192,6 @@ jobs:
             cross: true
             os: ubuntu-latest
             target: i686-pc-windows-gnu
-            rustflags: -C link-arg=/opt/wine-stable/lib/wine/i386-windows/libws2_32.a
           - platform: i686-linux-gnu
             cross: true
             os: ubuntu-latest

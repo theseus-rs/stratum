@@ -7827,7 +7827,8 @@ fn review_batch2_round5_c_hir_mir_regressions() -> TestResult {
             "struct Bad1 { int : 3; int fam[]; };",
             "struct BadEmptyAnon { struct { int : 3; }; int fam[]; };",
             "struct WithFam { int x; int fam[]; }; struct Bad2 { struct WithFam g; int y; };",
-            "struct WithFam { int x; int fam[]; }; union Bad3 { struct WithFam g; int y; };",
+            "struct WithFam { int x; int fam[]; }; union U { struct WithFam g; int y; }; struct Bad3 { union U u; int z; };",
+            "struct WithFam { int x; int fam[]; }; union U { struct WithFam g; int y; }; union U bad_arr[2];",
             "struct WithFam { int x; int fam[]; }; struct WithFam arr[4];",
         ] {
             let h_bad = c_to_hir(bad_fam)?;
@@ -7841,14 +7842,17 @@ fn review_batch2_round5_c_hir_mir_regressions() -> TestResult {
         let ok_fam = "\
             struct Good1 { int x; int fam[]; };
             struct GoodAnon { struct { int a; }; int fam[]; };
+            union GoodUnion { struct Good1 g; int y; };
             int main(void) {
                 struct Good1 *p = 0;
+                union GoodUnion u = { .y = 1 };
                 (void)p;
                 return (int)(sizeof(struct Good1) >= sizeof(int))
-                    + (int)(sizeof(struct GoodAnon) >= sizeof(int));
+                    + (int)(sizeof(struct GoodAnon) >= sizeof(int))
+                    + u.y;
             }
         ";
-        assert_c_eval_all(ok_fam, "main", &[], 2)?;
+        assert_c_eval_all(ok_fam, "main", &[], 3)?;
     }
 
     Ok(())
@@ -15548,6 +15552,29 @@ fn review_batch9_round3_r1_r2_r3_end_to_end() -> TestResult {
                 "R-3(3) expected exactly 3 vol scalar stores (flag in s, s2, s3) and 0 vol agg stores, got {st:?}\n{}",
                 m.dump()
             ),
+        )?;
+    }
+
+    // Batch 9 Round 4 R-6 & R-7: union containing struct with FAM, plus static integer
+    // initializers from null pointer compound literals and uncast C23 null `constexpr` pointers.
+    {
+        let src_r6_r7 = "\
+            struct Fam { int n; int data[]; };\n\
+            union UFam { struct Fam f; int raw[4]; };\n\
+            constexpr int *null_cp = 0;\n\
+            int g_from_cl = (int *){ 0 };\n\
+            int g_from_cp = null_cp;\n\
+            long long g_ll_cp = null_cp;\n\
+            union UFam g_uf = { .raw = { 11, 22, 33, 44 } };\n\
+            int main(void) {\n\
+                union UFam u = { .f = { 7 } };\n\
+                return g_from_cl + g_from_cp + (int)g_ll_cp + g_uf.raw[1] + u.f.n;\n\
+            }\n";
+        let _ = run_both_interp_modes(
+            &lp64_bridge,
+            src_r6_r7,
+            29,
+            "Batch 9 Round 4 R-6 union-with-FAM & R-7 null pointer to static integer",
         )?;
     }
 

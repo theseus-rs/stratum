@@ -813,6 +813,9 @@ fn many_parameter_body_substitutions_use_the_sorted_index() {
 
 #[test]
 fn recursive_large_body_invocations_share_definition_storage_and_exit_early() {
+    #[cfg(not(target_has_atomic = "ptr"))]
+    use alloc::rc::Rc as Arc;
+    #[cfg(target_has_atomic = "ptr")]
     use alloc::sync::Arc;
 
     const UNREACHED_BYTES: usize = 2 * 1024 * 1024;

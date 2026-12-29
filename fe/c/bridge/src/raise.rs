@@ -47,7 +47,10 @@ pub fn raise(hir: &HirContext) -> Result<String> {
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum ValueDeclSpec {
     Type(HirTypeId),
-    FuncAlias(HirNodeId),
+    FuncAlias {
+        alias_node: HirNodeId,
+        alias_name: stratum_arena::Symbol,
+    },
 }
 
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -59,6 +62,38 @@ enum DeclGroupKey {
     },
 }
 
+struct NonEmptyStack<T> {
+    root: T,
+    nested: Vec<T>,
+}
+
+impl<T> NonEmptyStack<T> {
+    const fn new(root: T) -> Self {
+        Self {
+            root,
+            nested: Vec::new(),
+        }
+    }
+
+    fn push(&mut self, value: T) {
+        self.nested.push(value);
+    }
+
+    fn pop(&mut self) {
+        let _ = self.nested.pop();
+    }
+
+    fn current_mut(&mut self) -> &mut T {
+        self.nested.last_mut().unwrap_or(&mut self.root)
+    }
+
+    fn iter_rev(&self) -> impl Iterator<Item = &T> {
+        self.nested.iter().rev().chain(core::iter::once(&self.root))
+    }
+}
+
+type AnonFieldTarget<'a> = (HirNodeId, RecordKind, &'a [Field]);
+
 struct InlineDefFrame {
     by_tag: BTreeMap<(u8, u32), HirNodeId>,
     by_node: BTreeSet<u32>,
@@ -66,11 +101,11 @@ struct InlineDefFrame {
 
 struct Raiser<'a> {
     hir: &'a HirContext,
-    anon_fields: BTreeMap<(u32, usize), HirNodeId>,
+    anon_fields: BTreeMap<(u32, usize), AnonFieldTarget<'a>>,
     omitted_records: BTreeSet<u32>,
     inline_anon_defs: BTreeSet<u32>,
     synth_anon_tags: BTreeMap<u32, String>,
-    active_anon_defs: RefCell<Vec<BTreeMap<u8, HirNodeId>>>,
+    active_anon_defs: RefCell<NonEmptyStack<BTreeMap<u8, HirNodeId>>>,
     inline_defs: RefCell<Vec<InlineDefFrame>>,
 }
 
@@ -93,8 +128,8 @@ impl<'a> Raiser<'a> {
     fn new(hir: &'a HirContext, root: HirNodeId) -> Self {
         let mut collector = AnonRecordCollector {
             hir,
-            scopes: vec![BTreeMap::new()],
-            anon_def_scopes: vec![BTreeMap::new()],
+            scopes: NonEmptyStack::new(BTreeMap::new()),
+            anon_def_scopes: NonEmptyStack::new(BTreeMap::new()),
             total_uses: BTreeMap::new(),
             anon_uses: BTreeMap::new(),
             anon_fields: BTreeMap::new(),
@@ -107,7 +142,7 @@ impl<'a> Raiser<'a> {
             .iter()
             .filter_map(|(&rec_raw, &anon_cnt)| {
                 let total_cnt = collector.total_uses.get(&rec_raw).copied().unwrap_or(0);
-                (anon_cnt > 0 && anon_cnt == total_cnt).then_some(rec_raw)
+                (anon_cnt == total_cnt).then_some(rec_raw)
             })
             .collect();
         let mut inline_anon_defs = BTreeSet::new();
@@ -145,7 +180,7 @@ impl<'a> Raiser<'a> {
             omitted_records,
             inline_anon_defs,
             synth_anon_tags,
-            active_anon_defs: RefCell::new(vec![BTreeMap::new()]),
+            active_anon_defs: RefCell::new(NonEmptyStack::new(BTreeMap::new())),
             inline_defs: RefCell::new(Vec::new()),
         }
     }
@@ -158,7 +193,7 @@ impl<'a> Raiser<'a> {
             omitted_records: BTreeSet::new(),
             inline_anon_defs: BTreeSet::new(),
             synth_anon_tags: BTreeMap::new(),
-            active_anon_defs: RefCell::new(vec![BTreeMap::new()]),
+            active_anon_defs: RefCell::new(NonEmptyStack::new(BTreeMap::new())),
             inline_defs: RefCell::new(Vec::new()),
         }
     }
@@ -171,10 +206,11 @@ impl<'a> Raiser<'a> {
             HirNode::Enumeration { tag: None, .. } => Some(tag_kind_key(TagKind::Enum)),
             _ => None,
         };
-        if let Some(k) = key
-            && let Some(scope) = self.active_anon_defs.borrow_mut().last_mut()
-        {
-            scope.insert(k, id);
+        if let Some(k) = key {
+            self.active_anon_defs
+                .borrow_mut()
+                .current_mut()
+                .insert(k, id);
         }
     }
 
@@ -182,8 +218,7 @@ impl<'a> Raiser<'a> {
         let key = tag_kind_key(kind);
         self.active_anon_defs
             .borrow()
-            .iter()
-            .rev()
+            .iter_rev()
             .find_map(|scope| scope.get(&key).copied())
     }
 
@@ -351,11 +386,16 @@ impl<'a> Raiser<'a> {
                     });
                 }
                 if let Some(alias_node) = self.hir.func_typedef_alias(id)
-                    && matches!(self.hir.node(alias_node), HirNode::TypeAlias { .. })
+                    && let HirNode::TypeAlias {
+                        name: alias_name, ..
+                    } = self.hir.node(alias_node)
                 {
                     return Some(DeclGroupKey::Value {
                         flags: *flags,
-                        spec: ValueDeclSpec::FuncAlias(alias_node),
+                        spec: ValueDeclSpec::FuncAlias {
+                            alias_node,
+                            alias_name: *alias_name,
+                        },
                     });
                 }
                 self.find_decl_specifier_type(*ret)
@@ -368,14 +408,12 @@ impl<'a> Raiser<'a> {
         }
     }
 
-    fn func_alias_matches_base_type(&self, alias_node: HirNodeId, base_ty: HirTypeId) -> bool {
-        let HirNode::TypeAlias {
-            name: alias_name, ..
-        } = self.hir.node(alias_node)
-        else {
-            return false;
-        };
-        matches!(*self.hir.ty(base_ty), HirType::Named(sym) if sym == *alias_name)
+    fn func_alias_matches_base_type(
+        &self,
+        alias_name: stratum_arena::Symbol,
+        base_ty: HirTypeId,
+    ) -> bool {
+        matches!(*self.hir.ty(base_ty), HirType::Named(sym) if sym == alias_name)
     }
 
     fn merge_decl_group_key(
@@ -390,13 +428,13 @@ impl<'a> Raiser<'a> {
             (
                 DeclGroupKey::Value {
                     flags: fa,
-                    spec: ValueDeclSpec::FuncAlias(alias_node),
+                    spec: ValueDeclSpec::FuncAlias { alias_name, .. },
                 },
                 DeclGroupKey::Value {
                     flags: fb,
                     spec: ValueDeclSpec::Type(base_ty),
                 },
-            ) if fa == fb && self.func_alias_matches_base_type(alias_node, base_ty) => {
+            ) if fa == fb && self.func_alias_matches_base_type(alias_name, base_ty) => {
                 Some(DeclGroupKey::Value {
                     flags: fa,
                     spec: ValueDeclSpec::Type(base_ty),
@@ -409,9 +447,9 @@ impl<'a> Raiser<'a> {
                 },
                 DeclGroupKey::Value {
                     flags: fb,
-                    spec: ValueDeclSpec::FuncAlias(alias_node),
+                    spec: ValueDeclSpec::FuncAlias { alias_name, .. },
                 },
-            ) if fa == fb && self.func_alias_matches_base_type(alias_node, base_ty) => {
+            ) if fa == fb && self.func_alias_matches_base_type(alias_name, base_ty) => {
                 Some(current)
             }
             _ => None,
@@ -461,12 +499,7 @@ impl<'a> Raiser<'a> {
         while !self.hir.is_atomic_specifier_type(cur)
             && let HirType::Qualified { inner, qualifiers } = *self.hir.ty(cur)
         {
-            outer_quals = Qualifiers {
-                is_const: outer_quals.is_const || qualifiers.is_const,
-                is_volatile: outer_quals.is_volatile || qualifiers.is_volatile,
-                is_restrict: outer_quals.is_restrict || qualifiers.is_restrict,
-                is_atomic: outer_quals.is_atomic || qualifiers.is_atomic,
-            };
+            outer_quals = merge_qualifiers(outer_quals, qualifiers);
             cur = inner;
         }
         if self.hir.is_atomic_specifier_type(cur)
@@ -602,14 +635,8 @@ impl<'a> Raiser<'a> {
                                     let spec = self.specifier_spelling(base_ty)?;
                                     (format!("{prefix}{spec}"), Some(base_ty))
                                 }
-                                ValueDeclSpec::FuncAlias(alias_node) => {
-                                    let HirNode::TypeAlias {
-                                        name: alias_name, ..
-                                    } = self.hir.node(alias_node)
-                                    else {
-                                        return Err(Error::UnexpectedHirNode("type alias"));
-                                    };
-                                    let alias = self.sym(*alias_name)?;
+                                ValueDeclSpec::FuncAlias { alias_name, .. } => {
+                                    let alias = self.sym(alias_name)?;
                                     (format!("{prefix}{alias}"), None)
                                 }
                             }
@@ -827,13 +854,9 @@ impl<'a> Raiser<'a> {
                     fields_out.push(self.item(decl_id)?);
                 }
             }
-            if let Some(&target_id) = self.anon_fields.get(&(rec_id.raw(), idx))
+            if let Some(&(target_id, inner_kind, inner_fields)) =
+                self.anon_fields.get(&(rec_id.raw(), idx))
                 && visiting.insert(target_id.raw())
-                && let HirNode::Record {
-                    kind: inner_kind,
-                    fields: inner_fields,
-                    ..
-                } = self.hir.node(target_id)
             {
                 let _ = self.take_inline_def_node(target_id);
                 let quals = unwrap_tag_type(self.hir, field.ty).map_or_default(|(_, _, q)| q);
@@ -969,19 +992,6 @@ impl<'a> Raiser<'a> {
                 inner: qinner,
                 qualifiers,
             } => self.declare_qualified(*qinner, *qualifiers, inner, from_pointer, stop_at),
-            HirType::Int { signed, width } => Ok(join(
-                &int_spelling_with_rank(
-                    *signed,
-                    *width,
-                    self.hir.int_type_rank(ty),
-                    self.hir.int_width().unwrap_or(IntWidth::W32),
-                ),
-                &inner,
-            )),
-            HirType::Float { bits } => Ok(join(
-                float_spelling_with_rank(*bits, self.hir.float_type_rank(ty)),
-                &inner,
-            )),
             base => Ok(join(&self.base_spelling(ty, base)?, &inner)),
         }
     }
@@ -1000,12 +1010,7 @@ impl<'a> Raiser<'a> {
                 qualifiers: next_quals,
             } = *self.hir.ty(inner_ty)
         {
-            quals = Qualifiers {
-                is_const: quals.is_const || next_quals.is_const,
-                is_volatile: quals.is_volatile || next_quals.is_volatile,
-                is_restrict: quals.is_restrict || next_quals.is_restrict,
-                is_atomic: quals.is_atomic || next_quals.is_atomic,
-            };
+            quals = merge_qualifiers(quals, next_quals);
             inner_ty = next;
         }
         if stop_at != Some(inner_ty)
@@ -1028,10 +1033,13 @@ impl<'a> Raiser<'a> {
         let spelling = match base {
             HirType::Void => "void".to_string(),
             HirType::Bool => "_Bool".to_string(),
-            HirType::Float { bits } => if *bits == 64 { "double" } else { "float" }.to_string(),
-            HirType::Int { signed, width } => int_spelling(
+            HirType::Float { bits } => {
+                float_spelling_with_rank(*bits, self.hir.float_type_rank(ty)).to_string()
+            }
+            HirType::Int { signed, width } => int_spelling_with_rank(
                 *signed,
                 *width,
+                self.hir.int_type_rank(ty),
                 self.hir.int_width().unwrap_or(IntWidth::W32),
             ),
             HirType::Tag { kind, name } => match name {
@@ -1064,17 +1072,11 @@ impl<'a> Raiser<'a> {
                 None => {
                     if let Some(def_node) = self.lookup_active_anon_def(*kind) {
                         if self.inline_anon_defs.contains(&def_node.raw()) {
-                            match self.hir.node(def_node) {
-                                HirNode::Record { .. } => {
-                                    let full = self.record(def_node)?;
-                                    full.strip_suffix(';').unwrap_or(&full).to_string()
-                                }
-                                HirNode::Enumeration { .. } => {
-                                    let full = self.enumeration(def_node)?;
-                                    full.strip_suffix(';').unwrap_or(&full).to_string()
-                                }
-                                _ => kind.spelling().to_string(),
-                            }
+                            let full = match kind {
+                                TagKind::Struct | TagKind::Union => self.record(def_node)?,
+                                TagKind::Enum => self.enumeration(def_node)?,
+                            };
+                            full.strip_suffix(';').unwrap_or(&full).to_string()
                         } else if let Some(tag_name) = self.synth_anon_tags.get(&def_node.raw()) {
                             format!("{} {tag_name}", kind.spelling())
                         } else {
@@ -1103,7 +1105,7 @@ impl<'a> Raiser<'a> {
                 let res = self
                     .render_items(stmts, false)
                     .map(|parts| format!("{{ {} }}", parts.join(" ")));
-                let _ = self.active_anon_defs.borrow_mut().pop();
+                self.active_anon_defs.borrow_mut().pop();
                 res
             }
             HirNode::Conditional {
@@ -1208,7 +1210,7 @@ impl<'a> Raiser<'a> {
         {
             self.active_anon_defs.borrow_mut().push(BTreeMap::new());
             let prefix_res = self.render_items(stmts, false);
-            let _ = self.active_anon_defs.borrow_mut().pop();
+            self.active_anon_defs.borrow_mut().pop();
             let prefix = prefix_res?.join(" ");
             return if prefix.is_empty() {
                 Ok(format!("for (; {cond}; {step}) {body}"))
@@ -1522,16 +1524,16 @@ fn render_int_literal(
 
 struct AnonRecordCollector<'a> {
     hir: &'a HirContext,
-    scopes: Vec<BTreeMap<(u8, u32), HirNodeId>>,
-    anon_def_scopes: Vec<BTreeMap<u8, HirNodeId>>,
+    scopes: NonEmptyStack<BTreeMap<(u8, u32), AnonFieldTarget<'a>>>,
+    anon_def_scopes: NonEmptyStack<BTreeMap<u8, HirNodeId>>,
     total_uses: BTreeMap<u32, usize>,
     anon_uses: BTreeMap<u32, usize>,
-    anon_fields: BTreeMap<(u32, usize), HirNodeId>,
+    anon_fields: BTreeMap<(u32, usize), AnonFieldTarget<'a>>,
     anon_def_uses: BTreeMap<u32, usize>,
     anon_def_order: Vec<HirNodeId>,
 }
 
-impl AnonRecordCollector<'_> {
+impl<'a> AnonRecordCollector<'a> {
     const fn kind_key(kind: RecordKind) -> u8 {
         match kind {
             RecordKind::Struct => 0,
@@ -1539,11 +1541,14 @@ impl AnonRecordCollector<'_> {
         }
     }
 
-    fn lookup_record(&self, kind: RecordKind, sym: stratum_arena::Symbol) -> Option<HirNodeId> {
+    fn lookup_record(
+        &self,
+        kind: RecordKind,
+        sym: stratum_arena::Symbol,
+    ) -> Option<AnonFieldTarget<'a>> {
         let key = (Self::kind_key(kind), sym.raw());
         self.scopes
-            .iter()
-            .rev()
+            .iter_rev()
             .find_map(|scope| scope.get(&key).copied())
     }
 
@@ -1553,7 +1558,7 @@ impl AnonRecordCollector<'_> {
             TagKind::Union => RecordKind::Union,
             TagKind::Enum => return,
         };
-        if let Some(target_id) = self.lookup_record(rkind, sym) {
+        if let Some((target_id, _, _)) = self.lookup_record(rkind, sym) {
             *self.total_uses.entry(target_id.raw()).or_default() += 1;
         }
     }
@@ -1572,8 +1577,7 @@ impl AnonRecordCollector<'_> {
                     let key = tag_kind_key(*kind);
                     if let Some(def_id) = self
                         .anon_def_scopes
-                        .iter()
-                        .rev()
+                        .iter_rev()
                         .find_map(|scope| scope.get(&key).copied())
                     {
                         *self.anon_def_uses.entry(def_id.raw()).or_default() += 1;
@@ -1691,30 +1695,30 @@ impl AnonRecordCollector<'_> {
             }
             HirNode::StaticAssert { cond, .. } => self.visit_node(*cond),
             HirNode::Record { kind, tag, fields } => {
-                if let Some(sym) = *tag
-                    && let Some(scope) = self.scopes.last_mut()
-                {
-                    scope.insert((Self::kind_key(*kind), sym.raw()), id);
+                if let Some(sym) = *tag {
+                    self.scopes
+                        .current_mut()
+                        .insert((Self::kind_key(*kind), sym.raw()), (id, *kind, fields));
                 }
                 for (idx, field) in fields.iter().enumerate() {
                     if field.name.is_none()
                         && field.bit_width.is_none()
                         && let Some((rkind, sym, _)) = unwrap_tag_type(self.hir, field.ty)
-                        && let Some(target_id) = self.lookup_record(rkind, sym)
-                        && target_id != id
+                        && let Some(target) = self.lookup_record(rkind, sym)
+                        && target.0 != id
                     {
-                        self.anon_fields.insert((id.raw(), idx), target_id);
-                        *self.anon_uses.entry(target_id.raw()).or_default() += 1;
+                        self.anon_fields.insert((id.raw(), idx), target);
+                        *self.anon_uses.entry(target.0.raw()).or_default() += 1;
                     }
                     self.visit_type(field.ty);
                     if let Some(bw) = field.bit_width {
                         self.visit_node(bw);
                     }
                 }
-                if tag.is_none()
-                    && let Some(scope) = self.anon_def_scopes.last_mut()
-                {
-                    scope.insert(record_tag_kind_key(*kind), id);
+                if tag.is_none() {
+                    self.anon_def_scopes
+                        .current_mut()
+                        .insert(record_tag_kind_key(*kind), id);
                     self.anon_def_order.push(id);
                 }
             }
@@ -1724,10 +1728,10 @@ impl AnonRecordCollector<'_> {
                         self.visit_node(val);
                     }
                 }
-                if tag.is_none()
-                    && let Some(scope) = self.anon_def_scopes.last_mut()
-                {
-                    scope.insert(tag_kind_key(TagKind::Enum), id);
+                if tag.is_none() {
+                    self.anon_def_scopes
+                        .current_mut()
+                        .insert(tag_kind_key(TagKind::Enum), id);
                     self.anon_def_order.push(id);
                 }
             }
@@ -1856,18 +1860,22 @@ impl AnonRecordCollector<'_> {
     }
 }
 
+const fn merge_qualifiers(a: Qualifiers, b: Qualifiers) -> Qualifiers {
+    Qualifiers {
+        is_const: a.is_const | b.is_const,
+        is_volatile: a.is_volatile | b.is_volatile,
+        is_restrict: a.is_restrict | b.is_restrict,
+        is_atomic: a.is_atomic | b.is_atomic,
+    }
+}
+
 fn unwrap_tag_type(
     hir: &HirContext,
     mut ty: HirTypeId,
 ) -> Option<(RecordKind, stratum_arena::Symbol, Qualifiers)> {
     let mut quals = Qualifiers::default();
     while let HirType::Qualified { inner, qualifiers } = *hir.ty(ty) {
-        quals = Qualifiers {
-            is_const: quals.is_const || qualifiers.is_const,
-            is_volatile: quals.is_volatile || qualifiers.is_volatile,
-            is_restrict: quals.is_restrict || qualifiers.is_restrict,
-            is_atomic: quals.is_atomic || qualifiers.is_atomic,
-        };
+        quals = merge_qualifiers(quals, qualifiers);
         ty = inner;
     }
     match hir.ty(ty) {
@@ -1984,9 +1992,9 @@ fn c_string_units(
                 .and_then(|e| e.get(idx + 1).copied())
                 .unwrap_or(false)
             && (0xdc00..=0xdfff).contains(&lo)
-            && let Some(ch) = char::from_u32(0x10000 + ((u - 0xd800) << 10) + (lo - 0xdc00))
         {
-            out.push(ch);
+            let cp = 0x10000 + ((u - 0xd800) << 10) + (lo - 0xdc00);
+            out.push(char::from_u32(cp).unwrap_or('\u{FFFD}'));
             idx += 2;
             continue;
         }
@@ -1996,11 +2004,7 @@ fn c_string_units(
             0x0a => out.push_str("\\n"),
             0x09 => out.push_str("\\t"),
             0x0d => out.push_str("\\r"),
-            0x20..=0x7e => {
-                if let Some(ch) = char::from_u32(u) {
-                    out.push(ch);
-                }
-            }
+            0x20..=0x7e => out.push(char::from_u32(u).unwrap_or('?')),
             _ if !is_escape && u >= 0x80 => {
                 if let Some(ch) = char::from_u32(u) {
                     out.push(ch);
@@ -3403,12 +3407,20 @@ mod tests {
 
         let raised = raise(&hir).unwrap();
         assert!(
-            raised.contains("(-(-5))") && !raised.contains("(--5)"),
+            raised.contains("(-(-5))"),
             "expected parenthesized negative literal under unary neg, got:\n{raised}"
         );
         assert!(
-            raised.contains("((-1)[p])") && !raised.contains("(-1[p])"),
+            !raised.contains("(--5)"),
+            "expected no token-pasted decrement, got:\n{raised}"
+        );
+        assert!(
+            raised.contains("((-1)[p])"),
             "expected parenthesized negative literal as subscript base, got:\n{raised}"
+        );
+        assert!(
+            !raised.contains("(-1[p])"),
+            "expected no unparenthesized subscript base, got:\n{raised}"
         );
 
         // Re-lex, re-parse, re-lower, and run HIR sema on the raised source to confirm valid C
@@ -3448,5 +3460,628 @@ mod tests {
             ),
             "expected `(-1)[p]` subscript AST (not `-(1[p])`), got:\n{dumped}"
         );
+    }
+
+    #[test]
+    #[expect(
+        clippy::too_many_lines,
+        reason = "exercises internal raise helpers and hand-constructed HIR edge cases together"
+    )]
+    fn internal_raise_helpers_cover_inline_defs_specifiers_literals_and_strings() {
+        use super::{c_string_units, int_spelling, render_int_literal};
+        use stratum_hir::{IntRank, StringEncoding};
+
+        // 1. `c_string_units` UTF-16 surrogate & escape edge cases.
+        assert_eq!(
+            c_string_units(
+                StringEncoding::Utf16,
+                &[0xd800, 0xdc00],
+                Some(&[true, false])
+            ),
+            "u\"\\xd800\" u\"\\xdc00\" u\"\""
+        );
+        assert_eq!(
+            c_string_units(StringEncoding::Utf16, &[0xd800], None),
+            "u\"\\xd800\" u\"\""
+        );
+        assert_eq!(
+            c_string_units(
+                StringEncoding::Utf16,
+                &[0xd800, 0xdc00],
+                Some(&[false, true])
+            ),
+            "u\"\\xd800\" u\"\\xdc00\" u\"\""
+        );
+        assert_eq!(
+            c_string_units(StringEncoding::Utf16, &[0xd800, 0x0041], None),
+            "u\"\\xd800\" u\"A\""
+        );
+        assert_eq!(
+            c_string_units(
+                StringEncoding::Wide,
+                &[0x5c, 0x22, 0x0a, 0x09, 0x0d, 0x01],
+                None
+            ),
+            "L\"\\\\\\\"\\n\\t\\r\\x1\" L\"\""
+        );
+
+        // 2. `int_spelling` & `render_int_literal` edge cases (W16 target, i64::MIN, > i64::MAX).
+        assert_eq!(
+            int_spelling(false, IntWidth::W8, IntWidth::W32),
+            "unsigned char"
+        );
+        assert_eq!(int_spelling(true, IntWidth::W32, IntWidth::W16), "long");
+        assert_eq!(
+            int_spelling(false, IntWidth::W32, IntWidth::W16),
+            "unsigned long"
+        );
+        assert_eq!(
+            int_spelling(false, IntWidth::W64, IntWidth::W32),
+            "unsigned long long"
+        );
+        assert_eq!(
+            render_int_literal(i128::from(i64::MIN), None, None, IntWidth::W32),
+            "(-9223372036854775807LL - 1)"
+        );
+        assert_eq!(
+            render_int_literal(i128::from(u64::MAX), None, None, IntWidth::W32),
+            "18446744073709551615ULL"
+        );
+        assert_eq!(
+            render_int_literal(i128::from(u64::MAX) + 1, None, None, IntWidth::W32),
+            "18446744073709551616"
+        );
+        assert_eq!(
+            render_int_literal(
+                i128::from(i64::MIN),
+                Some((true, IntWidth::W64)),
+                Some(IntRank::LongLong),
+                IntWidth::W32
+            ),
+            "(-9223372036854775807LL - 1)"
+        );
+        assert_eq!(
+            render_int_literal(
+                i128::from(i64::MIN),
+                Some((true, IntWidth::W64)),
+                None,
+                IntWidth::W32
+            ),
+            "(-9223372036854775807LL - 1)"
+        );
+        assert_eq!(
+            render_int_literal(
+                i128::from(i64::MIN),
+                Some((true, IntWidth::W32)),
+                None,
+                IntWidth::W32
+            ),
+            "((int)(-9223372036854775807LL - 1))"
+        );
+        assert_eq!(
+            render_int_literal(
+                i128::from(i64::MIN),
+                Some((false, IntWidth::W64)),
+                None,
+                IntWidth::W32
+            ),
+            "((unsigned long long)(-9223372036854775807LL - 1))"
+        );
+        assert_eq!(
+            render_int_literal(
+                i128::from(i64::MIN),
+                Some((true, IntWidth::W64)),
+                Some(IntRank::Long),
+                IntWidth::W32
+            ),
+            "((long)(-9223372036854775807LL - 1))"
+        );
+        assert_eq!(
+            render_int_literal(5, Some((true, IntWidth::W32)), None, IntWidth::W16),
+            "5L"
+        );
+        assert_eq!(
+            render_int_literal(5, Some((false, IntWidth::W32)), None, IntWidth::W16),
+            "5UL"
+        );
+
+        // 3. `push_inline_defs`, `take_inline_def`, `take_inline_def_node`,
+        //    `can_render_as_decl_specifier`, `find_decl_specifier_type`, `specifier_spelling`,
+        //    `render_group_declarator`, `declare_qualified` with `stop_at`, and `base_spelling`.
+        let mut hir = HirContext::new();
+        let s_sym = hir.intern("S").unwrap();
+        let u_sym = hir.intern("U").unwrap();
+        let e_sym = hir.intern("E").unwrap();
+        let a_sym = hir.intern("A").unwrap();
+        let int = int_ty(&mut hir);
+        let ptr_int = hir.alloc_type(HirType::Pointer(int)).unwrap();
+        hir.mark_decl_specifier_type(ptr_int);
+
+        let qual_inner = hir
+            .alloc_type(HirType::Qualified {
+                inner: ptr_int,
+                qualifiers: Qualifiers {
+                    is_volatile: true,
+                    ..Qualifiers::default()
+                },
+            })
+            .unwrap();
+        hir.mark_decl_specifier_type(qual_inner);
+        let qual_outer = hir
+            .alloc_type(HirType::Qualified {
+                inner: qual_inner,
+                qualifiers: Qualifiers {
+                    is_const: true,
+                    ..Qualifiers::default()
+                },
+            })
+            .unwrap();
+
+        let non_qual_atomic = hir.alloc_type(HirType::Void).unwrap();
+        hir.mark_atomic_specifier_type(non_qual_atomic);
+
+        let rec_s = hir
+            .alloc(
+                HirNode::Record {
+                    kind: RecordKind::Struct,
+                    tag: Some(s_sym),
+                    fields: Vec::new(),
+                },
+                span(),
+            )
+            .unwrap();
+        let rec_u = hir
+            .alloc(
+                HirNode::Record {
+                    kind: RecordKind::Union,
+                    tag: Some(u_sym),
+                    fields: Vec::new(),
+                },
+                span(),
+            )
+            .unwrap();
+        let enum_e = hir
+            .alloc(
+                HirNode::Enumeration {
+                    tag: Some(e_sym),
+                    variants: vec![EnumVariant {
+                        name: a_sym,
+                        value: None,
+                    }],
+                },
+                span(),
+            )
+            .unwrap();
+        let fwd_s = hir
+            .alloc(
+                HirNode::ForwardRecord {
+                    kind: RecordKind::Struct,
+                    tag: s_sym,
+                },
+                span(),
+            )
+            .unwrap();
+        let brk = hir.alloc(HirNode::Break, span()).unwrap();
+        let tag_s_ty = hir
+            .alloc_type(HirType::Tag {
+                kind: TagKind::Struct,
+                name: Some(s_sym),
+            })
+            .unwrap();
+        hir.set_inline_type_def(tag_s_ty, fwd_s);
+
+        let anon_rec = hir
+            .alloc(
+                HirNode::Record {
+                    kind: RecordKind::Struct,
+                    tag: None,
+                    fields: Vec::new(),
+                },
+                span(),
+            )
+            .unwrap();
+        let anon_tag_ty = hir
+            .alloc_type(HirType::Tag {
+                kind: TagKind::Struct,
+                name: None,
+            })
+            .unwrap();
+
+        let f_sym = hir.intern("f").unwrap();
+        let fn_bad_spec = hir
+            .alloc(
+                HirNode::Function {
+                    name: f_sym,
+                    params: Vec::new(),
+                    ret: int,
+                    variadic: false,
+                    flags: DeclFlags::default(),
+                    body: None,
+                },
+                span(),
+            )
+            .unwrap();
+        hir.set_func_decl_specifier_type(fn_bad_spec, ptr_int);
+        hir.set_func_typedef_alias(fn_bad_spec, brk);
+
+        let unproto_fn_ty = hir
+            .alloc_type(HirType::Function {
+                params: Vec::new(),
+                ret: int,
+                variadic: false,
+            })
+            .unwrap();
+        hir.mark_unprototyped_func_type(unproto_fn_ty);
+
+        let raiser = Raiser::bare(&hir);
+        raiser.push_inline_defs(&[rec_s, rec_u, enum_e, fwd_s, brk]);
+        raiser.push_inline_defs(&[]);
+        assert!(raiser.take_inline_def_node(fwd_s));
+        assert!(raiser.take_inline_def_node(brk));
+        assert!(raiser.take_inline_def_node(rec_s));
+        assert_eq!(
+            raiser.take_inline_def(TagKind::Union, u_sym.raw()),
+            Some(rec_u)
+        );
+        assert_eq!(
+            raiser.take_inline_def(TagKind::Enum, e_sym.raw()),
+            Some(enum_e)
+        );
+        raiser.pop_inline_defs();
+        raiser.pop_inline_defs();
+
+        assert!(!raiser.can_render_as_decl_specifier(ptr_int));
+        assert_eq!(raiser.find_decl_specifier_type(qual_outer), None);
+        assert!(raiser.decl_group_key(fn_bad_spec).is_none());
+        assert_eq!(raiser.function(fn_bad_spec).unwrap(), "int f(void);");
+        assert_eq!(raiser.specifier_spelling(non_qual_atomic).unwrap(), "void");
+        assert!(matches!(
+            raiser.render_group_declarator(brk, None),
+            Err(Error::UnexpectedHirNode("declaration group declarator"))
+        ));
+        assert_eq!(
+            raiser.declare(unproto_fn_ty, "fp".to_string()).unwrap(),
+            "int fp()"
+        );
+        assert_eq!(
+            raiser
+                .declare_inner(qual_outer, "x".to_string(), false, Some(qual_inner))
+                .unwrap(),
+            "const x"
+        );
+
+        // Inline type def pointing to ForwardRecord falls back to `struct S`.
+        raiser.push_inline_defs(&[fwd_s]);
+        assert_eq!(raiser.declare(tag_s_ty, String::new()).unwrap(), "struct S");
+        raiser.pop_inline_defs();
+
+        // Active anon def that is neither inline nor synthesized falls back to `struct`.
+        raiser.record_active_anon_def(anon_rec);
+        assert_eq!(
+            raiser.declare(anon_tag_ty, String::new()).unwrap(),
+            "struct"
+        );
+    }
+
+    #[test]
+    #[expect(
+        clippy::too_many_lines,
+        reason = "exercises hand-constructed HIR module raising paths in one test"
+    )]
+    fn hand_constructed_hir_covers_remaining_raise_paths() {
+        use stratum_hir::StringEncoding;
+
+        let mut hir = HirContext::new();
+        let _collision = hir.intern("__stratum_anon_0").unwrap();
+        let int = int_ty(&mut hir);
+        let x_sym = hir.intern("x").unwrap();
+        let t_sym = hir.intern("T").unwrap();
+        let fn_sym = hir.intern("fn_item").unwrap();
+        let fn_nonblock_sym = hir.intern("fn_ret").unwrap();
+        let v_sym = hir.intern("v_item").unwrap();
+        let missing_sym = hir.intern("Missing").unwrap();
+        let self_sym = hir.intern("SelfRec").unwrap();
+        let left_cyc_sym = hir.intern("CycA").unwrap();
+        let right_cyc_sym = hir.intern("CycB").unwrap();
+        let wide_sym = hir.intern("hi").unwrap();
+
+        // Unused anonymous record with fields collides with `__stratum_anon_0` -> picks `_1`.
+        let anon_unused = hir
+            .alloc(
+                HirNode::Record {
+                    kind: RecordKind::Struct,
+                    tag: None,
+                    fields: vec![Field {
+                        name: Some(x_sym),
+                        ty: int,
+                        bit_width: None,
+                    }],
+                },
+                span(),
+            )
+            .unwrap();
+
+        // Single TypeAlias, Function, Var with `set_decl_hoisted` rendered via `item`/`function`/`var`.
+        let h_sym = hir.intern("H").unwrap();
+        let h_rec = hir
+            .alloc(
+                HirNode::Record {
+                    kind: RecordKind::Struct,
+                    tag: Some(h_sym),
+                    fields: Vec::new(),
+                },
+                span(),
+            )
+            .unwrap();
+        let alias = hir
+            .alloc(
+                HirNode::TypeAlias {
+                    name: t_sym,
+                    ty: int,
+                },
+                span(),
+            )
+            .unwrap();
+        hir.set_decl_hoisted(alias, vec![h_rec]);
+        let func_decl = hir
+            .alloc(
+                HirNode::Function {
+                    name: fn_sym,
+                    params: Vec::new(),
+                    ret: int,
+                    variadic: false,
+                    flags: DeclFlags::default(),
+                    body: None,
+                },
+                span(),
+            )
+            .unwrap();
+        hir.set_decl_hoisted(func_decl, vec![h_rec]);
+        let var_decl = hir
+            .alloc(
+                HirNode::Var {
+                    name: v_sym,
+                    ty: int,
+                    flags: DeclFlags::default(),
+                    init: None,
+                },
+                span(),
+            )
+            .unwrap();
+        hir.set_decl_hoisted(var_decl, vec![h_rec]);
+
+        // StaticAssert with `message: None`.
+        let one = int_node(&mut hir, 1);
+        let sa_none = hir
+            .alloc(
+                HirNode::StaticAssert {
+                    cond: one,
+                    message: None,
+                },
+                span(),
+            )
+            .unwrap();
+
+        // Record with unnamed non-bitfield fields: `int`, missing struct, and self-reference.
+        let missing_ty = hir
+            .alloc_type(HirType::Tag {
+                kind: TagKind::Struct,
+                name: Some(missing_sym),
+            })
+            .unwrap();
+        let self_ty = hir
+            .alloc_type(HirType::Tag {
+                kind: TagKind::Struct,
+                name: Some(self_sym),
+            })
+            .unwrap();
+        let self_rec = hir
+            .alloc(
+                HirNode::Record {
+                    kind: RecordKind::Struct,
+                    tag: Some(self_sym),
+                    fields: vec![
+                        Field {
+                            name: None,
+                            ty: int,
+                            bit_width: None,
+                        },
+                        Field {
+                            name: None,
+                            ty: missing_ty,
+                            bit_width: None,
+                        },
+                        Field {
+                            name: None,
+                            ty: self_ty,
+                            bit_width: None,
+                        },
+                    ],
+                },
+                span(),
+            )
+            .unwrap();
+
+        // Mutually referencing anonymous records `CycA` <-> `CycB` via repeated `cyc_left`
+        // (exercises the `visiting` cycle guard in `record_fields`).
+        let left_cyc_ty = hir
+            .alloc_type(HirType::Tag {
+                kind: TagKind::Struct,
+                name: Some(left_cyc_sym),
+            })
+            .unwrap();
+        let right_cyc_ty = hir
+            .alloc_type(HirType::Tag {
+                kind: TagKind::Struct,
+                name: Some(right_cyc_sym),
+            })
+            .unwrap();
+        let cyc_left = hir
+            .alloc(
+                HirNode::Record {
+                    kind: RecordKind::Struct,
+                    tag: Some(left_cyc_sym),
+                    fields: vec![Field {
+                        name: None,
+                        ty: right_cyc_ty,
+                        bit_width: None,
+                    }],
+                },
+                span(),
+            )
+            .unwrap();
+        let cyc_right = hir
+            .alloc(
+                HirNode::Record {
+                    kind: RecordKind::Struct,
+                    tag: Some(right_cyc_sym),
+                    fields: vec![Field {
+                        name: None,
+                        ty: left_cyc_ty,
+                        bit_width: None,
+                    }],
+                },
+                span(),
+            )
+            .unwrap();
+
+        let cyc_var = hir
+            .alloc(
+                HirNode::Var {
+                    name: v_sym,
+                    ty: left_cyc_ty,
+                    flags: DeclFlags::default(),
+                    init: None,
+                },
+                span(),
+            )
+            .unwrap();
+
+        // Function with non-Block body, plus block containing:
+        // - For with empty Block init
+        // - For with omitted Record init
+        // - Wide StringLiteral without explicit `string_literal_units`
+        let void = hir.alloc_type(HirType::Void).unwrap();
+        let ret_none = hir.alloc(HirNode::Return(None), span()).unwrap();
+        let fn_nonblock = hir
+            .alloc(
+                HirNode::Function {
+                    name: fn_nonblock_sym,
+                    params: Vec::new(),
+                    ret: void,
+                    variadic: false,
+                    flags: DeclFlags::default(),
+                    body: Some(ret_none),
+                },
+                span(),
+            )
+            .unwrap();
+
+        let empty_blk = hir.alloc(HirNode::Block(Vec::new()), span()).unwrap();
+        let brk = hir.alloc(HirNode::Break, span()).unwrap();
+        let for_empty_blk = hir
+            .alloc(
+                HirNode::For {
+                    init: Some(empty_blk),
+                    cond: None,
+                    step: None,
+                    body: brk,
+                },
+                span(),
+            )
+            .unwrap();
+
+        let anon_for_rec = hir
+            .alloc(
+                HirNode::Record {
+                    kind: RecordKind::Struct,
+                    tag: None,
+                    fields: Vec::new(),
+                },
+                span(),
+            )
+            .unwrap();
+        let anon_for_ty = hir
+            .alloc_type(HirType::Tag {
+                kind: TagKind::Struct,
+                name: None,
+            })
+            .unwrap();
+        let anon_for_var = hir
+            .alloc(
+                HirNode::Var {
+                    name: x_sym,
+                    ty: anon_for_ty,
+                    flags: DeclFlags::default(),
+                    init: None,
+                },
+                span(),
+            )
+            .unwrap();
+        let for_omitted_init = hir
+            .alloc(
+                HirNode::For {
+                    init: Some(anon_for_rec),
+                    cond: None,
+                    step: None,
+                    body: anon_for_var,
+                },
+                span(),
+            )
+            .unwrap();
+
+        let wide_str = hir.alloc(HirNode::StringLiteral(wide_sym), span()).unwrap();
+        hir.set_string_literal_encoding(wide_str, StringEncoding::Wide);
+        let wide_stmt = hir
+            .alloc(HirNode::ExprStmt(Some(wide_str)), span())
+            .unwrap();
+
+        let fn_body = hir
+            .alloc(
+                HirNode::Block(vec![for_empty_blk, for_omitted_init, wide_stmt]),
+                span(),
+            )
+            .unwrap();
+        let fn_loops_sym = hir.intern("fn_loops").unwrap();
+        let fn_loops = hir
+            .alloc(
+                HirNode::Function {
+                    name: fn_loops_sym,
+                    params: Vec::new(),
+                    ret: void,
+                    variadic: false,
+                    flags: DeclFlags::default(),
+                    body: Some(fn_body),
+                },
+                span(),
+            )
+            .unwrap();
+
+        module(
+            &mut hir,
+            vec![
+                anon_unused,
+                alias,
+                func_decl,
+                var_decl,
+                sa_none,
+                self_rec,
+                cyc_left,
+                cyc_right,
+                cyc_left,
+                cyc_var,
+                fn_nonblock,
+                fn_loops,
+            ],
+        );
+
+        let raised = raise(&hir).unwrap();
+        assert!(raised.contains("__stratum_anon_1"), "got:\n{raised}");
+        assert!(
+            raised.contains("_Static_assert(1, \"\");"),
+            "got:\n{raised}"
+        );
+        assert!(raised.contains("L\"hi\";"), "got:\n{raised}");
+        assert!(raised.contains("for (; ; ) break;"), "got:\n{raised}");
     }
 }

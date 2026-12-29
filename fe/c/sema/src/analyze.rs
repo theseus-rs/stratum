@@ -1238,4 +1238,24 @@ mod tests {
             result.diagnostics
         );
     }
+
+    #[test]
+    fn scope_guards_handle_global_and_empty_func_typedef_stacks() {
+        let mut ast = CAst::new();
+        let sym = ast.intern("F").unwrap();
+        let mut analyzer = Analyzer {
+            ast: &ast,
+            symbols: SymbolTable::new(),
+            func_typedefs: vec![Vec::new()],
+            diagnostics: Vec::new(),
+        };
+        // Exiting at global scope keeps the single global frame intact.
+        analyzer.exit_scope();
+        assert_eq!(analyzer.func_typedefs.len(), 1);
+
+        // Recording into an empty stack is a safe no-op.
+        analyzer.func_typedefs.clear();
+        analyzer.record_func_typedef(sym, true);
+        assert!(!analyzer.is_func_typedef(sym));
+    }
 }

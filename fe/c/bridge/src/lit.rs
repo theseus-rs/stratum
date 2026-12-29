@@ -389,5 +389,77 @@ mod tests {
         );
         assert_eq!(super::select_int_literal_rank("1uu", 1, lp64), None);
         assert_eq!(super::select_int_literal_rank("1lL", 1, lp64), None);
+        assert_eq!(super::select_int_literal_rank("1", -1, lp64), None);
+    }
+
+    #[test]
+    fn literal_edge_cases_cover_overflow_char_encodings_and_rank_mapping() {
+        use super::{CDataModel, hir_int_rank};
+        use crate::lower::IntegerRank;
+        use stratum_c_ast::CharEncoding;
+        use stratum_hir::IntRank;
+
+        let mut ast = CAst::new();
+        let overflow = ast.intern("4294967296").unwrap();
+        let ch_ascii = ast.intern("'a'").unwrap();
+        let ch_256 = ast.intern("256").unwrap();
+        let ch_65536 = ast.intern("65536").unwrap();
+        let mut narrow_dm = CDataModel::llp64();
+        narrow_dm.long_long_width = stratum_hir::IntWidth::W32;
+        let mut lowering = CLowering::with_data_model(&ast, narrow_dm);
+
+        assert_eq!(
+            lowering.parse_int_literal(overflow, span()).unwrap(),
+            (0, (true, stratum_hir::IntWidth::W32))
+        );
+        assert_eq!(
+            lowering
+                .parse_char_literal(ch_ascii, CharEncoding::Utf8, span())
+                .unwrap(),
+            u32::from(b'a')
+        );
+        assert_eq!(
+            lowering
+                .parse_char_literal(ch_256, CharEncoding::Utf8, span())
+                .unwrap(),
+            0
+        );
+        assert_eq!(
+            lowering
+                .parse_char_literal(ch_ascii, CharEncoding::Utf16, span())
+                .unwrap(),
+            u32::from(b'a')
+        );
+        assert_eq!(
+            lowering
+                .parse_char_literal(ch_65536, CharEncoding::Utf16, span())
+                .unwrap(),
+            0
+        );
+        assert_eq!(
+            lowering
+                .parse_char_literal(ch_ascii, CharEncoding::Wide, span())
+                .unwrap(),
+            u32::from(b'a')
+        );
+        assert_eq!(
+            lowering
+                .parse_char_literal(ch_65536, CharEncoding::Wide, span())
+                .unwrap(),
+            0
+        );
+        assert_eq!(
+            lowering
+                .parse_char_literal(ch_65536, CharEncoding::Utf32, span())
+                .unwrap(),
+            65536
+        );
+        assert_eq!(lowering.diagnostics.len(), 4);
+
+        assert_eq!(hir_int_rank(IntegerRank::Char), IntRank::Char);
+        assert_eq!(hir_int_rank(IntegerRank::Short), IntRank::Short);
+        assert_eq!(hir_int_rank(IntegerRank::Int), IntRank::Int);
+        assert_eq!(hir_int_rank(IntegerRank::Long), IntRank::Long);
+        assert_eq!(hir_int_rank(IntegerRank::LongLong), IntRank::LongLong);
     }
 }

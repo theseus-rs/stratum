@@ -610,4 +610,117 @@ mod tests {
         };
         assert!(parser.parse_alignof().is_err());
     }
+
+    #[test]
+    fn sizeof_and_alignof_compound_literals_and_invalid_primary_cast() {
+        let parse_c23 = |src: &str| {
+            let mut interner = Interner::new();
+            let lexed = stratum_c_lexer::lex(src, FileId::from_raw(0), &mut interner).unwrap();
+            let finalized =
+                crate::finalize_with_dialect(&lexed.tokens, &mut interner, Dialect::C23);
+            crate::parse_with_dialect(&finalized.tokens, interner, Dialect::C23).unwrap()
+        };
+
+        let ok = parse_c23(
+            "int f(void) { return (int)sizeof (int){1} + (int)sizeof (int[]){1, 2}[0] + (int)alignof (int){1}; }",
+        );
+        assert!(!ok.has_errors(), "unexpected errors: {:?}", ok.diagnostics);
+
+        let err = parse_c23("void f(int x) { ++(int)x; }");
+        assert!(err.has_errors());
+    }
+
+    #[test]
+    fn parse_primary_handles_all_byte_string_and_char_encodings() {
+        let src = r#"void f(void) {
+            const void *a = "\xff";
+            const void *b = u8"hi";
+            const void *c = L"hi";
+            const void *d = u"hi";
+            const void *e = U"hi";
+            int k = 'a' + u8'a' + L'a' + u'a' + U'a';
+        }"#;
+        let mut interner = Interner::new();
+        let lexed = stratum_c_lexer::lex(src, FileId::from_raw(0), &mut interner).unwrap();
+        let finalized = crate::finalize_with_dialect(&lexed.tokens, &mut interner, Dialect::C23);
+        assert!(finalized.diagnostics.is_empty());
+        let parsed = crate::parse_with_dialect(&finalized.tokens, interner, Dialect::C23).unwrap();
+        assert!(!parsed.has_errors());
+
+        // Exercise ByteString hex-decoding fallback branches directly.
+        let uninterned = [Token {
+            kind: TokenKind::ByteString {
+                encoding: stratum_c_lexer::StringEncoding::Narrow,
+                text: Symbol::default(),
+                hex: Symbol::default(),
+            },
+            span: span(),
+        }];
+        let mut empty_parser = Parser {
+            tokens: &uninterned,
+            pos: 0,
+            ast: CAst::with_interner(Interner::new()),
+            diagnostics: Vec::new(),
+            names: vec![HashMap::default()],
+            dialect: Dialect::C23,
+        };
+        let n0 = empty_parser.parse_primary().ok().unwrap();
+        assert_eq!(empty_parser.ast.string_literal_bytes(n0), None);
+
+        let mut interner = Interner::new();
+        let text = interner.intern("A").unwrap();
+        let bad_hex = interner.intern("zz").unwrap();
+        let plain_units_hex = interner.intern("00000041").unwrap();
+        let tokens = [
+            Token {
+                kind: TokenKind::ByteString {
+                    encoding: stratum_c_lexer::StringEncoding::Narrow,
+                    text,
+                    hex: bad_hex,
+                },
+                span: span(),
+            },
+            Token {
+                kind: TokenKind::ByteString {
+                    encoding: stratum_c_lexer::StringEncoding::Wide,
+                    text,
+                    hex: plain_units_hex,
+                },
+                span: span(),
+            },
+            Token {
+                kind: TokenKind::ByteString {
+                    encoding: stratum_c_lexer::StringEncoding::Wide,
+                    text,
+                    hex: bad_hex,
+                },
+                span: span(),
+            },
+            Token {
+                kind: TokenKind::ByteString {
+                    encoding: stratum_c_lexer::StringEncoding::Utf16,
+                    text,
+                    hex: bad_hex,
+                },
+                span: span(),
+            },
+        ];
+        let mut parser = Parser {
+            tokens: &tokens,
+            pos: 0,
+            ast: CAst::with_interner(interner),
+            diagnostics: Vec::new(),
+            names: vec![HashMap::default()],
+            dialect: Dialect::C23,
+        };
+        let n1 = parser.parse_primary().ok().unwrap();
+        assert_eq!(parser.ast.string_literal_bytes(n1), None);
+        let n2 = parser.parse_primary().ok().unwrap();
+        assert_eq!(parser.ast.string_literal_units(n2), Some(&[0x41][..]));
+        assert_eq!(parser.ast.string_literal_unit_escapes(n2), None);
+        let n3 = parser.parse_primary().ok().unwrap();
+        assert_eq!(parser.ast.string_literal_units(n3), None);
+        let n4 = parser.parse_primary().ok().unwrap();
+        assert_eq!(parser.ast.string_literal_units(n4), None);
+    }
 }

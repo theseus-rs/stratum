@@ -616,11 +616,32 @@ fn review_batch6_round5_r5_c23_balanced_attribute_skippers() {
         "[[vendor::attr([)]] int x;",
         "[[vendor::attr(a[b[0])]] int x;",
         "[[vendor::attr({a)]] int x;",
+        "[[foo ) ]] int x;",
+        "[[foo } ]] int x;",
+        "[[foo ] bar]] int x;",
+        "[[vendor::attr([)]]] int x;",
+        "[[vendor::attr({[})]]] int x;",
     ] {
         let parsed = parse_check(bad);
         assert!(
             parsed.has_errors(),
             "R-5 unbalanced attribute tokens should error for `{bad}`"
+        );
+    }
+
+    // Batch 9 Round 4 R-2: C23 attributes in pointer declarators before qualifiers / chained `*`.
+    for good_ptr in [
+        "int * [[maybe_unused]] const p;",
+        "int * [[maybe_unused]] * p;",
+        "int * const [[maybe_unused]] volatile * [[maybe_unused]] p;",
+        "int ([[maybe_unused]] *p);",
+        "unsigned long n = sizeof(int * [[maybe_unused]] const);",
+    ] {
+        let parsed = parse_check(good_ptr);
+        assert!(
+            !parsed.has_errors(),
+            "R-2 C23 pointer attribute declaration should parse `{good_ptr}`, got: {:?}",
+            parsed.diagnostics
         );
     }
 }

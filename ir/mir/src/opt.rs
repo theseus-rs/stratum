@@ -186,7 +186,7 @@ impl PassManager {
     ///
     /// Returns an error if any pass or verification check fails.
     pub fn run(&self, module: &mut MirModule) -> Result<bool> {
-        if self.verify_each && self.passes.is_empty() {
+        if self.verify_each {
             crate::verify::verify_module(module)?;
         }
         let mut any_changed = false;

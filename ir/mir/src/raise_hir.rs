@@ -77,52 +77,57 @@ fn is_byte_aligned_type(
     root: MirTypeId,
     memo: &mut HashMap<MirTypeId, bool>,
 ) -> bool {
+    enum Work {
+        Eval(MirTypeId),
+        FinishArray(MirTypeId, MirTypeId),
+        FinishRecord(MirTypeId, Vec<MirTypeId>),
+    }
     if let Some(&cached) = memo.get(&root) {
         return cached;
     }
-    let mut stack: Vec<(MirTypeId, bool)> = vec![(root, false)];
-    while let Some((ty, children_done)) = stack.pop() {
-        if memo.contains_key(&ty) {
-            continue;
-        }
-        if children_done {
-            let val = match mir.ty(ty) {
-                MirType::Int(IntBits::I1 | IntBits::I8) => true,
-                MirType::Array { elem, .. } => *memo.get(elem).unwrap_or(&false),
-                MirType::Struct { fields, .. } | MirType::Union { fields, .. } => fields
-                    .iter()
-                    .all(|f| f.bit_width.is_none() && *memo.get(&f.ty).unwrap_or(&false)),
-                _ => false,
-            };
-            memo.insert(ty, val);
-            continue;
-        }
-        match mir.ty(ty) {
-            MirType::Int(IntBits::I1 | IntBits::I8) => {
-                memo.insert(ty, true);
+    let mut stack: Vec<Work> = vec![Work::Eval(root)];
+    while let Some(item) = stack.pop() {
+        match item {
+            Work::FinishArray(ty, elem) => {
+                memo.insert(ty, *memo.get(&elem).unwrap_or(&false));
             }
-            MirType::Array { elem, .. } => {
-                if let Some(&val) = memo.get(elem) {
-                    memo.insert(ty, val);
-                } else {
-                    stack.push((ty, true));
-                    stack.push((*elem, false));
+            Work::FinishRecord(ty, field_tys) => {
+                let val = field_tys.iter().all(|f| *memo.get(f).unwrap_or(&false));
+                memo.insert(ty, val);
+            }
+            Work::Eval(ty) => {
+                if memo.contains_key(&ty) {
+                    continue;
                 }
-            }
-            MirType::Struct { fields, .. } | MirType::Union { fields, .. } => {
-                if fields.iter().any(|f| f.bit_width.is_some()) {
-                    memo.insert(ty, false);
-                } else {
-                    stack.push((ty, true));
-                    for f in fields {
-                        if !memo.contains_key(&f.ty) {
-                            stack.push((f.ty, false));
+                match mir.ty(ty) {
+                    MirType::Int(IntBits::I1 | IntBits::I8) => {
+                        memo.insert(ty, true);
+                    }
+                    MirType::Array { elem, .. } => {
+                        if let Some(&val) = memo.get(elem) {
+                            memo.insert(ty, val);
+                        } else {
+                            stack.push(Work::FinishArray(ty, *elem));
+                            stack.push(Work::Eval(*elem));
                         }
                     }
+                    MirType::Struct { fields, .. } | MirType::Union { fields, .. } => {
+                        if fields.iter().any(|f| f.bit_width.is_some()) {
+                            memo.insert(ty, false);
+                        } else {
+                            let field_tys: Vec<MirTypeId> = fields.iter().map(|f| f.ty).collect();
+                            stack.push(Work::FinishRecord(ty, field_tys));
+                            for f in fields {
+                                if !memo.contains_key(&f.ty) {
+                                    stack.push(Work::Eval(f.ty));
+                                }
+                            }
+                        }
+                    }
+                    _ => {
+                        memo.insert(ty, false);
+                    }
                 }
-            }
-            _ => {
-                memo.insert(ty, false);
             }
         }
     }
@@ -478,19 +483,12 @@ impl MirRaiser<'_> {
                 visited_types.insert(tid);
                 match self.mir.ty(tid).clone() {
                     MirType::Struct { name, fields, .. } => {
-                        if !self.record_tags.contains_key(&tid) {
-                            self.emit_record_def(tid, RecordKind::Struct, name, &fields)?;
-                        }
+                        self.emit_record_def(tid, RecordKind::Struct, name, &fields)?;
                     }
                     MirType::Union { name, fields } => {
-                        if !self.record_tags.contains_key(&tid) {
-                            self.emit_record_def(tid, RecordKind::Union, name, &fields)?;
-                        }
+                        self.emit_record_def(tid, RecordKind::Union, name, &fields)?;
                     }
-                    MirType::Array { .. }
-                        if ssa_array_tys.contains(&tid)
-                            && !self.array_wrap_tags.contains_key(&tid) =>
-                    {
+                    MirType::Array { .. } if ssa_array_tys.contains(&tid) => {
                         self.emit_array_wrapper_def(tid)?;
                     }
                     _ => {}
@@ -499,10 +497,6 @@ impl MirRaiser<'_> {
             }
             match self.mir.ty(tid) {
                 MirType::Struct { fields, .. } | MirType::Union { fields, .. } => {
-                    if self.record_tags.contains_key(&tid) {
-                        visited_types.insert(tid);
-                        continue;
-                    }
                     stack.push((tid, true));
                     for f in fields.iter().rev() {
                         if !visited_types.contains(&f.ty) {
@@ -804,144 +798,171 @@ impl MirRaiser<'_> {
         root_ty: MirTypeId,
         root_hint: Option<&SourceTypeHint>,
     ) -> Result<HirTypeId> {
-        enum Work<'a> {
-            Enter(MirTypeId, Option<&'a SourceTypeHint>),
-            FinishArray {
+        enum Frame<'m> {
+            Array {
                 ty: MirTypeId,
                 len: u64,
                 cache: bool,
             },
-            FinishFunc {
+            FuncParam {
                 ty: MirTypeId,
-                param_count: usize,
+                params: &'m [MirTypeId],
+                next_idx: usize,
+                out: Vec<HirTypeId>,
+                ret: MirTypeId,
                 variadic: bool,
-                cache: bool,
+            },
+            FuncRet {
+                ty: MirTypeId,
+                params: Vec<HirTypeId>,
+                variadic: bool,
             },
         }
 
-        let mut work: Vec<Work<'_>> = vec![Work::Enter(root_ty, root_hint)];
-        let mut results: Vec<HirTypeId> = Vec::new();
-        while let Some(item) = work.pop() {
-            match item {
-                Work::Enter(ty, hint) => {
-                    if hint.is_none()
-                        && let Some(&cached) = self.type_cache.get(&ty)
-                    {
-                        results.push(cached);
+        let mir = self.mir;
+        let mut stack: Vec<Frame<'_>> = Vec::new();
+        let mut cur = (root_ty, root_hint);
+        'outer: loop {
+            let (ty, hint) = cur;
+            let mut val = if hint.is_none()
+                && let Some(&cached) = self.type_cache.get(&ty)
+            {
+                cached
+            } else {
+                let hty = match mir.ty(ty) {
+                    MirType::Void | MirType::Vector { .. } => self.hir.alloc_type(HirType::Void)?,
+                    MirType::Int(bits) => {
+                        if *bits == IntBits::I1 {
+                            self.hir.alloc_type(HirType::Bool)?
+                        } else {
+                            let signed = !matches!(hint, Some(SourceTypeHint::UnsignedInt(_)));
+                            let width = hir_width_from_bits(*bits);
+                            self.alloc_int_type(signed, width)?
+                        }
+                    }
+                    MirType::Float(kind) => {
+                        self.hir.alloc_type(HirType::Float { bits: kind.bits() })?
+                    }
+                    MirType::Ptr => {
+                        let pointee = if let Some(SourceTypeHint::Pointer(inner)) = hint
+                            && let Some(resolved_inner) = self.raise_hint_type(inner)?
+                        {
+                            resolved_inner
+                        } else {
+                            self.hir.alloc_type(HirType::Void)?
+                        };
+                        self.hir.alloc_type(HirType::Pointer(pointee))?
+                    }
+                    MirType::Struct { .. } | MirType::Union { .. } => {
+                        let &(kind, name) = self.record_tags.index(&ty);
+                        self.hir.alloc_type(HirType::Tag {
+                            kind,
+                            name: Some(name),
+                        })?
+                    }
+                    MirType::Array { elem, len } => {
+                        let elem_hint = match hint {
+                            Some(SourceTypeHint::Array { element, .. }) => Some(element.as_ref()),
+                            _ => None,
+                        };
+                        stack.push(Frame::Array {
+                            ty,
+                            len: *len,
+                            cache: hint.is_none(),
+                        });
+                        cur = (*elem, elem_hint);
                         continue;
                     }
-                    let hty = match self.mir.ty(ty) {
-                        MirType::Void | MirType::Vector { .. } => {
-                            self.hir.alloc_type(HirType::Void)?
-                        }
-                        MirType::Int(bits) => {
-                            if *bits == IntBits::I1 {
-                                self.hir.alloc_type(HirType::Bool)?
-                            } else {
-                                let signed = !matches!(hint, Some(SourceTypeHint::UnsignedInt(_)));
-                                let width = hir_width_from_bits(*bits);
-                                self.alloc_int_type(signed, width)?
-                            }
-                        }
-                        MirType::Float(kind) => {
-                            self.hir.alloc_type(HirType::Float { bits: kind.bits() })?
-                        }
-                        MirType::Ptr => {
-                            let pointee = if let Some(SourceTypeHint::Pointer(inner)) = hint
-                                && let Some(resolved_inner) = self.raise_hint_type(inner)?
-                            {
-                                resolved_inner
-                            } else {
-                                self.hir.alloc_type(HirType::Void)?
-                            };
-                            self.hir.alloc_type(HirType::Pointer(pointee))?
-                        }
-                        MirType::Struct { .. } | MirType::Union { .. } => {
-                            let &(kind, name) = self.record_tags.index(&ty);
-                            self.hir.alloc_type(HirType::Tag {
-                                kind,
-                                name: Some(name),
-                            })?
-                        }
-                        MirType::Array { elem, len } => {
-                            let elem_hint = match hint {
-                                Some(SourceTypeHint::Array { element, .. }) => {
-                                    Some(element.as_ref())
-                                }
-                                _ => None,
-                            };
-                            work.push(Work::FinishArray {
-                                ty,
-                                len: *len,
-                                cache: hint.is_none(),
-                            });
-                            work.push(Work::Enter(*elem, elem_hint));
-                            continue;
-                        }
-                        MirType::Func {
-                            params,
-                            ret,
-                            variadic,
-                        } => {
-                            work.push(Work::FinishFunc {
-                                ty,
-                                param_count: params.len(),
-                                variadic: *variadic,
-                                cache: hint.is_none(),
-                            });
-                            work.push(Work::Enter(*ret, None));
-                            for &p in params.iter().rev() {
-                                work.push(Work::Enter(p, None));
-                            }
-                            continue;
-                        }
-                    };
-                    if hint.is_none() {
-                        self.type_cache.insert(ty, hty);
-                    }
-                    results.push(hty);
-                }
-                Work::FinishArray { ty, len, cache } => {
-                    let element = results.pop().ok_or_else(|| {
-                        Error::Bridge("missing raised element type for array".to_string())
-                    })?;
-                    let hty = self.hir.alloc_type(HirType::Array {
-                        element,
-                        length: Some(len),
-                    })?;
-                    if cache {
-                        self.type_cache.insert(ty, hty);
-                    }
-                    results.push(hty);
-                }
-                Work::FinishFunc {
-                    ty,
-                    param_count,
-                    variadic,
-                    cache,
-                } => {
-                    let hret = results.pop().ok_or_else(|| {
-                        Error::Bridge("missing raised return type for function".to_string())
-                    })?;
-                    let split = results.len().checked_sub(param_count).ok_or_else(|| {
-                        Error::Bridge("missing raised parameter types for function".to_string())
-                    })?;
-                    let hparams = results.split_off(split);
-                    let hty = self.hir.alloc_type(HirType::Function {
-                        params: hparams,
-                        ret: hret,
+                    MirType::Func {
+                        params,
+                        ret,
                         variadic,
-                    })?;
-                    if cache {
-                        self.type_cache.insert(ty, hty);
+                    } => {
+                        if let Some(&first) = params.first() {
+                            stack.push(Frame::FuncParam {
+                                ty,
+                                params,
+                                next_idx: 1,
+                                out: Vec::with_capacity(params.len()),
+                                ret: *ret,
+                                variadic: *variadic,
+                            });
+                            cur = (first, None);
+                            continue;
+                        }
+                        stack.push(Frame::FuncRet {
+                            ty,
+                            params: Vec::new(),
+                            variadic: *variadic,
+                        });
+                        cur = (*ret, None);
+                        continue;
                     }
-                    results.push(hty);
+                };
+                if hint.is_none() {
+                    self.type_cache.insert(ty, hty);
+                }
+                hty
+            };
+
+            while let Some(frame) = stack.pop() {
+                match frame {
+                    Frame::Array { ty, len, cache } => {
+                        let hty = self.hir.alloc_type(HirType::Array {
+                            element: val,
+                            length: Some(len),
+                        })?;
+                        if cache {
+                            self.type_cache.insert(ty, hty);
+                        }
+                        val = hty;
+                    }
+                    Frame::FuncParam {
+                        ty,
+                        params,
+                        next_idx,
+                        mut out,
+                        ret,
+                        variadic,
+                    } => {
+                        out.push(val);
+                        if let Some(&next) = params.get(next_idx) {
+                            stack.push(Frame::FuncParam {
+                                ty,
+                                params,
+                                next_idx: next_idx + 1,
+                                out,
+                                ret,
+                                variadic,
+                            });
+                            cur = (next, None);
+                            continue 'outer;
+                        }
+                        stack.push(Frame::FuncRet {
+                            ty,
+                            params: out,
+                            variadic,
+                        });
+                        cur = (ret, None);
+                        continue 'outer;
+                    }
+                    Frame::FuncRet {
+                        ty,
+                        params,
+                        variadic,
+                    } => {
+                        let hty = self.hir.alloc_type(HirType::Function {
+                            params,
+                            ret: val,
+                            variadic,
+                        })?;
+                        self.type_cache.insert(ty, hty);
+                        val = hty;
+                    }
                 }
             }
+            return Ok(val);
         }
-        results
-            .pop()
-            .ok_or_else(|| Error::Bridge("missing raised type result".to_string()))
     }
 
     #[expect(
@@ -949,138 +970,158 @@ impl MirRaiser<'_> {
         reason = "iterative debug type-hint conversion avoids call-stack overflow on deep hints"
     )]
     fn raise_hint_type(&mut self, root_hint: &SourceTypeHint) -> Result<Option<HirTypeId>> {
-        enum Work<'a> {
-            Enter(&'a SourceTypeHint),
-            FinishPointer,
-            FinishArray(Option<u64>),
-            FinishFunc { param_count: usize, variadic: bool },
+        enum Frame<'a> {
+            Pointer,
+            Array(Option<u64>),
+            FuncParam {
+                params: &'a [SourceTypeHint],
+                next_idx: usize,
+                out: Vec<HirTypeId>,
+                all_ok: bool,
+                ret: &'a SourceTypeHint,
+                variadic: bool,
+            },
+            FuncRet {
+                params: Vec<HirTypeId>,
+                all_ok: bool,
+                variadic: bool,
+            },
         }
 
-        let mut work: Vec<Work<'_>> = vec![Work::Enter(root_hint)];
-        let mut results: Vec<Option<HirTypeId>> = Vec::new();
-        while let Some(item) = work.pop() {
-            match item {
-                Work::Enter(hint) => match hint {
-                    SourceTypeHint::Void => {
-                        results.push(Some(self.hir.alloc_type(HirType::Void)?));
+        let mut stack: Vec<Frame<'_>> = Vec::new();
+        let mut cur = root_hint;
+        'outer: loop {
+            let mut val = match cur {
+                SourceTypeHint::Void => Some(self.hir.alloc_type(HirType::Void)?),
+                SourceTypeHint::Bool => Some(self.hir.alloc_type(HirType::Bool)?),
+                SourceTypeHint::SignedInt(w) => Some(self.alloc_int_type(true, width_from_u8(*w))?),
+                SourceTypeHint::UnsignedInt(w) => {
+                    Some(self.alloc_int_type(false, width_from_u8(*w))?)
+                }
+                SourceTypeHint::Float(bits) => {
+                    Some(self.hir.alloc_type(HirType::Float { bits: *bits })?)
+                }
+                SourceTypeHint::Struct(name) => self.raise_hint_tag(TagKind::Struct, *name)?,
+                SourceTypeHint::Union(name) => self.raise_hint_tag(TagKind::Union, *name)?,
+                SourceTypeHint::Enum(name) => self.raise_hint_tag(TagKind::Enum, *name)?,
+                SourceTypeHint::Pointer(inner) => {
+                    stack.push(Frame::Pointer);
+                    cur = inner;
+                    continue;
+                }
+                SourceTypeHint::Array { element, length } => {
+                    if hint_is_complete_object_type(element) {
+                        stack.push(Frame::Array(*length));
+                        cur = element;
+                        continue;
                     }
-                    SourceTypeHint::Bool => {
-                        results.push(Some(self.hir.alloc_type(HirType::Bool)?));
+                    None
+                }
+                SourceTypeHint::Func {
+                    params,
+                    ret,
+                    variadic,
+                } => {
+                    let invalid_ret = matches!(
+                        ret.as_ref(),
+                        SourceTypeHint::Array { .. } | SourceTypeHint::Func { .. }
+                    );
+                    let invalid_param = params.iter().any(|p| {
+                        matches!(p, SourceTypeHint::Void) && (*variadic || params.len() > 1)
+                    });
+                    if invalid_ret || invalid_param {
+                        None
+                    } else if let Some(first) = params.first() {
+                        stack.push(Frame::FuncParam {
+                            params,
+                            next_idx: 1,
+                            out: Vec::with_capacity(params.len()),
+                            all_ok: true,
+                            ret,
+                            variadic: *variadic,
+                        });
+                        cur = first;
+                        continue;
+                    } else {
+                        stack.push(Frame::FuncRet {
+                            params: Vec::new(),
+                            all_ok: true,
+                            variadic: *variadic,
+                        });
+                        cur = ret;
+                        continue;
                     }
-                    SourceTypeHint::SignedInt(w) => {
-                        results.push(Some(self.alloc_int_type(true, width_from_u8(*w))?));
+                }
+            };
+
+            while let Some(frame) = stack.pop() {
+                match frame {
+                    Frame::Pointer => {
+                        let p = match val {
+                            Some(t) => t,
+                            None => self.hir.alloc_type(HirType::Void)?,
+                        };
+                        val = Some(self.hir.alloc_type(HirType::Pointer(p))?);
                     }
-                    SourceTypeHint::UnsignedInt(w) => {
-                        results.push(Some(self.alloc_int_type(false, width_from_u8(*w))?));
+                    Frame::Array(length) => {
+                        val = match val {
+                            Some(e) => {
+                                Some(self.hir.alloc_type(HirType::Array { element: e, length })?)
+                            }
+                            None => None,
+                        };
                     }
-                    SourceTypeHint::Float(bits) => {
-                        results.push(Some(self.hir.alloc_type(HirType::Float { bits: *bits })?));
-                    }
-                    SourceTypeHint::Struct(name) => {
-                        results.push(self.raise_hint_tag(TagKind::Struct, *name)?);
-                    }
-                    SourceTypeHint::Union(name) => {
-                        results.push(self.raise_hint_tag(TagKind::Union, *name)?);
-                    }
-                    SourceTypeHint::Enum(name) => {
-                        results.push(self.raise_hint_tag(TagKind::Enum, *name)?);
-                    }
-                    SourceTypeHint::Pointer(inner) => {
-                        work.push(Work::FinishPointer);
-                        work.push(Work::Enter(inner));
-                    }
-                    SourceTypeHint::Array { element, length } => {
-                        if hint_is_complete_object_type(element) {
-                            work.push(Work::FinishArray(*length));
-                            work.push(Work::Enter(element));
-                        } else {
-                            results.push(None);
-                        }
-                    }
-                    SourceTypeHint::Func {
+                    Frame::FuncParam {
                         params,
+                        next_idx,
+                        mut out,
+                        mut all_ok,
                         ret,
                         variadic,
                     } => {
-                        let invalid_ret = matches!(
-                            ret.as_ref(),
-                            SourceTypeHint::Array { .. } | SourceTypeHint::Func { .. }
-                        );
-                        let invalid_param = params.iter().any(|p| {
-                            matches!(p, SourceTypeHint::Void) && (*variadic || params.len() > 1)
-                        });
-                        if invalid_ret || invalid_param {
-                            results.push(None);
-                        } else {
-                            work.push(Work::FinishFunc {
-                                param_count: params.len(),
-                                variadic: *variadic,
-                            });
-                            work.push(Work::Enter(ret));
-                            for p in params.iter().rev() {
-                                work.push(Work::Enter(p));
-                            }
-                        }
-                    }
-                },
-                Work::FinishPointer => {
-                    let inner = results.pop().ok_or_else(|| {
-                        Error::Bridge("missing raised pointer hint pointee".to_string())
-                    })?;
-                    let p = match inner {
-                        Some(t) => t,
-                        None => self.hir.alloc_type(HirType::Void)?,
-                    };
-                    results.push(Some(self.hir.alloc_type(HirType::Pointer(p))?));
-                }
-                Work::FinishArray(length) => {
-                    let elem = results.pop().ok_or_else(|| {
-                        Error::Bridge("missing raised array hint element".to_string())
-                    })?;
-                    let out = match elem {
-                        Some(e) => {
-                            Some(self.hir.alloc_type(HirType::Array { element: e, length })?)
-                        }
-                        None => None,
-                    };
-                    results.push(out);
-                }
-                Work::FinishFunc {
-                    param_count,
-                    variadic,
-                } => {
-                    let hret = results.pop().ok_or_else(|| {
-                        Error::Bridge("missing raised function hint return type".to_string())
-                    })?;
-                    let split = results.len().checked_sub(param_count).ok_or_else(|| {
-                        Error::Bridge("missing raised function hint parameter types".to_string())
-                    })?;
-                    let raw_params = results.split_off(split);
-                    let mut hparams = Vec::with_capacity(param_count);
-                    let mut all_ok = hret.is_some();
-                    for p in raw_params {
-                        if let Some(pt) = p {
-                            hparams.push(pt);
+                        if let Some(pt) = val {
+                            out.push(pt);
                         } else {
                             all_ok = false;
                         }
-                    }
-                    let out = if all_ok && let Some(hr) = hret {
-                        Some(self.hir.alloc_type(HirType::Function {
-                            params: hparams,
-                            ret: hr,
+                        if let Some(next) = params.get(next_idx) {
+                            stack.push(Frame::FuncParam {
+                                params,
+                                next_idx: next_idx + 1,
+                                out,
+                                all_ok,
+                                ret,
+                                variadic,
+                            });
+                            cur = next;
+                            continue 'outer;
+                        }
+                        stack.push(Frame::FuncRet {
+                            params: out,
+                            all_ok,
                             variadic,
-                        })?)
-                    } else {
-                        None
-                    };
-                    results.push(out);
+                        });
+                        cur = ret;
+                        continue 'outer;
+                    }
+                    Frame::FuncRet {
+                        params,
+                        all_ok,
+                        variadic,
+                    } => {
+                        val = match val {
+                            Some(hr) if all_ok => Some(self.hir.alloc_type(HirType::Function {
+                                params,
+                                ret: hr,
+                                variadic,
+                            })?),
+                            _ => None,
+                        };
+                    }
                 }
             }
+            return Ok(val);
         }
-        results
-            .pop()
-            .ok_or_else(|| Error::Bridge("missing raised hint type result".to_string()))
     }
 
     fn raise_hint_tag(
@@ -1107,159 +1148,182 @@ impl MirRaiser<'_> {
         reason = "iterative MIR-to-HIR constant initializer lowering avoids call-stack overflow on deep aggregates"
     )]
     fn raise_const_init(&mut self, root_val: &ConstValue, span: Span) -> Result<HirInit> {
-        enum Work<'a> {
-            Enter(&'a ConstValue),
-            FinishSingleField(HirSymbol),
-            FinishStruct(Vec<HirSymbol>),
-            FinishArray(usize),
+        enum Frame<'a> {
+            SingleField(HirSymbol),
+            Struct {
+                fnames: Vec<HirSymbol>,
+                vals: Vec<&'a ConstValue>,
+                next_idx: usize,
+                out: Vec<InitEntry>,
+            },
+            Array {
+                elements: &'a [ConstValue],
+                next_idx: usize,
+                out: Vec<InitEntry>,
+            },
         }
 
-        let mut work: Vec<Work<'_>> = vec![Work::Enter(root_val)];
-        let mut results: Vec<HirInit> = Vec::new();
-        while let Some(item) = work.pop() {
-            match item {
-                Work::Enter(val) => match val {
-                    ConstValue::Union { ty, field, value } => {
-                        let &fname =
-                            self.record_field_names.get(&(*ty, *field)).ok_or_else(|| {
-                                Error::Unsupported(
-                                    "unnamed bit-field union initializer cannot be raised losslessly"
-                                        .to_string(),
-                                )
-                            })?;
-                        work.push(Work::FinishSingleField(fname));
-                        work.push(Work::Enter(value));
-                    }
-                    ConstValue::Aggregate { ty, elements } => {
-                        if matches!(self.mir.ty(*ty), MirType::Union { .. }) {
-                            let first = elements.index(0);
-                            let &fname = self
-                                .record_field_names
-                                .get(&(*ty, 0))
-                                .ok_or_else(|| {
-                                    Error::Unsupported(
-                                        "unnamed bit-field union initializer cannot be raised losslessly"
-                                            .to_string(),
-                                    )
-                                })?;
-                            work.push(Work::FinishSingleField(fname));
-                            work.push(Work::Enter(first));
-                        } else if let MirType::Struct { fields, .. } = self.mir.ty(*ty) {
-                            let mut fnames = Vec::with_capacity(elements.len());
-                            let mut child_vals = Vec::with_capacity(elements.len());
-                            for (idx, (elem, field)) in
-                                elements.iter().zip(fields.iter()).enumerate()
-                            {
-                                if field.bit_width.is_some() && field.name.is_none() {
-                                    if !matches!(
-                                        elem,
-                                        ConstValue::Zero(_) | ConstValue::Int { value: 0, .. }
-                                    ) {
-                                        return Err(Error::Unsupported(
-                                            "non-zero unnamed bit-field struct initializer cannot be raised losslessly"
-                                                .to_string(),
-                                        ));
-                                    }
-                                    continue;
-                                }
-                                fnames.push(*self.record_field_names.index(&(*ty, idx)));
-                                child_vals.push(elem);
-                            }
-                            work.push(Work::FinishStruct(fnames));
-                            for elem in child_vals.into_iter().rev() {
-                                work.push(Work::Enter(elem));
-                            }
-                        } else {
-                            work.push(Work::FinishArray(elements.len()));
-                            for elem in elements.iter().rev() {
-                                work.push(Work::Enter(elem));
-                            }
-                        }
-                    }
-                    ConstValue::Bytes(bytes) => {
-                        if let Some(prefix) = bytes.strip_suffix(&[0])
-                            && let Ok(text) = core::str::from_utf8(prefix)
-                        {
-                            let sym = self.hir.intern(text)?;
-                            let node = self.hir.alloc(HirNode::StringLiteral(sym), span)?;
-                            results.push(HirInit::Expr(node));
-                        } else {
-                            let mut entries = Vec::with_capacity(bytes.len());
-                            for &b in bytes {
-                                let node =
-                                    self.hir.alloc(HirNode::IntLiteral(i128::from(b)), span)?;
-                                entries.push(InitEntry {
-                                    designators: Vec::new(),
-                                    value: HirInit::Expr(node),
-                                });
-                            }
-                            results.push(HirInit::List(entries));
-                        }
-                    }
-                    ConstValue::Undef(_) => {
-                        return Err(Error::Unsupported(
-                            "undef constant initializer cannot be raised losslessly to HIR"
+        let mut stack: Vec<Frame<'_>> = Vec::new();
+        let mut cur = root_val;
+        'outer: loop {
+            let mut val = match cur {
+                ConstValue::Union { ty, field, value } => {
+                    let &fname = self.record_field_names.get(&(*ty, *field)).ok_or_else(|| {
+                        Error::Unsupported(
+                            "unnamed bit-field union initializer cannot be raised losslessly"
                                 .to_string(),
-                        ));
-                    }
-                    ConstValue::Zero(ty) => {
-                        let init = if matches!(
-                            self.mir.ty(*ty),
-                            MirType::Array { .. } | MirType::Struct { .. } | MirType::Union { .. }
-                        ) {
-                            self.raise_zero_aggregate_init(*ty, span)?
-                        } else {
-                            HirInit::Expr(self.raise_const_expr(val, None, span)?)
-                        };
-                        results.push(init);
-                    }
-                    _ => {
-                        results.push(HirInit::Expr(self.raise_const_expr(val, None, span)?));
-                    }
-                },
-                Work::FinishSingleField(fname) => {
-                    let value = results.pop().ok_or_else(|| {
-                        Error::Bridge("missing raised union field initializer".to_string())
+                        )
                     })?;
-                    results.push(HirInit::List(vec![InitEntry {
-                        designators: vec![stratum_hir::Designator::Field(fname)],
-                        value,
-                    }]));
+                    stack.push(Frame::SingleField(fname));
+                    cur = value;
+                    continue;
                 }
-                Work::FinishStruct(fnames) => {
-                    let split = results.len().checked_sub(fnames.len()).ok_or_else(|| {
-                        Error::Bridge("missing raised struct field initializers".to_string())
-                    })?;
-                    let child_inits = results.split_off(split);
-                    let entries = fnames
-                        .into_iter()
-                        .zip(child_inits)
-                        .map(|(fname, value)| InitEntry {
+                ConstValue::Aggregate { ty, elements } => {
+                    if matches!(self.mir.ty(*ty), MirType::Union { .. }) {
+                        let first = elements.index(0);
+                        let &fname = self.record_field_names.get(&(*ty, 0)).ok_or_else(|| {
+                            Error::Unsupported(
+                                "unnamed bit-field union initializer cannot be raised losslessly"
+                                    .to_string(),
+                            )
+                        })?;
+                        stack.push(Frame::SingleField(fname));
+                        cur = first;
+                        continue;
+                    } else if let MirType::Struct { fields, .. } = self.mir.ty(*ty) {
+                        let mut fnames = Vec::with_capacity(elements.len());
+                        let mut child_vals = Vec::with_capacity(elements.len());
+                        for (idx, (elem, field)) in elements.iter().zip(fields.iter()).enumerate() {
+                            if field.bit_width.is_some() && field.name.is_none() {
+                                if !matches!(
+                                    elem,
+                                    ConstValue::Zero(_) | ConstValue::Int { value: 0, .. }
+                                ) {
+                                    return Err(Error::Unsupported(
+                                        "non-zero unnamed bit-field struct initializer cannot be raised losslessly"
+                                            .to_string(),
+                                    ));
+                                }
+                                continue;
+                            }
+                            fnames.push(*self.record_field_names.index(&(*ty, idx)));
+                            child_vals.push(elem);
+                        }
+                        if let Some(&first) = child_vals.first() {
+                            stack.push(Frame::Struct {
+                                out: Vec::with_capacity(fnames.len()),
+                                fnames,
+                                vals: child_vals,
+                                next_idx: 1,
+                            });
+                            cur = first;
+                            continue;
+                        }
+                        HirInit::List(Vec::new())
+                    } else if let Some(first) = elements.first() {
+                        stack.push(Frame::Array {
+                            elements,
+                            next_idx: 1,
+                            out: Vec::with_capacity(elements.len()),
+                        });
+                        cur = first;
+                        continue;
+                    } else {
+                        HirInit::List(Vec::new())
+                    }
+                }
+                ConstValue::Bytes(bytes) => {
+                    if let Some(prefix) = bytes.strip_suffix(&[0])
+                        && let Ok(text) = core::str::from_utf8(prefix)
+                    {
+                        let sym = self.hir.intern(text)?;
+                        let node = self.hir.alloc(HirNode::StringLiteral(sym), span)?;
+                        HirInit::Expr(node)
+                    } else {
+                        let mut entries = Vec::with_capacity(bytes.len());
+                        for &b in bytes {
+                            let node = self.hir.alloc(HirNode::IntLiteral(i128::from(b)), span)?;
+                            entries.push(InitEntry {
+                                designators: Vec::new(),
+                                value: HirInit::Expr(node),
+                            });
+                        }
+                        HirInit::List(entries)
+                    }
+                }
+                ConstValue::Undef(_) => {
+                    return Err(Error::Unsupported(
+                        "undef constant initializer cannot be raised losslessly to HIR".to_string(),
+                    ));
+                }
+                ConstValue::Zero(ty) => {
+                    if matches!(
+                        self.mir.ty(*ty),
+                        MirType::Array { .. } | MirType::Struct { .. } | MirType::Union { .. }
+                    ) {
+                        self.raise_zero_aggregate_init(*ty, span)?
+                    } else {
+                        HirInit::Expr(self.raise_const_expr(cur, None, span)?)
+                    }
+                }
+                _ => HirInit::Expr(self.raise_const_expr(cur, None, span)?),
+            };
+
+            while let Some(frame) = stack.pop() {
+                match frame {
+                    Frame::SingleField(fname) => {
+                        val = HirInit::List(vec![InitEntry {
                             designators: vec![stratum_hir::Designator::Field(fname)],
-                            value,
-                        })
-                        .collect();
-                    results.push(HirInit::List(entries));
-                }
-                Work::FinishArray(count) => {
-                    let split = results.len().checked_sub(count).ok_or_else(|| {
-                        Error::Bridge("missing raised array element initializers".to_string())
-                    })?;
-                    let child_inits = results.split_off(split);
-                    let entries = child_inits
-                        .into_iter()
-                        .map(|value| InitEntry {
+                            value: val,
+                        }]);
+                    }
+                    Frame::Struct {
+                        fnames,
+                        vals,
+                        next_idx,
+                        mut out,
+                    } => {
+                        let fname = *fnames.index(next_idx - 1);
+                        out.push(InitEntry {
+                            designators: vec![stratum_hir::Designator::Field(fname)],
+                            value: val,
+                        });
+                        if let Some(&next) = vals.get(next_idx) {
+                            stack.push(Frame::Struct {
+                                fnames,
+                                vals,
+                                next_idx: next_idx + 1,
+                                out,
+                            });
+                            cur = next;
+                            continue 'outer;
+                        }
+                        val = HirInit::List(out);
+                    }
+                    Frame::Array {
+                        elements,
+                        next_idx,
+                        mut out,
+                    } => {
+                        out.push(InitEntry {
                             designators: Vec::new(),
-                            value,
-                        })
-                        .collect();
-                    results.push(HirInit::List(entries));
+                            value: val,
+                        });
+                        if let Some(next) = elements.get(next_idx) {
+                            stack.push(Frame::Array {
+                                elements,
+                                next_idx: next_idx + 1,
+                                out,
+                            });
+                            cur = next;
+                            continue 'outer;
+                        }
+                        val = HirInit::List(out);
+                    }
                 }
             }
+            return Ok(val);
         }
-        results
-            .pop()
-            .ok_or_else(|| Error::Bridge("missing raised constant initializer".to_string()))
     }
 
     fn raise_zero_aggregate_init(&mut self, ty: MirTypeId, span: Span) -> Result<HirInit> {
@@ -1543,7 +1607,6 @@ struct RegionFrame {
     stop_at: Option<BlockId>,
     active_loop: Option<(BlockId, BlockId)>,
     out: Vec<HirNodeId>,
-    pending: Option<RegionContinuation>,
 }
 
 struct FnRaiser<'a, 'b> {
@@ -1644,9 +1707,7 @@ impl<'a, 'b> FnRaiser<'a, 'b> {
                 }
             }
             for &iid in &bb.insts {
-                if let Some(vid) = func.inst(iid).result
-                    && !val_names.contains_key(&vid)
-                {
+                if let Some(vid) = func.inst(iid).result {
                     let unique = local_names.alloc(format!("__v{}", vid.raw()));
                     val_names.insert(vid, parent.hir.intern(&unique)?);
                 }
@@ -1728,9 +1789,7 @@ impl<'a, 'b> FnRaiser<'a, 'b> {
                     }
                 }
                 for &iid in &bb.insts {
-                    if let Some(vid) = func.inst(iid).result
-                        && seen_vals.insert(vid)
-                    {
+                    if let Some(vid) = func.inst(iid).result {
                         vals.push((vid, func.value_ty(vid)));
                     }
                 }
@@ -1777,29 +1836,21 @@ impl<'a, 'b> FnRaiser<'a, 'b> {
         active_loop: Option<(BlockId, BlockId)>,
         out: &mut Vec<HirNodeId>,
     ) -> Result<()> {
-        let mut frames = vec![RegionFrame {
+        let mut cur = RegionFrame {
             current: Some(start),
             stop_at,
             active_loop,
             out: core::mem::take(out),
-            pending: None,
-        }];
+        };
+        let mut stack: Vec<(RegionFrame, RegionContinuation)> = Vec::new();
 
-        while let Some((next_bid, stop_at, active_loop)) = frames
-            .last_mut()
-            .map(|frame| (frame.current.take(), frame.stop_at, frame.active_loop))
-        {
+        loop {
+            let next_bid = cur.current.take();
             let Some(bid) = next_bid else {
-                let Some(finished) = frames.pop() else {
-                    break;
-                };
-                let Some(parent) = frames.last_mut() else {
+                let finished = cur;
+                let Some((mut parent, cont)) = stack.pop() else {
                     *out = finished.out;
                     break;
-                };
-                let Some(cont) = parent.pending.take() else {
-                    parent.out.extend(finished.out);
-                    continue;
                 };
                 match cont {
                     RegionContinuation::WhileBody { bid, span, exit_bb } => {
@@ -1822,8 +1873,6 @@ impl<'a, 'b> FnRaiser<'a, 'b> {
                                 .out
                                 .push(self.parent.hir.alloc(HirNode::Continue, span)?);
                             parent.current = None;
-                        } else if Some(exit_bb) == parent.stop_at {
-                            parent.current = None;
                         } else if !self.emitted.contains(&exit_bb)
                             && self.cfg.preds.get(&exit_bb).is_some_and(|ps| {
                                 ps.iter()
@@ -1835,6 +1884,7 @@ impl<'a, 'b> FnRaiser<'a, 'b> {
                             self.emit_goto(exit_bb, &mut parent.out)?;
                             parent.current = None;
                         }
+                        cur = parent;
                     }
                     RegionContinuation::BranchThen {
                         bid,
@@ -1850,7 +1900,7 @@ impl<'a, 'b> FnRaiser<'a, 'b> {
                         let parent_stop = parent.stop_at;
                         let parent_loop = parent.active_loop;
                         let arm_join = join.or(parent_stop);
-                        let parent_depth = frames.len().saturating_sub(1);
+                        let parent_depth = stack.len();
                         if self.try_inline_branch_arm(
                             else_target.block,
                             arm_join,
@@ -1858,24 +1908,24 @@ impl<'a, 'b> FnRaiser<'a, 'b> {
                             parent_depth,
                             &mut else_stmts,
                         )? {
-                            if let Some(p) = frames.last_mut() {
-                                p.pending = Some(RegionContinuation::BranchElse {
+                            stack.push((
+                                parent,
+                                RegionContinuation::BranchElse {
                                     bid,
                                     span,
                                     cond_expr,
                                     block_stmts,
                                     then_stmts,
                                     join,
-                                });
-                            }
-                            frames.push(RegionFrame {
+                                },
+                            ));
+                            cur = RegionFrame {
                                 current: Some(else_target.block),
                                 stop_at: arm_join,
                                 active_loop: parent_loop,
                                 out: else_stmts,
-                                pending: None,
-                            });
-                        } else if let Some(p) = frames.last_mut() {
+                            };
+                        } else {
                             self.finish_branch_node(
                                 bid,
                                 span,
@@ -1884,8 +1934,9 @@ impl<'a, 'b> FnRaiser<'a, 'b> {
                                 then_stmts,
                                 else_stmts,
                                 join,
-                                p,
+                                &mut parent,
                             )?;
+                            cur = parent;
                         }
                     }
                     RegionContinuation::BranchElse {
@@ -1905,23 +1956,21 @@ impl<'a, 'b> FnRaiser<'a, 'b> {
                             then_stmts,
                             else_stmts,
                             join,
-                            parent,
+                            &mut parent,
                         )?;
+                        cur = parent;
                     }
                 }
                 continue;
             };
 
-            let depth = frames.len().saturating_sub(1);
+            let depth = stack.len();
+            let stop_at = cur.stop_at;
+            let active_loop = cur.active_loop;
             if Some(bid) == stop_at {
                 continue;
             }
-            if !self.emitted.insert(bid) {
-                if let Some(frame) = frames.last_mut() {
-                    self.emit_goto(bid, &mut frame.out)?;
-                }
-                continue;
-            }
+            let _ = self.emitted.insert(bid);
 
             let span = self.parent.mir.func(self.fid).block(bid).span;
             if depth < MAX_STRUCTURED_CFG_DEPTH
@@ -1955,20 +2004,20 @@ impl<'a, 'b> FnRaiser<'a, 'b> {
                 )?;
                 loop_body.push(exit_if);
                 self.emit_edge_args(&body_target, span, &mut loop_body)?;
-                if let Some(frame) = frames.last_mut() {
-                    frame.pending = Some(RegionContinuation::WhileBody {
+                stack.push((
+                    cur,
+                    RegionContinuation::WhileBody {
                         bid,
                         span,
                         exit_bb: exit_target.block,
-                    });
-                }
-                frames.push(RegionFrame {
+                    },
+                ));
+                cur = RegionFrame {
                     current: Some(body_target.block),
                     stop_at: Some(bid),
                     active_loop: Some((bid, exit_target.block)),
                     out: loop_body,
-                    pending: None,
-                });
+                };
                 continue;
             }
 
@@ -2020,23 +2069,23 @@ impl<'a, 'b> FnRaiser<'a, 'b> {
                         depth,
                         &mut then_stmts,
                     )? {
-                        if let Some(frame) = frames.last_mut() {
-                            frame.pending = Some(RegionContinuation::BranchThen {
+                        stack.push((
+                            cur,
+                            RegionContinuation::BranchThen {
                                 bid,
                                 span,
                                 cond_expr,
                                 block_stmts,
                                 else_target,
                                 join,
-                            });
-                        }
-                        frames.push(RegionFrame {
+                            },
+                        ));
+                        cur = RegionFrame {
                             current: Some(then_target.block),
                             stop_at: arm_join,
                             active_loop,
                             out: then_stmts,
-                            pending: None,
-                        });
+                        };
                         continue;
                     }
                     let mut else_stmts = Vec::new();
@@ -2048,37 +2097,35 @@ impl<'a, 'b> FnRaiser<'a, 'b> {
                         depth,
                         &mut else_stmts,
                     )? {
-                        if let Some(frame) = frames.last_mut() {
-                            frame.pending = Some(RegionContinuation::BranchElse {
+                        stack.push((
+                            cur,
+                            RegionContinuation::BranchElse {
                                 bid,
                                 span,
                                 cond_expr,
                                 block_stmts,
                                 then_stmts,
                                 join,
-                            });
-                        }
-                        frames.push(RegionFrame {
+                            },
+                        ));
+                        cur = RegionFrame {
                             current: Some(else_target.block),
                             stop_at: arm_join,
                             active_loop,
                             out: else_stmts,
-                            pending: None,
-                        });
+                        };
                         continue;
                     }
-                    if let Some(frame) = frames.last_mut() {
-                        self.finish_branch_node(
-                            bid,
-                            span,
-                            cond_expr,
-                            block_stmts,
-                            then_stmts,
-                            else_stmts,
-                            join,
-                            frame,
-                        )?;
-                    }
+                    self.finish_branch_node(
+                        bid,
+                        span,
+                        cond_expr,
+                        block_stmts,
+                        then_stmts,
+                        else_stmts,
+                        join,
+                        &mut cur,
+                    )?;
                     continue;
                 }
                 Terminator::Switch {
@@ -2198,10 +2245,8 @@ impl<'a, 'b> FnRaiser<'a, 'b> {
             } else {
                 self.parent.hir.alloc(HirNode::Block(block_stmts), span)?
             };
-            if let Some(frame) = frames.last_mut() {
-                self.push_labeled_if_needed(bid, stmt_block, span, &mut frame.out)?;
-                frame.current = next_block;
-            }
+            self.push_labeled_if_needed(bid, stmt_block, span, &mut cur.out)?;
+            cur.current = next_block;
         }
         Ok(())
     }
@@ -2236,23 +2281,13 @@ impl<'a, 'b> FnRaiser<'a, 'b> {
             span,
         )?;
         block_stmts.push(if_node);
-        let mut next_block = None;
-        if let Some(j) = join
-            && Some(j) != frame.stop_at
-        {
-            if self.emitted.contains(&j) {
-                self.emit_goto(j, &mut block_stmts)?;
-            } else {
-                next_block = Some(j);
-            }
-        }
         let stmt_block = if block_stmts.len() == 1 {
             *block_stmts.index(0)
         } else {
             self.parent.hir.alloc(HirNode::Block(block_stmts), span)?
         };
         self.push_labeled_if_needed(bid, stmt_block, span, &mut frame.out)?;
-        frame.current = next_block;
+        frame.current = join;
         Ok(())
     }
 
@@ -2524,31 +2559,29 @@ impl<'a, 'b> FnRaiser<'a, 'b> {
         signed: bool,
         span: Span,
     ) -> Result<HirNodeId> {
-        if let MirType::Int(bits) = *self.parent.mir.ty(mty) {
-            if bits == IntBits::I1 {
-                if signed {
-                    let neg_one = self.parent.hir.alloc(HirNode::IntLiteral(-1), span)?;
-                    let zero = self.parent.hir.alloc(HirNode::IntLiteral(0), span)?;
-                    return Ok(self.parent.hir.alloc(
-                        HirNode::Ternary {
-                            cond: expr,
-                            then_expr: neg_one,
-                            else_expr: zero,
-                        },
-                        span,
-                    )?);
-                }
-                return Ok(expr);
+        let bits = self.parent.mir.ty(mty).int_bits();
+        if bits == IntBits::I1 {
+            if signed {
+                let neg_one = self.parent.hir.alloc(HirNode::IntLiteral(-1), span)?;
+                let zero = self.parent.hir.alloc(HirNode::IntLiteral(0), span)?;
+                return Ok(self.parent.hir.alloc(
+                    HirNode::Ternary {
+                        cond: expr,
+                        then_expr: neg_one,
+                        else_expr: zero,
+                    },
+                    span,
+                )?);
             }
-            let ty = self
-                .parent
-                .alloc_int_type(signed, hir_width_from_bits(bits))?;
-            return Ok(self
-                .parent
-                .hir
-                .alloc(HirNode::Cast { ty, operand: expr }, span)?);
+            return Ok(expr);
         }
-        Ok(expr)
+        let ty = self
+            .parent
+            .alloc_int_type(signed, hir_width_from_bits(bits))?;
+        Ok(self
+            .parent
+            .hir
+            .alloc(HirNode::Cast { ty, operand: expr }, span)?)
     }
 
     fn cast_int_unsigned_wrapping(
@@ -2557,19 +2590,15 @@ impl<'a, 'b> FnRaiser<'a, 'b> {
         mty: MirTypeId,
         span: Span,
     ) -> Result<HirNodeId> {
-        if let MirType::Int(bits) = *self.parent.mir.ty(mty)
-            && bits != IntBits::I1
-        {
-            let w = hir_width_from_bits(bits);
-            let int_w = self.parent.target_int_width();
-            let wrap_w = if w.bits() < int_w.bits() { int_w } else { w };
-            let ty = self.parent.alloc_int_type(false, wrap_w)?;
-            return Ok(self
-                .parent
-                .hir
-                .alloc(HirNode::Cast { ty, operand: expr }, span)?);
-        }
-        Ok(expr)
+        let bits = self.parent.mir.ty(mty).int_bits();
+        let w = hir_width_from_bits(bits);
+        let int_w = self.parent.target_int_width();
+        let wrap_w = if w.bits() < int_w.bits() { int_w } else { w };
+        let ty = self.parent.alloc_int_type(false, wrap_w)?;
+        Ok(self
+            .parent
+            .hir
+            .alloc(HirNode::Cast { ty, operand: expr }, span)?)
     }
 
     fn raise_signed_int_const(
@@ -2647,68 +2676,70 @@ impl<'a, 'b> FnRaiser<'a, 'b> {
                     l = self.cast_int_sign(l, mty, true, span)?;
                     r = self.cast_int_sign(r, mty, true, span)?;
                 }
-                if matches!(op, BinOp::SDiv | BinOp::SRem)
-                    && let MirType::Int(ibits) = *self.parent.mir.ty(mty)
-                    && u32::from(ibits.bits()) >= self.parent.target_int_width().bits()
-                {
-                    let min_bits = 1_u128 << (ibits.bits() - 1);
-                    let min_lit = self.raise_signed_int_const(ibits, min_bits, mty, span)?;
-                    let neg_one = self.raise_signed_int_const(ibits, ibits.mask(), mty, span)?;
-                    let l_is_min = self.parent.hir.alloc(
-                        HirNode::Binary {
-                            op: HirBinOp::Eq,
-                            lhs: l,
-                            rhs: min_lit,
-                        },
-                        span,
-                    )?;
-                    let r_is_neg_one = self.parent.hir.alloc(
-                        HirNode::Binary {
-                            op: HirBinOp::Eq,
-                            lhs: r,
-                            rhs: neg_one,
-                        },
-                        span,
-                    )?;
-                    let is_overflow = self.parent.hir.alloc(
-                        HirNode::Binary {
-                            op: HirBinOp::LogicalAnd,
-                            lhs: l_is_min,
-                            rhs: r_is_neg_one,
-                        },
-                        span,
-                    )?;
-                    let overflow_val = if *op == BinOp::SDiv {
-                        self.raise_signed_int_const(ibits, min_bits, mty, span)?
-                    } else {
-                        self.raise_signed_int_const(ibits, 0, mty, span)?
-                    };
-                    let l2 = self.val_ref(*lhs, span)?;
-                    let l2 = self.cast_int_sign(l2, mty, true, span)?;
-                    let r2 = self.val_ref(*rhs, span)?;
-                    let r2 = self.cast_int_sign(r2, mty, true, span)?;
-                    let normal = self.parent.hir.alloc(
-                        HirNode::Binary {
-                            op: if *op == BinOp::SDiv {
-                                HirBinOp::Div
-                            } else {
-                                HirBinOp::Rem
+                if matches!(op, BinOp::SDiv | BinOp::SRem) {
+                    let ibits = self.parent.mir.ty(mty).int_bits();
+                    if u32::from(ibits.bits()) >= self.parent.target_int_width().bits() {
+                        let min_bits = 1_u128 << (ibits.bits() - 1);
+                        let min_lit = self.raise_signed_int_const(ibits, min_bits, mty, span)?;
+                        let neg_one =
+                            self.raise_signed_int_const(ibits, ibits.mask(), mty, span)?;
+                        let l_is_min = self.parent.hir.alloc(
+                            HirNode::Binary {
+                                op: HirBinOp::Eq,
+                                lhs: l,
+                                rhs: min_lit,
                             },
-                            lhs: l2,
-                            rhs: r2,
-                        },
-                        span,
-                    )?;
-                    let guarded = self.parent.hir.alloc(
-                        HirNode::Ternary {
-                            cond: is_overflow,
-                            then_expr: overflow_val,
-                            else_expr: normal,
-                        },
-                        span,
-                    )?;
-                    self.assign_val(res_id, guarded, span, out)?;
-                    return Ok(());
+                            span,
+                        )?;
+                        let r_is_neg_one = self.parent.hir.alloc(
+                            HirNode::Binary {
+                                op: HirBinOp::Eq,
+                                lhs: r,
+                                rhs: neg_one,
+                            },
+                            span,
+                        )?;
+                        let is_overflow = self.parent.hir.alloc(
+                            HirNode::Binary {
+                                op: HirBinOp::LogicalAnd,
+                                lhs: l_is_min,
+                                rhs: r_is_neg_one,
+                            },
+                            span,
+                        )?;
+                        let overflow_val = if *op == BinOp::SDiv {
+                            self.raise_signed_int_const(ibits, min_bits, mty, span)?
+                        } else {
+                            self.raise_signed_int_const(ibits, 0, mty, span)?
+                        };
+                        let l2 = self.val_ref(*lhs, span)?;
+                        let l2 = self.cast_int_sign(l2, mty, true, span)?;
+                        let r2 = self.val_ref(*rhs, span)?;
+                        let r2 = self.cast_int_sign(r2, mty, true, span)?;
+                        let div_op = if *op == BinOp::SDiv {
+                            HirBinOp::Div
+                        } else {
+                            HirBinOp::Rem
+                        };
+                        let normal = self.parent.hir.alloc(
+                            HirNode::Binary {
+                                op: div_op,
+                                lhs: l2,
+                                rhs: r2,
+                            },
+                            span,
+                        )?;
+                        let guarded = self.parent.hir.alloc(
+                            HirNode::Ternary {
+                                cond: is_overflow,
+                                then_expr: overflow_val,
+                                else_expr: normal,
+                            },
+                            span,
+                        )?;
+                        self.assign_val(res_id, guarded, span, out)?;
+                        return Ok(());
+                    }
                 }
                 if let (BinOp::Shl | BinOp::LShr | BinOp::AShr, &MirType::Int(ibits)) =
                     (op, self.parent.mir.ty(mty))
@@ -2731,13 +2762,8 @@ impl<'a, 'b> FnRaiser<'a, 'b> {
                     BinOp::Sub | BinOp::FSub => HirBinOp::Sub,
                     BinOp::Mul | BinOp::FMul => HirBinOp::Mul,
                     BinOp::SDiv | BinOp::UDiv | BinOp::FDiv => HirBinOp::Div,
-                    BinOp::SRem | BinOp::URem => HirBinOp::Rem,
-                    BinOp::FRem => {
-                        return Err(Error::Unsupported(
-                            "floating-point remainder (`frem`) has no representation in HIR"
-                                .to_string(),
-                        ));
-                    }
+                    // `BinOp::FRem` is already rejected by `check_hir_supported`.
+                    BinOp::SRem | BinOp::URem | BinOp::FRem => HirBinOp::Rem,
                     BinOp::And => HirBinOp::BitAnd,
                     BinOp::Or => HirBinOp::BitOr,
                     BinOp::Xor => HirBinOp::BitXor,
@@ -2792,36 +2818,22 @@ impl<'a, 'b> FnRaiser<'a, 'b> {
                 let mut l = self.val_ref(*lhs, span)?;
                 let mut r = self.val_ref(*rhs, span)?;
                 if matches!(self.parent.mir.ty(mty), MirType::Ptr) {
-                    if matches!(
-                        op,
-                        CmpOp::Eq
-                            | CmpOp::Ne
-                            | CmpOp::ULt
-                            | CmpOp::ULe
-                            | CmpOp::UGt
-                            | CmpOp::UGe
-                            | CmpOp::SLt
-                            | CmpOp::SLe
-                            | CmpOp::SGt
-                            | CmpOp::SGe
-                    ) {
-                        let void_ty = self.parent.hir.alloc_type(HirType::Void)?;
-                        let void_ptr = self.parent.hir.alloc_type(HirType::Pointer(void_ty))?;
-                        l = self.parent.hir.alloc(
-                            HirNode::Cast {
-                                ty: void_ptr,
-                                operand: l,
-                            },
-                            span,
-                        )?;
-                        r = self.parent.hir.alloc(
-                            HirNode::Cast {
-                                ty: void_ptr,
-                                operand: r,
-                            },
-                            span,
-                        )?;
-                    }
+                    let void_ty = self.parent.hir.alloc_type(HirType::Void)?;
+                    let void_ptr = self.parent.hir.alloc_type(HirType::Pointer(void_ty))?;
+                    l = self.parent.hir.alloc(
+                        HirNode::Cast {
+                            ty: void_ptr,
+                            operand: l,
+                        },
+                        span,
+                    )?;
+                    r = self.parent.hir.alloc(
+                        HirNode::Cast {
+                            ty: void_ptr,
+                            operand: r,
+                        },
+                        span,
+                    )?;
                 } else if matches!(
                     op,
                     CmpOp::Eq | CmpOp::Ne | CmpOp::ULt | CmpOp::ULe | CmpOp::UGt | CmpOp::UGe
@@ -3254,9 +3266,7 @@ impl<'a, 'b> FnRaiser<'a, 'b> {
                     },
                 args,
             } => {
-                let base_val = *args.first().ok_or_else(|| {
-                    Error::Unsupported("bitfield.load missing base pointer".to_string())
-                })?;
+                let base_val = *args.index(0);
                 let fname = *self
                     .parent
                     .record_field_names
@@ -3306,12 +3316,8 @@ impl<'a, 'b> FnRaiser<'a, 'b> {
                     },
                 args,
             } => {
-                let base_val = *args.first().ok_or_else(|| {
-                    Error::Unsupported("bitfield.store missing base pointer".to_string())
-                })?;
-                let store_val = *args.get(1).ok_or_else(|| {
-                    Error::Unsupported("bitfield.store missing value operand".to_string())
-                })?;
+                let base_val = *args.index(0);
+                let store_val = *args.index(1);
                 let fname = *self
                     .parent
                     .record_field_names
@@ -3650,14 +3656,12 @@ impl<'a, 'b> FnRaiser<'a, 'b> {
                 ));
             }
         }
-        let raw = self.parent.hir.alloc(
-            if is_sizeof {
-                HirNode::SizeofType(hty)
-            } else {
-                HirNode::AlignofType(hty)
-            },
-            span,
-        )?;
+        let node = if is_sizeof {
+            HirNode::SizeofType(hty)
+        } else {
+            HirNode::AlignofType(hty)
+        };
+        let raw = self.parent.hir.alloc(node, span)?;
         self.truncate_if_i1(raw, result_ty, span)
     }
 
@@ -3797,10 +3801,10 @@ impl<'a, 'b> FnRaiser<'a, 'b> {
         {
             // MIR saturating float-to-i1 truncates toward zero into `[0, 1]` (unsigned) or
             // `[-1, 0]` (signed, with bit pattern `1` representing `-1`), and yields `0` for NaN.
-            let MirType::Float(kind) = *self.parent.mir.ty(src_mty) else {
-                return Err(Error::Unsupported(
-                    "fptoui/fptosi to i1 requires a scalar floating-point source type".to_string(),
-                ));
+            let kind = match *self.parent.mir.ty(src_mty) {
+                MirType::Float(FloatKind::F32) => FloatKind::F32,
+                MirType::Float(FloatKind::F128) => FloatKind::F128,
+                _ => FloatKind::F64,
             };
             let (cmp_op, lit) = if op == CastOp::FpToUi {
                 let lit = match kind {
@@ -4001,19 +4005,19 @@ const fn width_from_u8(bits: u8) -> IntWidth {
 
 fn format_lossless_f32(v: f32) -> String {
     let raw = format!("{v}");
-    if v.is_finite() && !raw.contains('.') {
-        format!("{raw}.0f")
-    } else {
+    if raw.contains('.') {
         format!("{raw}f")
+    } else {
+        format!("{raw}.0f")
     }
 }
 
 fn format_lossless_f64(v: f64) -> String {
     let raw = format!("{v}");
-    if v.is_finite() && !raw.contains('.') {
-        format!("{raw}.0")
-    } else {
+    if raw.contains('.') {
         raw
+    } else {
+        format!("{raw}.0")
     }
 }
 

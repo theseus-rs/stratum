@@ -16,6 +16,9 @@ use crate::interp_mem::{
 use crate::layout::{DataLayout, Endian};
 use crate::model::{BlockId, FuncId, MirModule, ValueId};
 use crate::types::{FloatKind, IntBits, MirType, MirTypeId};
+#[cfg(not(target_has_atomic = "ptr"))]
+use alloc::rc::Rc as Arc;
+#[cfg(target_has_atomic = "ptr")]
 use alloc::sync::Arc;
 use core::ops::{Index, IndexMut};
 use stratum_utils::HashMap;
@@ -119,6 +122,8 @@ struct Frame {
     fid: FuncId,
     block: BlockId,
     inst_idx: usize,
+    /// Invariant: every `Some(tv)` slot at `v.index()` satisfies
+    /// `interp_value_matches_type(module, config.layout, tv.value(), func.value_ty(v))`.
     values: Vec<Option<TrackedValue>>,
     slots: Vec<AllocId>,
     dynamic_allocs: Vec<AllocId>,
@@ -264,14 +269,7 @@ impl<'m, H: ExternCallHandler> MirInterpreter<'m, H> {
         };
         let mut tracked_args = Vec::with_capacity(args.len());
         for arg in args {
-            let arg_bytes = crate::interp_mem::interp_value_mem_bytes(arg);
-            if let Err(err) = self.state.mem.check_value_bytes_budget(arg_bytes) {
-                for tv in tracked_args {
-                    self.state.mem.release_value(tv);
-                }
-                return Err(err);
-            }
-            match self.state.mem.track_value(arg.clone()) {
+            match self.state.mem.track_cloned_value(arg) {
                 Ok(tv) => tracked_args.push(tv),
                 Err(err) => {
                     for tv in tracked_args {
@@ -572,57 +570,57 @@ impl<H: ExternCallHandler> InterpState<H> {
             next_idx: usize,
             out: Vec<crate::value::ConstValue>,
         }
-        if let Some(cv) = root_val.to_const_value() {
-            return Ok(cv);
-        }
         let mut stack: Vec<Frame<'_>> = Vec::new();
         let mut cur = root_val;
         'outer: loop {
-            let produced = if let Some(cv) = cur.to_const_value() {
-                Some(cv)
-            } else {
-                match cur {
-                    InterpValue::Undef(ty) => {
-                        if self.config.trap_on_uninit_read {
-                            return Err(Error::Interp("use of undef value".to_string()));
-                        }
-                        let z = InterpValue::zero_for_type_with_limits(
-                            module,
-                            self.config.layout,
-                            *ty,
-                            self.mem.remaining_value_bytes(),
-                            self.config.max_aggregate_elements,
-                        )?;
-                        if let Some(cv) = z.to_const_value() {
-                            Some(cv)
-                        } else {
-                            return Err(Error::Interp(format!(
-                                "value `{cur}` cannot be used as a numeric scalar/vector operand"
-                            )));
-                        }
+            let produced = match cur {
+                InterpValue::Int { bits, value } => Some(crate::value::ConstValue::Int {
+                    bits: *bits,
+                    value: *value,
+                }),
+                InterpValue::Float32(b) => Some(crate::value::ConstValue::Float32(*b)),
+                InterpValue::Float64(b) => Some(crate::value::ConstValue::Float64(*b)),
+                InterpValue::Float128(b) => Some(crate::value::ConstValue::Float128(*b)),
+                InterpValue::Undef(ty) => {
+                    if self.config.trap_on_uninit_read {
+                        return Err(Error::Interp("use of undef value".to_string()));
                     }
-                    InterpValue::Aggregate { ty, elements } => {
-                        if let Some(first) = elements.first() {
-                            stack.push(Frame {
-                                ty: *ty,
-                                elements,
-                                next_idx: 1,
-                                out: Vec::with_capacity(elements.len()),
-                            });
-                            cur = first;
-                            None
-                        } else {
-                            Some(crate::value::ConstValue::Aggregate {
-                                ty: *ty,
-                                elements: Vec::new(),
-                            })
-                        }
-                    }
-                    _ => {
+                    let z = InterpValue::zero_for_type_with_limits(
+                        module,
+                        self.config.layout,
+                        *ty,
+                        self.mem.remaining_value_bytes(),
+                        self.config.max_aggregate_elements,
+                    )?;
+                    if let Some(cv) = z.to_const_value() {
+                        Some(cv)
+                    } else {
                         return Err(Error::Interp(format!(
                             "value `{cur}` cannot be used as a numeric scalar/vector operand"
                         )));
                     }
+                }
+                InterpValue::Aggregate { ty, elements } => {
+                    if let Some(first) = elements.first() {
+                        stack.push(Frame {
+                            ty: *ty,
+                            elements,
+                            next_idx: 1,
+                            out: Vec::with_capacity(elements.len()),
+                        });
+                        cur = first;
+                        None
+                    } else {
+                        Some(crate::value::ConstValue::Aggregate {
+                            ty: *ty,
+                            elements: Vec::new(),
+                        })
+                    }
+                }
+                _ => {
+                    return Err(Error::Interp(format!(
+                        "value `{cur}` cannot be used as a numeric scalar/vector operand"
+                    )));
                 }
             };
 
@@ -712,24 +710,11 @@ impl<H: ExternCallHandler> InterpState<H> {
 
     fn resolve_callee(&self, module: &MirModule, callee: Callee) -> Result<FuncId> {
         match callee {
-            Callee::Direct(fid) => {
-                let _ = module.get_func(fid).ok_or_else(|| {
-                    Error::Interp(format!(
-                        "direct call target #{:?} is out of bounds",
-                        fid.raw()
-                    ))
-                })?;
-                Ok(fid)
-            }
+            Callee::Direct(fid) => Ok(fid),
             Callee::Indirect { ptr, sig } => {
                 let pv = self.read_val_ref(ptr)?;
                 let target = self.mem.resolve_func_ptr(pv)?;
-                let target_fn = module.get_func(target).ok_or_else(|| {
-                    Error::Interp(format!(
-                        "indirect call target #{:?} is out of bounds",
-                        target.raw()
-                    ))
-                })?;
+                let target_fn = module.func(target);
                 if target_fn.sig != sig {
                     let (t_params, t_ret, t_var) = module.func_sig_info(target_fn.sig);
                     let (_, c_ret, c_var) = module.func_sig_info(sig);
@@ -783,14 +768,12 @@ impl<H: ExternCallHandler> InterpState<H> {
                 )));
             }
         }
-        if let Some(tail) = args.get(fixed_count..) {
-            for (offset, &arg) in tail.iter().enumerate() {
-                if !interp_value_is_well_formed(module, self.config.layout, arg) {
-                    return Err(Error::Interp(format!(
-                        "variadic argument {} is malformed calling `{name}`",
-                        fixed_count + offset
-                    )));
-                }
+        for (offset, &arg) in args.iter().skip(fixed_count).enumerate() {
+            if !interp_value_is_well_formed(module, self.config.layout, arg) {
+                return Err(Error::Interp(format!(
+                    "variadic argument {} is malformed calling `{name}`",
+                    fixed_count + offset
+                )));
             }
         }
         Ok(())
@@ -883,14 +866,10 @@ impl<H: ExternCallHandler> InterpState<H> {
             InstKind::Const(cv) => Some(InterpValue::from_const_value(module, &self.mem, cv)?),
             InstKind::Copy(src) => {
                 if let Some(res) = inst.result {
-                    let rty = res_ty.ok_or_else(|| {
-                        Error::Interp("copy instruction missing result type".to_string())
-                    })?;
+                    let rty = module.func(fid).value_ty(res);
                     let src_ty = module.func(fid).value_ty(*src);
                     let tv = self.read_val_tracked(*src)?;
-                    if src_ty != rty
-                        || !interp_value_matches_type(module, self.config.layout, tv.value(), rty)
-                    {
+                    if src_ty != rty {
                         self.mem.release_value(tv);
                         return Err(Error::Interp(
                             "copy operand does not match result type".to_string(),
@@ -940,10 +919,11 @@ impl<H: ExternCallHandler> InterpState<H> {
                 then_val,
                 else_val,
             } => {
-                let rty = res_ty.ok_or_else(|| {
+                let res = inst.result.ok_or_else(|| {
                     Error::Interp("select instruction missing result type".to_string())
                 })?;
                 let func = module.func(fid);
+                let rty = func.value_ty(res);
                 let tty = func.value_ty(*then_val);
                 if tty != func.value_ty(*else_val) || tty != rty {
                     return Err(Error::Interp(
@@ -967,17 +947,7 @@ impl<H: ExternCallHandler> InterpState<H> {
                 };
                 if let Some(chosen) = scalar_choice {
                     let tv = self.read_val_tracked(chosen)?;
-                    if !interp_value_matches_type(module, self.config.layout, tv.value(), rty) {
-                        self.mem.release_value(tv);
-                        return Err(Error::Interp(
-                            "select operand value does not match result type".to_string(),
-                        ));
-                    }
-                    if let Some(res) = inst.result {
-                        self.write_tracked_val(res, tv);
-                    } else {
-                        self.mem.release_value(tv);
-                    }
+                    self.write_tracked_val(res, tv);
                     self.top_frame_mut().inst_idx += 1;
                     return Ok(());
                 }
@@ -1099,11 +1069,6 @@ impl<H: ExternCallHandler> InterpState<H> {
                         "stack_restore token belongs to another stack frame".to_string(),
                     ));
                 }
-                if mark > top.dynamic_allocs.len() {
-                    return Err(Error::Interp(
-                        "stack_restore watermark exceeds current depth".to_string(),
-                    ));
-                }
                 let to_free: Vec<AllocId> = top.dynamic_allocs.split_off(mark);
                 let mut expired = Vec::new();
                 top.stack_tokens.retain(|&(m, tok)| {
@@ -1204,12 +1169,6 @@ impl<H: ExternCallHandler> InterpState<H> {
                     return Err(Error::Interp("store requires a value type".to_string()));
                 }
                 let tv = self.read_val_tracked(*val)?;
-                if !interp_value_matches_type(module, self.config.layout, tv.value(), vty) {
-                    self.mem.release_value(tv);
-                    return Err(Error::Interp(
-                        "store value does not match operand type".to_string(),
-                    ));
-                }
                 let res = self.mem.store_value(module, p, tv.value());
                 self.mem.release_value(tv);
                 res?;
@@ -1225,12 +1184,6 @@ impl<H: ExternCallHandler> InterpState<H> {
                 }
                 self.check_align(p, self.config.layout.align_of(module, vty))?;
                 let tv = self.read_val_tracked(*val)?;
-                if !interp_value_matches_type(module, self.config.layout, tv.value(), vty) {
-                    self.mem.release_value(tv);
-                    return Err(Error::Interp(
-                        "atomic_store value does not match operand type".to_string(),
-                    ));
-                }
                 let res = self.mem.store_value(module, p, tv.value());
                 self.mem.release_value(tv);
                 res?;
@@ -1255,28 +1208,11 @@ impl<H: ExternCallHandler> InterpState<H> {
                 let tv = self.read_val_tracked(*val)?;
                 let operand_res = if *op == AtomicRmwOp::Xchg {
                     let bytes = crate::interp_mem::interp_value_mem_bytes(tv.value());
-                    self.mem.check_value_bytes_budget(bytes).and_then(|()| {
-                        if interp_value_matches_type(module, self.config.layout, tv.value(), vty) {
-                            Ok(tv.value().clone())
-                        } else {
-                            Err(Error::Interp(
-                                "atomic_rmw xchg operand does not match value type".to_string(),
-                            ))
-                        }
-                    })
+                    self.mem
+                        .check_value_bytes_budget(bytes)
+                        .map(|()| tv.value().clone())
                 } else {
                     self.materialize_atomic_operand(module, tv.value(), "atomic_rmw")
-                        .and_then(|v| {
-                            if interp_value_matches_type(module, self.config.layout, &v, vty)
-                                && matches!(v, InterpValue::Int { .. })
-                            {
-                                Ok(v)
-                            } else {
-                                Err(Error::Interp(
-                                    "non-xchg atomic_rmw requires integer operands".to_string(),
-                                ))
-                            }
-                        })
                 };
                 self.mem.release_value(tv);
                 let operand = operand_res?;
@@ -1331,30 +1267,12 @@ impl<H: ExternCallHandler> InterpState<H> {
                 let sz = self.mem.checked_type_size(module, vty)?;
                 self.mem.check_writable(p, sz)?;
                 self.check_materialized_value_budget(module, pair_ty)?;
-                if self.config.max_aggregate_elements < 2 {
-                    return Err(Error::Interp(
-                        "aggregate element budget exceeded".to_string(),
-                    ));
-                }
-                let pair_bytes = 2_usize.saturating_mul(crate::interp_mem::INTERP_VALUE_ELEM_BYTES);
-                self.mem.check_value_bytes_budget(pair_bytes)?;
                 let exp_tv = self.read_val_tracked(*expected)?;
                 let exp_res =
                     self.materialize_atomic_operand(module, exp_tv.value(), "atomic_cmpxchg");
                 self.mem.release_value(exp_tv);
                 let exp = exp_res?;
-                if !interp_value_matches_type(module, self.config.layout, &exp, vty) {
-                    return Err(Error::Interp(
-                        "atomic_cmpxchg expected operand does not match value type".to_string(),
-                    ));
-                }
                 let des_tv = self.read_val_tracked(*desired)?;
-                if !interp_value_matches_type(module, self.config.layout, des_tv.value(), vty) {
-                    self.mem.release_value(des_tv);
-                    return Err(Error::Interp(
-                        "atomic_cmpxchg desired operand does not match value type".to_string(),
-                    ));
-                }
                 let old = match self.mem.load_value(module, p, vty) {
                     Ok(v) => v,
                     Err(err) => {
@@ -1367,11 +1285,6 @@ impl<H: ExternCallHandler> InterpState<H> {
                     ty: pair_ty,
                     elements: vec![old, InterpValue::bool(eq)],
                 };
-                let result_bytes = crate::interp_mem::interp_value_mem_bytes(&result_pair);
-                if let Err(err) = self.mem.check_value_bytes_budget(result_bytes) {
-                    self.mem.release_value(des_tv);
-                    return Err(err);
-                }
                 if eq {
                     let store_res = self.mem.store_value(module, p, des_tv.value());
                     self.mem.release_value(des_tv);
@@ -1436,16 +1349,11 @@ impl<H: ExternCallHandler> InterpState<H> {
                     .map_err(|_| Error::Interp("vec_extract lane index overflow".to_string()))?;
                 match vv {
                     InterpValue::Aggregate { ty, elements } => {
-                        let MirType::Vector { elem, .. } = *module.ty(*ty) else {
+                        let MirType::Vector { .. } = *module.ty(*ty) else {
                             return Err(Error::Interp(
                                 "vec_extract requires vector value".to_string(),
                             ));
                         };
-                        if !module.ty(elem).is_scalar() {
-                            return Err(Error::Interp(
-                                "vec_extract vector element must be a scalar type".to_string(),
-                            ));
-                        }
                         let elem_val = elements.get(idx).ok_or_else(|| {
                             Error::Interp(format!("vec_extract lane {idx} out of bounds"))
                         })?;
@@ -1484,12 +1392,7 @@ impl<H: ExternCallHandler> InterpState<H> {
                 let (_, idx_raw) = self.read_int(module, *lane)?;
                 let idx = usize::try_from(idx_raw)
                     .map_err(|_| Error::Interp("vec_insert lane index overflow".to_string()))?;
-                let Some((ty, lanes_view)) = vector_lanes_view(module, vv) else {
-                    return Err(Error::Interp(
-                        "vec_insert requires vector value".to_string(),
-                    ));
-                };
-                let MirType::Vector { elem, .. } = *module.ty(ty) else {
+                let Some((ty, elem, lanes_view)) = vector_lanes_view(module, vv) else {
                     return Err(Error::Interp(
                         "vec_insert requires vector value".to_string(),
                     ));
@@ -1537,21 +1440,14 @@ impl<H: ExternCallHandler> InterpState<H> {
                         "vec_shuffle vector element must be a scalar type".to_string(),
                     ));
                 }
-                let (Some((lty, le)), Some((rty, re))) =
+                let (Some((_, lelem, le)), Some((_, relem, re))) =
                     (vector_lanes_view(module, lv), vector_lanes_view(module, rv))
                 else {
                     return Err(Error::Interp(
                         "vec_shuffle requires vector operands".to_string(),
                     ));
                 };
-                let (MirType::Vector { elem: lelem, .. }, MirType::Vector { elem: relem, .. }) =
-                    (module.ty(lty), module.ty(rty))
-                else {
-                    return Err(Error::Interp(
-                        "vec_shuffle requires vector operands".to_string(),
-                    ));
-                };
-                if *lelem != res_elem || *relem != res_elem {
+                if lelem != res_elem || relem != res_elem {
                     return Err(Error::Interp(
                         "vec_shuffle operand element type mismatch".to_string(),
                     ));
@@ -1635,42 +1531,27 @@ impl<H: ExternCallHandler> InterpState<H> {
                 self.frames.push(next_frame);
                 return Ok(());
             }
-            InstKind::CallIntrinsic {
-                intrinsic: Intrinsic::VaArg { ty },
-                args,
-            } => {
-                if args.len() != 1 {
-                    return Err(Error::Interp(
-                        "va_arg expects exactly 1 argument".to_string(),
-                    ));
-                }
-                if res_ty != Some(*ty) {
-                    return Err(Error::Interp("va_arg result type mismatch".to_string()));
-                }
-                let res = inst
-                    .result
-                    .ok_or_else(|| Error::Interp("va_arg requires a result value".to_string()))?;
-                let ap_vid = *args.index(0);
-                let ap = self.read_ptr(ap_vid)?;
-                let tv = self.mem.va_arg_shared(module, ap)?;
-                if let Err(err) = validate_va_arg(module, self.config.layout, tv.value(), *ty) {
-                    self.mem.release_value(tv);
-                    return Err(err);
-                }
-                self.write_tracked_val(res, tv);
-                self.top_frame_mut().inst_idx += 1;
-                return Ok(());
-            }
             InstKind::CallIntrinsic { intrinsic, args } => {
-                self.exec_intrinsic(module, fid, *intrinsic, args, res_ty)?
+                if let Some(tracked) =
+                    self.exec_intrinsic(module, fid, *intrinsic, args, inst.result, res_ty)?
+                {
+                    match tracked {
+                        IntrinsicOutcome::Owned(val) => Some(val),
+                        IntrinsicOutcome::Tracked(res, tv) => {
+                            self.write_tracked_val(res, tv);
+                            self.top_frame_mut().inst_idx += 1;
+                            return Ok(());
+                        }
+                    }
+                } else {
+                    None
+                }
             }
         };
 
         match (inst.result, produced) {
             (Some(res), Some(val)) => {
-                let rty = res_ty.ok_or_else(|| {
-                    Error::Interp("instruction result missing declared type".to_string())
-                })?;
+                let rty = module.func(fid).value_ty(res);
                 if !interp_value_matches_type(module, self.config.layout, &val, rty) {
                     return Err(Error::Interp(
                         "instruction result value does not match declared type".to_string(),
@@ -1699,13 +1580,9 @@ impl<H: ExternCallHandler> InterpState<H> {
         fid: FuncId,
         intrinsic: Intrinsic,
         args: &[ValueId],
+        inst_result: Option<ValueId>,
         res_ty: Option<MirTypeId>,
-    ) -> Result<Option<InterpValue>> {
-        let arg_at = |idx: usize| -> Result<ValueId> {
-            args.get(idx)
-                .copied()
-                .ok_or_else(|| Error::Interp("missing intrinsic argument".to_string()))
-        };
+    ) -> Result<Option<IntrinsicOutcome>> {
         match intrinsic {
             Intrinsic::MemCopy { .. } | Intrinsic::MemMove { .. } => {
                 if args.len() != 3 || res_ty.is_some() {
@@ -1713,9 +1590,9 @@ impl<H: ExternCallHandler> InterpState<H> {
                         "memcpy/memmove expects 3 arguments and void result".to_string(),
                     ));
                 }
-                let dst = self.read_ptr(arg_at(0)?)?;
-                let src = self.read_ptr(arg_at(1)?)?;
-                let (_, len_raw) = self.read_int(module, arg_at(2)?)?;
+                let dst = self.read_ptr(*args.index(0))?;
+                let src = self.read_ptr(*args.index(1))?;
+                let (_, len_raw) = self.read_int(module, *args.index(2))?;
                 let len = usize::try_from(len_raw)
                     .map_err(|_| Error::Interp("memcpy/memmove length overflow".to_string()))?;
                 let allow_overlap = matches!(intrinsic, Intrinsic::MemMove { .. });
@@ -1728,20 +1605,15 @@ impl<H: ExternCallHandler> InterpState<H> {
                         "memset expects 3 arguments and void result".to_string(),
                     ));
                 }
-                let dst = self.read_ptr(arg_at(0)?)?;
-                let fill_arg = arg_at(1)?;
+                let dst = self.read_ptr(*args.index(0))?;
+                let fill_arg = *args.index(1);
                 if *module.ty(module.func(fid).value_ty(fill_arg)) != MirType::Int(IntBits::I8) {
                     return Err(Error::Interp(
                         "memset fill value must have type i8".to_string(),
                     ));
                 }
-                let (val_bits, val_raw) = self.read_int(module, fill_arg)?;
-                if val_bits != IntBits::I8 {
-                    return Err(Error::Interp(
-                        "memset fill value must have type i8".to_string(),
-                    ));
-                }
-                let (_, len_raw) = self.read_int(module, arg_at(2)?)?;
+                let (_, val_raw) = self.read_int(module, fill_arg)?;
+                let (_, len_raw) = self.read_int(module, *args.index(2))?;
                 let len = usize::try_from(len_raw)
                     .map_err(|_| Error::Interp("memset length overflow".to_string()))?;
                 #[expect(
@@ -1763,7 +1635,7 @@ impl<H: ExternCallHandler> InterpState<H> {
                         "va_start called in non-variadic function".to_string(),
                     ));
                 }
-                let ap = self.read_ptr(arg_at(0)?)?;
+                let ap = self.read_ptr(*args.index(0))?;
                 let frame_id = self.top_frame().id;
                 let vargs = Arc::clone(&self.top_frame().variadic_args);
                 let handle = self
@@ -1773,15 +1645,23 @@ impl<H: ExternCallHandler> InterpState<H> {
                 Ok(None)
             }
             Intrinsic::VaArg { ty } => {
-                if args.len() != 1 || res_ty != Some(ty) {
+                if args.len() != 1 {
                     return Err(Error::Interp(
-                        "va_arg expects 1 argument and matching result type".to_string(),
+                        "va_arg expects exactly 1 argument".to_string(),
                     ));
                 }
-                let ap = self.read_ptr(arg_at(0)?)?;
-                let val = self.mem.va_arg(module, ap)?;
-                validate_va_arg(module, self.config.layout, &val, ty)?;
-                Ok(Some(val))
+                let res = inst_result
+                    .ok_or_else(|| Error::Interp("va_arg requires a result value".to_string()))?;
+                if module.func(fid).value_ty(res) != ty {
+                    return Err(Error::Interp("va_arg result type mismatch".to_string()));
+                }
+                let ap = self.read_ptr(*args.index(0))?;
+                let tv = self.mem.va_arg_shared(module, ap)?;
+                if let Err(err) = validate_va_arg(module, self.config.layout, tv.value(), ty) {
+                    self.mem.release_value(tv);
+                    return Err(err);
+                }
+                Ok(Some(IntrinsicOutcome::Tracked(res, tv)))
             }
             Intrinsic::VaCopy => {
                 if args.len() != 2 || res_ty.is_some() {
@@ -1789,8 +1669,8 @@ impl<H: ExternCallHandler> InterpState<H> {
                         "va_copy expects 2 arguments and void result".to_string(),
                     ));
                 }
-                let dst = self.read_ptr(arg_at(0)?)?;
-                let src = self.read_ptr(arg_at(1)?)?;
+                let dst = self.read_ptr(*args.index(0))?;
+                let src = self.read_ptr(*args.index(1))?;
                 let frame_id = self.top_frame().id;
                 let handle = self.mem.va_copy_owned(module, dst, src, Some(frame_id))?;
                 self.top_frame_mut().va_lists.push(handle);
@@ -1802,7 +1682,7 @@ impl<H: ExternCallHandler> InterpState<H> {
                         "va_end expects 1 argument and void result".to_string(),
                     ));
                 }
-                let ap = self.read_ptr(arg_at(0)?)?;
+                let ap = self.read_ptr(*args.index(0))?;
                 let frame_id = self.top_frame().id;
                 let handle = self.mem.va_end_owned(module, ap, Some(frame_id))?;
                 self.top_frame_mut().va_lists.retain(|&h| h != handle);
@@ -1816,7 +1696,7 @@ impl<H: ExternCallHandler> InterpState<H> {
                         "bitfield.load expects exactly 1 argument".to_string(),
                     ));
                 }
-                let base_ptr = self.read_ptr(arg_at(0)?)?;
+                let base_ptr = self.read_ptr(*args.index(0))?;
                 let fspec = module
                     .ty(record_ty)
                     .record_fields()
@@ -1847,7 +1727,7 @@ impl<H: ExternCallHandler> InterpState<H> {
                         Error::Interp("bitfield.load requires bit-field layout".to_string())
                     })?;
                 let val = self.mem.load_bitfield(base_ptr, bf, field_bits)?;
-                Ok(Some(val))
+                Ok(Some(IntrinsicOutcome::Owned(val)))
             }
             Intrinsic::BitFieldStore {
                 record_ty, field, ..
@@ -1857,7 +1737,7 @@ impl<H: ExternCallHandler> InterpState<H> {
                         "bitfield.store expects 2 arguments and void result".to_string(),
                     ));
                 }
-                let base_ptr = self.read_ptr(arg_at(0)?)?;
+                let base_ptr = self.read_ptr(*args.index(0))?;
                 let fspec = module
                     .ty(record_ty)
                     .record_fields()
@@ -1870,11 +1750,6 @@ impl<H: ExternCallHandler> InterpState<H> {
                         "bitfield.store requires a non-zero-width bit-field".to_string(),
                     ));
                 }
-                if !matches!(module.ty(fspec.ty), MirType::Int(_)) {
-                    return Err(Error::Interp(
-                        "bitfield.store requires an integer bit-field type".to_string(),
-                    ));
-                }
                 let bf = self
                     .config
                     .layout
@@ -1882,7 +1757,7 @@ impl<H: ExternCallHandler> InterpState<H> {
                     .ok_or_else(|| {
                         Error::Interp("bitfield.store requires bit-field layout".to_string())
                     })?;
-                let val_tv = self.read_val_tracked(arg_at(1)?)?;
+                let val_tv = self.read_val_tracked(*args.index(1))?;
                 if !interp_value_matches_type(module, self.config.layout, val_tv.value(), fspec.ty)
                 {
                     self.mem.release_value(val_tv);
@@ -1916,7 +1791,7 @@ impl<H: ExternCallHandler> InterpState<H> {
                     eval_pure_intrinsic(module, pure, &cargs, res_ty),
                     pure.name(),
                 )?;
-                Ok(Some(val))
+                Ok(Some(IntrinsicOutcome::Owned(val)))
             }
         }
     }
@@ -2162,19 +2037,6 @@ impl<H: ExternCallHandler> InterpState<H> {
             })),
             ReturnSite::Call(res_vid) => {
                 if let Some(vid) = res_vid {
-                    let caller_fid = self.top_frame().fid;
-                    let expected_ty = module.func(caller_fid).value_ty(vid);
-                    if !interp_value_matches_type(
-                        module,
-                        self.config.layout,
-                        ret_val.value(),
-                        expected_ty,
-                    ) {
-                        self.mem.release_value(ret_val);
-                        return Err(Error::Interp(
-                            "call return value does not match call result type".to_string(),
-                        ));
-                    }
                     self.write_tracked_val(vid, ret_val);
                 } else {
                     self.mem.release_value(ret_val);
@@ -2293,29 +2155,23 @@ impl<H: ExternCallHandler> InterpState<H> {
         if !module.ty(res_ty).is_scalar() {
             self.check_materialized_value_budget(module, res_ty)?;
         }
-        let is_ptr_scalar = |v: &InterpValue| -> bool {
-            matches!(v, InterpValue::Ptr(_) | InterpValue::FuncPtr(_))
-                || matches!(v, InterpValue::Undef(ty) if matches!(module.ty(*ty), MirType::Ptr))
-        };
-        let to_addr = |v: &InterpValue| -> Result<u64> {
+        let ptr_addr = |v: &InterpValue| -> Option<Result<u64>> {
             match v {
-                InterpValue::Ptr(p) => Ok(self.mem.ptr_to_addr(*p)),
-                InterpValue::FuncPtr(fid) => Ok(self.mem.func_to_addr(*fid)),
+                InterpValue::Ptr(p) => Some(Ok(self.mem.ptr_to_addr(*p))),
+                InterpValue::FuncPtr(fid) => Some(Ok(self.mem.func_to_addr(*fid))),
                 InterpValue::Undef(ty) if matches!(module.ty(*ty), MirType::Ptr) => {
-                    if self.config.trap_on_uninit_read {
+                    Some(if self.config.trap_on_uninit_read {
                         Err(Error::Interp(
                             "use of undef pointer in comparison".to_string(),
                         ))
                     } else {
                         Ok(0)
-                    }
+                    })
                 }
-                _ => Err(Error::Interp(
-                    "expected pointer operand in comparison".to_string(),
-                )),
+                _ => None,
             }
         };
-        if is_ptr_scalar(lhs) && is_ptr_scalar(rhs) {
+        if let (Some(la), Some(ra)) = (ptr_addr(lhs), ptr_addr(rhs)) {
             if !op.supports_ptr() {
                 return Err(Error::Interp(format!(
                     "comparison `{}` does not support pointer operands",
@@ -2327,8 +2183,8 @@ impl<H: ExternCallHandler> InterpState<H> {
                     "pointer comparison requires `i1` result type".to_string(),
                 ));
             }
-            let a = to_addr(lhs)?;
-            let b = to_addr(rhs)?;
+            let a = la?;
+            let b = ra?;
             let ca = crate::value::ConstValue::int(IntBits::I64, u128::from(a));
             let cb = crate::value::ConstValue::int(IntBits::I64, u128::from(b));
             return self.outcome_to_interp(
@@ -2337,23 +2193,20 @@ impl<H: ExternCallHandler> InterpState<H> {
                 op.name(),
             );
         }
-        let is_ptr_vec = |v: &InterpValue| -> bool {
-            match v {
-                InterpValue::Aggregate { ty, .. } | InterpValue::Undef(ty) => matches!(
-                    module.ty(*ty),
-                    MirType::Vector { elem, .. } if matches!(module.ty(*elem), MirType::Ptr)
-                ),
-                _ => false,
-            }
-        };
-        if is_ptr_vec(lhs) || is_ptr_vec(rhs) {
-            return self.eval_interp_ptr_vec_cmp(module, op, lhs, rhs, res_ty, is_ptr_vec);
+        let lv_ptr = ptr_vec_lanes(module, lhs);
+        let rv_ptr = ptr_vec_lanes(module, rhs);
+        if lv_ptr.is_some() || rv_ptr.is_some() {
+            return self.eval_interp_ptr_vec_cmp(module, op, lhs, rhs, res_ty, lv_ptr, rv_ptr);
         }
         let ca = self.interp_to_const(module, lhs)?;
         let cb = self.interp_to_const(module, rhs)?;
         self.outcome_to_interp(module, eval_cmp(module, op, &ca, &cb, res_ty), op.name())
     }
 
+    #[expect(
+        clippy::too_many_arguments,
+        reason = "takes pre-decoded pointer vector lane views alongside comparison operands and result type"
+    )]
     fn eval_interp_ptr_vec_cmp(
         &self,
         module: &MirModule,
@@ -2361,7 +2214,8 @@ impl<H: ExternCallHandler> InterpState<H> {
         lhs: &InterpValue,
         rhs: &InterpValue,
         res_ty: MirTypeId,
-        is_ptr_vec: impl Fn(&InterpValue) -> bool,
+        lv_ptr: Option<VectorLanes<'_>>,
+        rv_ptr: Option<VectorLanes<'_>>,
     ) -> Result<InterpValue> {
         if !op.supports_ptr() {
             return Err(Error::Interp(format!(
@@ -2369,12 +2223,12 @@ impl<H: ExternCallHandler> InterpState<H> {
                 op.name()
             )));
         }
-        if !is_ptr_vec(lhs) || !is_ptr_vec(rhs) {
+        let (Some(le), Some(re)) = (lv_ptr, rv_ptr) else {
             return Err(Error::Interp(
                 "pointer vector comparison requires both operands to be pointer vectors"
                     .to_string(),
             ));
-        }
+        };
         if self.config.trap_on_uninit_read
             && (matches!(lhs, InterpValue::Undef(_)) || matches!(rhs, InterpValue::Undef(_)))
         {
@@ -2382,14 +2236,6 @@ impl<H: ExternCallHandler> InterpState<H> {
                 "use of undef pointer vector in comparison".to_string(),
             ));
         }
-        let (Some((_, le)), Some((_, re))) = (
-            vector_lanes_view(module, lhs),
-            vector_lanes_view(module, rhs),
-        ) else {
-            return Err(Error::Interp(
-                "pointer vector comparison requires vector operands".to_string(),
-            ));
-        };
         if le.len() != re.len() {
             return Err(Error::Interp(format!(
                 "pointer vector comparison lane count mismatch: {} vs {}",
@@ -2452,27 +2298,15 @@ impl<H: ExternCallHandler> InterpState<H> {
         if matches!(cond, InterpValue::Undef(_)) && self.config.trap_on_uninit_read {
             return Err(Error::Interp("use of undef select condition".to_string()));
         }
-        if let Some((cty, c_lanes)) = vector_lanes_view(module, cond)
-            && let (Some((ty, t_lanes)), Some((ety, e_lanes))) = (
+        if let Some((_, c_elem, c_lanes)) = vector_lanes_view(module, cond)
+            && let (Some((ty, t_elem, t_lanes)), Some((_, _, e_lanes))) = (
                 vector_lanes_view(module, then_val),
                 vector_lanes_view(module, else_val),
             )
         {
-            let MirType::Vector { elem: c_elem, .. } = *module.ty(cty) else {
-                return Err(Error::Interp(
-                    "select vector condition requires `vec<N x i1>`".to_string(),
-                ));
-            };
-            let MirType::Vector { elem: t_elem, .. } = *module.ty(ty) else {
-                return Err(Error::Interp(
-                    "vector select requires vector operands".to_string(),
-                ));
-            };
             if *module.ty(c_elem) != MirType::Int(IntBits::I1)
-                || ty != ety
                 || !module.ty(t_elem).is_scalar()
                 || c_lanes.len() != t_lanes.len()
-                || t_lanes.len() != e_lanes.len()
             {
                 return Err(Error::Interp(
                     "vector select requires matching vector types and `vec<N x i1>` condition"
@@ -2489,14 +2323,13 @@ impl<H: ExternCallHandler> InterpState<H> {
                             bits: IntBits::I1,
                             value,
                         } => *value != 0,
-                        InterpValue::Undef(lane_ty)
-                            if !self.config.trap_on_uninit_read
-                                && *module.ty(*lane_ty) == MirType::Int(IntBits::I1) =>
-                        {
+                        InterpValue::Undef(_) => {
+                            if self.config.trap_on_uninit_read {
+                                return Err(Error::Interp(
+                                    "use of undef select condition".to_string(),
+                                ));
+                            }
                             false
-                        }
-                        InterpValue::Undef(_) if self.config.trap_on_uninit_read => {
-                            return Err(Error::Interp("use of undef select condition".to_string()));
                         }
                         other => {
                             return Err(Error::Interp(format!(
@@ -2504,44 +2337,20 @@ impl<H: ExternCallHandler> InterpState<H> {
                             )));
                         }
                     },
-                    VectorLanes::Undef { .. } => {
-                        if self.config.trap_on_uninit_read {
-                            return Err(Error::Interp("use of undef select condition".to_string()));
-                        }
-                        false
-                    }
+                    VectorLanes::Undef { .. } => false,
                 };
                 let chosen = if take_then {
-                    t_lanes.get_cloned(idx)
+                    t_lanes.index_cloned(idx)
                 } else {
-                    e_lanes.get_cloned(idx)
-                }
-                .ok_or_else(|| Error::Interp("select lane out of bounds".to_string()))?;
+                    e_lanes.index_cloned(idx)
+                };
                 out.push(chosen);
             }
             return Ok(InterpValue::Aggregate { ty, elements: out });
         }
-        let take_then = match cond {
-            InterpValue::Int {
-                bits: IntBits::I1,
-                value,
-            } => *value != 0,
-            InterpValue::Undef(cty)
-                if !self.config.trap_on_uninit_read
-                    && *module.ty(*cty) == MirType::Int(IntBits::I1) =>
-            {
-                false
-            }
-            other => {
-                return Err(Error::Interp(format!(
-                    "select condition must be `i1` or matching `vec<N x i1>`, got `{other}`"
-                )));
-            }
-        };
-        let chosen = if take_then { then_val } else { else_val };
-        let bytes = crate::interp_mem::interp_value_mem_bytes(chosen);
-        self.mem.check_value_bytes_budget(bytes)?;
-        Ok(chosen.clone())
+        Err(Error::Interp(format!(
+            "select condition must be `i1` or matching `vec<N x i1>`, got `{cond}`"
+        )))
     }
 
     fn eval_ptr_to_int(
@@ -2604,14 +2413,12 @@ impl<H: ExternCallHandler> InterpState<H> {
                     ));
                 }
                 self.check_materialized_value_budget(module, to)?;
-                let Some((src_vec_ty, lanes)) = vector_lanes_view(module, val) else {
+                let Some((_, src_elem, lanes)) = vector_lanes_view(module, val) else {
                     return Err(Error::Interp(
                         "vector ptrtoint requires pointer vector operand".to_string(),
                     ));
                 };
-                if !matches!(*module.ty(src_vec_ty), MirType::Vector { elem: se, .. } if *module.ty(se) == MirType::Ptr)
-                    || lanes.len() != usize::from(to_lanes)
-                {
+                if *module.ty(src_elem) != MirType::Ptr || lanes.len() != usize::from(to_lanes) {
                     return Err(Error::Interp(
                         "vector ptrtoint requires matching pointer vector operand".to_string(),
                     ));
@@ -2710,12 +2517,7 @@ impl<H: ExternCallHandler> InterpState<H> {
                         ));
                     }
                     self.check_materialized_value_budget(module, to)?;
-                    let Some((src_vec_ty, lanes)) = vector_lanes_view(module, val) else {
-                        return Err(Error::Interp(
-                            "vector inttoptr requires integer vector operand".to_string(),
-                        ));
-                    };
-                    let MirType::Vector { elem: src_elem, .. } = *module.ty(src_vec_ty) else {
+                    let Some((_, src_elem, lanes)) = vector_lanes_view(module, val) else {
                         return Err(Error::Interp(
                             "vector inttoptr requires integer vector operand".to_string(),
                         ));
@@ -2799,9 +2601,7 @@ impl<H: ExternCallHandler> InterpState<H> {
             },
             InterpValue::Aggregate { ty, elements } => {
                 let _ = Self::aggregate_slot_type(module, *ty, index)?;
-                let elem = elements.get(index).ok_or_else(|| {
-                    Error::Interp("extract_value index out of bounds".to_string())
-                })?;
+                let elem = elements.index(index);
                 let elem_bytes = crate::interp_mem::interp_value_mem_bytes(elem);
                 self.mem.check_value_bytes_budget(elem_bytes)?;
                 Ok(elem.clone())
@@ -2839,22 +2639,13 @@ impl<H: ExternCallHandler> InterpState<H> {
                     self.mem.expose_byte_provs(&exposed);
                     return Ok(val);
                 }
-                let off = usize::try_from(
-                    self.config
-                        .layout
-                        .field_offset(module, *ty, index)
-                        .ok_or_else(|| {
-                            Error::Interp("extract_value field out of bounds".to_string())
-                        })?,
-                )
-                .map_err(|_| Error::Interp("extract_value field offset overflow".to_string()))?;
                 let fsz = self.mem.checked_type_size(module, field_ty)?;
-                let end = off
-                    .checked_add(fsz)
-                    .filter(|&e| e <= bytes.len())
-                    .ok_or_else(|| {
-                        Error::Interp("extract_value range out of bounds".to_string())
-                    })?;
+                let (off, end) = crate::interp_mem::struct_field_byte_range(
+                    0,
+                    self.config.layout.field_offset(module, *ty, index),
+                    fsz,
+                    bytes.len(),
+                )?;
                 self.mem.check_materialized_value_budget(module, field_ty)?;
                 let val = self.mem.decode_value_from(
                     module,
@@ -2874,13 +2665,10 @@ impl<H: ExternCallHandler> InterpState<H> {
     }
 
     fn aggregate_slot_type(module: &MirModule, ty: MirTypeId, index: usize) -> Result<MirTypeId> {
-        let mir_ty = module.get_ty(ty).ok_or_else(|| {
-            Error::Interp("insert_value aggregate type out of bounds".to_string())
-        })?;
-        match mir_ty {
+        match module.ty(ty) {
             MirType::Array { elem, len } => {
-                let count = usize::try_from(*len)
-                    .map_err(|_| Error::Interp("array element count overflow".to_string()))?;
+                let count =
+                    crate::interp_mem::try_u64_to_usize(*len, "array element count overflow")?;
                 if index >= count {
                     return Err(Error::Interp(
                         "insert_value index out of bounds".to_string(),
@@ -2921,18 +2709,13 @@ impl<H: ExternCallHandler> InterpState<H> {
         if let Some(bf) = self.config.layout.bitfield_layout(module, ty, index) {
             self.mem.write_bitfield_into(bf, val, bytes, init, prov)
         } else {
-            let off = usize::try_from(
-                self.config
-                    .layout
-                    .field_offset(module, ty, index)
-                    .ok_or_else(|| Error::Interp("insert_value field out of bounds".to_string()))?,
-            )
-            .map_err(|_| Error::Interp("insert_value field offset overflow".to_string()))?;
             let fsz = self.mem.value_byte_size(module, val)?;
-            let end = off
-                .checked_add(fsz)
-                .filter(|&e| e <= bytes.len())
-                .ok_or_else(|| Error::Interp("insert_value range out of bounds".to_string()))?;
+            let (off, end) = crate::interp_mem::struct_field_byte_range(
+                0,
+                self.config.layout.field_offset(module, ty, index),
+                fsz,
+                bytes.len(),
+            )?;
             self.mem.encode_value_into(
                 module,
                 val,
@@ -2958,36 +2741,23 @@ impl<H: ExternCallHandler> InterpState<H> {
         }
         match module.ty(ty) {
             MirType::Array { elem, len } => {
-                let count = usize::try_from(*len)
-                    .map_err(|_| Error::Interp("array element count overflow".to_string()))?;
-                let vec_bytes = count
-                    .checked_mul(crate::interp_mem::INTERP_VALUE_ELEM_BYTES)
-                    .ok_or_else(|| Error::Interp("host memory budget exceeded".to_string()))?;
-                let needed = vec_bytes
-                    .checked_add(crate::interp_mem::interp_value_mem_bytes(val))
-                    .ok_or_else(|| Error::Interp("host memory budget exceeded".to_string()))?;
                 self.check_materialized_value_budget(module, ty)?;
-                self.mem.check_value_bytes_budget(needed)?;
+                let count =
+                    crate::interp_mem::try_u64_to_usize(*len, "array element count overflow")?;
                 let mut elements = vec![InterpValue::Undef(*elem); count];
                 *elements.index_mut(index) = val.clone();
                 Ok(InterpValue::Aggregate { ty, elements })
             }
             MirType::Struct { fields, .. } if !fields.iter().any(|f| f.bit_width.is_some()) => {
-                let vec_bytes = fields
-                    .len()
-                    .checked_mul(crate::interp_mem::INTERP_VALUE_ELEM_BYTES)
-                    .ok_or_else(|| Error::Interp("host memory budget exceeded".to_string()))?;
-                let needed = vec_bytes
-                    .checked_add(crate::interp_mem::interp_value_mem_bytes(val))
-                    .ok_or_else(|| Error::Interp("host memory budget exceeded".to_string()))?;
                 self.check_materialized_value_budget(module, ty)?;
-                self.mem.check_value_bytes_budget(needed)?;
                 let mut elements: Vec<InterpValue> =
                     fields.iter().map(|f| InterpValue::Undef(f.ty)).collect();
                 *elements.index_mut(index) = val.clone();
                 Ok(InterpValue::Aggregate { ty, elements })
             }
-            MirType::Struct { .. } | MirType::Union { .. } => {
+            _ => {
+                // Only bit-field `Struct` and `Union` pass `aggregate_slot_type` besides the arms
+                // above.
                 let sz = self.mem.checked_type_size(module, ty)?;
                 self.mem.check_value_bytes_budget(sz)?;
                 let mut bytes = vec![0_u8; sz];
@@ -3007,9 +2777,6 @@ impl<H: ExternCallHandler> InterpState<H> {
                     prov,
                 })
             }
-            _ => Err(Error::Interp(
-                "insert_value requires aggregate value".to_string(),
-            )),
         }
     }
 
@@ -3024,27 +2791,13 @@ impl<H: ExternCallHandler> InterpState<H> {
             InterpValue::Undef(ty) => self.exec_insert_into_undef(module, *ty, index, val),
             InterpValue::Aggregate { ty, elements } => {
                 let expected_ty = Self::aggregate_slot_type(module, *ty, index)?;
-                if index >= elements.len() {
-                    return Err(Error::Interp(
-                        "insert_value index out of bounds".to_string(),
-                    ));
-                }
                 if !interp_value_matches_type(module, self.mem.layout(), val, expected_ty) {
                     return Err(Error::Interp(
                         "insert_value operand type does not match aggregate element type"
                             .to_string(),
                     ));
                 }
-                let agg_bytes = crate::interp_mem::interp_value_mem_bytes(agg);
-                let old_slot_bytes =
-                    crate::interp_mem::interp_value_mem_bytes(elements.index(index));
-                let val_bytes = crate::interp_mem::interp_value_mem_bytes(val);
-                let needed = agg_bytes
-                    .saturating_sub(old_slot_bytes)
-                    .checked_add(val_bytes)
-                    .ok_or_else(|| Error::Interp("host memory budget exceeded".to_string()))?;
                 self.check_materialized_value_budget(module, *ty)?;
-                self.mem.check_value_bytes_budget(needed)?;
                 let mut next = Vec::with_capacity(elements.len());
                 for (i, elem) in elements.iter().enumerate() {
                     if i == index {
@@ -3132,6 +2885,11 @@ impl<H: ExternCallHandler> InterpState<H> {
     }
 }
 
+enum IntrinsicOutcome {
+    Owned(InterpValue),
+    Tracked(ValueId, TrackedValue),
+}
+
 #[derive(Clone, Copy)]
 enum VectorLanes<'a> {
     Slice(&'a [InterpValue]),
@@ -3153,6 +2911,13 @@ impl VectorLanes<'_> {
         }
     }
 
+    fn index_cloned(self, idx: usize) -> InterpValue {
+        match self {
+            Self::Slice(s) => s.index(idx).clone(),
+            Self::Undef { elem, .. } => InterpValue::Undef(elem),
+        }
+    }
+
     fn to_vec(self) -> Vec<InterpValue> {
         match self {
             Self::Slice(s) => s.to_vec(),
@@ -3161,20 +2926,28 @@ impl VectorLanes<'_> {
     }
 }
 
+fn ptr_vec_lanes<'a>(module: &MirModule, val: &'a InterpValue) -> Option<VectorLanes<'a>> {
+    vector_lanes_view(module, val)
+        .and_then(|(_, elem, lanes)| matches!(module.ty(elem), MirType::Ptr).then_some(lanes))
+}
+
 fn vector_lanes_view<'a>(
     module: &MirModule,
     val: &'a InterpValue,
-) -> Option<(MirTypeId, VectorLanes<'a>)> {
+) -> Option<(MirTypeId, MirTypeId, VectorLanes<'a>)> {
     match val {
-        InterpValue::Aggregate { ty, elements }
-            if matches!(module.ty(*ty), MirType::Vector { .. }) =>
-        {
-            Some((*ty, VectorLanes::Slice(elements.as_slice())))
+        InterpValue::Aggregate { ty, elements } => {
+            if let MirType::Vector { elem, .. } = *module.ty(*ty) {
+                Some((*ty, elem, VectorLanes::Slice(elements.as_slice())))
+            } else {
+                None
+            }
         }
         InterpValue::Undef(ty) => {
             if let MirType::Vector { elem, lanes } = *module.ty(*ty) {
                 Some((
                     *ty,
+                    elem,
                     VectorLanes::Undef {
                         elem,
                         lanes: usize::from(lanes),
@@ -3210,9 +2983,7 @@ fn validate_va_arg(
     val: &InterpValue,
     target_ty: MirTypeId,
 ) -> Result<()> {
-    let dst_ty = module
-        .get_ty(target_ty)
-        .ok_or_else(|| Error::Interp("va_arg target type is out of bounds".to_string()))?;
+    let dst_ty = module.ty(target_ty);
     match (val, dst_ty) {
         (InterpValue::Int { bits: ab, value }, MirType::Int(bits))
             if ab == bits && *value == ab.trunc(*value) =>
@@ -3236,22 +3007,46 @@ fn validate_va_arg(
     }
 }
 
-/// Computes the total fixed bit width of a scalar or vector bitcast type iteratively.
-fn bitcast_fixed_bit_width(module: &MirModule, ty: MirTypeId) -> Option<usize> {
+#[derive(Clone, Copy)]
+enum BitcastLeaf {
+    Int(IntBits),
+    F32,
+    F64,
+    F128,
+}
+
+struct BitcastPlan {
+    total_bits: usize,
+    dims: Vec<(MirTypeId, usize)>,
+    leaf: BitcastLeaf,
+}
+
+/// Analyzes a scalar or vector bitcast type iteratively, returning its total bit width, outer
+/// vector dimensions `(vec_ty, lanes)`, and scalar leaf representation.
+fn analyze_bitcast_type(module: &MirModule, ty: MirTypeId) -> Option<BitcastPlan> {
     let mut cur = ty;
     let mut mul = 1_usize;
+    let mut dims = Vec::new();
     loop {
-        match *module.get_ty(cur)? {
-            MirType::Int(bits) => return mul.checked_mul(usize::from(bits.bits())),
-            MirType::Float(FloatKind::F32) => return mul.checked_mul(32),
-            MirType::Float(FloatKind::F64) => return mul.checked_mul(64),
-            MirType::Float(FloatKind::F128) => return mul.checked_mul(128),
+        let (leaf, leaf_bits) = match *module.get_ty(cur)? {
+            MirType::Int(bits) => (BitcastLeaf::Int(bits), usize::from(bits.bits())),
+            MirType::Float(FloatKind::F32) => (BitcastLeaf::F32, 32),
+            MirType::Float(FloatKind::F64) => (BitcastLeaf::F64, 64),
+            MirType::Float(FloatKind::F128) => (BitcastLeaf::F128, 128),
             MirType::Vector { elem, lanes } => {
-                mul = mul.checked_mul(usize::from(lanes))?;
+                let count = usize::from(lanes);
+                mul = mul.checked_mul(count)?;
+                dims.push((cur, count));
                 cur = elem;
+                continue;
             }
             _ => return None,
-        }
+        };
+        return Some(BitcastPlan {
+            total_bits: mul.checked_mul(leaf_bits)?,
+            dims,
+            leaf,
+        });
     }
 }
 
@@ -3262,31 +3057,34 @@ fn bitcast_packed(
     val: &InterpValue,
     to: MirTypeId,
 ) -> Result<InterpValue> {
-    let to_bits = bitcast_fixed_bit_width(module, to)
+    let plan = analyze_bitcast_type(module, to)
         .ok_or_else(|| Error::Interp("unsupported destination type for bitcast".to_string()))?;
-    let mut bits_buf: Vec<u8> = vec![0; to_bits.div_ceil(8)];
+    let mut bits_buf: Vec<u8> = vec![0; plan.total_bits.div_ceil(8)];
     let mut bit_pos = 0_usize;
-    pack_value_bits(module, val, endian, &mut bits_buf, &mut bit_pos, to_bits)?;
-    if bit_pos != to_bits {
+    pack_value_bits(
+        module,
+        val,
+        endian,
+        &mut bits_buf,
+        &mut bit_pos,
+        plan.total_bits,
+    )?;
+    if bit_pos != plan.total_bits {
         return Err(Error::Interp(
             "bitcast total bit width mismatch".to_string(),
         ));
     }
     let mut read_pos = 0_usize;
-    let res = unpack_value_bits(module, to, endian, &bits_buf, &mut read_pos)?;
-    if read_pos != bit_pos {
-        return Err(Error::Interp(
-            "bitcast total bit width mismatch".to_string(),
-        ));
-    }
-    Ok(res)
+    Ok(unpack_value_bits(
+        &plan.dims,
+        plan.leaf,
+        endian,
+        &bits_buf,
+        &mut read_pos,
+    ))
 }
 
-fn push_bits(val: u128, width: usize, endian: Endian, buf: &mut Vec<u8>, bit_pos: &mut usize) {
-    let needed_bytes = (*bit_pos + width).div_ceil(8);
-    if buf.len() < needed_bytes {
-        buf.resize(needed_bytes, 0);
-    }
+fn push_bits(val: u128, width: usize, endian: Endian, buf: &mut [u8], bit_pos: &mut usize) {
     match endian {
         Endian::Little => {
             for i in 0..width {
@@ -3308,13 +3106,7 @@ fn push_bits(val: u128, width: usize, endian: Endian, buf: &mut Vec<u8>, bit_pos
     *bit_pos += width;
 }
 
-fn read_bits(width: usize, endian: Endian, buf: &[u8], bit_pos: &mut usize) -> Result<u128> {
-    let needed_bytes = (*bit_pos + width).div_ceil(8);
-    if buf.len() < needed_bytes {
-        return Err(Error::Interp(
-            "bitcast source has fewer bits than target".to_string(),
-        ));
-    }
+fn read_bits(width: usize, endian: Endian, buf: &[u8], bit_pos: &mut usize) -> u128 {
     let mut acc = 0_u128;
     match endian {
         Endian::Little => {
@@ -3335,14 +3127,14 @@ fn read_bits(width: usize, endian: Endian, buf: &[u8], bit_pos: &mut usize) -> R
         }
     }
     *bit_pos += width;
-    Ok(acc)
+    acc
 }
 
 fn pack_value_bits(
     module: &MirModule,
     val: &InterpValue,
     endian: Endian,
-    buf: &mut Vec<u8>,
+    buf: &mut [u8],
     bit_pos: &mut usize,
     max_bits: usize,
 ) -> Result<()> {
@@ -3383,9 +3175,11 @@ fn pack_value_bits(
                 push_bits(*b, 128, endian, buf, bit_pos);
             }
             InterpValue::Undef(ty) => {
-                let w = bitcast_fixed_bit_width(module, *ty).ok_or_else(|| {
-                    Error::Interp("unsupported source value for bitcast".to_string())
-                })?;
+                let w = analyze_bitcast_type(module, *ty)
+                    .ok_or_else(|| {
+                        Error::Interp("unsupported source value for bitcast".to_string())
+                    })?
+                    .total_bits;
                 let next_pos = bit_pos
                     .checked_add(w)
                     .filter(|&end| end <= max_bits)
@@ -3423,61 +3217,56 @@ fn pack_value_bits(
     reason = "bitcast unpacks exact fixed-width IEEE-754 bit patterns"
 )]
 fn unpack_value_bits(
-    module: &MirModule,
-    root_ty: MirTypeId,
+    dims: &[(MirTypeId, usize)],
+    leaf: BitcastLeaf,
     endian: Endian,
     buf: &[u8],
     bit_pos: &mut usize,
-) -> Result<InterpValue> {
+) -> InterpValue {
     struct Frame {
         ty: MirTypeId,
-        elem: MirTypeId,
+        depth: usize,
         remaining: usize,
         elements: Vec<InterpValue>,
     }
 
     let mut stack: Vec<Frame> = Vec::new();
-    let mut cur_ty = root_ty;
+    let mut depth = 0_usize;
     'outer: loop {
-        let mut val = match *module.ty(cur_ty) {
-            MirType::Int(bits) => {
-                let v = read_bits(usize::from(bits.bits()), endian, buf, bit_pos)?;
-                InterpValue::int(bits, v)
-            }
-            MirType::Float(FloatKind::F32) => {
-                let v = read_bits(32, endian, buf, bit_pos)?;
-                InterpValue::Float32(v as u32)
-            }
-            MirType::Float(FloatKind::F64) => {
-                let v = read_bits(64, endian, buf, bit_pos)?;
-                InterpValue::Float64(v as u64)
-            }
-            MirType::Float(FloatKind::F128) => {
-                let v = read_bits(128, endian, buf, bit_pos)?;
-                InterpValue::Float128(v)
-            }
-            MirType::Vector { elem, lanes } => {
-                let count = usize::from(lanes);
-                if count == 0 {
-                    InterpValue::Aggregate {
-                        ty: cur_ty,
-                        elements: Vec::new(),
-                    }
-                } else {
-                    stack.push(Frame {
-                        ty: cur_ty,
-                        elem,
-                        remaining: count - 1,
-                        elements: Vec::with_capacity(count),
-                    });
-                    cur_ty = elem;
-                    continue;
+        let mut val = if let Some(&(ty, count)) = dims.get(depth) {
+            if count == 0 {
+                InterpValue::Aggregate {
+                    ty,
+                    elements: Vec::new(),
                 }
+            } else {
+                stack.push(Frame {
+                    ty,
+                    depth: depth + 1,
+                    remaining: count - 1,
+                    elements: Vec::with_capacity(count),
+                });
+                depth += 1;
+                continue;
             }
-            _ => {
-                return Err(Error::Interp(
-                    "unsupported destination type for bitcast".to_string(),
-                ));
+        } else {
+            match leaf {
+                BitcastLeaf::Int(bits) => {
+                    let v = read_bits(usize::from(bits.bits()), endian, buf, bit_pos);
+                    InterpValue::int(bits, v)
+                }
+                BitcastLeaf::F32 => {
+                    let v = read_bits(32, endian, buf, bit_pos);
+                    InterpValue::Float32(v as u32)
+                }
+                BitcastLeaf::F64 => {
+                    let v = read_bits(64, endian, buf, bit_pos);
+                    InterpValue::Float64(v as u64)
+                }
+                BitcastLeaf::F128 => {
+                    let v = read_bits(128, endian, buf, bit_pos);
+                    InterpValue::Float128(v)
+                }
             }
         };
 
@@ -3485,7 +3274,7 @@ fn unpack_value_bits(
             frame.elements.push(val);
             if frame.remaining > 0 {
                 frame.remaining -= 1;
-                cur_ty = frame.elem;
+                depth = frame.depth;
                 stack.push(frame);
                 continue 'outer;
             }
@@ -3494,7 +3283,7 @@ fn unpack_value_bits(
                 elements: frame.elements,
             };
         }
-        return Ok(val);
+        return val;
     }
 }
 
@@ -3784,39 +3573,22 @@ fn validate_callee_bounds(module: &MirModule, callee: Callee) -> Result<()> {
 fn validate_module_bounds(module: &MirModule) -> Result<()> {
     crate::interp_mem::check_all_types_acyclic(module)?;
     for (_, ty) in module.types() {
-        match ty {
-            MirType::Struct { fields, .. } | MirType::Union { fields, .. } => {
-                for field in fields {
-                    if let Some(bw) = field.bit_width {
-                        let Some(MirType::Int(bits)) = module.get_ty(field.ty) else {
-                            return Err(Error::Interp(
-                                "bit-field must have integer type".to_string(),
-                            ));
-                        };
-                        if bw > u32::from(bits.bits()) {
-                            return Err(Error::Interp(format!(
-                                "bit-field width {bw} exceeds integer type width {}",
-                                bits.bits()
-                            )));
-                        }
-                    }
-                }
-            }
-            MirType::Func { params, ret, .. } => {
-                if module.get_ty(*ret).is_none() {
-                    return Err(Error::Interp(
-                        "function signature return type id out of bounds".to_string(),
-                    ));
-                }
-                for &param_ty in params {
-                    if module.get_ty(param_ty).is_none() {
+        if let MirType::Struct { fields, .. } | MirType::Union { fields, .. } = ty {
+            for field in fields {
+                if let Some(bw) = field.bit_width {
+                    let Some(MirType::Int(bits)) = module.get_ty(field.ty) else {
                         return Err(Error::Interp(
-                            "function signature parameter type id out of bounds".to_string(),
+                            "bit-field must have integer type".to_string(),
                         ));
+                    };
+                    if bw > u32::from(bits.bits()) {
+                        return Err(Error::Interp(format!(
+                            "bit-field width {bw} exceeds integer type width {}",
+                            bits.bits()
+                        )));
                     }
                 }
             }
-            _ => {}
         }
     }
     for (_, g) in module.globals() {
@@ -4007,4 +3779,167 @@ pub fn interpret_with_handler<H: ExternCallHandler>(
 ) -> Result<InterpResult> {
     let mut interp = MirInterpreter::with_handler(module, config, handler)?;
     interp.call_by_name(entry, args)
+}
+
+#[cfg(test)]
+mod cov_tests {
+    use super::*;
+    use crate::model::{Linkage, MirFunction, synthetic_span};
+    use crate::types::StructField;
+
+    #[test]
+    #[expect(
+        clippy::too_many_lines,
+        clippy::panic_in_result_fn,
+        reason = "unit test exercises internal defensive checks while using ? for setup"
+    )]
+    fn cov_interp_internal_defensive_checks() -> Result<()> {
+        let layout = DataLayout::lp64();
+        let mut m = MirModule::new();
+        let i1_ty = m.ty_i1()?;
+        let i8_ty = m.ty_int(IntBits::I8)?;
+        let i32_ty = m.ty_i32()?;
+        let i64_ty = m.ty_i64()?;
+        let f32_ty = m.ty_float(FloatKind::F32)?;
+        let ptr_ty = m.ty_ptr()?;
+        let vec2_i1 = m.intern_type(MirType::Vector {
+            elem: i1_ty,
+            lanes: 2,
+        })?;
+        let vec2_i32 = m.intern_type(MirType::Vector {
+            elem: i32_ty,
+            lanes: 2,
+        })?;
+        let bad_bf_st = m.intern_type(MirType::Struct {
+            name: None,
+            fields: vec![StructField {
+                name: None,
+                ty: f32_ty,
+                bit_width: Some(4),
+            }],
+            packed: false,
+        })?;
+        let sig = m.intern_type(MirType::Func {
+            params: Vec::new(),
+            ret: i32_ty,
+            variadic: false,
+        })?;
+        let name = m.intern("f")?;
+        let mut f = MirFunction::new(name, sig, Linkage::External, synthetic_span());
+        let bb = f.add_block(None, synthetic_span())?;
+        f.entry = Some(bb);
+        let pv = f.add_block_param(bb, ptr_ty)?;
+        let fid = m.add_func(f)?;
+
+        // validate_va_arg defensive checks
+        assert!(
+            validate_va_arg(
+                &m,
+                layout,
+                &InterpValue::Int {
+                    bits: IntBits::I8,
+                    value: 0x1ff,
+                },
+                i8_ty
+            )
+            .is_err()
+        );
+        assert!(
+            validate_va_arg(
+                &m,
+                layout,
+                &InterpValue::FuncPtr(FuncId::from_raw(9999)),
+                ptr_ty
+            )
+            .is_err()
+        );
+
+        // bitcast_packed malformed vector aggregate
+        assert!(
+            bitcast_packed(
+                &m,
+                Endian::Little,
+                &InterpValue::Aggregate {
+                    ty: vec2_i32,
+                    elements: vec![InterpValue::i32(0)],
+                },
+                i64_ty
+            )
+            .is_err()
+        );
+
+        // apply_atomic_rmw non-integer operands
+        assert!(
+            apply_atomic_rmw(AtomicRmwOp::Add, &InterpValue::Void, &InterpValue::Void).is_err()
+        );
+
+        // interp_value_matches_type out-of-bounds expected type
+        assert!(!interp_value_matches_type(
+            &m,
+            layout,
+            &InterpValue::Void,
+            MirTypeId::from_raw(9999)
+        ));
+
+        // Direct InterpState checks for unvalidated non-int bitfield and malformed select cond lane
+        let mut state = InterpState {
+            config: InterpConfig::default(),
+            mem: InterpMemory::new(layout, false),
+            handler: NoopExternHandler,
+            frames: vec![Frame {
+                id: 1,
+                fid,
+                block: bb,
+                inst_idx: 0,
+                values: Vec::new(),
+                slots: Vec::new(),
+                dynamic_allocs: Vec::new(),
+                va_lists: Vec::new(),
+                stack_tokens: Vec::new(),
+                variadic_args: SharedVaArgs::new(Vec::new()),
+                return_site: ReturnSite::Root,
+            }],
+            next_frame_id: 2,
+            next_stack_token: 0,
+            stack_tokens: HashMap::default(),
+            steps: 0,
+        };
+        let tracked_ptr = state
+            .mem
+            .track_value(InterpValue::Ptr(PointerVal::null()))?;
+        state.frames.index_mut(0).values = vec![Some(tracked_ptr)];
+        assert!(
+            state
+                .exec_intrinsic(
+                    &m,
+                    fid,
+                    Intrinsic::BitFieldLoad {
+                        record_ty: bad_bf_st,
+                        field: 0,
+                        volatile: false,
+                    },
+                    &[pv],
+                    None,
+                    Some(f32_ty),
+                )
+                .is_err()
+        );
+        assert!(
+            state
+                .exec_extract_value(&m, &InterpValue::raw_bytes(bad_bf_st, vec![0; 4]), 0)
+                .is_err()
+        );
+        // Malformed vector select condition lane (i32 inside vec<2 x i1>)
+        let bad_cond = InterpValue::Aggregate {
+            ty: vec2_i1,
+            elements: vec![InterpValue::i32(1), InterpValue::bool(false)],
+        };
+        let zv = InterpValue::Aggregate {
+            ty: vec2_i32,
+            elements: vec![InterpValue::i32(0), InterpValue::i32(0)],
+        };
+        assert!(state.eval_select(&m, &bad_cond, &zv, &zv).is_err());
+        state.cleanup_all_frames();
+        Ok(())
+    }
 }

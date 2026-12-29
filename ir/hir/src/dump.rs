@@ -35,7 +35,7 @@ enum DumpWork<'a> {
         field: &'a Field,
         depth: usize,
     },
-    FinishBitWidth(usize),
+    FinishBitWidth,
     EnumVariant {
         variant: &'a EnumVariant,
         depth: usize,
@@ -102,12 +102,8 @@ impl HirContext {
                     out.push_str(text);
                     out.push('\n');
                 }
-                DumpWork::FinishBitWidth(start_len) => {
-                    if let Some(trimmed_len) =
-                        out.get(start_len..).map(|s| start_len + s.trim_end().len())
-                    {
-                        out.truncate(trimmed_len);
-                    }
+                DumpWork::FinishBitWidth => {
+                    out.truncate(out.trim_end().len());
                     out.push('\n');
                 }
                 DumpWork::RecordField { field, depth } => {
@@ -118,8 +114,7 @@ impl HirContext {
                     let _ = write!(out, "field {fname}: {}", self.type_to_string(field.ty));
                     if let Some(width) = field.bit_width {
                         out.push_str(" : ");
-                        let start_len = out.len();
-                        stack.push(DumpWork::FinishBitWidth(start_len));
+                        stack.push(DumpWork::FinishBitWidth);
                         stack.push(DumpWork::Node {
                             id: width,
                             depth: 0,

@@ -160,8 +160,7 @@ fn finalize_number(
     } else if let Some((value, unsigned)) = parse_integer(&text) {
         let digits = text.trim_end_matches(['u', 'U', 'l', 'L']);
         let suffix = text.get(digits.len()..).unwrap_or("");
-        if let Some((_, long_count)) = parse_integer_suffix(suffix)
-            && long_count >= 2
+        if parse_integer_suffix(suffix).is_some_and(|(_, long_count)| long_count >= 2)
             && !dialect.supports(Dialect::C99)
         {
             diagnostics.push(
@@ -363,9 +362,9 @@ fn decode_units_to_text(units: &[u32], encoding: AstStringEncoding) -> String {
             && (0xd800..=0xdbff).contains(&u)
             && let Some(&lo) = units.get(idx + 1)
             && (0xdc00..=0xdfff).contains(&lo)
-            && let Some(ch) = char::from_u32(0x10000 + ((u - 0xd800) << 10) + (lo - 0xdc00))
         {
-            out.push(ch);
+            let scalar = 0x10000 + ((u - 0xd800) << 10) + (lo - 0xdc00);
+            out.push(char::from_u32(scalar).unwrap_or(char::REPLACEMENT_CHARACTER));
             idx += 2;
             continue;
         }
@@ -683,13 +682,15 @@ mod tests {
             !res.diagnostics.is_empty(),
             "expected diagnostic for invalid \\x escape in narrow string"
         );
-        assert!(
-            matches!(
-                res.tokens.first().map(|t| t.kind),
-                Some(TokenKind::ByteString { hex, .. }) if interner.resolve(hex).ok() == Some("ff")
-            ),
-            "expected ByteString preserving 0xFF, got {:?}",
-            res.tokens.first().map(|t| t.kind)
+        let expected_hex = interner.get("ff").unwrap();
+        let expected_text = interner.get("\u{ff}").unwrap();
+        assert_eq!(
+            res.tokens.first().map(|t| t.kind),
+            Some(TokenKind::ByteString {
+                encoding: super::StringEncoding::Narrow,
+                text: expected_text,
+                hex: expected_hex,
+            })
         );
 
         let u8_res = finalize_with_diagnostics("u8\"\\x\"");
@@ -703,40 +704,82 @@ mod tests {
     fn utf8_octal_escapes_and_utf16_surrogate_escapes_preserve_text_and_units() {
         // Octal-encoded UTF-8 bytes decode to UTF-8 text rather than Latin-1 mojibake.
         let (kinds, interner) = finalize_src("\"caf\\303\\251\"");
-        assert!(
-            matches!(
-                kinds.first(),
-                Some(TokenKind::String(sym)) if interner.resolve(*sym).ok() == Some("café")
-            ),
-            "expected String(\"café\"), got {:?}",
-            kinds.first()
-        );
+        let expected = interner.get("café").unwrap();
+        assert_eq!(kinds.first(), Some(&TokenKind::String(expected)));
 
         // Split UTF-16 surrogate escapes reassemble to the non-BMP scalar in `text` without
         // dropping adjacent characters, while preserving exact UTF-16 code units in `hex`.
         let (kinds, interner) = finalize_src("u\"a\\xd83d\" u\"\\xde00\" u\"b\"");
-        assert!(
-            matches!(
-                kinds.first(),
-                Some(TokenKind::ByteString { text, hex, .. })
-                    if interner.resolve(*text).ok() == Some("a😀b")
-                        && interner.resolve(*hex).ok() == Some("000000610000d83d0000de0000000062")
-            ),
-            "expected UTF-16 surrogate pair text \"a😀b\", got {:?}",
-            kinds.first()
+        assert_eq!(
+            kinds.first(),
+            Some(&TokenKind::ByteString {
+                encoding: super::StringEncoding::Utf16,
+                text: interner.get("a😀b").unwrap(),
+                hex: interner.get("000000610000d83d0000de0000000062").unwrap(),
+            })
         );
 
         // Lone UTF-16 surrogate escape uses U+FFFD in `text` without dropping `'a'` or `'z'`.
         let (kinds, interner) = finalize_src("u\"a\\xd800z\"");
-        assert!(
-            matches!(
-                kinds.first(),
-                Some(TokenKind::ByteString { text, hex, .. })
-                    if interner.resolve(*text).ok() == Some("a\u{fffd}z")
-                        && interner.resolve(*hex).ok() == Some("000000610000d8000000007a")
-            ),
-            "expected lone surrogate text preserving neighbors, got {:?}",
-            kinds.first()
+        assert_eq!(
+            kinds.first(),
+            Some(&TokenKind::ByteString {
+                encoding: super::StringEncoding::Utf16,
+                text: interner.get("a\u{fffd}z").unwrap(),
+                hex: interner.get("000000610000d8000000007a").unwrap(),
+            })
         );
+    }
+
+    #[test]
+    fn float_finalization_checks_dialects_and_malformed_spellings() {
+        let run = |src: &str, dialect: Dialect| {
+            let mut interner = Interner::new();
+            let lexed = lex(src, FileId::from_raw(0), &mut interner).unwrap();
+            let res = finalize_with_dialect(&lexed.tokens, &mut interner, dialect);
+            (res, interner)
+        };
+
+        let (hex_c89, _) = run("0x1p4", Dialect::C89);
+        assert_eq!(hex_c89.diagnostics.len(), 1);
+
+        let (dec_c17, _) = run("1.0df", Dialect::C17);
+        assert_eq!(dec_c17.diagnostics.len(), 1);
+
+        let (dec_c23, _) = run("1.0df", Dialect::C23);
+        assert!(dec_c23.diagnostics.is_empty());
+
+        let (bad_float, interner) = run("1.2.3", Dialect::C23);
+        assert_eq!(bad_float.diagnostics.len(), 1);
+        assert_eq!(
+            bad_float.tokens.first().map(|t| t.kind),
+            Some(TokenKind::Float(interner.get("0.0").unwrap()))
+        );
+    }
+
+    #[test]
+    fn string_finalization_handles_conflicting_prefixes_trailing_surrogates_and_wide_escapes() {
+        let conflict = finalize_with_diagnostics("u8\"a\" L\"b\"");
+        assert!(!conflict.diagnostics.is_empty());
+
+        // Trailing high surrogate at end of UTF-16 string literal (`units.get(idx + 1)` is `None`).
+        let (kinds, interner) = finalize_src("u\"\\xd800\"");
+        assert_eq!(
+            kinds.first(),
+            Some(&TokenKind::ByteString {
+                encoding: super::StringEncoding::Utf16,
+                text: interner.get("\u{fffd}").unwrap(),
+                hex: interner.get("0000d800").unwrap(),
+            })
+        );
+
+        let bad_wide = finalize_with_diagnostics("L\"\\x\"");
+        assert!(!bad_wide.diagnostics.is_empty());
+
+        let bad_utf16 = finalize_with_diagnostics("u\"\\x10000\"");
+        assert!(!bad_utf16.diagnostics.is_empty());
+
+        let bad_utf32 = finalize_with_diagnostics("U\"\\z\"");
+        assert!(!bad_utf32.diagnostics.is_empty());
     }
 }

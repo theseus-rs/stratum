@@ -260,4 +260,38 @@ mod tests {
         assert_eq!(ast.node_count(), 0);
         assert_eq!(ast.root(), None);
     }
+
+    #[test]
+    fn string_literal_metadata_round_trips() {
+        use crate::literal::StringEncoding;
+
+        let mut map = SourceMap::new();
+        let file = map.add_root("t.c", "\"hi\"").unwrap();
+        let span = Span::new(file, 0, 4);
+        let mut ast = CAst::new();
+        let sym = ast.intern("hi").unwrap();
+        let id = ast.alloc(CNode::StringLiteral(sym), span).unwrap();
+
+        assert_eq!(ast.string_literal_bytes(id), None);
+        assert_eq!(ast.string_literal_encoding(id), StringEncoding::Narrow);
+        assert_eq!(ast.string_literal_units(id), None);
+        assert_eq!(ast.string_literal_unit_escapes(id), None);
+
+        ast.set_string_literal_bytes(id, vec![b'h', 0xff]);
+        assert_eq!(ast.string_literal_bytes(id), Some(&[b'h', 0xff][..]));
+
+        ast.set_string_literal_encoding(id, StringEncoding::Wide);
+        assert_eq!(ast.string_literal_encoding(id), StringEncoding::Wide);
+        ast.set_string_literal_encoding(id, StringEncoding::Narrow);
+        assert_eq!(ast.string_literal_encoding(id), StringEncoding::Narrow);
+
+        ast.set_string_literal_units(id, vec![0x68, 0x69]);
+        assert_eq!(ast.string_literal_units(id), Some(&[0x68, 0x69][..]));
+
+        ast.set_string_literal_unit_escapes(id, vec![false, true]);
+        assert_eq!(
+            ast.string_literal_unit_escapes(id),
+            Some(&[false, true][..])
+        );
+    }
 }
