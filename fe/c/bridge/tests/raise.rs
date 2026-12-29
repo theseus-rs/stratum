@@ -100,6 +100,7 @@ fn malformed_ast_expression_statement_is_rejected() -> TestResult {
                 derivations: vec![Derivation::Function {
                     params: Vec::new(),
                     variadic: false,
+                    has_prototype: true,
                 }],
             },
             body,
@@ -430,6 +431,8 @@ fn synthetic_control_function(
             variadic: true,
             flags: DeclFlags {
                 storage: Some(StorageClass::Static),
+                thread_local: false,
+                constexpr: false,
                 inline: true,
                 noreturn: true,
             },
@@ -461,7 +464,7 @@ fn raises_synthetic_hir_edges() -> TestResult {
     require_contains(&out, "long l;")?;
     require_contains(&out, "int (*fnp)(void);")?;
     require_contains(&out, "int (*vfp)(int, ...);")?;
-    require_contains(&out, "\"\\\\\\\"\\t\\r\\x7\"")?;
+    require_contains(&out, "\"\\\\\\\"\\t\\r\\007\"")?;
     require_contains(&out, "static inline _Noreturn int run(int y, ...)")?;
     require_contains(&out, "for (")?;
     Ok(())
@@ -667,4 +670,64 @@ fn raising_a_statement_with_an_illegal_expression_is_an_error() {
     let module = hir.alloc(HirNode::Module(vec![func]), span()).unwrap();
     hir.set_root(module);
     assert!(raise(&hir).is_err());
+}
+
+#[test]
+fn raises_vla_bound_and_decimal128_and_propagates_bad_string_symbol() -> TestResult {
+    // VLA parameter / local array length expression round-trips through raising.
+    let vla_out = raised("void f(int n) { int a[n + 1]; }")?;
+    require_contains(&vla_out, "[(n + 1)]")?;
+
+    // Unranked 128-bit float raises to _Decimal128.
+    let mut hir = HirContext::new();
+    let f128 = hir.alloc_type(HirType::Float { bits: 128 })?;
+    let name = hir.intern("d")?;
+    let var = hir.alloc(
+        HirNode::Var {
+            name,
+            ty: f128,
+            flags: DeclFlags::default(),
+            init: None,
+        },
+        span(),
+    )?;
+    let root = hir.alloc(HirNode::Module(vec![var]), span())?;
+    hir.set_root(root);
+    let d128_out = raise(&hir)?;
+    require_contains(&d128_out, "_Decimal128 d;")?;
+
+    // Invalid string literal symbol returns Err instead of silently printing "<invalid>".
+    let mut other_hir = HirContext::new();
+    let _ = other_hir.intern("s0")?;
+    let _ = other_hir.intern("s1")?;
+    let bogus_sym = other_hir.intern("s2")?;
+    let mut bad_hir = HirContext::new();
+    let bad_str = bad_hir.alloc(HirNode::StringLiteral(bogus_sym), span())?;
+    let ret = bad_hir.alloc(HirNode::Return(Some(bad_str)), span())?;
+    let blk = bad_hir.alloc(HirNode::Block(vec![ret]), span())?;
+    let f_sym = bad_hir.intern("f")?;
+    let ch = bad_hir.alloc_type(HirType::Int {
+        signed: true,
+        width: IntWidth::W8,
+    })?;
+    let ch_ptr = bad_hir.alloc_type(HirType::Pointer(ch))?;
+    let func = bad_hir.alloc(
+        HirNode::Function {
+            name: f_sym,
+            params: Vec::new(),
+            ret: ch_ptr,
+            variadic: false,
+            flags: DeclFlags::default(),
+            body: Some(blk),
+        },
+        span(),
+    )?;
+    let mod_node = bad_hir.alloc(HirNode::Module(vec![func]), span())?;
+    bad_hir.set_root(mod_node);
+    if raise(&bad_hir).is_ok() {
+        return Err(
+            std::io::Error::other("expected error on invalid string literal symbol").into(),
+        );
+    }
+    Ok(())
 }

@@ -18,9 +18,11 @@
 
 use crate::alloc_prelude::*;
 use crate::error::{Error, Result};
+use alloc::collections::{BTreeMap, BTreeSet};
+use core::cell::RefCell;
 use stratum_hir::{
-    DeclFlags, Designator, HirContext, HirInit, HirNode, HirNodeId, HirType, HirTypeId, IntWidth,
-    Qualifiers,
+    DeclFlags, Designator, Field, FloatRank, HirContext, HirInit, HirNode, HirNodeId, HirType,
+    HirTypeId, IntRank, IntWidth, Qualifiers, RecordKind, StorageClass, TagKind,
 };
 
 /// Raises the whole [`HirNode::Module`] held in `hir` ([`HirContext`]) into a string of
@@ -31,27 +33,608 @@ use stratum_hir::{
 /// Returns an [`Error`] if `hir` has no module root, if a symbol cannot be resolved, or if an
 /// HIR node is encountered in a position it cannot legally occupy.
 pub fn raise(hir: &HirContext) -> Result<String> {
-    let raiser = Raiser { hir };
     let Some(root) = hir.root() else {
         return Err(Error::UnexpectedHirNode("missing module root"));
     };
     let HirNode::Module(items) = hir.node(root) else {
         return Err(Error::UnexpectedHirNode("module root"));
     };
-    let rendered = items
-        .iter()
-        .map(|&id| raiser.item(id))
-        .collect::<Result<Vec<_>>>()?;
+    let raiser = Raiser::new(hir, root);
+    let rendered = raiser.render_items(items, true)?;
     Ok(rendered.join("\n"))
+}
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum ValueDeclSpec {
+    Type(HirTypeId),
+    FuncAlias(HirNodeId),
+}
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum DeclGroupKey {
+    Typedef(HirTypeId),
+    Value {
+        flags: DeclFlags,
+        spec: ValueDeclSpec,
+    },
+}
+
+struct InlineDefFrame {
+    by_tag: BTreeMap<(u8, u32), HirNodeId>,
+    by_node: BTreeSet<u32>,
 }
 
 struct Raiser<'a> {
     hir: &'a HirContext,
+    anon_fields: BTreeMap<(u32, usize), HirNodeId>,
+    omitted_records: BTreeSet<u32>,
+    inline_anon_defs: BTreeSet<u32>,
+    synth_anon_tags: BTreeMap<u32, String>,
+    active_anon_defs: RefCell<Vec<BTreeMap<u8, HirNodeId>>>,
+    inline_defs: RefCell<Vec<InlineDefFrame>>,
 }
 
-impl Raiser<'_> {
+const fn tag_kind_key(kind: TagKind) -> u8 {
+    match kind {
+        TagKind::Struct => 0,
+        TagKind::Union => 1,
+        TagKind::Enum => 2,
+    }
+}
+
+const fn record_tag_kind_key(kind: RecordKind) -> u8 {
+    match kind {
+        RecordKind::Struct => tag_kind_key(TagKind::Struct),
+        RecordKind::Union => tag_kind_key(TagKind::Union),
+    }
+}
+
+impl<'a> Raiser<'a> {
+    fn new(hir: &'a HirContext, root: HirNodeId) -> Self {
+        let mut collector = AnonRecordCollector {
+            hir,
+            scopes: vec![BTreeMap::new()],
+            anon_def_scopes: vec![BTreeMap::new()],
+            total_uses: BTreeMap::new(),
+            anon_uses: BTreeMap::new(),
+            anon_fields: BTreeMap::new(),
+            anon_def_uses: BTreeMap::new(),
+            anon_def_order: Vec::new(),
+        };
+        collector.visit_node(root);
+        let mut omitted_records: BTreeSet<u32> = collector
+            .anon_uses
+            .iter()
+            .filter_map(|(&rec_raw, &anon_cnt)| {
+                let total_cnt = collector.total_uses.get(&rec_raw).copied().unwrap_or(0);
+                (anon_cnt > 0 && anon_cnt == total_cnt).then_some(rec_raw)
+            })
+            .collect();
+        let mut inline_anon_defs = BTreeSet::new();
+        let mut synth_anon_tags = BTreeMap::new();
+        let mut synth_counter: u32 = 0;
+        for def_id in collector.anon_def_order {
+            let def_raw = def_id.raw();
+            let count = collector.anon_def_uses.get(&def_raw).copied().unwrap_or(0);
+            let needs_unused_record_tag = count == 0
+                && matches!(
+                    hir.node(def_id),
+                    HirNode::Record {
+                        tag: None,
+                        fields,
+                        ..
+                    } if !fields.is_empty() || !hir.record_non_member_decls(def_id).is_empty()
+                );
+            if count == 1 {
+                omitted_records.insert(def_raw);
+                inline_anon_defs.insert(def_raw);
+            } else if count >= 2 || needs_unused_record_tag {
+                let tag = loop {
+                    let cand = format!("__stratum_anon_{synth_counter}");
+                    synth_counter = synth_counter.wrapping_add(1);
+                    if hir.interner().get(&cand).is_none() {
+                        break cand;
+                    }
+                };
+                synth_anon_tags.insert(def_raw, tag);
+            }
+        }
+        Self {
+            hir,
+            anon_fields: collector.anon_fields,
+            omitted_records,
+            inline_anon_defs,
+            synth_anon_tags,
+            active_anon_defs: RefCell::new(vec![BTreeMap::new()]),
+            inline_defs: RefCell::new(Vec::new()),
+        }
+    }
+
+    #[cfg(test)]
+    fn bare(hir: &'a HirContext) -> Self {
+        Self {
+            hir,
+            anon_fields: BTreeMap::new(),
+            omitted_records: BTreeSet::new(),
+            inline_anon_defs: BTreeSet::new(),
+            synth_anon_tags: BTreeMap::new(),
+            active_anon_defs: RefCell::new(vec![BTreeMap::new()]),
+            inline_defs: RefCell::new(Vec::new()),
+        }
+    }
+
+    fn record_active_anon_def(&self, id: HirNodeId) {
+        let key = match self.hir.node(id) {
+            HirNode::Record {
+                kind, tag: None, ..
+            } => Some(record_tag_kind_key(*kind)),
+            HirNode::Enumeration { tag: None, .. } => Some(tag_kind_key(TagKind::Enum)),
+            _ => None,
+        };
+        if let Some(k) = key
+            && let Some(scope) = self.active_anon_defs.borrow_mut().last_mut()
+        {
+            scope.insert(k, id);
+        }
+    }
+
+    fn lookup_active_anon_def(&self, kind: TagKind) -> Option<HirNodeId> {
+        let key = tag_kind_key(kind);
+        self.active_anon_defs
+            .borrow()
+            .iter()
+            .rev()
+            .find_map(|scope| scope.get(&key).copied())
+    }
+
+    fn push_inline_defs(&self, items: &[HirNodeId]) {
+        let mut by_tag = BTreeMap::new();
+        let mut by_node = BTreeSet::new();
+        let mut non_member_pinned = BTreeSet::new();
+        for &item in items {
+            for &(_, nm_id) in self.hir.record_non_member_decls(item) {
+                non_member_pinned.insert(nm_id.raw());
+            }
+        }
+        for &item in items {
+            by_node.insert(item.raw());
+            if self.hir.has_inline_type_def_for_node(item)
+                || non_member_pinned.contains(&item.raw())
+            {
+                continue;
+            }
+            match self.hir.node(item) {
+                HirNode::Record {
+                    kind,
+                    tag: Some(sym),
+                    ..
+                } => {
+                    let key = match kind {
+                        RecordKind::Struct => tag_kind_key(TagKind::Struct),
+                        RecordKind::Union => tag_kind_key(TagKind::Union),
+                    };
+                    by_tag.insert((key, sym.raw()), item);
+                }
+                HirNode::Enumeration { tag: Some(sym), .. } => {
+                    by_tag.insert((tag_kind_key(TagKind::Enum), sym.raw()), item);
+                }
+                _ => {}
+            }
+        }
+        self.inline_defs
+            .borrow_mut()
+            .push(InlineDefFrame { by_tag, by_node });
+    }
+
+    fn pop_inline_defs(&self) {
+        let _ = self.inline_defs.borrow_mut().pop();
+    }
+
+    fn inline_def_tag_key(&self, node: HirNodeId) -> Option<(u8, u32)> {
+        match self.hir.node(node) {
+            HirNode::Record {
+                kind,
+                tag: Some(sym),
+                ..
+            } => {
+                let k = match kind {
+                    RecordKind::Struct => tag_kind_key(TagKind::Struct),
+                    RecordKind::Union => tag_kind_key(TagKind::Union),
+                };
+                Some((k, sym.raw()))
+            }
+            HirNode::Enumeration { tag: Some(sym), .. } => {
+                Some((tag_kind_key(TagKind::Enum), sym.raw()))
+            }
+            _ => None,
+        }
+    }
+
+    fn take_inline_def(&self, kind: TagKind, sym_raw: u32) -> Option<HirNodeId> {
+        let key = (tag_kind_key(kind), sym_raw);
+        let mut stack = self.inline_defs.borrow_mut();
+        for frame in stack.iter_mut().rev() {
+            if let Some(node) = frame.by_tag.remove(&key) {
+                frame.by_node.remove(&node.raw());
+                return Some(node);
+            }
+        }
+        None
+    }
+
+    fn take_inline_def_node(&self, node: HirNodeId) -> bool {
+        let tag_key = self.inline_def_tag_key(node);
+        let mut stack = self.inline_defs.borrow_mut();
+        for frame in stack.iter_mut().rev() {
+            if frame.by_node.remove(&node.raw()) {
+                if let Some(key) = tag_key
+                    && frame.by_tag.get(&key) == Some(&node)
+                {
+                    frame.by_tag.remove(&key);
+                }
+                return true;
+            }
+        }
+        false
+    }
     fn sym(&self, symbol: stratum_arena::Symbol) -> Result<String> {
         Ok(self.hir.resolve(symbol)?.to_string())
+    }
+
+    fn can_render_as_decl_specifier(&self, mut ty: HirTypeId) -> bool {
+        loop {
+            if self.hir.is_atomic_specifier_type(ty) {
+                return true;
+            }
+            match *self.hir.ty(ty) {
+                HirType::Qualified { inner, .. } => ty = inner,
+                HirType::Pointer(_) | HirType::Array { .. } | HirType::Function { .. } => {
+                    return false;
+                }
+                _ => return true,
+            }
+        }
+    }
+
+    fn find_decl_specifier_type(&self, mut ty: HirTypeId) -> Option<HirTypeId> {
+        loop {
+            if self.hir.is_decl_specifier_type(ty) {
+                return self.can_render_as_decl_specifier(ty).then_some(ty);
+            }
+            match *self.hir.ty(ty) {
+                HirType::Pointer(pointee) => ty = pointee,
+                HirType::Array { element, .. } => ty = element,
+                HirType::Function { ret, .. } => ty = ret,
+                HirType::Qualified { inner, .. } => {
+                    let mut next = inner;
+                    while let HirType::Qualified { inner: deeper, .. } = *self.hir.ty(next) {
+                        if self.hir.is_decl_specifier_type(next) {
+                            return None;
+                        }
+                        next = deeper;
+                    }
+                    if let HirType::Pointer(pointee) = *self.hir.ty(next) {
+                        ty = pointee;
+                    } else {
+                        return None;
+                    }
+                }
+                _ => return None,
+            }
+        }
+    }
+
+    fn decl_group_key(&self, id: HirNodeId) -> Option<DeclGroupKey> {
+        match self.hir.node(id) {
+            HirNode::TypeAlias { ty, .. } => self
+                .find_decl_specifier_type(*ty)
+                .map(DeclGroupKey::Typedef),
+            HirNode::Var { ty, flags, .. } => {
+                self.find_decl_specifier_type(*ty)
+                    .map(|base| DeclGroupKey::Value {
+                        flags: *flags,
+                        spec: ValueDeclSpec::Type(base),
+                    })
+            }
+            HirNode::Function {
+                body: None,
+                flags,
+                ret,
+                ..
+            } => {
+                if let Some(spec_ty) = self.hir.func_decl_specifier_type(id)
+                    && let Some(base) = self.find_decl_specifier_type(spec_ty)
+                {
+                    return Some(DeclGroupKey::Value {
+                        flags: *flags,
+                        spec: ValueDeclSpec::Type(base),
+                    });
+                }
+                if let Some(alias_node) = self.hir.func_typedef_alias(id)
+                    && matches!(self.hir.node(alias_node), HirNode::TypeAlias { .. })
+                {
+                    return Some(DeclGroupKey::Value {
+                        flags: *flags,
+                        spec: ValueDeclSpec::FuncAlias(alias_node),
+                    });
+                }
+                self.find_decl_specifier_type(*ret)
+                    .map(|base| DeclGroupKey::Value {
+                        flags: *flags,
+                        spec: ValueDeclSpec::Type(base),
+                    })
+            }
+            _ => None,
+        }
+    }
+
+    fn func_alias_matches_base_type(&self, alias_node: HirNodeId, base_ty: HirTypeId) -> bool {
+        let HirNode::TypeAlias {
+            name: alias_name, ..
+        } = self.hir.node(alias_node)
+        else {
+            return false;
+        };
+        matches!(*self.hir.ty(base_ty), HirType::Named(sym) if sym == *alias_name)
+    }
+
+    fn merge_decl_group_key(
+        &self,
+        current: DeclGroupKey,
+        next: DeclGroupKey,
+    ) -> Option<DeclGroupKey> {
+        if current == next {
+            return Some(current);
+        }
+        match (current, next) {
+            (
+                DeclGroupKey::Value {
+                    flags: fa,
+                    spec: ValueDeclSpec::FuncAlias(alias_node),
+                },
+                DeclGroupKey::Value {
+                    flags: fb,
+                    spec: ValueDeclSpec::Type(base_ty),
+                },
+            ) if fa == fb && self.func_alias_matches_base_type(alias_node, base_ty) => {
+                Some(DeclGroupKey::Value {
+                    flags: fa,
+                    spec: ValueDeclSpec::Type(base_ty),
+                })
+            }
+            (
+                DeclGroupKey::Value {
+                    flags: fa,
+                    spec: ValueDeclSpec::Type(base_ty),
+                },
+                DeclGroupKey::Value {
+                    flags: fb,
+                    spec: ValueDeclSpec::FuncAlias(alias_node),
+                },
+            ) if fa == fb && self.func_alias_matches_base_type(alias_node, base_ty) => {
+                Some(current)
+            }
+            _ => None,
+        }
+    }
+
+    fn peel_leading_label_node(&self, mut id: HirNodeId) -> HirNodeId {
+        loop {
+            match self.hir.node(id) {
+                HirNode::Label { body, .. }
+                | HirNode::Case { body, .. }
+                | HirNode::Default { body } => id = *body,
+                _ => return id,
+            }
+        }
+    }
+
+    fn render_leading_labels(&self, mut id: HirNodeId) -> Result<(String, HirNodeId)> {
+        let mut prefix = String::new();
+        loop {
+            match self.hir.node(id) {
+                HirNode::Label { name, body } => {
+                    let name = self.sym(*name)?;
+                    prefix.push_str(&name);
+                    prefix.push_str(": ");
+                    id = *body;
+                }
+                HirNode::Case { value, body } => {
+                    let value = self.expr(*value)?;
+                    prefix.push_str("case ");
+                    prefix.push_str(&value);
+                    prefix.push_str(": ");
+                    id = *body;
+                }
+                HirNode::Default { body } => {
+                    prefix.push_str("default: ");
+                    id = *body;
+                }
+                _ => return Ok((prefix, id)),
+            }
+        }
+    }
+
+    fn specifier_spelling(&self, ty: HirTypeId) -> Result<String> {
+        let mut cur = ty;
+        let mut outer_quals = Qualifiers::default();
+        while !self.hir.is_atomic_specifier_type(cur)
+            && let HirType::Qualified { inner, qualifiers } = *self.hir.ty(cur)
+        {
+            outer_quals = Qualifiers {
+                is_const: outer_quals.is_const || qualifiers.is_const,
+                is_volatile: outer_quals.is_volatile || qualifiers.is_volatile,
+                is_restrict: outer_quals.is_restrict || qualifiers.is_restrict,
+                is_atomic: outer_quals.is_atomic || qualifiers.is_atomic,
+            };
+            cur = inner;
+        }
+        if self.hir.is_atomic_specifier_type(cur)
+            && let HirType::Qualified { inner, .. } = *self.hir.ty(cur)
+        {
+            let inner_rendered = self.declare(inner, String::new())?;
+            let q = quals_str(outer_quals);
+            return if q.is_empty() {
+                Ok(format!("_Atomic({inner_rendered})"))
+            } else {
+                Ok(format!("{q} _Atomic({inner_rendered})"))
+            };
+        }
+        self.declare(ty, String::new())
+    }
+
+    fn render_group_declarator(&self, id: HirNodeId, stop_at: Option<HirTypeId>) -> Result<String> {
+        let decl_hoisted = self.hir.decl_hoisted(id);
+        match self.hir.node(id) {
+            HirNode::TypeAlias { name, ty } => {
+                let name = self.sym(*name)?;
+                if !decl_hoisted.is_empty() {
+                    self.push_inline_defs(decl_hoisted);
+                }
+                let res = self.declare_inner(*ty, name, false, stop_at);
+                if !decl_hoisted.is_empty() {
+                    self.pop_inline_defs();
+                }
+                res
+            }
+            HirNode::Var { name, ty, init, .. } => {
+                let name = self.sym(*name)?;
+                if !decl_hoisted.is_empty() {
+                    self.push_inline_defs(decl_hoisted);
+                }
+                let decl_res = self.declare_inner(*ty, name, false, stop_at);
+                if !decl_hoisted.is_empty() {
+                    self.pop_inline_defs();
+                }
+                let decl = decl_res?;
+                match init {
+                    Some(i) => {
+                        let hoisted = self.hir.var_init_hoisted(id);
+                        if !hoisted.is_empty() {
+                            self.push_inline_defs(hoisted);
+                        }
+                        let init_res = self.init(i);
+                        if !hoisted.is_empty() {
+                            self.pop_inline_defs();
+                        }
+                        let init = init_res?;
+                        Ok(format!("{decl} = {init}"))
+                    }
+                    None => Ok(decl),
+                }
+            }
+            HirNode::Function {
+                name,
+                params,
+                ret,
+                variadic,
+                body: None,
+                ..
+            } => {
+                let name_str = self.sym(*name)?;
+                if self.hir.func_typedef_alias(id).is_some() {
+                    return Ok(name_str);
+                }
+                let params_str = self.function_params_str(id, params, *variadic)?;
+                if !decl_hoisted.is_empty() {
+                    self.push_inline_defs(decl_hoisted);
+                }
+                let res =
+                    self.declare_inner(*ret, format!("{name_str}({params_str})"), false, stop_at);
+                if !decl_hoisted.is_empty() {
+                    self.pop_inline_defs();
+                }
+                res
+            }
+            _ => Err(Error::UnexpectedHirNode("declaration group declarator")),
+        }
+    }
+
+    fn render_items(&self, nodes: &[HirNodeId], is_module: bool) -> Result<Vec<String>> {
+        let mut rendered = Vec::with_capacity(nodes.len());
+        let mut idx = 0;
+        while let Some(&id) = nodes.get(idx) {
+            self.record_active_anon_def(id);
+            if self.omitted_records.contains(&id.raw()) {
+                idx += 1;
+                continue;
+            }
+            let first_decl = if is_module {
+                id
+            } else {
+                self.peel_leading_label_node(id)
+            };
+            if let Some(mut group_key) = self.decl_group_key(first_decl) {
+                let mut group_nodes = vec![first_decl];
+                let mut scan = idx + 1;
+                let mut group_end = idx + 1;
+                while let Some(&next_id) = nodes.get(scan) {
+                    if self.omitted_records.contains(&next_id.raw()) {
+                        scan += 1;
+                        continue;
+                    }
+                    if let Some(next_key) = self.decl_group_key(next_id)
+                        && let Some(merged_key) = self.merge_decl_group_key(group_key, next_key)
+                    {
+                        group_key = merged_key;
+                        group_nodes.push(next_id);
+                        scan += 1;
+                        group_end = scan;
+                    } else {
+                        break;
+                    }
+                }
+                if group_nodes.len() >= 2 {
+                    let label_prefix = if is_module {
+                        String::new()
+                    } else {
+                        self.render_leading_labels(id)?.0
+                    };
+                    let (spec_prefix, stop_at) = match group_key {
+                        DeclGroupKey::Typedef(base_ty) => {
+                            let spec = self.specifier_spelling(base_ty)?;
+                            (format!("typedef {spec}"), Some(base_ty))
+                        }
+                        DeclGroupKey::Value { flags, spec } => {
+                            let prefix = flag_prefix(flags);
+                            match spec {
+                                ValueDeclSpec::Type(base_ty) => {
+                                    let spec = self.specifier_spelling(base_ty)?;
+                                    (format!("{prefix}{spec}"), Some(base_ty))
+                                }
+                                ValueDeclSpec::FuncAlias(alias_node) => {
+                                    let HirNode::TypeAlias {
+                                        name: alias_name, ..
+                                    } = self.hir.node(alias_node)
+                                    else {
+                                        return Err(Error::UnexpectedHirNode("type alias"));
+                                    };
+                                    let alias = self.sym(*alias_name)?;
+                                    (format!("{prefix}{alias}"), None)
+                                }
+                            }
+                        }
+                    };
+                    let mut decls = Vec::with_capacity(group_nodes.len());
+                    for decl_id in group_nodes {
+                        decls.push(self.render_group_declarator(decl_id, stop_at)?);
+                    }
+                    rendered.push(format!("{label_prefix}{spec_prefix} {};", decls.join(", ")));
+                    for &skipped in nodes.get(idx + 1..group_end).unwrap_or_default() {
+                        self.record_active_anon_def(skipped);
+                    }
+                    idx = group_end;
+                    continue;
+                }
+            }
+            rendered.push(if is_module {
+                self.item(id)?
+            } else {
+                self.stmt(id)?
+            });
+            idx += 1;
+        }
+        Ok(rendered)
     }
 
     // --- Items ---------------------------------------------------------------------------
@@ -62,11 +645,31 @@ impl Raiser<'_> {
             HirNode::Var { .. } => self.var(id),
             HirNode::TypeAlias { name, ty } => {
                 let name = self.sym(*name)?;
-                let decl = self.declare(*ty, name)?;
+                let decl_hoisted = self.hir.decl_hoisted(id);
+                if !decl_hoisted.is_empty() {
+                    self.push_inline_defs(decl_hoisted);
+                }
+                let decl_res = self.declare(*ty, name);
+                if !decl_hoisted.is_empty() {
+                    self.pop_inline_defs();
+                }
+                let decl = decl_res?;
                 Ok(format!("typedef {decl};"))
             }
             HirNode::Record { .. } => self.record(id),
+            HirNode::ForwardRecord { kind, tag } => {
+                let tag = self.sym(*tag)?;
+                Ok(format!("{} {tag};", kind.spelling()))
+            }
             HirNode::Enumeration { .. } => self.enumeration(id),
+            HirNode::StaticAssert { cond, message } => {
+                let cond = self.expr(*cond)?;
+                let msg = match message {
+                    Some(msg) => c_string_bytes(self.hir.resolve(*msg)?.as_bytes()),
+                    None => "\"\"".to_string(),
+                };
+                Ok(format!("_Static_assert({cond}, {msg});"))
+            }
             _ => Err(Error::UnexpectedHirNode("module item")),
         }
     }
@@ -83,22 +686,28 @@ impl Raiser<'_> {
         else {
             return Err(Error::UnexpectedHirNode("function"));
         };
-        let mut plist = Vec::with_capacity(params.len());
-        for param in params {
-            let name = match param.name {
-                Some(n) => self.sym(n)?,
-                None => String::new(),
-            };
-            plist.push(self.declare(param.ty, name)?);
+        if body.is_none()
+            && let Some(alias_node) = self.hir.func_typedef_alias(id)
+            && let HirNode::TypeAlias {
+                name: alias_name, ..
+            } = self.hir.node(alias_node)
+        {
+            let alias = self.sym(*alias_name)?;
+            let name = self.sym(*name)?;
+            let prefix = flag_prefix(*flags);
+            return Ok(format!("{prefix}{alias} {name};"));
         }
-        if *variadic {
-            plist.push("...".to_string());
-        } else if plist.is_empty() {
-            plist.push("void".to_string());
-        }
+        let params = self.function_params_str(id, params, *variadic)?;
         let name = self.sym(*name)?;
-        let params = plist.join(", ");
-        let head = self.declare(*ret, format!("{name}({params})"))?;
+        let decl_hoisted = self.hir.decl_hoisted(id);
+        if !decl_hoisted.is_empty() {
+            self.push_inline_defs(decl_hoisted);
+        }
+        let head_res = self.declare(*ret, format!("{name}({params})"));
+        if !decl_hoisted.is_empty() {
+            self.pop_inline_defs();
+        }
+        let head = head_res?;
         let prefix = flag_prefix(*flags);
         match body {
             Some(b) => {
@@ -107,6 +716,41 @@ impl Raiser<'_> {
             }
             None => Ok(format!("{prefix}{head};")),
         }
+    }
+
+    fn function_params_str(
+        &self,
+        id: HirNodeId,
+        params: &[stratum_hir::Param],
+        variadic: bool,
+    ) -> Result<String> {
+        let mut plist = Vec::with_capacity(params.len());
+        for (idx, param) in params.iter().enumerate() {
+            let hoisted = self.hir.func_param_hoisted(id, idx);
+            if !hoisted.is_empty() {
+                self.push_inline_defs(hoisted);
+            }
+            let name = match param.name {
+                Some(n) => self.sym(n)?,
+                None => String::new(),
+            };
+            let decl_res = self.declare(param.ty, name);
+            if !hoisted.is_empty() {
+                self.pop_inline_defs();
+            }
+            let decl = decl_res?;
+            if self.hir.is_register_param(id, idx) {
+                plist.push(format!("register {decl}"));
+            } else {
+                plist.push(decl);
+            }
+        }
+        if variadic {
+            plist.push("...".to_string());
+        } else if plist.is_empty() && !self.hir.is_unprototyped_function(id) {
+            plist.push("void".to_string());
+        }
+        Ok(plist.join(", "))
     }
 
     fn var(&self, id: HirNodeId) -> Result<String> {
@@ -120,11 +764,27 @@ impl Raiser<'_> {
             return Err(Error::UnexpectedHirNode("variable"));
         };
         let name = self.sym(*name)?;
-        let decl = self.declare(*ty, name)?;
+        let decl_hoisted = self.hir.decl_hoisted(id);
+        if !decl_hoisted.is_empty() {
+            self.push_inline_defs(decl_hoisted);
+        }
+        let decl_res = self.declare(*ty, name);
+        if !decl_hoisted.is_empty() {
+            self.pop_inline_defs();
+        }
+        let decl = decl_res?;
         let prefix = flag_prefix(*flags);
         match init {
             Some(i) => {
-                let init = self.init(i)?;
+                let hoisted = self.hir.var_init_hoisted(id);
+                if !hoisted.is_empty() {
+                    self.push_inline_defs(hoisted);
+                }
+                let init_res = self.init(i);
+                if !hoisted.is_empty() {
+                    self.pop_inline_defs();
+                }
+                let init = init_res?;
                 Ok(format!("{prefix}{decl} = {init};"))
             }
             None => Ok(format!("{prefix}{decl};")),
@@ -137,10 +797,57 @@ impl Raiser<'_> {
         };
         let tag = match tag {
             Some(t) => format!(" {}", self.sym(*t)?),
-            None => String::new(),
+            None => self
+                .synth_anon_tags
+                .get(&id.raw())
+                .map_or_else(String::new, |t| format!(" {t}")),
         };
-        let mut fields_out = Vec::with_capacity(fields.len());
-        for field in fields {
+        let mut visiting = BTreeSet::new();
+        visiting.insert(id.raw());
+        let body = self.record_fields(id, fields, &mut visiting)?;
+        Ok(format!("{}{tag} {{ {body} }};", kind.spelling()))
+    }
+
+    fn record_fields(
+        &self,
+        rec_id: HirNodeId,
+        fields: &[Field],
+        visiting: &mut BTreeSet<u32>,
+    ) -> Result<String> {
+        let non_member_decls = self.hir.record_non_member_decls(rec_id);
+        let mut nm_idx = 0;
+        let mut fields_out = Vec::with_capacity(fields.len() + non_member_decls.len());
+        for (idx, field) in fields.iter().enumerate() {
+            while let Some(&(decl_pos, decl_id)) = non_member_decls.get(nm_idx) {
+                if decl_pos > idx {
+                    break;
+                }
+                nm_idx += 1;
+                if self.take_inline_def_node(decl_id) {
+                    fields_out.push(self.item(decl_id)?);
+                }
+            }
+            if let Some(&target_id) = self.anon_fields.get(&(rec_id.raw(), idx))
+                && visiting.insert(target_id.raw())
+                && let HirNode::Record {
+                    kind: inner_kind,
+                    fields: inner_fields,
+                    ..
+                } = self.hir.node(target_id)
+            {
+                let _ = self.take_inline_def_node(target_id);
+                let quals = unwrap_tag_type(self.hir, field.ty).map_or_default(|(_, _, q)| q);
+                let inner_body = self.record_fields(target_id, inner_fields, visiting)?;
+                visiting.remove(&target_id.raw());
+                let q = quals_str(quals);
+                let rendered = if q.is_empty() {
+                    format!("{} {{ {inner_body} }};", inner_kind.spelling())
+                } else {
+                    format!("{q} {} {{ {inner_body} }};", inner_kind.spelling())
+                };
+                fields_out.push(rendered);
+                continue;
+            }
             let name = match field.name {
                 Some(n) => self.sym(n)?,
                 None => String::new(),
@@ -155,8 +862,13 @@ impl Raiser<'_> {
             };
             fields_out.push(rendered);
         }
-        let body = fields_out.join(" ");
-        Ok(format!("{}{tag} {{ {body} }};", kind.spelling()))
+        while let Some(&(_, decl_id)) = non_member_decls.get(nm_idx) {
+            nm_idx += 1;
+            if self.take_inline_def_node(decl_id) {
+                fields_out.push(self.item(decl_id)?);
+            }
+        }
+        Ok(fields_out.join(" "))
     }
 
     fn enumeration(&self, id: HirNodeId) -> Result<String> {
@@ -165,7 +877,10 @@ impl Raiser<'_> {
         };
         let tag = match tag {
             Some(t) => format!(" {}", self.sym(*t)?),
-            None => String::new(),
+            None => self
+                .synth_anon_tags
+                .get(&id.raw())
+                .map_or_else(String::new, |t| format!(" {t}")),
         };
         let mut variants_out = Vec::with_capacity(variants.len());
         for variant in variants {
@@ -187,16 +902,33 @@ impl Raiser<'_> {
 
     /// Renders a declaration of type `ty` for the declarator fragment `inner`.
     fn declare(&self, ty: HirTypeId, inner: String) -> Result<String> {
-        self.declare_inner(ty, inner, false)
+        self.declare_inner(ty, inner, false, None)
     }
 
-    fn declare_inner(&self, ty: HirTypeId, inner: String, from_pointer: bool) -> Result<String> {
+    fn declare_inner(
+        &self,
+        ty: HirTypeId,
+        inner: String,
+        from_pointer: bool,
+        stop_at: Option<HirTypeId>,
+    ) -> Result<String> {
+        if stop_at == Some(ty) {
+            return Ok(inner);
+        }
         match self.hir.ty(ty) {
-            HirType::Pointer(pointee) => self.declare_inner(*pointee, format!("*{inner}"), true),
+            HirType::Pointer(pointee) => {
+                self.declare_inner(*pointee, format!("*{inner}"), true, stop_at)
+            }
             HirType::Array { element, length } => {
                 let inner = paren_if(from_pointer, inner);
-                let len = length.map_or_default(|n| n.to_string());
-                self.declare_inner(*element, format!("{inner}[{len}]"), false)
+                let len = match length {
+                    Some(n) => n.to_string(),
+                    None => match self.hir.array_length_expr(ty) {
+                        Some(expr_id) => self.expr(expr_id)?,
+                        None => String::new(),
+                    },
+                };
+                self.declare_inner(*element, format!("{inner}[{len}]"), false, stop_at)
             }
             HirType::Function {
                 params,
@@ -205,53 +937,153 @@ impl Raiser<'_> {
             } => {
                 let inner = paren_if(from_pointer, inner);
                 let mut list = Vec::with_capacity(params.len());
-                for param in params {
-                    let rendered = self.declare_inner(*param, String::new(), false)?;
+                for (idx, param) in params.iter().enumerate() {
+                    let hoisted = self.hir.func_type_param_hoisted(ty, idx);
+                    if !hoisted.is_empty() {
+                        self.push_inline_defs(hoisted);
+                    }
+                    let pname = match self.hir.func_type_param_name(ty, idx) {
+                        Some(n) => self.sym(n)?,
+                        None => String::new(),
+                    };
+                    let rendered_res = self.declare_inner(*param, pname, false, None);
+                    if !hoisted.is_empty() {
+                        self.pop_inline_defs();
+                    }
+                    let rendered = rendered_res?;
                     list.push(rendered.trim().to_string());
                 }
                 if *variadic {
                     list.push("...".to_string());
-                } else if list.is_empty() {
+                } else if list.is_empty() && !self.hir.is_unprototyped_func_type(ty) {
                     list.push("void".to_string());
                 }
-                self.declare_inner(*ret, format!("{inner}({})", list.join(", ")), false)
+                self.declare_inner(
+                    *ret,
+                    format!("{inner}({})", list.join(", ")),
+                    false,
+                    stop_at,
+                )
             }
             HirType::Qualified {
                 inner: qinner,
                 qualifiers,
-            } => self.declare_qualified(*qinner, *qualifiers, inner, from_pointer),
-            base => Ok(join(&self.base_spelling(base)?, &inner)),
+            } => self.declare_qualified(*qinner, *qualifiers, inner, from_pointer, stop_at),
+            HirType::Int { signed, width } => Ok(join(
+                &int_spelling_with_rank(
+                    *signed,
+                    *width,
+                    self.hir.int_type_rank(ty),
+                    self.hir.int_width().unwrap_or(IntWidth::W32),
+                ),
+                &inner,
+            )),
+            HirType::Float { bits } => Ok(join(
+                float_spelling_with_rank(*bits, self.hir.float_type_rank(ty)),
+                &inner,
+            )),
+            base => Ok(join(&self.base_spelling(ty, base)?, &inner)),
         }
     }
 
     fn declare_qualified(
         &self,
-        inner_ty: HirTypeId,
-        quals: Qualifiers,
+        mut inner_ty: HirTypeId,
+        mut quals: Qualifiers,
         inner: String,
         from_pointer: bool,
+        stop_at: Option<HirTypeId>,
     ) -> Result<String> {
-        if let HirType::Pointer(pointee) = self.hir.ty(inner_ty) {
-            // A qualifier on a pointer type: `*const inner`.
-            return self.declare_inner(*pointee, format!("*{} {inner}", quals_str(quals)), true);
+        while stop_at != Some(inner_ty)
+            && let HirType::Qualified {
+                inner: next,
+                qualifiers: next_quals,
+            } = *self.hir.ty(inner_ty)
+        {
+            quals = Qualifiers {
+                is_const: quals.is_const || next_quals.is_const,
+                is_volatile: quals.is_volatile || next_quals.is_volatile,
+                is_restrict: quals.is_restrict || next_quals.is_restrict,
+                is_atomic: quals.is_atomic || next_quals.is_atomic,
+            };
+            inner_ty = next;
         }
-        let rendered = self.declare_inner(inner_ty, inner, from_pointer)?;
+        if stop_at != Some(inner_ty)
+            && let HirType::Pointer(pointee) = self.hir.ty(inner_ty)
+        {
+            // A qualifier on a pointer type: `*const inner`.
+            return self.declare_inner(
+                *pointee,
+                format!("*{} {inner}", quals_str(quals)),
+                true,
+                stop_at,
+            );
+        }
+        let rendered = self.declare_inner(inner_ty, inner, from_pointer, stop_at)?;
         Ok(format!("{} {rendered}", quals_str(quals)))
     }
 
     /// Returns the base (non-derived) type spelling for `base`.
-    fn base_spelling(&self, base: &HirType) -> Result<String> {
+    fn base_spelling(&self, ty: HirTypeId, base: &HirType) -> Result<String> {
         let spelling = match base {
             HirType::Void => "void".to_string(),
             HirType::Bool => "_Bool".to_string(),
             HirType::Float { bits } => if *bits == 64 { "double" } else { "float" }.to_string(),
-            HirType::Int { signed, width } => int_spelling(*signed, *width),
+            HirType::Int { signed, width } => int_spelling(
+                *signed,
+                *width,
+                self.hir.int_width().unwrap_or(IntWidth::W32),
+            ),
             HirType::Tag { kind, name } => match name {
                 Some(n) => {
-                    let name = self.sym(*n)?;
-                    format!("{} {name}", kind.spelling())
+                    let inline_def = self
+                        .hir
+                        .inline_type_def(ty)
+                        .filter(|&def_node| self.take_inline_def_node(def_node))
+                        .or_else(|| self.take_inline_def(*kind, n.raw()));
+                    if let Some(def_node) = inline_def {
+                        match self.hir.node(def_node) {
+                            HirNode::Record { .. } => {
+                                let full = self.record(def_node)?;
+                                full.strip_suffix(';').unwrap_or(&full).to_string()
+                            }
+                            HirNode::Enumeration { .. } => {
+                                let full = self.enumeration(def_node)?;
+                                full.strip_suffix(';').unwrap_or(&full).to_string()
+                            }
+                            _ => {
+                                let name = self.sym(*n)?;
+                                format!("{} {name}", kind.spelling())
+                            }
+                        }
+                    } else {
+                        let name = self.sym(*n)?;
+                        format!("{} {name}", kind.spelling())
+                    }
                 }
-                None => kind.spelling().to_string(),
+                None => {
+                    if let Some(def_node) = self.lookup_active_anon_def(*kind) {
+                        if self.inline_anon_defs.contains(&def_node.raw()) {
+                            match self.hir.node(def_node) {
+                                HirNode::Record { .. } => {
+                                    let full = self.record(def_node)?;
+                                    full.strip_suffix(';').unwrap_or(&full).to_string()
+                                }
+                                HirNode::Enumeration { .. } => {
+                                    let full = self.enumeration(def_node)?;
+                                    full.strip_suffix(';').unwrap_or(&full).to_string()
+                                }
+                                _ => kind.spelling().to_string(),
+                            }
+                        } else if let Some(tag_name) = self.synth_anon_tags.get(&def_node.raw()) {
+                            format!("{} {tag_name}", kind.spelling())
+                        } else {
+                            kind.spelling().to_string()
+                        }
+                    } else {
+                        kind.spelling().to_string()
+                    }
+                }
             },
             HirType::Named(n) => self.sym(*n)?,
             HirType::Pointer(_)
@@ -267,12 +1099,12 @@ impl Raiser<'_> {
     fn stmt(&self, id: HirNodeId) -> Result<String> {
         match self.hir.node(id) {
             HirNode::Block(stmts) => {
-                let body = stmts
-                    .iter()
-                    .map(|&s| self.stmt(s))
-                    .collect::<Result<Vec<_>>>()?
-                    .join(" ");
-                Ok(format!("{{ {body} }}"))
+                self.active_anon_defs.borrow_mut().push(BTreeMap::new());
+                let res = self
+                    .render_items(stmts, false)
+                    .map(|parts| format!("{{ {} }}", parts.join(" ")));
+                let _ = self.active_anon_defs.borrow_mut().pop();
+                res
             }
             HirNode::Conditional {
                 cond,
@@ -342,9 +1174,12 @@ impl Raiser<'_> {
                 Ok(format!("{expr};"))
             }
             HirNode::Var { .. } => self.var(id),
-            HirNode::TypeAlias { .. } | HirNode::Record { .. } | HirNode::Enumeration { .. } => {
-                self.item(id)
-            }
+            HirNode::Function { .. }
+            | HirNode::TypeAlias { .. }
+            | HirNode::Record { .. }
+            | HirNode::ForwardRecord { .. }
+            | HirNode::Enumeration { .. }
+            | HirNode::StaticAssert { .. } => self.item(id),
             _ => {
                 let expr = self.expr(id)?;
                 Ok(format!("{expr};"))
@@ -359,10 +1194,6 @@ impl Raiser<'_> {
         step: Option<HirNodeId>,
         body: HirNodeId,
     ) -> Result<String> {
-        let init = match init {
-            Some(i) => self.stmt(i)?,
-            None => ";".to_string(),
-        };
         let cond = match cond {
             Some(c) => self.expr(c)?,
             None => String::new(),
@@ -372,6 +1203,24 @@ impl Raiser<'_> {
             None => String::new(),
         };
         let body = self.stmt(body)?;
+        if let Some(init_id) = init
+            && let HirNode::Block(stmts) = self.hir.node(init_id)
+        {
+            self.active_anon_defs.borrow_mut().push(BTreeMap::new());
+            let prefix_res = self.render_items(stmts, false);
+            let _ = self.active_anon_defs.borrow_mut().pop();
+            let prefix = prefix_res?.join(" ");
+            return if prefix.is_empty() {
+                Ok(format!("for (; {cond}; {step}) {body}"))
+            } else {
+                Ok(format!("{{ {prefix} for (; {cond}; {step}) {body} }}"))
+            };
+        }
+        let init = match init {
+            Some(i) if self.omitted_records.contains(&i.raw()) => ";".to_string(),
+            Some(i) => self.stmt(i)?,
+            None => ";".to_string(),
+        };
         Ok(format!("for ({init} {cond}; {step}) {body}"))
     }
 
@@ -380,14 +1229,18 @@ impl Raiser<'_> {
     fn expr(&self, id: HirNodeId) -> Result<String> {
         match self.hir.node(id) {
             HirNode::Name(s) | HirNode::FloatLiteral(s) => self.sym(*s),
-            HirNode::IntLiteral(v) => Ok(v.to_string()),
+            HirNode::IntLiteral(v) => Ok(render_int_literal(
+                *v,
+                self.hir.int_literal_type(id),
+                self.hir.int_literal_rank(id),
+                self.hir.int_width().unwrap_or(IntWidth::W32),
+            )),
             HirNode::BoolLiteral(value) => Ok(if *value { "true" } else { "false" }.to_string()),
             HirNode::Nullptr => Ok("nullptr".to_string()),
-            HirNode::StringLiteral(s) => {
-                let value = self.sym(*s)?;
-                Ok(c_string(&value))
+            HirNode::StringLiteral(s) => self.raise_string_literal(id, *s),
+            HirNode::CharLiteral { value, encoding } => {
+                Ok(format!("{}'\\x{value:x}'", encoding.prefix()))
             }
-            HirNode::CharLiteral(c) => Ok(format!("'\\x{c:x}'")),
             HirNode::Binary { op, lhs, rhs } => {
                 let lhs = self.expr(*lhs)?;
                 let rhs = self.expr(*rhs)?;
@@ -471,6 +1324,29 @@ impl Raiser<'_> {
         }
     }
 
+    fn raise_string_literal(&self, id: HirNodeId, sym: stratum_arena::Symbol) -> Result<String> {
+        let _ = self.sym(sym)?;
+        let enc = self.hir.string_literal_encoding(id);
+        Ok(match enc {
+            stratum_hir::StringEncoding::Narrow | stratum_hir::StringEncoding::Utf8 => {
+                let body = c_string_bytes(self.hir.resolve_string_literal_bytes(id, sym));
+                format!("{}{body}", enc.prefix())
+            }
+            stratum_hir::StringEncoding::Wide => {
+                if let Some(raw_units) = self.hir.string_literal_units(id) {
+                    c_string_units(enc, raw_units, self.hir.string_literal_unit_escapes(id))
+                } else {
+                    let units: Vec<u32> = self.hir.resolve(sym)?.chars().map(u32::from).collect();
+                    c_string_units(enc, &units, None)
+                }
+            }
+            stratum_hir::StringEncoding::Utf16 | stratum_hir::StringEncoding::Utf32 => {
+                let units = self.hir.resolve_string_literal_units(id, sym);
+                c_string_units(enc, &units, None)
+            }
+        })
+    }
+
     fn generic_selection(
         &self,
         controlling: HirNodeId,
@@ -479,11 +1355,11 @@ impl Raiser<'_> {
         let controlling = self.expr(controlling)?;
         let mut parts = Vec::with_capacity(associations.len());
         for association in associations {
-            let expr = self.expr(association.expr)?;
             let label = match association.ty {
                 Some(ty) => self.declare(ty, String::new())?,
                 None => "default".to_string(),
             };
+            let expr = self.expr(association.expr)?;
             parts.push(format!("{label}: {expr}"));
         }
         Ok(format!("(_Generic({controlling}, {}))", parts.join(", ")))
@@ -528,18 +1404,482 @@ impl Raiser<'_> {
     }
 }
 
-/// Canonical C spelling for an integer of the given signedness and width.
-fn int_spelling(signed: bool, width: IntWidth) -> String {
-    let base = match width {
-        IntWidth::W8 => "char",
-        IntWidth::W16 => "short",
-        IntWidth::W32 => "int",
-        IntWidth::W64 => "long",
+/// Canonical C spelling for an integer of the given signedness, width, and optional rank.
+fn int_spelling_with_rank(
+    signed: bool,
+    width: IntWidth,
+    rank: Option<IntRank>,
+    target_int_width: IntWidth,
+) -> String {
+    if let Some(rank) = rank {
+        return match (signed, rank) {
+            (_, IntRank::PlainChar) => "char".to_string(),
+            (true, IntRank::Char) => "signed char".to_string(),
+            (false, IntRank::Char) => "unsigned char".to_string(),
+            (true, IntRank::Short) => "short".to_string(),
+            (false, IntRank::Short) => "unsigned short".to_string(),
+            (true, IntRank::Int) => "int".to_string(),
+            (false, IntRank::Int) => "unsigned int".to_string(),
+            (true, IntRank::Long) => "long".to_string(),
+            (false, IntRank::Long) => "unsigned long".to_string(),
+            (true, IntRank::LongLong) => "long long".to_string(),
+            (false, IntRank::LongLong) => "unsigned long long".to_string(),
+        };
+    }
+    int_spelling(signed, width, target_int_width)
+}
+
+/// Canonical target-neutral C spelling for an integer of the given signedness and width when no
+/// source [`IntRank`] was recorded.
+fn int_spelling(signed: bool, width: IntWidth, target_int_width: IntWidth) -> String {
+    match (signed, width) {
+        (true, IntWidth::W8) => "signed char".to_string(),
+        (false, IntWidth::W8) => "unsigned char".to_string(),
+        (true, IntWidth::W16) => "short".to_string(),
+        (false, IntWidth::W16) => "unsigned short".to_string(),
+        (true, IntWidth::W32) => {
+            if target_int_width == IntWidth::W16 {
+                "long".to_string()
+            } else {
+                "int".to_string()
+            }
+        }
+        (false, IntWidth::W32) => {
+            if target_int_width == IntWidth::W16 {
+                "unsigned long".to_string()
+            } else {
+                "unsigned int".to_string()
+            }
+        }
+        (true, IntWidth::W64) => "long long".to_string(),
+        (false, IntWidth::W64) => "unsigned long long".to_string(),
+    }
+}
+
+/// Renders an integer literal while preserving its recorded C signedness, width, and rank metadata.
+fn render_int_literal(
+    value: i128,
+    ty: Option<(bool, IntWidth)>,
+    rank: Option<IntRank>,
+    target_int_width: IntWidth,
+) -> String {
+    let Some((signed, width)) = ty else {
+        if value == i128::from(i64::MIN) {
+            return "(-9223372036854775807LL - 1)".to_string();
+        }
+        if value < 0 {
+            return format!("({value})");
+        }
+        if value > i128::from(i64::MAX) && value <= i128::from(u64::MAX) {
+            return format!("{value}ULL");
+        }
+        return value.to_string();
     };
-    if signed {
-        base.to_string()
-    } else {
-        format!("unsigned {base}")
+    if value == i128::from(i64::MIN) {
+        if signed && (rank == Some(IntRank::LongLong) || (width == IntWidth::W64 && rank.is_none()))
+        {
+            return "(-9223372036854775807LL - 1)".to_string();
+        }
+        return format!(
+            "(({})(-9223372036854775807LL - 1))",
+            int_spelling_with_rank(signed, width, rank, target_int_width)
+        );
+    }
+    if value >= 0 {
+        match (signed, width, rank) {
+            (true, _, Some(IntRank::LongLong)) | (true, IntWidth::W64, None) => {
+                return format!("{value}LL");
+            }
+            (false, _, Some(IntRank::LongLong)) | (false, IntWidth::W64, None) => {
+                return format!("{value}ULL");
+            }
+            (true, _, Some(IntRank::Long)) => return format!("{value}L"),
+            (false, _, Some(IntRank::Long)) => return format!("{value}UL"),
+            (true, IntWidth::W32, None) => {
+                return if target_int_width == IntWidth::W16 {
+                    format!("{value}L")
+                } else {
+                    value.to_string()
+                };
+            }
+            (false, IntWidth::W32, None) => {
+                return if target_int_width == IntWidth::W16 {
+                    format!("{value}UL")
+                } else {
+                    format!("{value}U")
+                };
+            }
+            (true, _, Some(IntRank::Int)) => return value.to_string(),
+            (false, _, Some(IntRank::Int)) => return format!("{value}U"),
+            _ => {}
+        }
+    }
+    format!(
+        "(({}){value})",
+        int_spelling_with_rank(signed, width, rank, target_int_width)
+    )
+}
+
+struct AnonRecordCollector<'a> {
+    hir: &'a HirContext,
+    scopes: Vec<BTreeMap<(u8, u32), HirNodeId>>,
+    anon_def_scopes: Vec<BTreeMap<u8, HirNodeId>>,
+    total_uses: BTreeMap<u32, usize>,
+    anon_uses: BTreeMap<u32, usize>,
+    anon_fields: BTreeMap<(u32, usize), HirNodeId>,
+    anon_def_uses: BTreeMap<u32, usize>,
+    anon_def_order: Vec<HirNodeId>,
+}
+
+impl AnonRecordCollector<'_> {
+    const fn kind_key(kind: RecordKind) -> u8 {
+        match kind {
+            RecordKind::Struct => 0,
+            RecordKind::Union => 1,
+        }
+    }
+
+    fn lookup_record(&self, kind: RecordKind, sym: stratum_arena::Symbol) -> Option<HirNodeId> {
+        let key = (Self::kind_key(kind), sym.raw());
+        self.scopes
+            .iter()
+            .rev()
+            .find_map(|scope| scope.get(&key).copied())
+    }
+
+    fn record_tag_use(&mut self, kind: TagKind, sym: stratum_arena::Symbol) {
+        let rkind = match kind {
+            TagKind::Struct => RecordKind::Struct,
+            TagKind::Union => RecordKind::Union,
+            TagKind::Enum => return,
+        };
+        if let Some(target_id) = self.lookup_record(rkind, sym) {
+            *self.total_uses.entry(target_id.raw()).or_default() += 1;
+        }
+    }
+
+    fn visit_type(&mut self, ty: HirTypeId) {
+        match self.hir.ty(ty) {
+            HirType::Void
+            | HirType::Bool
+            | HirType::Int { .. }
+            | HirType::Float { .. }
+            | HirType::Named(_) => {}
+            HirType::Tag { kind, name } => {
+                if let Some(sym) = *name {
+                    self.record_tag_use(*kind, sym);
+                } else {
+                    let key = tag_kind_key(*kind);
+                    if let Some(def_id) = self
+                        .anon_def_scopes
+                        .iter()
+                        .rev()
+                        .find_map(|scope| scope.get(&key).copied())
+                    {
+                        *self.anon_def_uses.entry(def_id.raw()).or_default() += 1;
+                    }
+                }
+            }
+            HirType::Pointer(inner) | HirType::Qualified { inner, .. } => {
+                self.visit_type(*inner);
+            }
+            HirType::Array { element, .. } => {
+                self.visit_type(*element);
+                if let Some(len_expr) = self.hir.array_length_expr(ty) {
+                    self.visit_node(len_expr);
+                }
+            }
+            HirType::Function { params, ret, .. } => {
+                self.visit_type(*ret);
+                self.scopes.push(BTreeMap::new());
+                self.anon_def_scopes.push(BTreeMap::new());
+                for (idx, &p) in params.iter().enumerate() {
+                    for &hoisted in self.hir.func_type_param_hoisted(ty, idx) {
+                        self.visit_node(hoisted);
+                    }
+                    self.visit_type(p);
+                }
+                self.scopes.pop();
+                self.anon_def_scopes.pop();
+            }
+        }
+    }
+
+    fn visit_init(&mut self, init: &HirInit) {
+        match init {
+            HirInit::Expr(e) => self.visit_node(*e),
+            HirInit::List(entries) => {
+                for entry in entries {
+                    for desig in &entry.designators {
+                        if let Designator::Index(idx) = desig {
+                            self.visit_node(*idx);
+                        }
+                    }
+                    self.visit_init(&entry.value);
+                }
+            }
+        }
+    }
+
+    #[expect(
+        clippy::too_many_lines,
+        reason = "exhaustive walk over HirNode variants to track anonymous record member uses"
+    )]
+    fn visit_node(&mut self, id: HirNodeId) {
+        match self.hir.node(id) {
+            HirNode::Module(items) => {
+                for &item in items {
+                    self.visit_node(item);
+                }
+            }
+            HirNode::Block(stmts) => {
+                self.scopes.push(BTreeMap::new());
+                self.anon_def_scopes.push(BTreeMap::new());
+                for &stmt in stmts {
+                    self.visit_node(stmt);
+                }
+                self.scopes.pop();
+                self.anon_def_scopes.pop();
+            }
+            HirNode::Function {
+                params, ret, body, ..
+            } => {
+                if body.is_none() && self.hir.func_typedef_alias(id).is_some() {
+                    return;
+                }
+                for &hoisted in self.hir.decl_hoisted(id) {
+                    self.visit_node(hoisted);
+                }
+                self.visit_type(*ret);
+                self.scopes.push(BTreeMap::new());
+                self.anon_def_scopes.push(BTreeMap::new());
+                for (idx, param) in params.iter().enumerate() {
+                    for &hoisted in self.hir.func_param_hoisted(id, idx) {
+                        self.visit_node(hoisted);
+                    }
+                    self.visit_type(param.ty);
+                }
+                if let Some(body) = *body {
+                    if let HirNode::Block(stmts) = self.hir.node(body) {
+                        for &stmt in stmts {
+                            self.visit_node(stmt);
+                        }
+                    } else {
+                        self.visit_node(body);
+                    }
+                }
+                self.scopes.pop();
+                self.anon_def_scopes.pop();
+            }
+            HirNode::Var { ty, init, .. } => {
+                for &hoisted in self.hir.decl_hoisted(id) {
+                    self.visit_node(hoisted);
+                }
+                self.visit_type(*ty);
+                for &hoisted in self.hir.var_init_hoisted(id) {
+                    self.visit_node(hoisted);
+                }
+                if let Some(init) = init {
+                    self.visit_init(init);
+                }
+            }
+            HirNode::TypeAlias { ty, .. } => {
+                for &hoisted in self.hir.decl_hoisted(id) {
+                    self.visit_node(hoisted);
+                }
+                self.visit_type(*ty);
+            }
+            HirNode::StaticAssert { cond, .. } => self.visit_node(*cond),
+            HirNode::Record { kind, tag, fields } => {
+                if let Some(sym) = *tag
+                    && let Some(scope) = self.scopes.last_mut()
+                {
+                    scope.insert((Self::kind_key(*kind), sym.raw()), id);
+                }
+                for (idx, field) in fields.iter().enumerate() {
+                    if field.name.is_none()
+                        && field.bit_width.is_none()
+                        && let Some((rkind, sym, _)) = unwrap_tag_type(self.hir, field.ty)
+                        && let Some(target_id) = self.lookup_record(rkind, sym)
+                        && target_id != id
+                    {
+                        self.anon_fields.insert((id.raw(), idx), target_id);
+                        *self.anon_uses.entry(target_id.raw()).or_default() += 1;
+                    }
+                    self.visit_type(field.ty);
+                    if let Some(bw) = field.bit_width {
+                        self.visit_node(bw);
+                    }
+                }
+                if tag.is_none()
+                    && let Some(scope) = self.anon_def_scopes.last_mut()
+                {
+                    scope.insert(record_tag_kind_key(*kind), id);
+                    self.anon_def_order.push(id);
+                }
+            }
+            HirNode::Enumeration { tag, variants } => {
+                for variant in variants {
+                    if let Some(val) = variant.value {
+                        self.visit_node(val);
+                    }
+                }
+                if tag.is_none()
+                    && let Some(scope) = self.anon_def_scopes.last_mut()
+                {
+                    scope.insert(tag_kind_key(TagKind::Enum), id);
+                    self.anon_def_order.push(id);
+                }
+            }
+            HirNode::Conditional {
+                cond,
+                then_block,
+                else_block,
+            } => {
+                self.visit_node(*cond);
+                self.visit_node(*then_block);
+                if let Some(e) = *else_block {
+                    self.visit_node(e);
+                }
+            }
+            HirNode::While { cond, body } | HirNode::DoWhile { body, cond } => {
+                self.visit_node(*cond);
+                self.visit_node(*body);
+            }
+            HirNode::For {
+                init,
+                cond,
+                step,
+                body,
+            } => {
+                self.scopes.push(BTreeMap::new());
+                self.anon_def_scopes.push(BTreeMap::new());
+                if let Some(i) = *init {
+                    self.visit_node(i);
+                }
+                if let Some(c) = *cond {
+                    self.visit_node(c);
+                }
+                if let Some(s) = *step {
+                    self.visit_node(s);
+                }
+                self.visit_node(*body);
+                self.scopes.pop();
+                self.anon_def_scopes.pop();
+            }
+            HirNode::Switch { scrutinee, body } => {
+                self.visit_node(*scrutinee);
+                self.visit_node(*body);
+            }
+            HirNode::Case { value, body } => {
+                self.visit_node(*value);
+                self.visit_node(*body);
+            }
+            HirNode::Default { body } | HirNode::Label { body, .. } => {
+                self.visit_node(*body);
+            }
+            HirNode::Return(e) | HirNode::ExprStmt(e) => {
+                if let Some(e) = *e {
+                    self.visit_node(e);
+                }
+            }
+            HirNode::Assign { target, value, .. } => {
+                self.visit_node(*target);
+                self.visit_node(*value);
+            }
+            HirNode::Binary { lhs, rhs, .. } | HirNode::Comma { lhs, rhs } => {
+                self.visit_node(*lhs);
+                self.visit_node(*rhs);
+            }
+            HirNode::Unary { operand, .. }
+            | HirNode::Postfix { operand, .. }
+            | HirNode::Member { base: operand, .. }
+            | HirNode::SizeofExpr(operand)
+            | HirNode::AlignofExpr(operand) => {
+                self.visit_node(*operand);
+            }
+            HirNode::Ternary {
+                cond,
+                then_expr,
+                else_expr,
+            } => {
+                self.visit_node(*cond);
+                self.visit_node(*then_expr);
+                self.visit_node(*else_expr);
+            }
+            HirNode::Call { callee, args } => {
+                self.visit_node(*callee);
+                for &arg in args {
+                    self.visit_node(arg);
+                }
+            }
+            HirNode::Index { base, index } => {
+                self.visit_node(*base);
+                self.visit_node(*index);
+            }
+            HirNode::Cast { ty, operand } => {
+                self.visit_type(*ty);
+                self.visit_node(*operand);
+            }
+            HirNode::SizeofType(ty) | HirNode::AlignofType(ty) => {
+                self.visit_type(*ty);
+            }
+            HirNode::GenericSelection {
+                controlling,
+                associations,
+                ..
+            } => {
+                self.visit_node(*controlling);
+                for assoc in associations {
+                    if let Some(ty) = assoc.ty {
+                        self.visit_type(ty);
+                    }
+                    self.visit_node(assoc.expr);
+                }
+            }
+            HirNode::CompoundLiteral { ty, init } => {
+                self.visit_type(*ty);
+                self.visit_init(init);
+            }
+            HirNode::ForwardRecord { .. }
+            | HirNode::Goto(_)
+            | HirNode::Break
+            | HirNode::Continue
+            | HirNode::Name(_)
+            | HirNode::IntLiteral(_)
+            | HirNode::BoolLiteral(_)
+            | HirNode::Nullptr
+            | HirNode::FloatLiteral(_)
+            | HirNode::StringLiteral(_)
+            | HirNode::CharLiteral { .. } => {}
+        }
+    }
+}
+
+fn unwrap_tag_type(
+    hir: &HirContext,
+    mut ty: HirTypeId,
+) -> Option<(RecordKind, stratum_arena::Symbol, Qualifiers)> {
+    let mut quals = Qualifiers::default();
+    while let HirType::Qualified { inner, qualifiers } = *hir.ty(ty) {
+        quals = Qualifiers {
+            is_const: quals.is_const || qualifiers.is_const,
+            is_volatile: quals.is_volatile || qualifiers.is_volatile,
+            is_restrict: quals.is_restrict || qualifiers.is_restrict,
+            is_atomic: quals.is_atomic || qualifiers.is_atomic,
+        };
+        ty = inner;
+    }
+    match hir.ty(ty) {
+        HirType::Tag {
+            kind: TagKind::Struct,
+            name: Some(sym),
+        } => Some((RecordKind::Struct, *sym, quals)),
+        HirType::Tag {
+            kind: TagKind::Union,
+            name: Some(sym),
+        } => Some((RecordKind::Union, *sym, quals)),
+        _ => None,
     }
 }
 
@@ -550,6 +1890,12 @@ fn flag_prefix(flags: DeclFlags) -> String {
         out.push_str(storage.spelling());
         out.push(' ');
     }
+    if flags.thread_local && flags.storage != Some(StorageClass::ThreadLocal) {
+        out.push_str("_Thread_local ");
+    }
+    if flags.constexpr && flags.storage != Some(StorageClass::Constexpr) {
+        out.push_str("constexpr ");
+    }
     if flags.inline {
         out.push_str("inline ");
     }
@@ -557,6 +1903,22 @@ fn flag_prefix(flags: DeclFlags) -> String {
         out.push_str("_Noreturn ");
     }
     out
+}
+
+const fn float_spelling_with_rank(bits: u32, rank: Option<FloatRank>) -> &'static str {
+    match rank {
+        Some(FloatRank::Float) => "float",
+        Some(FloatRank::Double) => "double",
+        Some(FloatRank::LongDouble) => "long double",
+        Some(FloatRank::Decimal32) => "_Decimal32",
+        Some(FloatRank::Decimal64) => "_Decimal64",
+        Some(FloatRank::Decimal128) => "_Decimal128",
+        None => match bits {
+            128 => "_Decimal128",
+            64 => "double",
+            _ => "float",
+        },
+    }
 }
 
 /// Joins the qualifier keywords present in `quals`, in canonical order.
@@ -595,34 +1957,122 @@ fn paren_if(condition: bool, inner: String) -> String {
     }
 }
 
-/// Renders `s` as a quoted, escaped C string literal that re-lexes to the same contents.
-fn c_string(s: &str) -> String {
+/// Renders a wide/Unicode code-unit sequence as a quoted, escaped C string literal prefixed with
+/// `enc.prefix()`, isolating `\x` escapes across adjacent chunks to prevent hex-digit run-on.
+///
+/// Unescaped non-ASCII Unicode scalar values are emitted directly rather than as `\x...` escapes:
+/// for `L"..."` this preserves `!is_escape` on 16-bit `wchar_t` targets (e.g. LLP64 UTF-16
+/// surrogate pairs); for `u"..."` valid UTF-16 surrogate pairs are reassembled into unescaped
+/// non-BMP characters so re-parsing preserves both decoded text and UTF-16 code units.
+fn c_string_units(
+    enc: stratum_hir::StringEncoding,
+    units: &[u32],
+    escapes: Option<&[bool]>,
+) -> String {
     use core::fmt::Write as _;
-    let mut out = String::from("\"");
-    for ch in s.chars() {
-        match ch {
-            '\\' => out.push_str("\\\\"),
-            '"' => out.push_str("\\\""),
-            '\n' => out.push_str("\\n"),
-            '\t' => out.push_str("\\t"),
-            '\r' => out.push_str("\\r"),
-            c if (' '..='~').contains(&c) => out.push(c),
-            c => {
+    let prefix = enc.prefix();
+    let reassemble_utf16 = enc == stratum_hir::StringEncoding::Utf16;
+    let mut out = format!("{prefix}\"");
+    let mut idx = 0;
+    while let Some(&u) = units.get(idx) {
+        let is_escape = escapes.and_then(|e| e.get(idx).copied()).unwrap_or(false);
+        if reassemble_utf16
+            && !is_escape
+            && (0xd800..=0xdbff).contains(&u)
+            && let Some(&lo) = units.get(idx + 1)
+            && !escapes
+                .and_then(|e| e.get(idx + 1).copied())
+                .unwrap_or(false)
+            && (0xdc00..=0xdfff).contains(&lo)
+            && let Some(ch) = char::from_u32(0x10000 + ((u - 0xd800) << 10) + (lo - 0xdc00))
+        {
+            out.push(ch);
+            idx += 2;
+            continue;
+        }
+        match u {
+            0x5c => out.push_str("\\\\"),
+            0x22 => out.push_str("\\\""),
+            0x0a => out.push_str("\\n"),
+            0x09 => out.push_str("\\t"),
+            0x0d => out.push_str("\\r"),
+            0x20..=0x7e => {
+                if let Some(ch) = char::from_u32(u) {
+                    out.push(ch);
+                }
+            }
+            _ if !is_escape && u >= 0x80 => {
+                if let Some(ch) = char::from_u32(u) {
+                    out.push(ch);
+                } else {
+                    #[expect(
+                        clippy::let_underscore_must_use,
+                        reason = "fmt::Write for String is infallible"
+                    )]
+                    let _ = write!(out, "\\x{u:x}\" {prefix}\"");
+                }
+            }
+            _ => {
                 #[expect(
                     clippy::let_underscore_must_use,
                     reason = "fmt::Write for String is infallible"
                 )]
-                let _ = write!(out, "\\x{:x}", c as u32);
+                let _ = write!(out, "\\x{u:x}\" {prefix}\"");
             }
+        }
+        idx += 1;
+    }
+    out.push('"');
+    out
+}
+
+/// Renders a raw narrow/UTF-8 string byte sequence as a quoted, escaped C string literal that
+/// re-lexes to the exact same bytes. Valid non-ASCII UTF-8 scalar characters are preserved
+/// unescaped; ASCII control bytes and invalid UTF-8 bytes use 3-digit octal escapes to avoid
+/// hex-digit run-on.
+fn c_string_bytes(bytes: &[u8]) -> String {
+    use core::fmt::Write as _;
+    let mut out = String::from("\"");
+    for chunk in bytes.utf8_chunks() {
+        for ch in chunk.valid().chars() {
+            match ch {
+                '\\' => out.push_str("\\\\"),
+                '"' => out.push_str("\\\""),
+                '\n' => out.push_str("\\n"),
+                '\t' => out.push_str("\\t"),
+                '\r' => out.push_str("\\r"),
+                '\0'..='\x1f' | '\x7f' => {
+                    let b = ch as u32;
+                    #[expect(
+                        clippy::let_underscore_must_use,
+                        reason = "fmt::Write for String is infallible"
+                    )]
+                    let _ = write!(out, "\\{b:03o}");
+                }
+                _ => out.push(ch),
+            }
+        }
+        for &b in chunk.invalid() {
+            #[expect(
+                clippy::let_underscore_must_use,
+                reason = "fmt::Write for String is infallible"
+            )]
+            let _ = write!(out, "\\{b:03o}");
         }
     }
     out.push('"');
     out
 }
 
+/// Renders `s` as a quoted, escaped C string literal that re-lexes to the exact UTF-8 bytes.
+#[cfg(test)]
+fn c_string(s: &str) -> String {
+    c_string_bytes(s.as_bytes())
+}
+
 #[cfg(test)]
 mod tests {
-    use super::{Raiser, c_string, raise};
+    use super::{Raiser, c_string, c_string_bytes, raise};
     use crate::alloc_prelude::*;
     use crate::error::Error;
     use stratum_arena::Symbol;
@@ -688,7 +2138,7 @@ mod tests {
     fn private_item_helpers_reject_wrong_nodes() {
         let mut hir = HirContext::new();
         let lit = hir.alloc(HirNode::IntLiteral(1), span()).unwrap();
-        let raiser = Raiser { hir: &hir };
+        let raiser = Raiser::bare(&hir);
 
         assert!(matches!(
             raiser.function(lit),
@@ -712,18 +2162,21 @@ mod tests {
     fn private_base_spelling_rejects_derived_types() {
         let mut hir = HirContext::new();
         let int = int_ty(&mut hir);
-        let raiser = Raiser { hir: &hir };
+        let raiser = Raiser::bare(&hir);
 
         assert!(matches!(
-            raiser.base_spelling(&HirType::Qualified {
-                inner: int,
-                qualifiers: Qualifiers {
-                    is_const: true,
-                    is_volatile: false,
-                    is_restrict: false,
-                    is_atomic: false,
+            raiser.base_spelling(
+                int,
+                &HirType::Qualified {
+                    inner: int,
+                    qualifiers: Qualifiers {
+                        is_const: true,
+                        is_volatile: false,
+                        is_restrict: false,
+                        is_atomic: false,
+                    },
                 },
-            }),
+            ),
             Err(Error::UnexpectedHirNode("base type"))
         ));
     }
@@ -1099,7 +2552,15 @@ mod tests {
         let local_name = hir.intern("local").unwrap();
         let one = int_node(&mut hir, 1);
         let two = int_node(&mut hir, 2);
-        let char_lit = hir.alloc(HirNode::CharLiteral(65), span()).unwrap();
+        let char_lit = hir
+            .alloc(
+                HirNode::CharLiteral {
+                    value: 65,
+                    encoding: stratum_hir::CharEncoding::Narrow,
+                },
+                span(),
+            )
+            .unwrap();
         let binary = hir
             .alloc(
                 HirNode::Binary {
@@ -1219,15 +2680,21 @@ mod tests {
             .unwrap();
         module(&mut hir, vec![var]);
 
-        assert_eq!(raise(&hir).unwrap(), "char *s = \"\\\\\\\"\\t\\r\\x7\";");
+        assert_eq!(
+            raise(&hir).unwrap(),
+            "signed char *s = \"\\\\\\\"\\t\\r\\007\";"
+        );
     }
 
     #[test]
     fn c_string_escapes_every_special_character_class() {
         assert_eq!(
             c_string("\\\"\n\t\r\u{7}plain"),
-            "\"\\\\\\\"\\n\\t\\r\\x7plain\""
+            "\"\\\\\\\"\\n\\t\\r\\007plain\""
         );
+        assert_eq!(c_string("café"), "\"café\"");
+        assert_eq!(c_string("a😀b"), "\"a😀b\"");
+        assert_eq!(c_string_bytes(&[0xff, 0x80, b'a']), "\"\\377\\200a\"");
     }
 
     #[test]
@@ -1253,6 +2720,8 @@ mod tests {
                     ty: int_array,
                     flags: DeclFlags {
                         storage: Some(StorageClass::Static),
+                        thread_local: false,
+                        constexpr: false,
                         inline: false,
                         noreturn: false,
                     },
@@ -1636,5 +3105,348 @@ mod tests {
         module(&mut hir, vec![var]);
 
         assert_eq!(raise(&hir).unwrap(), "_Bool flag = false;");
+    }
+
+    #[test]
+    fn raises_integer_literals_preserving_recorded_type_metadata() {
+        let mut hir = HirContext::new();
+        let make = |hir: &mut HirContext, v: i128, ty: Option<(bool, IntWidth)>| {
+            let n = hir.alloc(HirNode::IntLiteral(v), span()).unwrap();
+            if let Some((s, w)) = ty {
+                hir.set_int_literal_type(n, s, w);
+            }
+            n
+        };
+        let nodes = [
+            (make(&mut hir, 7, None), "7"),
+            (make(&mut hir, 7, Some((true, IntWidth::W32))), "7"),
+            (make(&mut hir, 1, Some((false, IntWidth::W32))), "1U"),
+            (make(&mut hir, 1, Some((true, IntWidth::W64))), "1LL"),
+            (make(&mut hir, 1, Some((false, IntWidth::W64))), "1ULL"),
+            (make(&mut hir, 5, Some((true, IntWidth::W16))), "((short)5)"),
+            (
+                make(&mut hir, 5, Some((false, IntWidth::W16))),
+                "((unsigned short)5)",
+            ),
+            (
+                make(&mut hir, -1, Some((false, IntWidth::W32))),
+                "((unsigned int)-1)",
+            ),
+        ];
+        let raiser = Raiser::bare(&hir);
+        for (node, expected) in nodes {
+            assert_eq!(raiser.expr(node).unwrap(), expected);
+        }
+    }
+
+    #[test]
+    fn decl_group_does_not_consume_trailing_omitted_anon_def() {
+        let mut hir = HirContext::new();
+        let int = int_ty(&mut hir);
+        let double_ty = hir.alloc_type(HirType::Float { bits: 64 }).unwrap();
+        let anon_s_ty1 = hir
+            .alloc_type(HirType::Tag {
+                kind: TagKind::Struct,
+                name: None,
+            })
+            .unwrap();
+        hir.mark_decl_specifier_type(anon_s_ty1);
+        let anon_s_ty2 = hir
+            .alloc_type(HirType::Tag {
+                kind: TagKind::Struct,
+                name: None,
+            })
+            .unwrap();
+
+        let field_a = hir.intern("a").unwrap();
+        let field_b = hir.intern("b").unwrap();
+        let var_x = hir.intern("x").unwrap();
+        let var_y = hir.intern("y").unwrap();
+        let var_z = hir.intern("z").unwrap();
+
+        let rec1 = hir
+            .alloc(
+                HirNode::Record {
+                    kind: RecordKind::Struct,
+                    tag: None,
+                    fields: vec![Field {
+                        name: Some(field_a),
+                        ty: int,
+                        bit_width: None,
+                    }],
+                },
+                span(),
+            )
+            .unwrap();
+        let rec2 = hir
+            .alloc(
+                HirNode::Record {
+                    kind: RecordKind::Struct,
+                    tag: None,
+                    fields: vec![Field {
+                        name: Some(field_b),
+                        ty: double_ty,
+                        bit_width: None,
+                    }],
+                },
+                span(),
+            )
+            .unwrap();
+        let x = hir
+            .alloc(
+                HirNode::Var {
+                    name: var_x,
+                    ty: anon_s_ty1,
+                    flags: DeclFlags::default(),
+                    init: None,
+                },
+                span(),
+            )
+            .unwrap();
+        let y = hir
+            .alloc(
+                HirNode::Var {
+                    name: var_y,
+                    ty: anon_s_ty1,
+                    flags: DeclFlags::default(),
+                    init: None,
+                },
+                span(),
+            )
+            .unwrap();
+        let z = hir
+            .alloc(
+                HirNode::Var {
+                    name: var_z,
+                    ty: anon_s_ty2,
+                    flags: DeclFlags::default(),
+                    init: None,
+                },
+                span(),
+            )
+            .unwrap();
+
+        module(&mut hir, vec![rec1, x, y, rec2, z]);
+        assert_eq!(
+            raise(&hir).unwrap(),
+            "struct __stratum_anon_0 { int a; };\n\
+             struct __stratum_anon_0 x, y;\n\
+             struct { double b; } z;"
+        );
+    }
+
+    #[test]
+    fn decl_group_defers_intervening_omitted_anon_def_until_after_group_renders() {
+        let mut hir = HirContext::new();
+        let int = int_ty(&mut hir);
+        let double_ty = hir.alloc_type(HirType::Float { bits: 64 }).unwrap();
+        let fn_ty = hir
+            .alloc_type(HirType::Function {
+                params: Vec::new(),
+                ret: int,
+                variadic: false,
+            })
+            .unwrap();
+        let fn_alias_name = hir.intern("Fn").unwrap();
+        let f1_name = hir.intern("f1").unwrap();
+        let f2_name = hir.intern("f2").unwrap();
+        let z_name = hir.intern("z").unwrap();
+        let b_name = hir.intern("b").unwrap();
+        let alias = hir
+            .alloc(
+                HirNode::TypeAlias {
+                    name: fn_alias_name,
+                    ty: fn_ty,
+                },
+                span(),
+            )
+            .unwrap();
+        let f1 = hir
+            .alloc(
+                HirNode::Function {
+                    name: f1_name,
+                    params: Vec::new(),
+                    ret: int,
+                    variadic: false,
+                    flags: DeclFlags::default(),
+                    body: None,
+                },
+                span(),
+            )
+            .unwrap();
+        hir.set_func_typedef_alias(f1, alias);
+        let f2 = hir
+            .alloc(
+                HirNode::Function {
+                    name: f2_name,
+                    params: Vec::new(),
+                    ret: int,
+                    variadic: false,
+                    flags: DeclFlags::default(),
+                    body: None,
+                },
+                span(),
+            )
+            .unwrap();
+        hir.set_func_typedef_alias(f2, alias);
+        let rec_mid = hir
+            .alloc(
+                HirNode::Record {
+                    kind: RecordKind::Struct,
+                    tag: None,
+                    fields: vec![Field {
+                        name: Some(b_name),
+                        ty: double_ty,
+                        bit_width: None,
+                    }],
+                },
+                span(),
+            )
+            .unwrap();
+        let anon_s = hir
+            .alloc_type(HirType::Tag {
+                kind: TagKind::Struct,
+                name: None,
+            })
+            .unwrap();
+        let z = hir
+            .alloc(
+                HirNode::Var {
+                    name: z_name,
+                    ty: anon_s,
+                    flags: DeclFlags::default(),
+                    init: None,
+                },
+                span(),
+            )
+            .unwrap();
+
+        module(&mut hir, vec![alias, f1, rec_mid, f2, z]);
+        assert_eq!(
+            raise(&hir).unwrap(),
+            "typedef int Fn(void);\n\
+             Fn f1, f2;\n\
+             struct { double b; } z;"
+        );
+    }
+
+    #[test]
+    #[expect(
+        clippy::too_many_lines,
+        reason = "builds synthetic untyped negative-literal HIR expressions and verifies C round-trip parsing and HIR sema"
+    )]
+    fn review_batch8_round4_r8_negative_untyped_int_literals_parenthesized() {
+        let mut hir = HirContext::new();
+        let i32_ty = hir
+            .alloc_type(HirType::Int {
+                signed: true,
+                width: IntWidth::W32,
+            })
+            .unwrap();
+        let ptr_i32 = hir.alloc_type(HirType::Pointer(i32_ty)).unwrap();
+        let f_sym = hir.intern("f").unwrap();
+        let p_sym = hir.intern("p").unwrap();
+
+        // Untyped negative literal under unary `-` must render `(-(-5))` instead of `(--5)`.
+        let neg5 = hir.alloc(HirNode::IntLiteral(-5), span()).unwrap();
+        let neg_neg5 = hir
+            .alloc(
+                HirNode::Unary {
+                    op: UnaryOp::Neg,
+                    operand: neg5,
+                },
+                span(),
+            )
+            .unwrap();
+
+        // Untyped negative literal as subscript base must render `((-1)[p])` instead of `(-1[p])`.
+        let neg1 = hir.alloc(HirNode::IntLiteral(-1), span()).unwrap();
+        let p_ref = hir.alloc(HirNode::Name(p_sym), span()).unwrap();
+        let idx_expr = hir
+            .alloc(
+                HirNode::Index {
+                    base: neg1,
+                    index: p_ref,
+                },
+                span(),
+            )
+            .unwrap();
+        let sum = hir
+            .alloc(
+                HirNode::Binary {
+                    op: BinaryOp::Add,
+                    lhs: neg_neg5,
+                    rhs: idx_expr,
+                },
+                span(),
+            )
+            .unwrap();
+        let ret = hir.alloc(HirNode::Return(Some(sum)), span()).unwrap();
+        let body = hir.alloc(HirNode::Block(vec![ret]), span()).unwrap();
+        let func = hir
+            .alloc(
+                HirNode::Function {
+                    name: f_sym,
+                    params: vec![Param {
+                        name: Some(p_sym),
+                        ty: ptr_i32,
+                    }],
+                    ret: i32_ty,
+                    variadic: false,
+                    flags: DeclFlags::default(),
+                    body: Some(body),
+                },
+                span(),
+            )
+            .unwrap();
+        module(&mut hir, vec![func]);
+
+        let raised = raise(&hir).unwrap();
+        assert!(
+            raised.contains("(-(-5))") && !raised.contains("(--5)"),
+            "expected parenthesized negative literal under unary neg, got:\n{raised}"
+        );
+        assert!(
+            raised.contains("((-1)[p])") && !raised.contains("(-1[p])"),
+            "expected parenthesized negative literal as subscript base, got:\n{raised}"
+        );
+
+        // Re-lex, re-parse, re-lower, and run HIR sema on the raised source to confirm valid C
+        // without token-pasting (`--5`) or subscript precedence corruption (`-1[p]`).
+        let mut map = stratum_diagnostics::SourceMap::new();
+        let file = map.add_root("r8.c", &raised).unwrap();
+        let mut interner = stratum_arena::Interner::new();
+        let lexed = stratum_c_lexer::lex(&raised, file, &mut interner).unwrap();
+        let fin = stratum_c_parser::finalize(&lexed.tokens, &mut interner);
+        assert!(
+            fin.diagnostics.is_empty(),
+            "finalize errors on raised C:\n{raised}\n{:?}",
+            fin.diagnostics
+        );
+        let parsed = stratum_c_parser::parse(&fin.tokens, interner).unwrap();
+        assert!(
+            parsed.diagnostics.is_empty(),
+            "parse errors on raised C:\n{raised}\n{:?}",
+            parsed.diagnostics
+        );
+        let lowered = crate::lower(&parsed.ast).unwrap();
+        assert!(
+            !lowered.has_errors(),
+            "bridge errors on raised C:\n{raised}\n{:?}",
+            lowered.diagnostics
+        );
+        let resolved = stratum_hir::resolve(&lowered.hir).unwrap();
+        assert!(
+            !resolved.has_errors(),
+            "HIR sema errors on raised C:\n{raised}\n{:?}",
+            resolved.diagnostics()
+        );
+        let dumped = lowered.hir.dump_root();
+        assert!(
+            dumped.contains(
+                "          index\n            unary `-`\n              int 1\n            name `p`"
+            ),
+            "expected `(-1)[p]` subscript AST (not `-(1[p])`), got:\n{dumped}"
+        );
     }
 }

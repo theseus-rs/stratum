@@ -170,6 +170,7 @@ done
     fail "workspace root is missing THIRD_PARTY_NOTICES.md"
 for mirror in \
     fe/c/driver/THIRD_PARTY_NOTICES.md \
+    mir/driver/THIRD_PARTY_NOTICES.md \
     be/asm/targets/THIRD_PARTY_NOTICES.md \
     fe/asm/driver/THIRD_PARTY_NOTICES.md \
     fe/gas/as/THIRD_PARTY_NOTICES.md \
@@ -283,7 +284,7 @@ PY
     fail "standalone crate README.md or THIRD_PARTY_NOTICES.md contains broken relative AUDIT.md or markdown links"
 fi
 
-for cli_lib in fe/c/driver/src/lib.rs fe/asm/driver/src/lib.rs fe/gas/as/src/lib.rs; do
+for cli_lib in fe/c/driver/src/lib.rs mir/driver/src/lib.rs fe/asm/driver/src/lib.rs fe/gas/as/src/lib.rs; do
     rg -Fq -- '--license' "$cli_lib" && rg -Fq -- '--third-party-notices' "$cli_lib" ||
         fail "$cli_lib must support --license and --third-party-notices"
 done
@@ -618,7 +619,7 @@ if [[ -x scripts/check-backend-provenance.py ]]; then
     if [[ "${RELEASE_ISA_PROVENANCE:-0}" == "1" ]]; then
         while IFS= read -r unpublished_pkg; do
             [[ -n "$unpublished_pkg" ]] || continue
-            fail "RELEASE_ISA_PROVENANCE=1 requires all 214 crates publishable, but $unpublished_pkg has publish = false"
+            fail "RELEASE_ISA_PROVENANCE=1 requires all 216 crates publishable, but $unpublished_pkg has publish = false"
         done < <(
             jq -r '
               .workspace_members as $m

@@ -23,10 +23,13 @@ and `HirType::Named`.
 - **`HirNode` / `HirType`**: structured, target-neutral node and type vocabularies.
 - **`HirBridge`**: the bidirectional `AST <-> HIR` trait each language frontend implements
   (`lower` converges a private AST into HIR; `raise` reconstructs equivalent source text).
-- **Textual dumper**: deterministic rendering (`HirContext::dump`, `HirContext::dump_root`, and
-  `HirContext::type_to_string`) for debugging and snapshot testing.
+- **Semantic resolution (`resolve` / `resolve_with_layout` -> `ResolvedHir`)**: reusable symbol,
+  type, record/bit-field layout, `_Generic`, and C11/C23 constant-evaluation analysis, plus
+  IEEE-754 floating-point literal utilities (`float_lit`).
+- **Textual dumper**: deterministic iterative rendering (`HirContext::dump`,
+  `HirContext::dump_root`, and `HirContext::type_to_string`) for debugging and snapshot testing.
 
-Depends only on `stratum_arena` and `stratum_diagnostics`.
+Depends only on `stratum_arena`, `stratum_diagnostics`, and `stratum_utils`.
 
 ## Example
 

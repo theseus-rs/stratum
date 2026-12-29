@@ -115,10 +115,16 @@ impl CAst {
     #[must_use]
     pub fn dump_expr(&self, id: CNodeId) -> String {
         match self.node(id) {
-            CNode::Ident(s)
-            | CNode::IntLiteral(s)
-            | CNode::CharLiteral(s)
-            | CNode::FloatLiteral(s) => self.resolve(*s).unwrap_or("<invalid>").to_string(),
+            CNode::Ident(s) | CNode::IntLiteral(s) | CNode::FloatLiteral(s) => {
+                self.resolve(*s).unwrap_or("<invalid>").to_string()
+            }
+            CNode::CharLiteral { value, encoding } => {
+                format!(
+                    "{}{}",
+                    encoding.prefix(),
+                    self.resolve(*value).unwrap_or("<invalid>")
+                )
+            }
             CNode::BoolLiteral(value) => value.to_string(),
             CNode::Nullptr => "nullptr".to_string(),
             CNode::StringLiteral(s) => format!("{:?}", self.resolve(*s).unwrap_or("<invalid>")),

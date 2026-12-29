@@ -1,24 +1,26 @@
 # `stratum_c_driver`
 
 The Stratum C frontend driver: orchestrates the pipeline
-`source -> pp-tokens -> tokens -> AST -> HIR` and renders the requested stage.
+`source -> pp-tokens -> tokens -> AST -> HIR -> MIR` and renders the requested stage.
 
 This crate wires the C frontend crates (`stratum_c_lexer`, `stratum_c_preprocessor`,
-`stratum_c_ast`, `stratum_c_parser`, `stratum_c_sema`, and `stratum_c_bridge`) together behind
-a library API and a small `std`-enabled command-line binary (`stratum-c`). It is deliberately
-thin: every stage lives in its own crate, and the driver only sequences them and formats
-output.
+`stratum_c_ast`, `stratum_c_parser`, `stratum_c_sema`, and `stratum_c_bridge`) together with
+`stratum_hir` and `stratum_mir` behind a library API and a small `std`-enabled command-line
+binary (`stratum-c`). It is deliberately thin: every stage lives in its own crate, and the
+driver only sequences them and formats output.
 
 ## What it provides
 
-- **`compile_source` / `compile_source_with_dialect`** *(requires `std`)*: run the full
-  pipeline on an in-memory source string with filesystem `#include` directories.
-- **`compile_source_with_resolver` / `compile_source_with_resolver_and_dialect`**: `#![no_std]`
-  entry points taking any `IncludeResolver` (such as `MapIncludeResolver`).
-- **`Emit` / `CompileOutput`**: stage selector (`PpTokens`, `Tokens`, `Ast`, `Hir`) and
-  rendered output plus diagnostics.
-- **`Options` / `parse_args` / `usage` / `run`** *(requires `std`)*: CLI argument parsing and
-  execution backing the `stratum-c` binary.
+- **`compile_source` / `compile_source_with_dialect` / `compile_source_with_mir_options`**
+  *(requires `std`)*: run the full pipeline on an in-memory source string with filesystem
+  `#include` directories.
+- **`compile_source_with_resolver` / `compile_source_with_resolver_and_dialect` /
+  `compile_source_with_resolver_and_mir_options`**: `#![no_std]` entry points taking any
+  `IncludeResolver` (such as `MapIncludeResolver`).
+- **`Emit` / `MirOptions` / `CompileOutput`**: stage selector (`PpTokens`, `Tokens`, `Ast`,
+  `Hir`, `Mir`), MIR optimization/layout options, and rendered output plus diagnostics.
+- **`Action` / `Options` / `parse_action` / `parse_args` / `run_action` / `run` / `usage`**
+  *(requires `std`)*: CLI argument parsing and execution backing the `stratum-c` binary.
 - **`Error` / `Result`**: unified pipeline error type.
 
 ## CLI Usage
@@ -27,11 +29,12 @@ output.
 # Lower a C file all the way to HIR (the default).
 cargo run -p stratum_c_driver -- path/to/file.c
 
-# Stop after, and print, an earlier stage.
+# Stop after, and print, a selected stage (including MIR).
 cargo run -p stratum_c_driver -- --emit pptokens path/to/file.c
 cargo run -p stratum_c_driver -- --emit tokens   path/to/file.c
 cargo run -p stratum_c_driver -- --emit ast      path/to/file.c
 cargo run -p stratum_c_driver -- --emit hir      path/to/file.c
+cargo run -p stratum_c_driver -- --emit mir -O2 --layout lp64 path/to/file.c
 
 # Add #include search directories.
 cargo run -p stratum_c_driver -- -I include -I /usr/include path/to/file.c
@@ -40,7 +43,7 @@ cargo run -p stratum_c_driver -- -I include -I /usr/include path/to/file.c
 cargo run -p stratum_c_driver -- --std c99 path/to/file.c
 
 # Or invoke the installed `stratum-c` binary directly.
-stratum-c --std=c17 --emit=ast -Iinclude path/to/file.c
+stratum-c --std=c17 --emit=mir -O1 --layout=ilp32 -Iinclude path/to/file.c
 ```
 
 Flags:
@@ -49,11 +52,18 @@ Flags:
   - `pptokens`: the preprocessing-token stream after macro expansion and `#include`;
   - `tokens`: the finalized token stream;
   - `ast`: the C AST as an S-expression;
-  - `hir`: the lowered HIR (the default).
+  - `hir`: the lowered HIR (the default);
+  - `mir`: the lowered, verified, and optionally optimized MIR.
 - `--std <dialect>` / `--std=<dialect>`: selects an ISO C dialect (`c89` / `c90`, `c99`,
   `c11`, `c17` / `c18`, or `c23` / `c2x`; default: `c23`).
+- `-O0` / `-O1` / `-O2` / `--opt <0|1|2>` / `--opt=<0|1|2>`: selects the MIR optimization tier
+  when emitting MIR (default: `O0`).
+- `--layout <name>` / `--layout=<name>`: selects the target MIR data layout and matching C data
+  model (`lp64`, `lp64-be`, `llp64`, `ilp32`, `ilp32-x86`, `ilp32-be`, or `avr16`).
 - `-I <dir>` / `-I<dir>`: adds an `#include` search directory (repeatable).
 - `-h` / `--help`: prints usage information.
+- `-V` / `--version`: prints version and license summary.
+- `--license` / `--third-party-notices`: prints full license and third-party notices.
 
 ## Example
 

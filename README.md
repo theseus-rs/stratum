@@ -1,4 +1,4 @@
-# stratum
+# Stratum
 
 [![ci](https://github.com/theseus-rs/stratum/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/theseus-rs/stratum/actions/workflows/ci.yml)
 [![Documentation](https://docs.rs/stratum_hir/badge.svg)](https://docs.rs/stratum_hir)
@@ -7,271 +7,227 @@
 [![License](https://img.shields.io/crates/l/stratum_hir)](https://github.com/theseus-rs/stratum#license)
 [![Semantic Versioning](https://img.shields.io/badge/%E2%9A%99%EF%B8%8F_SemVer-2.0.0-blue)](https://semver.org/spec/v2.0.0.html)
 
-Experimental, multi-language compiler tools built around unified intermediate
-representations. Stratum is designed so that multiple source languages converge on a
-single, language-neutral **High-level Intermediate Representation (HIR)**, while
-assembly, object containers, and debug formats converge on neutral **ASM** and **OIR**
-models at the binary end.
+Stratum is an experimental compiler toolkit written in Rust. You can inspect and optimize
+C programs, run them in an interpreter, or work directly with assembly and object files.
+The command-line tools share the same intermediate representations (IRs) as the Rust libraries.
+
+| Tool | What you can do |
+| --- | --- |
+| [`stratum-c`](fe/c/driver/README.md) | Print C tokens, the syntax tree, high-level IR (HIR), or mid-level IR (MIR). |
+| [`stratum-mir`](mir/driver/README.md) | Parse, verify, optimize, or run textual MIR. Convert supported MIR back to HIR. |
+| [`stratum-asm`](fe/asm/driver/README.md) | Check canonical Stratum assembly, assemble it into ELF objects, or disassemble supported ELF objects. |
+| [`stratum-gas-as`](fe/gas/as/README.md) | Assemble GNU Assembler (GAS) source into relocatable objects for a selected target. |
+
+**The C pipeline currently ends at MIR.** Native code generation from C is planned.
+The assembly tools work independently of the C frontend.
+
+## Quick start
+
+Use Rust 1.101.0 or newer. With rustup, the repository selects the
+[pinned toolchain](rust-toolchain.toml) automatically. Run the commands from the
+repository root in a POSIX shell. Each example uses its own temporary directory.
+
+### Optimize and run a C function
+
+`stratum-c` prints HIR by default. Use `--emit mir` to save a module that `stratum-mir`
+can verify, optimize, and interpret.
+
+```sh
+work=$(mktemp -d)
+printf '%s\n' 'int main(void) { return 6 * 7; }' > "$work/answer.c"
+
+cargo run -q --bin stratum-c -- --emit mir "$work/answer.c" > "$work/answer.mir"
+cargo run -q --bin stratum-mir -- verify "$work/answer.mir"
+cargo run -q --bin stratum-mir -- opt -O2 "$work/answer.mir" -o "$work/optimized.mir"
+cargo run -q --bin stratum-mir -- run "$work/optimized.mir"
+```
+
+The interpreter calls `main` and prints `i32 42`. To see how the optimizer folded the
+multiplication into a constant, compare the two modules. `--compact` hides source spans
+and debug metadata.
+
+```sh
+cargo run -q --bin stratum-mir -- parse --compact "$work/answer.mir"
+cargo run -q --bin stratum-mir -- parse --compact "$work/optimized.mir"
+```
+
+### Assemble and inspect an x86-64 ELF object
+
+The example [`call_program.s`](fixtures/gas/x86_64-linux-gnu/emit/call_program.s)
+defines `foo` and leaves `ext` for the linker to resolve. The repository includes the
+matching object from GNU `as`, so you can compare the bytes without installing GNU Binutils.
+
+```sh
+work=$(mktemp -d)
+fixture=fixtures/gas/x86_64-linux-gnu/emit/call_program
+cargo run -q --bin stratum-gas-as -- --target x86_64-linux-gnu -o "$work/call.o" "$fixture.s"
+cmp "$fixture.o" "$work/call.o"
+```
+
+Now disassemble the object into canonical Stratum assembly and reassemble it. The
+`.fixup` records in `call.asm` describe relocations for the two calls and the jump.
+
+```sh
+cargo run -q --bin stratum-asm -- disassemble "$work/call.o" > "$work/call.asm"
+grep '^\.fixup ' "$work/call.asm"
+cargo run -q --bin stratum-asm -- assemble "$work/call.asm" -o "$work/rebuilt.o"
+cargo run -q --bin stratum-asm -- disassemble "$work/rebuilt.o" | cmp "$work/call.asm" -
+```
+
+Both `cmp` commands succeed silently. The first compares the GAS output byte for byte.
+The second compares the canonical assembly because the rebuilt ELF file can have a
+different layout.
 
 ## Pipeline
 
-The long-term target is the full bidirectional lowering chain:
+The optimizer works on language-neutral MIR. The assembler works on a separate
+assembly IR (ASM). Dashed arrows show where the planned low-level IR (LIR) will
+connect the two. The [architecture guide](docs/architecture.md) explains the design.
 
-```text
-Source ↔ HIR ↔ MIR (SSA + CFG) ↔ LIR (roles + layout) ↔ ASM ↔ OIR ↔ Binary
+```mermaid
+flowchart LR
+    C["C source"] --> HIR
+    HIR <--> MIR
+    MIR <-.-> LIR
+    LIR <-.-> ASM
+    ASM <--> OIR
+    OIR <--> Binary["Binary"]
 ```
 
-This repository currently implements the **frontend convergence point (`C → HIR`)**, the
-**assembly layer (`ASM ↔ OIR`)** across 83 ISA families, and the **binary layer
-(`OIR ↔ Binary`)** for ELF, Mach-O, PE/COFF, WebAssembly, DWARF, CodeView, and PDB/MSF,
-along with shared arena, diagnostics, and emulation crates.
+### C frontend and MIR
 
-### C Frontend (`C → HIR`)
-
-The dialect-aware C frontend (`fe/c/`, CLI binary `stratum-c` in `stratum_c_driver`)
-accepts C89/C90, C99, C11, C17/C18, and C23 modes and lowers into the language-neutral
-HIR (`stratum_hir` in `ir/hir/`). The C89/C99 surface has the most complete
-structure-preserving HIR coverage, while selected C11/C23 constructs are parsed and
-carried through the current representation.
-
-```text
-   C source (stratum-c / stratum_c_driver)
-        |
-        v
-+-----------------+  pp-tokens  +------------------------+  pp-tokens
-| stratum_c_lexer | ----------> | stratum_c_preprocessor | ----------+
-+-----------------+             +------------------------+           |
-                                                                     v
-                                                           +--------------------+
-                                                           |  stratum_c_parser  |
-                                                           | (finalize + parse) |
-                                                           +---------+----------+
-                                                                     |
-                                  +---------------+       C AST      |
-                                  | stratum_c_ast | <----------------+
-                                  +-------+-------+
-                                          |
-                          +---------------+---------------+
-                          |                               |
-                          v                               v
-                 +----------------+              +------------------+
-                 | stratum_c_sema |              | stratum_c_bridge |
-                 |  (diagnostics) |              +--------+---------+
-                 +----------------+                       | HirBridge
-                                                          v
-                                                   +-------------+
-                                                   | stratum_hir | (language-neutral)
-                                                   +-------------+
+```mermaid
+flowchart LR
+    C["C source"] -->|Preprocess| Tokens
+    Tokens -->|Parse| AST["C syntax tree"]
+    AST --> Sema["C diagnostics"]
+    AST -->|Lower| HIR
+    HIR <--> MIR
+    MIR --> Opt["Optimizer"]
+    MIR --> Run["Interpreter"]
 ```
 
-### Assembly Layer (`ASM ↔ OIR`)
+The C frontend defaults to C23. Use `--std` to select `c89`/`c90`, `c99`, `c11`,
+`c17`/`c18`, or `c23`. The [C bridge](fe/c/bridge/README.md) preserves the structure
+of the C89/C99 core. Some newer constructs parse successfully but lack a dedicated
+HIR representation.
 
-Between code generation and object serialization sits the neutral assembly model
-(`stratum_asm` in `ir/asm/`). Two assembly frontends converge on `AsmModule`:
+[`stratum_hir`](ir/hir/README.md) keeps named bindings, lexical scopes, and structured
+control flow. `stratum_hir::resolve` records symbol and type information in `ResolvedHir`
+without changing the original tree.
 
-- **Canonical Stratum assembly** (`fe/asm/`, CLI binary `stratum-asm` in
-  `stratum_asm_driver`): `stratum_asm_parser` parses and prints canonical assembly, and
-  `stratum_asm_sema` validates structure and expressions before lowering.
-- **GNU Assembler (GAS) compatible frontend** (`fe/gas/`, umbrella crate `stratum_gas`,
-  CLI binary `stratum-gas-as` in `stratum_gas_as`): targets **byte-for-byte identical**
-  output versus GNU `as`. GNU `as` is used only as an offline black-box oracle captured
-  into checked-in golden fixtures (`fixtures/gas/`), never by reading assembler source or
-  GPL testsuites. Instruction backends are derived from pinned official architecture
-  specifications for uncopyrightable bare hardware encoding facts (28 families) or Stratum's
-  audited two-team clean-room black-box policy (55 families accompanied by `AUDIT.md` and `THIRD_PARTY_NOTICES.md`); all 83 ISA
-  families and all 214 workspace crates are publishable (see
-  [`docs/provenance/README.md`](docs/provenance/README.md)). (`stratum_gas_emit` also
-  provides direct ELF64 emission for GAS-specific metadata.)
+[`stratum_mir`](ir/mir/README.md) represents functions as control-flow graphs in static
+single assignment (SSA) form, with parameters on basic blocks. `HirMirBridge` lowers HIR
+to verified MIR. The `stratum-mir raise` command reconstructs HIR and rejects constructs
+that HIR cannot express, such as SIMD vectors and unwinding.
 
-The bidirectional `AsmBridge` trait (`lower_to_oir` and `raise_from_oir`), implemented
-generically by `ObjectLowering<B>`, pairs with a per-ISA `TargetBackend` from
-`stratum_asm_targets` (the aggregate facade over 83 per-family crates under `be/asm/`).
-Lowering encodes instructions, materializes data and alignment, resolves local
-expressions, and converts remaining fixups into OIR `Relocation`s inside an
-`ObjectModule`. Raising decodes executable sections back into instructions and
-reconstructs an `AsmModule`, which `stratum_asm_parser` can print back to canonical
-assembly.
+To optimize while emitting MIR, pass `--emit mir -O2` to `stratum-c`. Add `--layout lp64`
+to let the optimizer evaluate layout-dependent expressions such as `sizeof`. To choose
+individual passes on an existing module, use `stratum-mir opt --passes mem2reg,simplify_cfg,dce`.
 
-```text
-  Canonical Stratum ASM                             GNU Assembler (GAS) source
-  (stratum-asm / stratum_asm_driver)                     (stratum-gas-as)
-           |                  ^                                 |
-     parse |                  | print (stratum_asm_parser)      |
-           v                  |                                 v
-+--------------------+        |                     +-----------------------+
-| stratum_asm_parser |        |                     |      stratum_gas      |
-+----------+---------+        |                     | macros, conditionals, |
-           |                  |                     | directives, layout    |
-           v                  |                     +-----------+-----------+
-+--------------------+        |                                 |
-|  stratum_asm_sema  |        |                                 |
-| (structural/expr)  |        |                                 |
-+----------+---------+        |                                 |
-           |                  |                                 |
-           +------------+     |     +---------------------------+
-                        v     |     v
-                  +---------------------------+
-                  |        stratum_asm        |  target-aware,
-                  | AsmModule (sections,      |  format-neutral
-                  | items, symbols, fixups)   |  + AsmBridge trait
-                  +-------------+-------------+
-                                ^
-                                | lower_to_oir / raise_from_oir
-                                v
-                  +---------------------------+  encode/decode  +---------------------+
-                  |     ObjectLowering<B>     | <-------------> | stratum_asm_targets |
-                  |     (AsmBridge impl)      |                 | (be/asm/*, 83 ISAs) |
-                  +-------------+-------------+                 +---------------------+
-                                ^
-                                | ObjectModule (sections, symbols,
-                                | relocations, segments, facts)
-                                v
-                  +---------------------------+
-                  |        stratum_oir        |  format-neutral object model
-                  +---------------------------+
+### Assembly and instruction encoding
+
+```mermaid
+flowchart LR
+    Canonical["Stratum assembly"] <--> ASM["AsmModule"]
+    GAS["GAS source"] --> ASM
+    ASM <--> Bridge["ObjectLowering"]
+    Bridge <--> Backend["TargetBackend"]
+    Bridge <--> OIR["ObjectModule"]
+    ASM --> Emit["GAS object writer"]
 ```
 
-### Object & Debug Layer (`OIR ↔ Binary`)
+Both frontends build an [`AsmModule`](ir/asm/README.md) containing sections, labels,
+instructions, and fixups. The canonical assembler uses `ObjectLowering` and a
+[per-architecture backend](be/asm/README.md) to encode instructions and turn unresolved
+fixups into relocations. Disassembly reverses that process for supported ELF objects.
 
-At the binary end, source/HIR provenance and assembled code converge on the
-format-neutral **Object Intermediate Representation (OIR)** (`stratum_oir` in `ir/oir/`).
-Object containers (`be/object/`) are symmetric codecs behind a single `OirBridge` trait
-(`read` parses bytes into an `ObjectModule`, `write` serializes an `ObjectModule` back to
-bytes), and `stratum_object_driver` (`be/object/driver/`) sniffs magic bytes to dispatch
-to the matching codec. Debug codecs (`be/debug/`) adapt the `DebugInfo` embedded in OIR.
+The [GAS pipeline](fe/gas/pipeline/README.md) expands macros, evaluates conditionals,
+and computes section layout. Its [object writer](fe/gas/emit/README.md) uses the module
+and layout to produce ELF, Mach-O, COFF, `a.out`, or WebAssembly objects, depending
+on the target.
 
-```text
-    HIR / Source provenance              ASM / emitted code + target facts
-   (FunctionRecord, LineRecord)       (sections, symbols, relocations,
-               |                        segments, imports/exports, entry)
-               |                                       |
-               +------------------+   +----------------+
-                                  v   v
-                        +-----------------------+
-                        |      stratum_oir      |  format-neutral model
-                        | ObjectModule + arenas |  + OirBridge trait
-                        +-----------+-----------+
-                                    ^
-                                    |  OirBridge (read / write)
-        +----------------+----------+----------+---------------+
-        ^                ^                     ^               ^
-        v                v                     v               v
- +-------------+ +---------------+       +------------+ +--------------+
- | stratum_elf | | stratum_macho |       | stratum_pe | | stratum_wasm |
- +------+------+ +-------+-------+       +-----+------+ +------+-------+
-        |                |                     |               |
-    ELF32/64         32/64-bit             PE32/PE32+     standard +
-    LE/BE            load cmds             data dirs      custom name
-    e_machine        ad-hoc sign           imports/exp    wasm32-wasi
-        |                |                     |               |
-        +----------------+----------+----------+---------------+
-                                    ^
-                                    v
-                        +-----------------------+
-                        | stratum_object_driver |  magic-byte sniff + dispatch
-                        +-----------------------+
+### Object files and debug information
 
-  DebugInfo adapters on stratum_oir:
-    stratum_dwarf    (.debug_* DIEs + line program)
-    stratum_codeview (C13 line + symbol subsections)
-    stratum_pdb      (MSF7 streams + RSDS id)
+```mermaid
+flowchart TD
+    OIR["ObjectModule"] <--> ELF["ELF"]
+    OIR <--> MachO["Mach-O"]
+    OIR <--> PE["PE/COFF"]
+    OIR <--> Wasm["WebAssembly"]
+    OIR --- Debug["DebugInfo"]
+    Debug <--> DWARF["DWARF"]
+    Debug <--> CV["CodeView"]
+    Debug <--> PDB["PDB/MSF"]
 ```
 
-## Execution Verification & Emulation
+The [object IR (OIR)](ir/oir/README.md) stores sections, symbols, relocations, and
+format-specific metadata in an `ObjectModule`. The [object driver](be/object/driver/README.md)
+selects an `OirBridge` codec using the file's magic bytes when reading and the module's
+format when writing. A linker handles relocation resolution.
 
-Every ISA family tracked in [`targets/isa-support.toml`](targets/isa-support.toml) is
-assigned an explicit execution verification tier under `emu/`: `stratum_emu` (`emu/core/`)
-defines the core emulator trait and memory model, 16 compact architectures have native
-clean-room emulators (`emu/<isa>/`), and `stratum_emu_external` (`emu/external/`) wraps
-external black-box execution oracles (`qemu-user`, `qemu-system`, `wasmtime`, `simh`, and
-GNU GDB `sim`). See [`docs/emulator-policy.md`](docs/emulator-policy.md) for the
-verification tiers and rationale.
+The [DWARF](be/debug/dwarf/README.md), [CodeView](be/debug/codeview/README.md), and
+[PDB](be/debug/pdb/README.md) adapters work with the module's `DebugInfo`, which maps
+code addresses back to functions and source locations.
 
-## Quick Start
+## Target support
 
-Requires Rust **1.100.1** or newer (edition 2024; see [`rust-toolchain.toml`](rust-toolchain.toml)).
+The [target registry](targets/isa-support.toml) lists 83 instruction set architecture
+(ISA) families, their aliases, byte orders, object formats, and execution options.
+
+- **Instruction coverage** varies by backend. Some preserve unrecognized instructions
+  as raw bytes or words so they survive disassembly and reassembly.
+- **GNU `as` compatibility** covers 74 families with varying instruction and relocation
+  support. The [compatibility report](docs/gas-compatibility.md) lists the inputs
+  checked for byte-identical output against [offline fixtures](fixtures/gas/README.md).
+- **Execution checks** use [native Rust emulators](emu/core/README.md) for 16 families
+  and [external runners](emu/external/README.md) for 37. The remaining 30 rely on
+  encoding, disassembly, and fixture comparisons. See the [emulator policy](docs/emulator-policy.md).
+
+## Workspace layout
+
+All 216 crates are publishable and listed in [`release-plz.toml`](release-plz.toml).
+The libraries use `#![no_std]` with `alloc`. The command-line tools enable the `std`
+feature by default for filesystem access and terminal I/O.
+
+| Path | Crates | Contents |
+| --- | ---: | --- |
+| [`arena/`](arena/README.md), [`diagnostics/`](diagnostics/README.md), [`utils/`](utils/README.md) | 3 | Typed arenas, string interning, source maps, diagnostics, and collections |
+| [`ir/`](ir/) | 4 | [HIR](ir/hir/README.md), [MIR](ir/mir/README.md), [ASM](ir/asm/README.md), and [OIR](ir/oir/README.md) |
+| [`fe/c/`](fe/c/) | 7 | C lexer, preprocessor, syntax tree, parser, semantic checks, HIR bridge, and [`stratum_c_driver`](fe/c/driver/README.md) |
+| [`mir/driver/`](mir/driver/) | 1 | [`stratum_mir_driver`](mir/driver/README.md) for textual MIR |
+| [`fe/asm/`](fe/asm/) | 3 | [Parser and printer](fe/asm/parser/README.md), [semantic checks](fe/asm/sema/README.md), and [`stratum_asm_driver`](fe/asm/driver/README.md) |
+| [`fe/gas/`](fe/gas/) | 88 | [GAS pipeline](fe/gas/pipeline/README.md), per-ISA adapters, conformance tests, and [`stratum_gas_as`](fe/gas/as/README.md) |
+| [`be/asm/`](be/asm/README.md) | 84 | Instruction backends and the [target registry](be/asm/targets/README.md) |
+| [`be/object/`](be/object/) | 5 | [ELF](be/object/elf/README.md), [Mach-O](be/object/macho/README.md), [PE/COFF](be/object/pe/README.md), [WebAssembly](be/object/wasm/README.md), and [format detection](be/object/driver/README.md) |
+| [`be/debug/`](be/debug/) | 3 | DWARF, CodeView, and PDB/MSF adapters |
+| [`emu/`](emu/) | 18 | Emulator interface, native emulators, and external runners |
+
+## Development
+
+Run these checks from the workspace root. The last command treats rustdoc warnings
+as errors.
 
 ```sh
-# Check, test, and build rustdoc across the workspace
 cargo check --workspace --all-targets --all-features
 cargo test --workspace --all-features
 RUSTDOCFLAGS="-D warnings" cargo doc --workspace --no-deps --document-private-items --all-features
-
-# Lower C source to language-neutral HIR (stratum-c CLI)
-cargo run -p stratum_c_driver -- --std c99 path/to/file.c
-
-# Parse, assemble, or disassemble canonical Stratum assembly (stratum-asm CLI)
-cargo run -p stratum_asm_driver -- assemble path/to/file.s -o path/to/file.o
-cargo run -p stratum_asm_driver -- disassemble path/to/file.o
-
-# Assemble GNU Assembler (GAS) syntax into an ELF object (stratum-gas-as CLI)
-cargo run -p stratum_gas_as -- -o path/to/file.o path/to/file.s
 ```
 
-## Workspace Layout
-
-The workspace contains **214 crates** organized by compiler layer:
-
-| Path | Crates | Role |
-| --- | ---: | --- |
-| `arena/`, `diagnostics/`, `utils/` | 3 | Shared index arenas (`stratum_arena`), spans/diagnostics (`stratum_diagnostics`), and utilities (`stratum_utils`) |
-| `ir/hir/`, `ir/asm/`, `ir/oir/` | 3 | Neutral intermediate representations (`stratum_hir`, `stratum_asm`, `stratum_oir`) |
-| `fe/c/` | 7 | Dialect-aware C frontend (`stratum_c_*`) and `stratum-c` CLI (`stratum_c_driver`) |
-| `fe/asm/` | 3 | Canonical Stratum assembly parser (`stratum_asm_parser`), sema (`stratum_asm_sema`), and `stratum-asm` CLI (`stratum_asm_driver`) |
-| `fe/gas/` | 88 | GNU `as`-compatible frontend (`stratum_gas`, core passes, 74 per-ISA adapters, golden/harness/conformance suites, `stratum-gas-as` CLI) |
-| `be/asm/` | 84 | 83 per-ISA assembly backends (`stratum_asm_<isa>`) and `stratum_asm_targets` aggregate registry facade |
-| `be/object/` | 5 | Symmetric object codecs (`stratum_elf`, `stratum_macho`, `stratum_pe`, `stratum_wasm`) and `stratum_object_driver` |
-| `be/debug/` | 3 | Debug format adapters (`stratum_dwarf`, `stratum_codeview`, `stratum_pdb`) |
-| `emu/` | 18 | Core emulator traits (`stratum_emu`), 16 native `#![no_std]` ISA emulators (`stratum_emu_<isa>`), and external runners (`stratum_emu_external`) |
-| `targets/`, `fixtures/`, `oracle/` | — | 83-family ISA support registry (`targets/isa-support.toml`), checked-in golden fixtures, and offline oracle tooling |
-
-All library crates in the workspace are `#![no_std]` (using `alloc`, with optional `std` features
-for filesystem I/O and CLI binaries).
-
-## Core & Workspace Crates
-
-All **214 of 214** workspace crates are publishable under `Apache-2.0 OR MIT` and tracked in
-[`release-plz.toml`](release-plz.toml) (`28` Tier 1 public-specification ISA families recording
-only uncopyrightable bare hardware encoding facts from copyrighted official specifications + `55`
-Tier 2 audited two-team clean-room black-box ISA families, plus all shared IR, frontend, object,
-debug, emulator, aggregate, and CLI driver crates).
-
-| Crate | Path | Publishable | Summary |
-| --- | --- | --- | --- |
-| `stratum_arena` | [`arena/`](arena/README.md) | Yes | Typed index arenas (`Id<T>`, `Arena<T>`) and string interner (`Symbol`, `Interner`) |
-| `stratum_diagnostics` | [`diagnostics/`](diagnostics/README.md) | Yes | Source map with include/macro provenance, spans, and diagnostic rendering |
-| `stratum_utils` | [`utils/`](utils/README.md) | Yes | Shared `no_std` collections and hashing utilities |
-| `stratum_hir` | [`ir/hir/`](ir/hir/README.md) | Yes | Language-neutral High-level IR (`HirContext`, `HirNode`, `HirType`, `HirBridge`) |
-| `stratum_asm` | [`ir/asm/`](ir/asm/README.md) | Yes | Target-aware, format-neutral assembly IR (`AsmModule`, `AsmBridge`, `TargetBackend`, `ObjectLowering`) |
-| `stratum_oir` | [`ir/oir/`](ir/oir/README.md) | Yes | Format-neutral Object IR (`ObjectModule`, `OirBridge`, `TargetSpec`, `DebugInfo`) |
-| `stratum_c_*` | [`fe/c/`](fe/c/driver/README.md) | Yes (7) | C89–C23 lexer, preprocessor, AST, parser, sema, HIR bridge, and `stratum-c` driver |
-| `stratum_asm_parser` / `stratum_asm_sema` / `stratum_asm_driver` | [`fe/asm/`](fe/asm/driver/README.md) | Yes (3) | Canonical Stratum assembly parser, printer, semantic checker, and `stratum-asm` driver |
-| `stratum_gas_*` | [`fe/gas/pipeline/`](fe/gas/pipeline/README.md) | Yes (88) | GNU `as`-compatible pipeline, core passes (`fe/gas/*`), 74 per-ISA adapters, and `stratum-gas-as` driver |
-| `stratum_asm_*` | [`be/asm/targets/`](be/asm/targets/README.md) | Yes (84) | 83 per-ISA assembly backends (`be/asm/*`) and `stratum_asm_targets` aggregate facade |
-| `stratum_elf` / `stratum_macho` / `stratum_pe` / `stratum_wasm` | [`be/object/`](be/object/driver/README.md) | Yes (5) | Symmetric `OirBridge` binary codecs and magic-byte `stratum_object_driver` |
-| `stratum_dwarf` / `stratum_codeview` / `stratum_pdb` | [`be/debug/`](be/debug/dwarf/README.md) | Yes (3) | DWARF v5, CodeView C13, and PDB/MSF7 debug metadata codecs |
-| `stratum_emu` / `stratum_emu_external` / `stratum_emu_*` | [`emu/core/`](emu/core/README.md) | Yes (18) | Core `#![no_std]` emulator interface, 16 native emulators, and external oracle runners |
-
-## Documentation
-
-- [`docs/architecture.md`](docs/architecture.md) — frontend, assembly, and binary-end design principles
-- [`docs/gas-compatibility.md`](docs/gas-compatibility.md) — current GNU `as` compatibility status and crate map
-- [`docs/gas-isa-rollout.md`](docs/gas-isa-rollout.md) — per-ISA rollout process and licensing policy
-- [`docs/emulator-policy.md`](docs/emulator-policy.md) — execution verification tiers and native emulator freeze policy
-- [`be/asm/README.md`](be/asm/README.md) — 83-family assembly backend layout and design
-- [`docs/provenance/README.md`](docs/provenance/README.md) — specification provenance and clean-room tracking
-- [`oracle/README.md`](oracle/README.md) and [`oracle/emulator/README.md`](oracle/emulator/README.md) — offline GNU `as` and multi-arch emulator verification containers
+- [Architecture](docs/architecture.md) explains the IR boundaries, crate dependencies,
+  and how to add a language frontend.
+- [GAS ISA rollout](docs/gas-isa-rollout.md) describes how to add target support.
+  [Provenance records](docs/provenance/README.md) document the 28 backends based on
+  public specifications and the 55 developed through two-team clean-room testing.
+- [Assembler fixtures](oracle/README.md) and [emulator tooling](oracle/emulator/README.md)
+  describe how to compare Stratum with external tools offline.
 
 ## License
 
-Licensed universally across the entire repository under either of
-[Apache License, Version 2.0](LICENSE-APACHE) or [MIT license](LICENSE-MIT) at your option
-(`Apache-2.0 OR MIT`, with zero license exceptions).
+Stratum is available under the [Apache License, Version 2.0](LICENSE-APACHE) or the
+[MIT License](LICENSE-MIT), at your option (`Apache-2.0 OR MIT`).
 
-See [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) for upstream copyright notices,
-dependency attributions, and architecture-specification provenance boundaries.
-
-All third-party product and architecture names referenced in this repository (including GNU,
-Arm, Intel, AMD, RISC-V, IBM, MIPS, PowerPC, SPARC, W3C WebAssembly, and all other vendor
-architecture names) are trademarks of their respective owners and are used solely for
-descriptive and interoperability purposes.
+See [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) for dependency attributions,
+copyright notices, and architecture specification sources. Third-party product and
+architecture names are trademarks of their respective owners and are used for
+identification and interoperability.

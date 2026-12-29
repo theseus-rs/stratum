@@ -81,6 +81,47 @@ impl IntWidth {
     }
 }
 
+/// Source-language integer rank preserved alongside [`IntWidth`].
+///
+/// Equal-width C integer types (such as `long` vs `long long` on LP64, `int` vs `long` on ILP32,
+/// or plain `char` vs `signed char`) remain distinguishable during `_Generic` resolution and
+/// HIR-to-C raising.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
+pub enum IntRank {
+    /// Plain `char` (distinct from `signed char` and `unsigned char` in C).
+    PlainChar,
+    /// `signed char` or `unsigned char`.
+    Char,
+    /// `short` or `unsigned short`.
+    Short,
+    /// `int` or `unsigned int`.
+    Int,
+    /// `long` or `unsigned long`.
+    Long,
+    /// `long long` or `unsigned long long`.
+    LongLong,
+}
+
+/// Source-language floating-point rank preserved alongside bit width.
+///
+/// Equal-width C floating-point types (such as `double` vs `long double` when both use 64-bit
+/// storage) remain distinguishable during `_Generic` resolution and HIR-to-C raising.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
+pub enum FloatRank {
+    /// `float`.
+    Float,
+    /// `double`.
+    Double,
+    /// `long double`.
+    LongDouble,
+    /// `_Decimal32`.
+    Decimal32,
+    /// `_Decimal64`.
+    Decimal64,
+    /// `_Decimal128`.
+    Decimal128,
+}
+
 /// A high-level type in the HIR type arena.
 ///
 /// Types are kept deliberately abstract: they describe shape and signedness but not target

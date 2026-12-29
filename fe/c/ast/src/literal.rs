@@ -2,45 +2,246 @@
 
 use crate::alloc_prelude::*;
 
+/// Validates an ISO C11 §6.4.4.1 integer constant suffix, returning `(unsigned, long_count)`
+/// where `long_count` is `0` (none), `1` (`l`/`L`), or `2` (`ll`/`LL`).
+#[must_use]
+pub fn parse_integer_suffix(suffix: &str) -> Option<(bool, u8)> {
+    match suffix {
+        "" => Some((false, 0)),
+        "u" | "U" => Some((true, 0)),
+        "l" | "L" => Some((false, 1)),
+        "ll" | "LL" => Some((false, 2)),
+        "ul" | "uL" | "Ul" | "UL" | "lu" | "lU" | "Lu" | "LU" => Some((true, 1)),
+        "ull" | "uLL" | "Ull" | "ULL" | "llu" | "llU" | "LLu" | "LLU" => Some((true, 2)),
+        _ => None,
+    }
+}
+
 /// Parses a C integer constant, returning its value and whether it carries an unsigned suffix.
+///
+/// Validates integer suffixes per ISO C11 §6.4.4.1 and rejects values exceeding `u64::MAX`.
 #[inline(never)]
 #[must_use]
 pub fn parse_integer(raw: &str) -> Option<(i128, bool)> {
     let digits = raw.trim_end_matches(['u', 'U', 'l', 'L']);
-    if digits.is_empty() {
+    let suffix = raw.get(digits.len()..).unwrap_or("");
+    if digits.is_empty() || !digits.as_bytes().first().is_some_and(u8::is_ascii_digit) {
         return None;
     }
-    let unsigned = raw.contains('u') || raw.contains('U');
+    let (unsigned, _) = parse_integer_suffix(suffix)?;
     let value = if let Some(hex) = digits
         .strip_prefix("0x")
         .or_else(|| digits.strip_prefix("0X"))
     {
-        i128::from_str_radix(hex, 16).ok()?
+        if hex.is_empty() || !hex.bytes().all(|b| b.is_ascii_hexdigit()) {
+            return None;
+        }
+        u64::from_str_radix(hex, 16).ok()?
     } else if let Some(octal) = digits.strip_prefix('0')
         && !octal.is_empty()
     {
-        i128::from_str_radix(octal, 8).ok()?
+        if !octal.bytes().all(|b| matches!(b, b'0'..=b'7')) {
+            return None;
+        }
+        u64::from_str_radix(octal, 8).ok()?
     } else {
-        digits.parse::<i128>().ok()?
+        if !digits.bytes().all(|b| b.is_ascii_digit()) {
+            return None;
+        }
+        digits.parse::<u64>().ok()?
     };
-    Some((value, unsigned))
+    Some((i128::from(value), unsigned))
 }
 
-/// Decodes a C character constant such as `'A'` or `'\n'`.
+/// Classification of a C floating-point constant's type suffix (ISO C11/C23 §6.4.4.2).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum FloatSuffix {
+    /// No suffix (`double`).
+    None,
+    /// `f` or `F` (`float`).
+    Float,
+    /// `l` or `L` (`long double`).
+    LongDouble,
+    /// `df` or `DF` (`_Decimal32`, C23 decimal floating constant only).
+    Decimal32,
+    /// `dd` or `DD` (`_Decimal64`, C23 decimal floating constant only).
+    Decimal64,
+    /// `dl` or `DL` (`_Decimal128`, C23 decimal floating constant only).
+    Decimal128,
+}
+
+impl FloatSuffix {
+    /// Returns `true` if this is a C23 decimal floating-point suffix (`df`/`dd`/`dl` or uppercase).
+    #[must_use]
+    pub const fn is_decimal(self) -> bool {
+        matches!(self, Self::Decimal32 | Self::Decimal64 | Self::Decimal128)
+    }
+}
+
+/// Validated metadata for a C floating-point constant (ISO C99/C11/C23 §6.4.4.2).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct FloatLiteralInfo {
+    /// Whether the constant uses hexadecimal (`0x`/`0X`) notation (requires C99 or later).
+    pub is_hex: bool,
+    /// The validated floating-point suffix.
+    pub suffix: FloatSuffix,
+}
+
+/// Validates a C floating-point constant spelling per ISO C99/C11/C23 §6.4.4.2 and returns its
+/// radix and suffix classification, or `None` if syntactically malformed.
+#[must_use]
+pub fn parse_float_literal(raw: &str) -> Option<FloatLiteralInfo> {
+    if raw.is_empty() {
+        return None;
+    }
+    if let Some(hex_rest) = raw.strip_prefix("0x").or_else(|| raw.strip_prefix("0X")) {
+        let p_pos = hex_rest.find(['p', 'P'])?;
+        let mant = hex_rest.get(..p_pos)?;
+        let after_p = hex_rest.get(p_pos + 1..)?;
+        let (int_hex, frac_hex) = match mant.split_once('.') {
+            Some((i, f)) => {
+                if f.contains('.') {
+                    return None;
+                }
+                (i, f)
+            }
+            None => (mant, ""),
+        };
+        if int_hex.is_empty() && frac_hex.is_empty() {
+            return None;
+        }
+        if !int_hex.bytes().all(|b| b.is_ascii_hexdigit())
+            || !frac_hex.bytes().all(|b| b.is_ascii_hexdigit())
+        {
+            return None;
+        }
+        let exp_body = after_p
+            .strip_prefix('+')
+            .or_else(|| after_p.strip_prefix('-'))
+            .unwrap_or(after_p);
+        let exp_len = exp_body.bytes().take_while(u8::is_ascii_digit).count();
+        if exp_len == 0 {
+            return None;
+        }
+        let suffix_str = exp_body.get(exp_len..)?;
+        let suffix = match suffix_str {
+            "" => FloatSuffix::None,
+            "f" | "F" => FloatSuffix::Float,
+            "l" | "L" => FloatSuffix::LongDouble,
+            _ => return None,
+        };
+        return Some(FloatLiteralInfo {
+            is_hex: true,
+            suffix,
+        });
+    }
+
+    let bytes = raw.as_bytes();
+    let mut pos = 0;
+    let int_start = pos;
+    while bytes.get(pos).is_some_and(u8::is_ascii_digit) {
+        pos += 1;
+    }
+    let int_len = pos - int_start;
+    let (has_dot, frac_len) = if bytes.get(pos) == Some(&b'.') {
+        pos += 1;
+        let frac_start = pos;
+        while bytes.get(pos).is_some_and(u8::is_ascii_digit) {
+            pos += 1;
+        }
+        (true, pos - frac_start)
+    } else {
+        (false, 0)
+    };
+    if int_len == 0 && frac_len == 0 {
+        return None;
+    }
+    let mut has_exp = false;
+    if matches!(bytes.get(pos), Some(b'e' | b'E')) {
+        has_exp = true;
+        pos += 1;
+        if matches!(bytes.get(pos), Some(b'+' | b'-')) {
+            pos += 1;
+        }
+        let exp_start = pos;
+        while bytes.get(pos).is_some_and(u8::is_ascii_digit) {
+            pos += 1;
+        }
+        if pos == exp_start {
+            return None;
+        }
+    }
+    if !has_dot && !has_exp {
+        return None;
+    }
+    let suffix_str = raw.get(pos..)?;
+    let suffix = match suffix_str {
+        "" => FloatSuffix::None,
+        "f" | "F" => FloatSuffix::Float,
+        "l" | "L" => FloatSuffix::LongDouble,
+        "df" | "DF" => FloatSuffix::Decimal32,
+        "dd" | "DD" => FloatSuffix::Decimal64,
+        "dl" | "DL" => FloatSuffix::Decimal128,
+        _ => return None,
+    };
+    Some(FloatLiteralInfo {
+        is_hex: false,
+        suffix,
+    })
+}
+
+/// Decodes and validates a C character constant such as `'A'`, `'\n'`, `u8'a'`, `u'€'`, `U'😀'`, or
+/// `L'a'`.
+///
+/// Enforces encoding-specific single-character and code-unit range rules:
+/// - `u8'...'`: single character (`<= 0x7F` unescaped, `<= 0xFF` escape)
+/// - `u'...'`: single character (`<= 0xFFFF` non-surrogate unescaped, `<= 0xFFFF` escape)
+/// - `U'...'` and `L'...'`: single character (`<= u32::MAX`; target `wchar_t` width checked downstream)
+/// - `'...'` (narrow): validates all characters/escapes in the body (`u32` numeric escapes allowed
+///   and converted to target `int` width in HIR/MIR)
 #[inline(never)]
 #[must_use]
 pub fn decode_char_literal(raw: &str) -> Option<u32> {
     if let Ok(value) = raw.parse::<u32>() {
         return Some(value);
     }
+    let encoding = char_literal_encoding(raw);
     let body = literal_body(raw, '\'', '\'')?;
     let mut chars = body.chars();
-    let first = chars.next()?;
-    if first == '\\' {
-        decode_escape(&mut chars)
-    } else {
-        Some(first as u32)
+    let mut first_val: Option<u32> = None;
+    while let Some(ch) = chars.next() {
+        let (val, is_escape) = if ch == '\\' {
+            (decode_escape(&mut chars)?, true)
+        } else {
+            (ch as u32, false)
+        };
+        if encoding != CharEncoding::Narrow && first_val.is_some() {
+            return None;
+        }
+        match encoding {
+            CharEncoding::Utf8 => {
+                if is_escape {
+                    if val > 0xff {
+                        return None;
+                    }
+                } else if val > 0x7f {
+                    return None;
+                }
+            }
+            CharEncoding::Utf16 => {
+                if val > 0xffff {
+                    return None;
+                }
+            }
+            // Narrow character constants have type `int` and convert escapes > 0xff to target
+            // `int` width downstream; `Wide` target `wchar_t` width is also checked downstream.
+            CharEncoding::Narrow | CharEncoding::Wide | CharEncoding::Utf32 => {}
+        }
+        if first_val.is_none() {
+            first_val = Some(val);
+        }
     }
+    first_val
 }
 
 /// Decodes a C string literal's contents, stripping prefixes and quotes.
@@ -61,9 +262,256 @@ pub fn decode_string_literal(raw: &str) -> Option<String> {
     Some(out)
 }
 
+/// Decodes a narrow C string literal's exact byte sequence, stripping prefixes and quotes.
+///
+/// Unlike [`decode_string_literal`], numeric escapes (`\xNN`, `\NNN`) emit a single raw byte
+/// rather than UTF-8-encoding a Unicode scalar value, so `"\xff"` yields `[0xff]` instead of
+/// `[0xc3, 0xbf]`. Unescaped characters are encoded as their UTF-8 bytes.
+#[inline(never)]
+#[must_use]
+pub fn decode_string_literal_bytes(raw: &str) -> Option<Vec<u8>> {
+    let body = literal_body(raw, '"', '"').unwrap_or(raw);
+    let mut out = Vec::new();
+    let mut chars = body.chars();
+    while let Some(ch) = chars.next() {
+        if ch == '\\' {
+            let value = decode_escape(&mut chars)?;
+            out.push(u8::try_from(value).ok()?);
+        } else {
+            let mut buf = [0_u8; 4];
+            out.extend_from_slice(ch.encode_utf8(&mut buf).as_bytes());
+        }
+    }
+    Some(out)
+}
+
+/// Encoding prefix carried by a C character constant.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]
+pub enum CharEncoding {
+    /// Ordinary narrow character constant (`'a'`).
+    #[default]
+    Narrow,
+    /// UTF-8 character constant (`u8'a'`).
+    Utf8,
+    /// Wide character constant (`L'a'`).
+    Wide,
+    /// UTF-16 character constant (`u'a'`).
+    Utf16,
+    /// UTF-32 character constant (`U'a'`).
+    Utf32,
+}
+
+impl CharEncoding {
+    /// Returns the source-language prefix spelling (empty for [`Self::Narrow`]).
+    #[must_use]
+    pub const fn prefix(self) -> &'static str {
+        match self {
+            Self::Narrow => "",
+            Self::Utf8 => "u8",
+            Self::Wide => "L",
+            Self::Utf16 => "u",
+            Self::Utf32 => "U",
+        }
+    }
+}
+
+/// Detects the encoding prefix of a raw C character constant token spelling.
+#[must_use]
+pub fn char_literal_encoding(raw: &str) -> CharEncoding {
+    if raw.starts_with("u8'") {
+        CharEncoding::Utf8
+    } else if raw.starts_with("L'") {
+        CharEncoding::Wide
+    } else if raw.starts_with("u'") {
+        CharEncoding::Utf16
+    } else if raw.starts_with("U'") {
+        CharEncoding::Utf32
+    } else {
+        CharEncoding::Narrow
+    }
+}
+
+/// Encoding prefix carried by a C string literal.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]
+pub enum StringEncoding {
+    /// Ordinary narrow string literal (`"..."`).
+    #[default]
+    Narrow,
+    /// UTF-8 string literal (`u8"..."`).
+    Utf8,
+    /// Wide string literal (`L"..."`).
+    Wide,
+    /// UTF-16 string literal (`u"..."`).
+    Utf16,
+    /// UTF-32 string literal (`U"..."`).
+    Utf32,
+}
+
+/// Detects the encoding prefix of a raw C string literal token spelling.
+#[must_use]
+pub fn string_literal_encoding(raw: &str) -> StringEncoding {
+    if raw.starts_with("u8\"") {
+        StringEncoding::Utf8
+    } else if raw.starts_with("L\"") {
+        StringEncoding::Wide
+    } else if raw.starts_with("u\"") {
+        StringEncoding::Utf16
+    } else if raw.starts_with("U\"") {
+        StringEncoding::Utf32
+    } else {
+        StringEncoding::Narrow
+    }
+}
+
+/// Decodes a C string literal's code units under `encoding`, stripping prefixes and quotes.
+///
+/// For [`StringEncoding::Utf16`], unescaped characters are UTF-16 encoded and numeric escapes
+/// must fit in `u16`. For [`StringEncoding::Wide`] and [`StringEncoding::Utf32`], each character
+/// or numeric escape produces one `u32` code unit directly.
+#[inline(never)]
+#[must_use]
+pub fn decode_string_literal_units(raw: &str, encoding: StringEncoding) -> Option<Vec<u32>> {
+    decode_string_literal_units_tagged(raw, encoding)
+        .map(|tagged| tagged.into_iter().map(|(u, _)| u).collect())
+}
+
+/// Decodes a C string literal's code units under `encoding`, tagging each unit with `true` if it
+/// originated from an escape sequence (`\...`) and `false` if it came from an unescaped source
+/// character.
+#[inline(never)]
+#[must_use]
+pub fn decode_string_literal_units_tagged(
+    raw: &str,
+    encoding: StringEncoding,
+) -> Option<Vec<(u32, bool)>> {
+    let body = literal_body(raw, '"', '"').unwrap_or(raw);
+    let mut out = Vec::new();
+    let mut chars = body.chars();
+    while let Some(ch) = chars.next() {
+        if ch == '\\' {
+            let value = decode_escape(&mut chars)?;
+            if encoding == StringEncoding::Utf16 && value > 0xffff {
+                return None;
+            }
+            out.push((value, true));
+        } else if encoding == StringEncoding::Utf16 {
+            let mut buf = [0_u16; 2];
+            for unit in ch.encode_utf16(&mut buf) {
+                out.push((u32::from(*unit), false));
+            }
+        } else {
+            out.push((ch as u32, false));
+        }
+    }
+    Some(out)
+}
+
+/// Encodes tagged `(code_unit, is_escape)` pairs as a `"t:"`-prefixed lowercase hexadecimal
+/// ASCII string (5 bytes per unit: 4-byte big-endian `u32` followed by `0x00`/`0x01`).
+#[must_use]
+pub fn encode_tagged_units_hex(units: &[(u32, bool)]) -> String {
+    let mut bytes = Vec::with_capacity(units.len() * 5);
+    for &(u, esc) in units {
+        bytes.extend_from_slice(&u.to_be_bytes());
+        bytes.push(u8::from(esc));
+    }
+    let mut out = String::with_capacity(2 + bytes.len() * 2);
+    out.push_str("t:");
+    out.push_str(&encode_bytes_hex(&bytes));
+    out
+}
+
+/// Decodes a `"t:"`-prefixed hexadecimal ASCII string produced by [`encode_tagged_units_hex`]
+/// back into `(code_unit, is_escape)` pairs.
+#[must_use]
+pub fn decode_tagged_units_hex(hex: &str) -> Option<Vec<(u32, bool)>> {
+    let body = hex.strip_prefix("t:")?;
+    let bytes = decode_bytes_hex(body)?;
+    let (chunks, remainder) = bytes.as_chunks::<5>();
+    if !remainder.is_empty() {
+        return None;
+    }
+    let mut out = Vec::with_capacity(chunks.len());
+    for &[b0, b1, b2, b3, flag] in chunks {
+        if flag > 1 {
+            return None;
+        }
+        out.push((u32::from_be_bytes([b0, b1, b2, b3]), flag != 0));
+    }
+    Some(out)
+}
+
+/// Encodes `u32` code units as big-endian lowercase hexadecimal ASCII digits (8 digits per unit).
+#[must_use]
+pub fn encode_units_hex(units: &[u32]) -> String {
+    let mut bytes = Vec::with_capacity(units.len() * 4);
+    for &u in units {
+        bytes.extend_from_slice(&u.to_be_bytes());
+    }
+    encode_bytes_hex(&bytes)
+}
+
+/// Decodes a hexadecimal ASCII string produced by [`encode_units_hex`] back into `u32` code units.
+#[must_use]
+pub fn decode_units_hex(hex: &str) -> Option<Vec<u32>> {
+    let bytes = decode_bytes_hex(hex)?;
+    let (chunks, remainder) = bytes.as_chunks::<4>();
+    if !remainder.is_empty() {
+        return None;
+    }
+    Some(chunks.iter().map(|&c| u32::from_be_bytes(c)).collect())
+}
+
+/// Encodes `bytes` as lowercase hexadecimal ASCII digits.
+#[must_use]
+pub fn encode_bytes_hex(bytes: &[u8]) -> String {
+    const fn nibble_hex(n: u8) -> char {
+        match n & 0x0f {
+            d @ 0..=9 => (b'0' + d) as char,
+            d => (b'a' + (d - 10)) as char,
+        }
+    }
+    let mut out = String::with_capacity(bytes.len() * 2);
+    for &b in bytes {
+        out.push(nibble_hex(b >> 4));
+        out.push(nibble_hex(b));
+    }
+    out
+}
+
+/// Decodes a lowercase/uppercase hexadecimal ASCII string produced by [`encode_bytes_hex`].
+#[must_use]
+pub fn decode_bytes_hex(hex: &str) -> Option<Vec<u8>> {
+    let (chunks, remainder) = hex.as_bytes().as_chunks::<2>();
+    if !remainder.is_empty() {
+        return None;
+    }
+    let mut out = Vec::with_capacity(chunks.len());
+    for &[hi_b, lo_b] in chunks {
+        let hi = hex_nibble(hi_b)?;
+        let lo = hex_nibble(lo_b)?;
+        out.push((hi << 4) | lo);
+    }
+    Some(out)
+}
+
+const fn hex_nibble(b: u8) -> Option<u8> {
+    match b {
+        b'0'..=b'9' => Some(b - b'0'),
+        b'a'..=b'f' => Some(b - b'a' + 10),
+        b'A'..=b'F' => Some(b - b'A' + 10),
+        _ => None,
+    }
+}
+
 #[inline(never)]
 fn literal_body(raw: &str, open: char, close: char) -> Option<&str> {
-    let body = raw.trim_start_matches(['L', 'u', 'U', '8']);
+    let body = raw
+        .strip_prefix("u8")
+        .or_else(|| raw.strip_prefix('L'))
+        .or_else(|| raw.strip_prefix('u'))
+        .or_else(|| raw.strip_prefix('U'))
+        .unwrap_or(raw);
     body.strip_prefix(open)?.strip_suffix(close)
 }
 
@@ -138,6 +586,22 @@ mod tests {
         assert_eq!(parse_integer("42"), Some((42, false)));
         assert_eq!(parse_integer("09"), None);
         assert_eq!(parse_integer("bad"), None);
+        // Valid C11 §6.4.4.1 suffix combinations and u64::MAX boundary.
+        assert_eq!(parse_integer("1uLL"), Some((1, true)));
+        assert_eq!(parse_integer("1LLu"), Some((1, true)));
+        assert_eq!(
+            parse_integer("18446744073709551615ULL"),
+            Some((i128::from(u64::MAX), true))
+        );
+        // Reject overflow > u64::MAX and malformed C11 suffixes.
+        assert_eq!(parse_integer("18446744073709551616"), None);
+        assert_eq!(parse_integer("18446744073709551616ULL"), None);
+        assert_eq!(parse_integer("1uu"), None);
+        assert_eq!(parse_integer("1lll"), None);
+        assert_eq!(parse_integer("1lul"), None);
+        assert_eq!(parse_integer("1lL"), None);
+        assert_eq!(parse_integer("1Ll"), None);
+        assert_eq!(parse_integer("0x1uLu"), None);
     }
 
     #[test]
@@ -160,6 +624,23 @@ mod tests {
         assert_eq!(decode_char_literal("'\\12x'"), Some(u32::from(b'\n')));
         assert_eq!(decode_char_literal("'\\z'"), None);
         assert_eq!(decode_char_literal("''"), None);
+        // Encoding-specific prefixed char constant validation and trailing escape validation.
+        assert_eq!(decode_char_literal("u8'A'"), Some(65));
+        assert_eq!(decode_char_literal("u8'\\xff'"), Some(0xff));
+        assert_eq!(decode_char_literal("u8'é'"), None);
+        assert_eq!(decode_char_literal("u8'€'"), None);
+        assert_eq!(decode_char_literal("u8'\\x100'"), None);
+        assert_eq!(decode_char_literal("u8'ab'"), None);
+        assert_eq!(decode_char_literal("u'€'"), Some(0x20ac));
+        assert_eq!(decode_char_literal("u'\\xffff'"), Some(0xffff));
+        assert_eq!(decode_char_literal("u'😀'"), None);
+        assert_eq!(decode_char_literal("u'\\x10000'"), None);
+        assert_eq!(decode_char_literal("u'ab'"), None);
+        assert_eq!(decode_char_literal("U'😀'"), Some(0x1f600));
+        assert_eq!(decode_char_literal("U'ab'"), None);
+        assert_eq!(decode_char_literal("L'ab'"), None);
+        assert_eq!(decode_char_literal("'a\\z'"), None);
+        assert_eq!(decode_char_literal("'\\x41\\z'"), None);
     }
 
     #[test]

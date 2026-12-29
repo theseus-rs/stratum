@@ -8,25 +8,72 @@ use stratum_c_ast::{
 };
 use stratum_c_lexer::{Dialect, Keyword, Punctuator, TokenKind};
 
+/// Controls whether a declarator requires, permits, or forbids a declarator identifier.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum DeclaratorMode {
+    /// A declarator name is required (object, function, typedef, or struct/union member).
+    Named,
+    /// A declarator name is optional (function parameter declarations).
+    OptionalName,
+    /// Only an abstract declarator is allowed (`type-name` positions per ISO C11/C23 §6.7.7).
+    Abstract,
+}
+
 impl Parser<'_> {
-    /// Returns `true` if the current token begins a declaration.
+    /// Returns `true` if the current token (ignoring any leading C23 `[[...]]` attribute
+    /// specifiers) begins a declaration rather than a label or statement.
     pub(crate) fn at_declaration_start(&self) -> bool {
-        match self.peek_kind() {
+        let idx = self.skip_attribute_specifiers_from(self.pos);
+        match self.kind_at(idx) {
             TokenKind::Keyword(kw) => is_specifier_keyword(kw) || is_static_assert_keyword(kw),
-            TokenKind::Identifier(sym) => self.is_typedef_name(sym),
-            TokenKind::Punct(Punctuator::LBracket) if self.is_attribute_start() => true,
+            TokenKind::Identifier(sym) => {
+                self.is_typedef_name(sym)
+                    && self.kind_at(idx.saturating_add(1)) != TokenKind::Punct(Punctuator::Colon)
+            }
             _ => false,
         }
     }
 
     /// Parses a (possibly empty) sequence of declaration specifiers.
     pub(crate) fn parse_decl_specifiers(&mut self) -> PResult<DeclSpecifiers> {
+        self.parse_decl_specifiers_inner(None)
+    }
+
+    /// Parses a non-empty `specifier-qualifier-list` (rejecting storage-class and function
+    /// specifiers). When `require_type` is `true`, at least one type specifier must be present.
+    fn parse_specifier_qualifier_list(
+        &mut self,
+        context: &str,
+        require_type: bool,
+    ) -> PResult<DeclSpecifiers> {
+        let specs = self.parse_decl_specifiers_inner(Some(context))?;
+        if decl_specifiers_is_empty(&specs) {
+            return Err(self.error(&format!(
+                "expected a type specifier or qualifier in {context}"
+            )));
+        }
+        if require_type && specs.type_specifiers.is_empty() {
+            return Err(self.error(&format!("expected a type specifier in {context}")));
+        }
+        Ok(specs)
+    }
+
+    fn parse_decl_specifiers_inner(
+        &mut self,
+        reject_storage_and_fn: Option<&str>,
+    ) -> PResult<DeclSpecifiers> {
         let mut specs = DeclSpecifiers::default();
         let mut has_type = false;
         loop {
             self.skip_attribute_specifiers()?;
             match self.peek_kind() {
-                TokenKind::Keyword(kw) if self.absorb_keyword(kw, &mut specs, &mut has_type)? => {}
+                TokenKind::Keyword(kw)
+                    if self.absorb_keyword(
+                        kw,
+                        &mut specs,
+                        &mut has_type,
+                        reject_storage_and_fn,
+                    )? => {}
                 TokenKind::Identifier(sym) if !has_type && self.is_typedef_name(sym) => {
                     self.bump();
                     specs.type_specifiers.push(TypeSpecifier::TypedefName(sym));
@@ -44,8 +91,14 @@ impl Parser<'_> {
         kw: Keyword,
         specs: &mut DeclSpecifiers,
         has_type: &mut bool,
+        reject_storage_and_fn: Option<&str>,
     ) -> PResult<bool> {
         if let Some(storage) = storage_class(kw) {
+            if let Some(context) = reject_storage_and_fn {
+                return Err(self.error(&format!(
+                    "storage-class specifier is not allowed in {context}"
+                )));
+            }
             self.require(storage_class_dialect(kw), "storage-class specifier")?;
             self.bump();
             specs.storage.push(storage);
@@ -60,10 +113,20 @@ impl Parser<'_> {
             self.bump();
             specs.qualifiers.push(qual);
         } else if kw == Keyword::Inline {
+            if let Some(context) = reject_storage_and_fn {
+                return Err(self.error(&format!(
+                    "function specifier `inline` is not allowed in {context}"
+                )));
+            }
             self.require(Dialect::C99, "`inline`")?;
             self.bump();
             specs.inline = true;
         } else if kw == Keyword::Noreturn {
+            if let Some(context) = reject_storage_and_fn {
+                return Err(self.error(&format!(
+                    "function specifier `_Noreturn` is not allowed in {context}"
+                )));
+            }
             self.require(Dialect::C11, "`_Noreturn`")?;
             self.bump();
             specs.noreturn = true;
@@ -165,6 +228,13 @@ impl Parser<'_> {
         } else {
             None
         };
+        if tag.is_none() && fields.is_none() {
+            return Err(self.error(if kw == Keyword::Struct {
+                "expected tag name or `{` after `struct`"
+            } else {
+                "expected tag name or `{` after `union`"
+            }));
+        }
         Ok(if kw == Keyword::Struct {
             TypeSpecifier::Struct { tag, fields }
         } else {
@@ -180,12 +250,45 @@ impl Parser<'_> {
             if let TokenKind::Keyword(kw) = self.peek_kind()
                 && is_static_assert_keyword(kw)
             {
-                let _ = self.parse_static_assert()?;
+                let sa = self.parse_static_assert()?;
+                fields.push(FieldDecl {
+                    specifiers: DeclSpecifiers::default(),
+                    declarator: Declarator::default(),
+                    bit_width: None,
+                    continues_declaration: false,
+                    static_assert: Some(sa),
+                });
                 continue;
             }
-            let specifiers = self.parse_decl_specifiers()?;
+            let mut specifiers = self.parse_specifier_qualifier_list(
+                "struct or union member declaration",
+                self.supports(Dialect::C99),
+            )?;
+            if self.eat_punct(Punctuator::Semicolon) {
+                if !allows_declaratorless_member(&specifiers) {
+                    return Err(
+                        self.error("expected a member declarator in struct or union declaration")
+                    );
+                }
+                fields.push(FieldDecl {
+                    specifiers,
+                    declarator: Declarator::default(),
+                    bit_width: None,
+                    continues_declaration: false,
+                    static_assert: None,
+                });
+                continue;
+            }
+            if specifiers.type_specifiers.is_empty() {
+                specifiers.type_specifiers.push(TypeSpecifier::Int);
+            }
+            let mut continues_declaration = false;
             loop {
-                let declarator = self.parse_declarator(true)?;
+                let declarator = if self.is_punct(Punctuator::Colon) {
+                    Declarator::default()
+                } else {
+                    self.parse_declarator(DeclaratorMode::Named)?
+                };
                 let bit_width = if self.eat_punct(Punctuator::Colon) {
                     Some(self.parse_conditional()?)
                 } else {
@@ -195,10 +298,13 @@ impl Parser<'_> {
                     specifiers: specifiers.clone(),
                     declarator,
                     bit_width,
+                    continues_declaration,
+                    static_assert: None,
                 });
                 if !self.eat_punct(Punctuator::Comma) {
                     break;
                 }
+                continues_declaration = true;
             }
             self.expect_punct(Punctuator::Semicolon)?;
         }
@@ -214,6 +320,9 @@ impl Parser<'_> {
         } else {
             None
         };
+        if tag.is_none() && enumerators.is_none() {
+            return Err(self.error("expected tag name or `{` after `enum`"));
+        }
         Ok(TypeSpecifier::Enum { tag, enumerators })
     }
 
@@ -224,12 +333,14 @@ impl Parser<'_> {
             let Some(name) = self.eat_identifier() else {
                 return Err(self.error("expected an enumerator name"));
             };
-            self.add_ordinary_identifier(name);
             let value = if self.eat_punct(Punctuator::Assign) {
                 Some(self.parse_conditional()?)
             } else {
                 None
             };
+            // Per ISO C11 §6.2.1p7, an enumeration constant's scope begins after its defining
+            // enumerator (including any `= constant-expression` initializer).
+            self.add_ordinary_identifier(name);
             enumerators.push(Enumerator { name, value });
             if !self.eat_punct(Punctuator::Comma) {
                 break;
@@ -238,27 +349,36 @@ impl Parser<'_> {
                 return Err(self.error("trailing comma in enum requires c99 or later"));
             }
         }
+        if enumerators.is_empty() {
+            return Err(self.error("expected at least one enumerator in `enum` definition"));
+        }
         self.expect_punct(Punctuator::RBrace)?;
         Ok(enumerators)
     }
 
     // --- Declarators -----------------------------------------------------------------------
 
-    /// Parses a declarator. When `abstract_allowed`, the name may be omitted.
-    pub(crate) fn parse_declarator(&mut self, abstract_allowed: bool) -> PResult<Declarator> {
-        let mut pointers = self.parse_pointers();
+    /// Parses a declarator under `mode` (`Named`, `OptionalName`, or strictly `Abstract`).
+    pub(crate) fn parse_declarator(&mut self, mode: DeclaratorMode) -> PResult<Declarator> {
+        let mut pointers = self.parse_pointers()?;
         pointers.reverse();
-        let mut declarator = self.parse_direct_declarator(abstract_allowed)?;
+        let mut declarator = self.parse_direct_declarator(mode)?;
         declarator.derivations.extend(pointers);
         Ok(declarator)
     }
 
-    /// Parses zero or more `*` pointer derivations with their qualifiers, in source order.
-    fn parse_pointers(&mut self) -> Vec<Derivation> {
+    /// Parses zero or more `*` pointer derivations with their qualifiers and optional C23
+    /// attribute specifiers, in source order.
+    fn parse_pointers(&mut self) -> PResult<Vec<Derivation>> {
         let mut pointers = Vec::new();
+        self.skip_attribute_specifiers()?;
         while self.eat_punct(Punctuator::Star) {
             let mut qualifiers = Vec::new();
-            while let TokenKind::Keyword(kw) = self.peek_kind() {
+            loop {
+                self.skip_attribute_specifiers()?;
+                let TokenKind::Keyword(kw) = self.peek_kind() else {
+                    break;
+                };
                 let Some(qual) = type_qualifier(kw) else {
                     break;
                 };
@@ -267,23 +387,25 @@ impl Parser<'_> {
             }
             pointers.push(Derivation::Pointer { qualifiers });
         }
-        pointers
+        Ok(pointers)
     }
 
-    fn parse_direct_declarator(&mut self, abstract_allowed: bool) -> PResult<Declarator> {
+    fn parse_direct_declarator(&mut self, mode: DeclaratorMode) -> PResult<Declarator> {
         self.skip_attribute_specifiers()?;
         let mut declarator = Declarator::default();
         let mut inner = Vec::new();
 
-        if self.is_punct(Punctuator::LParen) && self.paren_starts_declarator(abstract_allowed) {
+        if self.is_punct(Punctuator::LParen) && self.paren_starts_declarator(mode) {
             self.bump();
-            let nested = self.parse_declarator(abstract_allowed)?;
+            let nested = self.parse_declarator(mode)?;
             self.expect_punct(Punctuator::RParen)?;
             declarator.name = nested.name;
             inner = nested.derivations;
-        } else if let Some(name) = self.eat_identifier() {
+        } else if mode != DeclaratorMode::Abstract
+            && let Some(name) = self.eat_identifier()
+        {
             declarator.name = Some(name);
-        } else if !abstract_allowed {
+        } else if mode == DeclaratorMode::Named {
             return Err(self.error("expected a declarator"));
         }
 
@@ -295,13 +417,51 @@ impl Parser<'_> {
         Ok(declarator)
     }
 
-    /// Decides whether a `(` after a declarator begins a nested declarator or a parameter list.
-    fn paren_starts_declarator(&self, abstract_allowed: bool) -> bool {
-        match self.peek2_kind() {
-            TokenKind::Punct(Punctuator::Star | Punctuator::LParen) => true,
-            TokenKind::Identifier(sym) => !self.is_typedef_name(sym),
-            TokenKind::Punct(Punctuator::RParen) => !abstract_allowed,
-            _ => false,
+    /// Decides whether a `(` begins a parenthesized declarator rather than a function
+    /// parameter list.
+    fn paren_starts_declarator(&self, mode: DeclaratorMode) -> bool {
+        match mode {
+            DeclaratorMode::Named => {
+                let idx = self.skip_attribute_specifiers_from(self.pos.saturating_add(1));
+                matches!(
+                    self.kind_at(idx),
+                    TokenKind::Punct(
+                        Punctuator::Star
+                            | Punctuator::LParen
+                            | Punctuator::LBracket
+                            | Punctuator::RParen
+                    ) | TokenKind::Identifier(_)
+                )
+            }
+            DeclaratorMode::OptionalName | DeclaratorMode::Abstract => {
+                let next_pos = self.pos.saturating_add(1);
+                match self.kind_at(next_pos) {
+                    TokenKind::Punct(Punctuator::Star | Punctuator::LParen) => true,
+                    TokenKind::Punct(Punctuator::LBracket) => {
+                        if self.kind_at(next_pos.saturating_add(1))
+                            == TokenKind::Punct(Punctuator::LBracket)
+                        {
+                            let after = self.skip_attribute_specifiers_from(next_pos);
+                            match self.kind_at(after) {
+                                TokenKind::Punct(
+                                    Punctuator::Star | Punctuator::LParen | Punctuator::LBracket,
+                                ) => true,
+                                TokenKind::Identifier(sym) => {
+                                    mode == DeclaratorMode::OptionalName
+                                        && !self.is_typedef_name(sym)
+                                }
+                                _ => false,
+                            }
+                        } else {
+                            true
+                        }
+                    }
+                    TokenKind::Identifier(sym) => {
+                        mode == DeclaratorMode::OptionalName && !self.is_typedef_name(sym)
+                    }
+                    _ => false,
+                }
+            }
         }
     }
 
@@ -333,34 +493,52 @@ impl Parser<'_> {
 
     fn parse_function_suffix(&mut self) -> PResult<Derivation> {
         self.expect_punct(Punctuator::LParen)?;
-        self.enter_scope();
-        let params = self.parse_parameter_list();
-        self.exit_scope();
-        let (params, variadic) = params?;
+        let (params, variadic, has_prototype) = self.with_scope(Self::parse_parameter_list)?;
         self.expect_punct(Punctuator::RParen)?;
-        Ok(Derivation::Function { params, variadic })
+        Ok(Derivation::Function {
+            params,
+            variadic,
+            has_prototype,
+        })
     }
 
-    fn parse_parameter_list(&mut self) -> PResult<(Vec<ParamDecl>, bool)> {
+    fn parse_parameter_list(&mut self) -> PResult<(Vec<ParamDecl>, bool, bool)> {
         if self.is_punct(Punctuator::RParen) {
-            return Ok((Vec::new(), false));
+            // In C23, `()` denotes an empty prototype identical to `(void)`; in earlier
+            // dialects it denotes an unspecified (non-prototype) parameter list.
+            return Ok((Vec::new(), false, self.supports(Dialect::C23)));
         }
-        // `(void)` denotes an explicitly empty parameter list.
+        // `(void)` denotes an explicitly empty prototype parameter list.
         if self.is_keyword(Keyword::Void)
             && self.peek2_kind() == TokenKind::Punct(Punctuator::RParen)
         {
             self.bump();
-            return Ok((Vec::new(), false));
+            return Ok((Vec::new(), false, true));
         }
         let mut params = Vec::new();
         let mut variadic = false;
         loop {
-            if self.eat_punct(Punctuator::Ellipsis) {
+            if self.is_punct(Punctuator::Ellipsis) {
+                if params.is_empty() && !self.supports(Dialect::C23) {
+                    return Err(
+                        self.error("ISO C requires a named parameter before `...` prior to c23")
+                    );
+                }
+                self.bump();
                 variadic = true;
                 break;
             }
-            let specifiers = self.parse_decl_specifiers()?;
-            let declarator = self.parse_declarator(true)?;
+            let mut specifiers = self.parse_decl_specifiers()?;
+            if decl_specifiers_is_empty(&specifiers) {
+                return Err(self.error("expected a parameter declaration"));
+            }
+            if self.supports(Dialect::C99) && specifiers.type_specifiers.is_empty() {
+                return Err(self.error("expected a type specifier in parameter declaration"));
+            }
+            if specifiers.type_specifiers.is_empty() {
+                specifiers.type_specifiers.push(TypeSpecifier::Int);
+            }
+            let declarator = self.parse_declarator(DeclaratorMode::OptionalName)?;
             if let Some(name) = declarator.name {
                 self.add_ordinary_identifier(name);
             }
@@ -372,13 +550,14 @@ impl Parser<'_> {
                 break;
             }
         }
-        Ok((params, variadic))
+        Ok((params, variadic, true))
     }
 
-    /// Parses a type name (an abstract declaration), used by casts and `sizeof`.
+    /// Parses a type name (a strictly abstract declaration), used by casts, `sizeof`,
+    /// `_Generic`, compound literals, `typeof`, `_Alignas`, and `_Atomic(...)`.
     pub(crate) fn parse_type_name(&mut self) -> PResult<TypeName> {
-        let specifiers = self.parse_decl_specifiers()?;
-        let declarator = self.parse_declarator(true)?;
+        let specifiers = self.parse_specifier_qualifier_list("type name", true)?;
+        let declarator = self.parse_declarator(DeclaratorMode::Abstract)?;
         Ok(TypeName {
             specifiers,
             declarator,
@@ -393,6 +572,97 @@ impl Parser<'_> {
             None
         }
     }
+}
+
+pub(crate) fn allows_declaratorless_declaration(specifiers: &DeclSpecifiers) -> bool {
+    specifiers.type_specifiers.iter().any(|spec| match spec {
+        TypeSpecifier::Struct { tag: Some(_), .. }
+        | TypeSpecifier::Union { tag: Some(_), .. }
+        | TypeSpecifier::Enum { tag: Some(_), .. }
+        | TypeSpecifier::Enum {
+            enumerators: Some(_),
+            ..
+        } => true,
+        TypeSpecifier::Struct {
+            tag: None,
+            fields: Some(fields),
+        }
+        | TypeSpecifier::Union {
+            tag: None,
+            fields: Some(fields),
+        } => fields
+            .iter()
+            .any(|field| allows_declaratorless_declaration(&field.specifiers)),
+        // Inside `_Atomic(type-name);` and `typeof(type-name);`, a bare tag reference such as
+        // `struct S` or `enum E` is NOT a §6.7.2.3p7 tag forward-declaration form; only an
+        // inline tag or enumerator definition actually declares a new tag/enumerator (§6.7p2).
+        TypeSpecifier::Atomic(type_name) => {
+            specifiers_define_tag_or_enumerator(&type_name.specifiers)
+        }
+        TypeSpecifier::Typeof {
+            operand: TypeofOperand::Type(type_name),
+            ..
+        } => specifiers_define_tag_or_enumerator(&type_name.specifiers),
+        _ => false,
+    })
+}
+
+fn specifiers_define_tag_or_enumerator(specifiers: &DeclSpecifiers) -> bool {
+    specifiers.type_specifiers.iter().any(|spec| match spec {
+        TypeSpecifier::Struct {
+            tag: Some(_),
+            fields: Some(_),
+        }
+        | TypeSpecifier::Union {
+            tag: Some(_),
+            fields: Some(_),
+        }
+        | TypeSpecifier::Enum {
+            enumerators: Some(_),
+            ..
+        } => true,
+        TypeSpecifier::Struct {
+            tag: None,
+            fields: Some(fields),
+        }
+        | TypeSpecifier::Union {
+            tag: None,
+            fields: Some(fields),
+        } => fields
+            .iter()
+            .any(|field| specifiers_define_tag_or_enumerator(&field.specifiers)),
+        TypeSpecifier::Atomic(type_name) => {
+            specifiers_define_tag_or_enumerator(&type_name.specifiers)
+        }
+        TypeSpecifier::Typeof {
+            operand: TypeofOperand::Type(type_name),
+            ..
+        } => specifiers_define_tag_or_enumerator(&type_name.specifiers),
+        _ => false,
+    })
+}
+
+fn allows_declaratorless_member(specifiers: &DeclSpecifiers) -> bool {
+    specifiers.type_specifiers.iter().any(|spec| {
+        matches!(
+            spec,
+            TypeSpecifier::Struct { tag: Some(_), .. }
+                | TypeSpecifier::Struct {
+                    tag: None,
+                    fields: Some(_)
+                }
+                | TypeSpecifier::Union { tag: Some(_), .. }
+                | TypeSpecifier::Union {
+                    tag: None,
+                    fields: Some(_)
+                }
+                | TypeSpecifier::Enum { tag: Some(_), .. }
+                | TypeSpecifier::Enum {
+                    tag: None,
+                    enumerators: Some(_)
+                }
+        )
+    })
 }
 
 fn storage_class(kw: Keyword) -> Option<StorageClass> {
@@ -495,6 +765,17 @@ pub(crate) fn is_type_keyword(kw: Keyword) -> bool {
         )
 }
 
+/// Returns `true` if `specs` contains no storage-class, type, qualifier, alignment, or function
+/// specifiers.
+pub(crate) fn decl_specifiers_is_empty(specs: &DeclSpecifiers) -> bool {
+    specs.storage.is_empty()
+        && specs.qualifiers.is_empty()
+        && specs.type_specifiers.is_empty()
+        && specs.alignments.is_empty()
+        && !specs.inline
+        && !specs.noreturn
+}
+
 /// Returns `true` if `kw` can begin a declaration specifier.
 fn is_specifier_keyword(kw: Keyword) -> bool {
     storage_class(kw).is_some()
@@ -518,9 +799,9 @@ fn is_specifier_keyword(kw: Keyword) -> bool {
 #[cfg(test)]
 mod tests {
     use super::{
-        is_alignas_keyword, is_alignof_keyword, is_specifier_keyword, is_static_assert_keyword,
-        is_type_keyword, simple_type_specifier, storage_class, storage_class_dialect,
-        type_qualifier, type_qualifier_dialect, type_specifier_dialect,
+        DeclaratorMode, is_alignas_keyword, is_alignof_keyword, is_specifier_keyword,
+        is_static_assert_keyword, is_type_keyword, simple_type_specifier, storage_class,
+        storage_class_dialect, type_qualifier, type_qualifier_dialect, type_specifier_dialect,
     };
     use crate::alloc_prelude::*;
     use crate::parser::Parser;
@@ -561,14 +842,14 @@ mod tests {
 
         assert!(
             parser
-                .absorb_keyword(Keyword::Inline, &mut specs, &mut has_type)
+                .absorb_keyword(Keyword::Inline, &mut specs, &mut has_type, None)
                 .ok()
                 .unwrap()
         );
         assert!(specs.inline);
         assert!(
             !parser
-                .absorb_keyword(Keyword::Return, &mut specs, &mut has_type)
+                .absorb_keyword(Keyword::Return, &mut specs, &mut has_type, None)
                 .ok()
                 .unwrap()
         );
@@ -628,7 +909,7 @@ mod tests {
             },
         ];
         let mut parser = parser_with(&tokens, interner);
-        assert_eq!(parser.parse_pointers().len(), 1);
+        assert_eq!(parser.parse_pointers().unwrap().len(), 1);
 
         let mut interner = Interner::new();
         let name = interner.intern("T").unwrap();
@@ -643,9 +924,16 @@ mod tests {
             },
         ];
         let mut parser = parser_with(&tokens, interner);
-        assert!(parser.paren_starts_declarator(false));
+        assert!(parser.paren_starts_declarator(DeclaratorMode::Named));
+        assert!(parser.paren_starts_declarator(DeclaratorMode::OptionalName));
+        assert!(!parser.paren_starts_declarator(DeclaratorMode::Abstract));
         parser.add_typedef(name);
-        assert!(!parser.paren_starts_declarator(false));
+        // When `Named` (e.g. `int (T) = 42;`), `(` can only begin a parenthesized declarator;
+        // when `OptionalName` or `Abstract` (e.g. `void f(int (T));` / `sizeof(int (T))`),
+        // a typedef name begins a parameter list per ISO C11 §6.7.6.3p11.
+        assert!(parser.paren_starts_declarator(DeclaratorMode::Named));
+        assert!(!parser.paren_starts_declarator(DeclaratorMode::OptionalName));
+        assert!(!parser.paren_starts_declarator(DeclaratorMode::Abstract));
 
         let interner = Interner::new();
         let tokens = [
@@ -659,8 +947,9 @@ mod tests {
             },
         ];
         let parser = parser_with(&tokens, interner);
-        assert!(parser.paren_starts_declarator(false));
-        assert!(!parser.paren_starts_declarator(true));
+        assert!(parser.paren_starts_declarator(DeclaratorMode::Named));
+        assert!(!parser.paren_starts_declarator(DeclaratorMode::OptionalName));
+        assert!(!parser.paren_starts_declarator(DeclaratorMode::Abstract));
 
         let interner = Interner::new();
         let tokens = [
@@ -672,12 +961,13 @@ mod tests {
                 kind: TokenKind::Integer {
                     value: 1,
                     unsigned: false,
+                    spelling: None,
                 },
                 span: span(),
             },
         ];
         let parser = parser_with(&tokens, interner);
-        assert!(!parser.paren_starts_declarator(false));
+        assert!(!parser.paren_starts_declarator(DeclaratorMode::Named));
     }
 
     #[test]
@@ -819,6 +1109,7 @@ mod tests {
                 kind: TokenKind::Integer {
                     value: 16,
                     unsigned: false,
+                    spelling: None,
                 },
                 span: span(),
             },
@@ -844,7 +1135,7 @@ mod tests {
             span: span(),
         }];
         let mut parser = parser_with(&tokens, Interner::new());
-        assert!(parser.parse_declarator(false).is_err());
+        assert!(parser.parse_declarator(DeclaratorMode::Named).is_err());
     }
 
     #[test]
@@ -876,6 +1167,7 @@ mod tests {
                 kind: TokenKind::Integer {
                     value: 5,
                     unsigned: false,
+                    spelling: None,
                 },
                 span: span(),
             },
@@ -889,7 +1181,7 @@ mod tests {
             },
         ];
         let mut parser = parser_with(&tokens, interner);
-        let declarator = parser.parse_declarator(false).ok().unwrap();
+        let declarator = parser.parse_declarator(DeclaratorMode::Named).ok().unwrap();
         assert_eq!(declarator.name, Some(name));
         assert!(
             matches!(
@@ -990,7 +1282,7 @@ mod tests {
             },
         ];
         let mut parser = parser_with(&tokens, Interner::new());
-        let pointers = parser.parse_pointers();
+        let pointers = parser.parse_pointers().unwrap();
         assert_eq!(
             pointers,
             vec![Derivation::Pointer {
@@ -1006,7 +1298,8 @@ mod tests {
             Token {
                 kind: TokenKind::Integer {
                     value: 3,
-                    unsigned: false,
+                    unsigned: true,
+                    spelling: None,
                 },
                 span: span(),
             },
@@ -1051,5 +1344,83 @@ mod tests {
         let specs = parser.parse_decl_specifiers().ok().unwrap();
         assert_eq!(specs.type_specifiers, vec![TypeSpecifier::Int]);
         assert_eq!(parser.peek_kind(), TokenKind::Keyword(Keyword::Return));
+    }
+
+    #[test]
+    fn bare_tag_specifiers_and_empty_enums_are_rejected() {
+        for kw in [Keyword::Struct, Keyword::Union] {
+            let tokens = [
+                Token {
+                    kind: TokenKind::Keyword(kw),
+                    span: span(),
+                },
+                Token {
+                    kind: TokenKind::Punct(Punctuator::Star),
+                    span: span(),
+                },
+                Token {
+                    kind: TokenKind::Eof,
+                    span: span(),
+                },
+            ];
+            let mut parser = parser_with(&tokens, Interner::new());
+            assert!(
+                parser.parse_struct_or_union(kw).is_err(),
+                "bare {kw:?} without tag or body must fail to parse"
+            );
+        }
+
+        let bare_enum = [
+            Token {
+                kind: TokenKind::Keyword(Keyword::Enum),
+                span: span(),
+            },
+            Token {
+                kind: TokenKind::Punct(Punctuator::Semicolon),
+                span: span(),
+            },
+        ];
+        let mut parser = parser_with(&bare_enum, Interner::new());
+        assert!(parser.parse_enum().is_err());
+
+        let mut interner = Interner::new();
+        let tag = interner.intern("E").unwrap();
+        let empty_named_enum = [
+            Token {
+                kind: TokenKind::Keyword(Keyword::Enum),
+                span: span(),
+            },
+            Token {
+                kind: TokenKind::Identifier(tag),
+                span: span(),
+            },
+            Token {
+                kind: TokenKind::Punct(Punctuator::LBrace),
+                span: span(),
+            },
+            Token {
+                kind: TokenKind::Punct(Punctuator::RBrace),
+                span: span(),
+            },
+        ];
+        let mut parser = parser_with(&empty_named_enum, interner);
+        assert!(parser.parse_enum().is_err());
+
+        let empty_anon_enum = [
+            Token {
+                kind: TokenKind::Keyword(Keyword::Enum),
+                span: span(),
+            },
+            Token {
+                kind: TokenKind::Punct(Punctuator::LBrace),
+                span: span(),
+            },
+            Token {
+                kind: TokenKind::Punct(Punctuator::RBrace),
+                span: span(),
+            },
+        ];
+        let mut parser = parser_with(&empty_anon_enum, Interner::new());
+        assert!(parser.parse_enum().is_err());
     }
 }

@@ -5,6 +5,7 @@
 //! declarators) are stored inline rather than in the arena.
 
 use crate::alloc_prelude::*;
+use crate::literal::CharEncoding;
 use crate::ops::{AssignOp, BinaryOp, PostfixOp, UnaryOp};
 use crate::tree::CNodeId;
 use stratum_arena::Symbol;
@@ -128,6 +129,12 @@ pub struct FieldDecl {
     pub declarator: Declarator,
     /// The bit-field width expression, if this is a bit-field.
     pub bit_width: Option<CNodeId>,
+    /// `true` when this declarator shares its leading `specifiers` with the immediately preceding
+    /// comma-separated member declarator in the same `struct-declaration`.
+    pub continues_declaration: bool,
+    /// When `Some(id)`, this member entry is a C11/C23 `_Static_assert` / `static_assert`
+    /// declaration pointing to a [`CNode::StaticAssert`] node rather than a data field.
+    pub static_assert: Option<CNodeId>,
 }
 
 /// A single `enum` constant.
@@ -184,6 +191,9 @@ pub enum Derivation {
         params: Vec<ParamDecl>,
         /// Whether the parameter list ends with `, ...`.
         variadic: bool,
+        /// Whether this declarator has a prototype (`(void)`, parameter list, or C23 `()`).
+        /// `false` for pre-C23 empty `()` unspecified parameter lists.
+        has_prototype: bool,
     },
 }
 
@@ -352,8 +362,13 @@ pub enum CNode {
     IntLiteral(Symbol),
     /// A floating literal, kept as its raw spelling.
     FloatLiteral(Symbol),
-    /// A character literal, kept as its raw spelling.
-    CharLiteral(Symbol),
+    /// A character literal, kept as its decoded/raw spelling plus encoding prefix.
+    CharLiteral {
+        /// Interned character literal spelling or decoded code value.
+        value: Symbol,
+        /// Encoding prefix (`Narrow`, `Utf8`, `Wide`, `Utf16`, `Utf32`).
+        encoding: CharEncoding,
+    },
     /// A C23 boolean constant.
     BoolLiteral(bool),
     /// A C23 `nullptr` constant.

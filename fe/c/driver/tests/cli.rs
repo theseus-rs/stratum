@@ -157,14 +157,15 @@ fn binary_enforces_requested_std() {
 }
 
 #[test]
-fn binary_reports_help_as_usage_error() {
+fn binary_prints_help_to_stdout_and_exits_zero() {
     let output = Command::new(env!("CARGO_BIN_EXE_stratum-c"))
         .arg("--help")
         .output()
         .unwrap();
 
-    assert_eq!(output.status.code(), Some(2));
-    assert!(String::from_utf8_lossy(&output.stderr).contains("usage: stratum-c"));
+    assert!(output.status.success());
+    assert!(String::from_utf8_lossy(&output.stdout).contains("usage: stratum-c"));
+    assert_eq!(output.stderr, [] as [u8; 0]);
 }
 
 #[test]
@@ -215,4 +216,94 @@ fn binary_prints_version_and_embedded_license_notices() {
     assert!(license_out.contains("MIT License"));
     assert!(license_out.contains("Apache License"));
     assert!(license_out.contains("Third-Party Notices"));
+}
+
+#[test]
+fn binary_emits_optimized_mir() {
+    let input = fixture_path("mir.c");
+    fs::write(&input, "int main(void) { int x = 20; return x + 22; }\n").unwrap();
+
+    let output = Command::new(env!("CARGO_BIN_EXE_stratum-c"))
+        .arg("--emit=mir")
+        .arg("-O2")
+        .arg("--layout=lp64")
+        .arg(&input)
+        .output()
+        .unwrap();
+
+    assert!(output.status.success());
+    let stdout = String::from_utf8_lossy(&output.stdout);
+    assert!(stdout.contains("layout little ptr=8/8 int=8 f128=16"));
+    assert!(stdout.contains("func external @main() -> i32"));
+    assert!(stdout.contains("const i32 42"));
+
+    fs::remove_file(input).unwrap();
+}
+
+#[test]
+fn binary_hir_omits_tentative_generic_selection_and_c23_decimal_literals_emit_mir() {
+    let gen_input = fixture_path("generic_tentative.c");
+    fs::write(
+        &gen_input,
+        "struct S { int x; };\nint f(struct S s) { return _Generic(s.x, double: 1, int: 2); }\n",
+    )
+    .unwrap();
+
+    let hir_out = Command::new(env!("CARGO_BIN_EXE_stratum-c"))
+        .arg("--emit=hir")
+        .arg(&gen_input)
+        .output()
+        .unwrap();
+    assert!(hir_out.status.success());
+    let hir_stdout = String::from_utf8_lossy(&hir_out.stdout);
+    assert!(hir_stdout.contains("generic-selection\n"));
+    assert!(!hir_stdout.contains("generic-selection selected 0"));
+
+    let c23_input = fixture_path("c23_decimals.c");
+    fs::write(
+        &c23_input,
+        "int main(void) { return (int)1.0df + (int)2.0dd + (int)3.0dl + (int)sizeof(1.0dl); }\n",
+    )
+    .unwrap();
+    let mir_out = Command::new(env!("CARGO_BIN_EXE_stratum-c"))
+        .arg("--std=c23")
+        .arg("--layout=lp64")
+        .arg("--emit=mir")
+        .arg("-O2")
+        .arg(&c23_input)
+        .output()
+        .unwrap();
+    assert!(
+        mir_out.status.success(),
+        "stderr: {}",
+        String::from_utf8_lossy(&mir_out.stderr)
+    );
+    let mir_stdout = String::from_utf8_lossy(&mir_out.stdout);
+    assert!(mir_stdout.contains("const i32 22"));
+
+    fs::remove_file(gen_input).unwrap();
+    fs::remove_file(c23_input).unwrap();
+}
+
+#[cfg(unix)]
+#[test]
+fn binary_handles_non_utf8_argv_without_panicking() {
+    use std::ffi::OsStr;
+    use std::os::unix::ffi::OsStrExt as _;
+
+    let bin = env!("CARGO_BIN_EXE_stratum-c");
+
+    let bad_flag = Command::new(bin)
+        .arg(OsStr::from_bytes(b"--bad_\xff"))
+        .output()
+        .unwrap();
+    assert_eq!(bad_flag.status.code(), Some(2));
+    assert!(String::from_utf8_lossy(&bad_flag.stderr).contains("unknown option"));
+
+    let missing_non_utf8 = Command::new(bin)
+        .arg(OsStr::from_bytes(b"/nonexistent/stratum_\xff.c"))
+        .output()
+        .unwrap();
+    assert_eq!(missing_non_utf8.status.code(), Some(2));
+    assert!(String::from_utf8_lossy(&missing_non_utf8.stderr).contains("cannot read"));
 }

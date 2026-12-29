@@ -347,3 +347,280 @@ fn covers_typedef_field_local_void_ptr_abstract_fn_sizeof_alignof_expr_and_c17_l
         assert!(parsed.has_errors(), "expected error for `{truncated}`");
     }
 }
+
+#[test]
+fn selection_and_iteration_scopes_and_for_error_recovery() {
+    // R-3: Enumerators introduced inside `if`/`while`/`do-while`/`switch`/`for` controlling
+    // expressions or non-compound substatements must not leak into enclosing scopes and shadow
+    // outer typedefs.
+    for src in [
+        "typedef int T; int f(void) { if (sizeof(enum { T = 7 }) == 4) { return (int)((T) - 1); } T x = 42; return x; }",
+        "typedef int T; int f(void) { while (sizeof(enum { T = 7 }) == 0) { return (int)(T); } T x = 42; return x; }",
+        "typedef int T; int f(void) { do { } while (sizeof(enum { T = 7 }) == 0); T x = 42; return x; }",
+        "typedef int T; int f(void) { switch (sizeof(enum { T = 7 })) { default: break; } T x = 42; return x; }",
+        "typedef int T; int f(void) { if (1) (void)sizeof(enum { T = 7 }); else { T y = 1; (void)y; } T x = 42; return x; }",
+        "typedef int T; int f(void) { do (void)sizeof(enum { T = 7 }); while ((T)0); T x = 42; return x; }",
+    ] {
+        let ast = parse_src_with_dialect(src, Dialect::C11);
+        assert!(ast.dump_root().contains("(fn f"), "failed to parse `{src}`");
+    }
+
+    // R-3: Syntax error inside `for (...)` must pop its scope frame cleanly during error recovery
+    // so subsequent functions and declarations at file scope remain in the global scope.
+    let err_src = "
+        typedef int T;
+        void bad(void) {
+            for (int T = ; ) { }
+        }
+        T after_bad(T v) {
+            T ok = v;
+            return ok;
+        }
+    ";
+    let mut map = SourceMap::new();
+    let file = map.add_root("for_err.c", err_src).unwrap();
+    let mut interner = Interner::new();
+    let lexed = lex(err_src, file, &mut interner).unwrap();
+    let finalized = finalize_with_dialect(&lexed.tokens, &mut interner, Dialect::C11);
+    let parsed = parse_with_dialect(&finalized.tokens, interner, Dialect::C11).unwrap();
+    assert!(parsed.has_errors(), "malformed `for` must report error");
+    assert!(
+        parsed.ast.dump_root().contains("(fn after_bad"),
+        "scope must not leak after `for` syntax error: {}",
+        parsed.ast.dump_root()
+    );
+}
+
+#[test]
+fn review_batch3_round4_parser_regressions() {
+    // R-14: Empty specifiers in parameter lists, type names, and struct/union member lists must
+    // produce parse errors instead of fabricating implicit `int`.
+    for bad in [
+        "int f(int a, );",
+        "int f(,);",
+        "int f(void) { return _Generic(1, : 42); }",
+        "_Atomic() x;",
+        "struct S { ; };",
+        "union U { ; };",
+    ] {
+        let mut map = SourceMap::new();
+        let file = map.add_root("r14.c", bad).unwrap();
+        let mut interner = Interner::new();
+        let lexed = lex(bad, file, &mut interner).unwrap();
+        let finalized = finalize_with_dialect(&lexed.tokens, &mut interner, Dialect::C11);
+        let parsed = parse_with_dialect(&finalized.tokens, interner, Dialect::C11).unwrap();
+        assert!(
+            parsed.has_errors(),
+            "R-14 malformed empty specifiers must produce parse error: `{bad}` (got ast: {})",
+            parsed.ast.dump_root()
+        );
+    }
+
+    // R-15: Prefix `++`/`--` on C99 compound literals (including postfix member/index
+    // continuations) must parse cleanly.
+    let r15_src = "
+        struct S { int x; int a[2]; };
+        int f(void) {
+            int a = ++(int){ 41 };
+            int b = --(int){ 43 };
+            int c = ++(struct S){ 41, { 1, 2 } }.x;
+            int d = ++(struct S){ 0, { 9, 10 } }.a[1];
+            return a + b + c + d;
+        }
+    ";
+    let ast = parse_src_with_dialect(r15_src, Dialect::C99);
+    let dump = ast.dump_root();
+    assert!(
+        dump.contains("(fn f") && dump.contains("compound-lit"),
+        "R-15 prefix inc/dec on compound literals failed to parse cleanly: {dump}"
+    );
+}
+
+#[test]
+fn review_batch4_round1_r6_missing_type_specifiers() {
+    let parse_has_errors = |src: &str, dialect: Dialect| -> bool {
+        let mut map = SourceMap::new();
+        let file = map.add_root("r6.c", src).unwrap();
+        let mut interner = Interner::new();
+        let lexed = lex(src, file, &mut interner).unwrap();
+        let finalized = finalize_with_dialect(&lexed.tokens, &mut interner, dialect);
+        let parsed = parse_with_dialect(&finalized.tokens, interner, dialect).unwrap();
+        parsed.has_errors()
+    };
+
+    // Missing type specifiers must be rejected across C99–C23.
+    let bad_c99_plus = [
+        "int f(void) { return (int)sizeof(const); }",
+        "int f(void) { return (const)1; }",
+        "int f(void) { return _Generic(1, const: 1, default: 2); }",
+        "struct S { const x; };",
+        "struct S { _Alignas(8) x; };",
+        "int f(const x) { return x; }",
+        "int f(register x) { return x; }",
+        "static x = 1;",
+        "const x = 1;",
+        "typedef T;",
+        "f(void) { return 42; }",
+        "foo;",
+        ";",
+        "void g(void) { static x = 1; }",
+        "void g(void) { const x = 1; }",
+        "void g(void) { for (register i = 0; i < 1; i++) {} }",
+    ];
+    for src in bad_c99_plus {
+        assert!(
+            parse_has_errors(src, Dialect::C23),
+            "R-6 C23 must reject missing type specifier: `{src}`"
+        );
+    }
+    for src in [
+        "int f(void) { return (int)sizeof(const); }",
+        "int f(void) { return (const)1; }",
+        "struct S { const x; };",
+        "int f(const x) { return x; }",
+        "static x = 1;",
+        "f(void) { return 42; }",
+        "foo;",
+    ] {
+        assert!(
+            parse_has_errors(src, Dialect::C99),
+            "R-6 C99 must reject missing type specifier: `{src}`"
+        );
+    }
+
+    // Even in C89, type names and bare non-K&R-function declarations with no specifiers fail.
+    for src in [
+        "int f(void) { return (int)sizeof(const); }",
+        "int f(void) { return (const)1; }",
+        "foo;",
+        ";",
+        "static;",
+    ] {
+        assert!(
+            parse_has_errors(src, Dialect::C89),
+            "R-6 C89 must reject `{src}`"
+        );
+    }
+
+    // Classic C89 implicit-int declarations, prototypes, and K&R function definitions still parse in C89.
+    for src in [
+        "f(void);",
+        "*f(void);",
+        "static f(void);",
+        "f(void) { return 42; }",
+        "static x = 1;",
+        "int g(register x) { return x; }",
+        "struct S { const x; };",
+        "int h(void) { static y = 2; register z = 3; return y + z; }",
+    ] {
+        assert!(
+            !parse_has_errors(src, Dialect::C89),
+            "R-1 C89 should parse implicit-int `{src}`"
+        );
+    }
+
+    // C99+ must still reject implicit-int prototypes.
+    for dialect in [Dialect::C99, Dialect::C11, Dialect::C23] {
+        assert!(
+            parse_has_errors("f(void);", dialect),
+            "R-1 {dialect:?} must reject implicit-int prototype `f(void);`"
+        );
+    }
+}
+
+#[test]
+fn review_batch4_round2_r2_struct_union_member_grammar() {
+    let parse_has_errors = |src: &str, dialect: Dialect| -> bool {
+        let mut map = SourceMap::new();
+        let file = map.add_root("r2.c", src).unwrap();
+        let mut interner = Interner::new();
+        let lexed = lex(src, file, &mut interner).unwrap();
+        let finalized = finalize_with_dialect(&lexed.tokens, &mut interner, dialect);
+        let parsed = parse_with_dialect(&finalized.tokens, interner, dialect).unwrap();
+        parsed.has_errors()
+    };
+
+    for bad in [
+        "struct S { int a,; };",
+        "struct S { int *; };",
+        "struct S { int [4]; };",
+        "struct S { int; };",
+        "struct S { struct Inner { int x; }, b; };",
+        "struct S { struct { int x; }, b; };",
+        "struct S { int * : 1; };",
+        "struct S { struct; };",
+        "struct S { union; };",
+        "struct S { enum; };",
+        "struct S { const; };",
+    ] {
+        assert!(
+            parse_has_errors(bad, Dialect::C23),
+            "R-2 C23 must reject invalid struct member `{bad}`"
+        );
+        assert!(
+            parse_has_errors(bad, Dialect::C89),
+            "R-2 C89 must reject invalid struct member `{bad}`"
+        );
+    }
+
+    for good in [
+        "struct S { struct { int x; }; union { int a; float b; }; };",
+        "struct S { int : 0; unsigned : 3, c : 5; };",
+        "struct S { struct Inner { int y; }; struct Fwd; enum E { A }; enum { B }; int z; };",
+        "struct S { int (a); int (*fp)(void); };",
+    ] {
+        assert!(
+            !parse_has_errors(good, Dialect::C23),
+            "R-2 C23 must accept valid struct declaration `{good}`"
+        );
+    }
+}
+
+#[test]
+fn review_batch6_round5_r5_c23_balanced_attribute_skippers() {
+    let parse_check = |src: &str| {
+        let mut map = SourceMap::new();
+        let file = map.add_root("r5.c", src).unwrap();
+        let mut interner = Interner::new();
+        let lexed = lex(src, file, &mut interner).unwrap();
+        let finalized = finalize_with_dialect(&lexed.tokens, &mut interner, Dialect::C23);
+        parse_with_dialect(&finalized.tokens, interner, Dialect::C23).unwrap()
+    };
+
+    for good in [
+        "[[vendor::attr(a[b[0]])]] int x;",
+        "void f(void) { [[vendor::attr(a[b[0]])]] int y; }",
+        "void f(void) { int y = 0; [[vendor::attr(a[b[0]])]] y = 1; }",
+        "[[vendor::attr([[0] + 1])]] int x;",
+        "[[vendor::attr({a[0], b[1]})]] int x;",
+        "[[outer([[inner]])]] int x;",
+        "int [[vendor::attr(a[b[0]])]] *p;",
+    ] {
+        let parsed = parse_check(good);
+        assert!(
+            !parsed.has_errors(),
+            "R-5 C23 attribute skipper should accept `{good}`, got: {:?}",
+            parsed.diagnostics
+        );
+    }
+
+    // Verify block-scope `[[vendor::attr(a[b[0]])]] int y;` actually parsed as a declaration.
+    let parsed_decl = parse_check("void f(void) { [[vendor::attr(a[b[0]])]] int y; }");
+    let dumped = parsed_decl.ast.dump_root();
+    assert_eq!(
+        dumped, "(tu (fn f (block (decl y))))",
+        "R-5 expected block-scope attributed declaration to parse as (decl y)"
+    );
+
+    for bad in [
+        "[[vendor::attr([)]] int x;",
+        "[[vendor::attr(a[b[0])]] int x;",
+        "[[vendor::attr({a)]] int x;",
+    ] {
+        let parsed = parse_check(bad);
+        assert!(
+            parsed.has_errors(),
+            "R-5 unbalanced attribute tokens should error for `{bad}`"
+        );
+    }
+}

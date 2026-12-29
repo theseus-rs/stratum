@@ -7,7 +7,7 @@
 //! classes, qualifiers, aggregates, enumerations, and `typedef`s.
 
 use crate::alloc_prelude::*;
-use crate::context::{HirNodeId, HirTypeId};
+use crate::context::{CharEncoding, HirNodeId, HirTypeId};
 use crate::types::Qualifiers;
 use stratum_arena::Symbol;
 
@@ -169,11 +169,20 @@ impl StorageClass {
     }
 }
 
-/// Declaration-level flags preserved from the source: storage class and `inline`.
+/// Declaration-level flags preserved from the source: storage class, thread-local storage
+/// duration, C23 `constexpr`, `inline`, and `_Noreturn`.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Hash)]
+#[expect(
+    clippy::struct_excessive_bools,
+    reason = "C declaration flags are independent specifiers"
+)]
 pub struct DeclFlags {
     /// The storage-class specifier, if any.
     pub storage: Option<StorageClass>,
+    /// Whether `_Thread_local` / `thread_local` was present (may combine with `extern` or `static`).
+    pub thread_local: bool,
+    /// Whether the C23 `constexpr` specifier was present (may combine with `static`, `auto`, or `register`).
+    pub constexpr: bool,
     /// Whether the `inline` function specifier was present.
     pub inline: bool,
     /// Whether the C11 `_Noreturn` function specifier was present.
@@ -184,7 +193,25 @@ impl DeclFlags {
     /// Returns `true` if no flags are set.
     #[must_use]
     pub const fn is_empty(self) -> bool {
-        self.storage.is_none() && !self.inline && !self.noreturn
+        self.storage.is_none()
+            && !self.thread_local
+            && !self.constexpr
+            && !self.inline
+            && !self.noreturn
+    }
+
+    /// Returns `true` if this declaration has thread-local storage duration (either via
+    /// [`Self::thread_local`] or [`StorageClass::ThreadLocal`]).
+    #[must_use]
+    pub const fn is_thread_local(self) -> bool {
+        self.thread_local || matches!(self.storage, Some(StorageClass::ThreadLocal))
+    }
+
+    /// Returns `true` if this declaration has the C23 `constexpr` specifier (either via
+    /// [`Self::constexpr`] or [`StorageClass::Constexpr`]).
+    #[must_use]
+    pub const fn is_constexpr(self) -> bool {
+        self.constexpr || matches!(self.storage, Some(StorageClass::Constexpr))
     }
 }
 
@@ -247,6 +274,20 @@ pub enum HirInit {
     Expr(HirNodeId),
     /// A braced initializer list, each entry with zero or more designators.
     List(Vec<InitEntry>),
+}
+
+impl Drop for HirInit {
+    fn drop(&mut self) {
+        let mut stack: Vec<InitEntry> = Vec::new();
+        if let Self::List(entries) = self {
+            stack.extend(core::mem::take(entries));
+        }
+        while let Some(mut entry) = stack.pop() {
+            if let Self::List(entries) = &mut entry.value {
+                stack.extend(core::mem::take(entries));
+            }
+        }
+    }
 }
 
 /// One entry in a braced initializer list.
@@ -328,12 +369,27 @@ pub enum HirNode {
         /// The fields, in order.
         fields: Vec<Field>,
     },
+    /// A forward declaration of a `struct` or `union` tag without a body (e.g. `struct S;`),
+    /// declaring an incomplete record tag in the current scope per ISO C11 §6.7.2.3p7.
+    ForwardRecord {
+        /// Whether this is a `struct` or a `union`.
+        kind: RecordKind,
+        /// The declared tag name.
+        tag: Symbol,
+    },
     /// An `enum` definition.
     Enumeration {
         /// The tag name, if present.
         tag: Option<Symbol>,
         /// The enumerators, in order.
         variants: Vec<EnumVariant>,
+    },
+    /// A compile-time static assertion (`_Static_assert` / `static_assert`).
+    StaticAssert {
+        /// The integer constant condition expression.
+        cond: HirNodeId,
+        /// Optional diagnostic message string.
+        message: Option<Symbol>,
     },
     /// A lexically scoped sequence of statements.
     Block(Vec<HirNodeId>),
@@ -523,8 +579,13 @@ pub enum HirNode {
     FloatLiteral(Symbol),
     /// A string literal, interned.
     StringLiteral(Symbol),
-    /// A character literal, stored as its code point.
-    CharLiteral(u32),
+    /// A character literal, stored as its decoded code point and encoding prefix.
+    CharLiteral {
+        /// Decoded character code point.
+        value: u32,
+        /// Encoding prefix (`Narrow`, `Utf8`, `Wide`, `Utf16`, `Utf32`).
+        encoding: CharEncoding,
+    },
 }
 
 /// A qualified type reference used where a node needs both a type and its qualifiers.
@@ -588,6 +649,8 @@ mod tests {
         assert!(
             !DeclFlags {
                 storage: Some(StorageClass::Static),
+                thread_local: false,
+                constexpr: false,
                 inline: false,
                 noreturn: false,
             }
@@ -596,6 +659,38 @@ mod tests {
         assert!(
             !DeclFlags {
                 storage: None,
+                thread_local: true,
+                constexpr: false,
+                inline: false,
+                noreturn: false,
+            }
+            .is_empty()
+        );
+        assert!(
+            !DeclFlags {
+                storage: None,
+                thread_local: false,
+                constexpr: true,
+                inline: false,
+                noreturn: false,
+            }
+            .is_empty()
+        );
+        assert!(
+            DeclFlags {
+                storage: Some(StorageClass::Static),
+                thread_local: false,
+                constexpr: true,
+                inline: false,
+                noreturn: false,
+            }
+            .is_constexpr()
+        );
+        assert!(
+            !DeclFlags {
+                storage: None,
+                thread_local: false,
+                constexpr: false,
                 inline: true,
                 noreturn: false,
             }
@@ -604,6 +699,8 @@ mod tests {
         assert!(
             !DeclFlags {
                 storage: None,
+                thread_local: false,
+                constexpr: false,
                 inline: false,
                 noreturn: true,
             }

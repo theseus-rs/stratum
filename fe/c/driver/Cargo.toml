@@ -1,6 +1,6 @@
 [package]
 name = "stratum_c_driver"
-description = "Command-line driver running the Stratum C frontend through to HIR"
+description = "Command-line driver running the Stratum C frontend through to HIR and MIR"
 authors.workspace = true
 categories = ["compilers", "command-line-utilities"]
 edition.workspace = true
@@ -30,6 +30,8 @@ stratum_c_ast.workspace = true
 stratum_c_parser.workspace = true
 stratum_c_sema.workspace = true
 stratum_c_bridge.workspace = true
+stratum_hir.workspace = true
+stratum_mir.workspace = true
 
 [lints]
 workspace = true

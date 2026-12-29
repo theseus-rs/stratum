@@ -11,25 +11,41 @@ use stratum_c_ast::{CNode, CNodeId};
 use stratum_hir::{HirContext, HirNode, HirNodeId};
 
 impl CLowering<'_> {
-    /// Lowers a compound statement (or any single statement) into a HIR [`Block`](HirNode::Block).
+    /// Lowers a compound statement (or any single statement) into a HIR [`Block`](HirNode::Block)
+    /// inside a fresh nested scope.
     pub(crate) fn lower_block(
+        &mut self,
+        cx: &mut HirContext,
+        id: CNodeId,
+    ) -> crate::error::Result<HirNodeId> {
+        self.push_scope();
+        let res = self.lower_block_in_current_scope(cx, id);
+        self.pop_scope();
+        res
+    }
+
+    /// Lowers a compound statement (or any single statement) into a HIR [`Block`](HirNode::Block)
+    /// without pushing an additional scope frame (used for the outermost function body, which
+    /// shares parameter scope per ISO C11 §6.2.1p4).
+    pub(crate) fn lower_block_in_current_scope(
         &mut self,
         cx: &mut HirContext,
         id: CNodeId,
     ) -> crate::error::Result<HirNodeId> {
         let span = self.ast.span(id);
         let mut items = Vec::new();
-        if let CNode::Compound(stmts) = self.ast.node(id) {
+        self.push_hoist_frame();
+        let res = if let CNode::Compound(stmts) = self.ast.node(id) {
             let stmts = stmts.clone();
-            self.push_scope();
-            let result = stmts
+            stmts
                 .into_iter()
-                .try_for_each(|stmt| self.lower_stmt_into(cx, stmt, &mut items));
-            self.pop_scope();
-            result?;
+                .try_for_each(|stmt| self.lower_stmt_into(cx, stmt, &mut items))
         } else {
-            self.lower_stmt_into(cx, id, &mut items)?;
-        }
+            self.lower_stmt_into(cx, id, &mut items)
+        };
+        let remaining = self.pop_hoist_frame();
+        res?;
+        items.extend(remaining);
         cx.alloc(HirNode::Block(items), span)
             .map_err(crate::error::Error::from)
     }
@@ -45,6 +61,7 @@ impl CLowering<'_> {
         out: &mut Vec<HirNodeId>,
     ) -> crate::error::Result<()> {
         let span = self.ast.span(id);
+        self.current_span = span;
         match self.ast.node(id) {
             CNode::Compound(_) => out.push(self.lower_block(cx, id)?),
             CNode::Declaration {
@@ -55,10 +72,15 @@ impl CLowering<'_> {
                 let declarators = declarators.clone();
                 self.lower_declaration(cx, &specifiers, &declarators, id, out)?;
             }
+            CNode::StaticAssert { cond, message } => {
+                let (cond, message) = (*cond, *message);
+                let _ = self.lower_static_assert(cx, cond, message, span, out)?;
+            }
             CNode::ExprStmt(None) => out.push(cx.alloc(HirNode::ExprStmt(None), span)?),
             CNode::ExprStmt(Some(expr)) => {
                 let expr = *expr;
                 let lowered = self.lower_expr(cx, expr)?;
+                self.drain_hoisted_into(out);
                 out.push(cx.alloc(HirNode::ExprStmt(Some(lowered)), span)?);
             }
             CNode::Return(value) => {
@@ -66,6 +88,7 @@ impl CLowering<'_> {
                     Some(v) => Some(self.lower_expr(cx, *v)?),
                     None => None,
                 };
+                self.drain_hoisted_into(out);
                 out.push(cx.alloc(HirNode::Return(value), span)?);
             }
             CNode::Break => out.push(cx.alloc(HirNode::Break, span)?),
@@ -75,16 +98,33 @@ impl CLowering<'_> {
                 let label = self.lower_symbol(cx, label)?;
                 out.push(cx.alloc(HirNode::Goto(label), span)?);
             }
-            CNode::If { .. } => out.push(self.lower_if(cx, id)?),
-            CNode::While { .. } | CNode::DoWhile { .. } => out.push(self.lower_while(cx, id)?),
-            CNode::For { .. } => out.push(self.lower_for(cx, id)?),
-            CNode::Switch { .. } => out.push(self.lower_switch(cx, id)?),
+            CNode::If { .. } => {
+                let node = self.lower_if(cx, id)?;
+                self.drain_hoisted_into(out);
+                out.push(node);
+            }
+            CNode::While { .. } | CNode::DoWhile { .. } => {
+                let node = self.lower_while(cx, id)?;
+                self.drain_hoisted_into(out);
+                out.push(node);
+            }
+            CNode::For { .. } => {
+                let node = self.lower_for(cx, id)?;
+                self.drain_hoisted_into(out);
+                out.push(node);
+            }
+            CNode::Switch { .. } => {
+                let node = self.lower_switch(cx, id)?;
+                self.drain_hoisted_into(out);
+                out.push(node);
+            }
             CNode::Case { .. } | CNode::Default { .. } | CNode::Label { .. } => {
-                out.push(self.lower_labelled(cx, id)?);
+                self.lower_labelled_into(cx, id, out)?;
             }
             _ => {
                 // A bare expression node used in statement position.
                 let lowered = self.lower_expr(cx, id)?;
+                self.drain_hoisted_into(out);
                 out.push(cx.alloc(HirNode::ExprStmt(Some(lowered)), span)?);
             }
         }
@@ -100,7 +140,11 @@ impl CLowering<'_> {
     ) -> crate::error::Result<HirNodeId> {
         let span = self.ast.span(id);
         let mut items = Vec::new();
-        self.lower_stmt_into(cx, id, &mut items)?;
+        self.push_hoist_frame();
+        let res = self.lower_stmt_into(cx, id, &mut items);
+        let remaining = self.pop_hoist_frame();
+        res?;
+        items.extend(remaining);
         match items.as_slice() {
             [item] => Ok(*item),
             _ => cx
@@ -120,21 +164,35 @@ impl CLowering<'_> {
             return Err(crate::error::Error::UnexpectedAstNode("if statement"));
         };
         let (cond, then_branch, else_branch) = (*cond, *then_branch, *else_branch);
-        let cond = self.lower_expr(cx, cond)?;
-        let then_block = self.lower_block(cx, then_branch)?;
-        let else_block = match else_branch {
-            Some(e) => Some(self.lower_block(cx, e)?),
-            None => None,
-        };
-        cx.alloc(
-            HirNode::Conditional {
-                cond,
-                then_block,
-                else_block,
-            },
-            span,
-        )
-        .map_err(crate::error::Error::from)
+        self.push_scope();
+        self.push_hoist_frame();
+        let res = (|| {
+            let cond = self.lower_expr(cx, cond)?;
+            let then_block = self.lower_block(cx, then_branch)?;
+            let else_block = match else_branch {
+                Some(e) => Some(self.lower_block(cx, e)?),
+                None => None,
+            };
+            cx.alloc(
+                HirNode::Conditional {
+                    cond,
+                    then_block,
+                    else_block,
+                },
+                span,
+            )
+            .map_err(crate::error::Error::from)
+        })();
+        let mut hoisted = self.pop_hoist_frame();
+        self.pop_scope();
+        let node = res?;
+        if hoisted.is_empty() {
+            Ok(node)
+        } else {
+            hoisted.push(node);
+            cx.alloc(HirNode::Block(hoisted), span)
+                .map_err(crate::error::Error::from)
+        }
     }
 
     /// Lowers `while` and `do`/`while` into the matching faithful HIR loop.
@@ -143,17 +201,45 @@ impl CLowering<'_> {
         match self.ast.node(id) {
             CNode::While { cond, body } => {
                 let (cond, body) = (*cond, *body);
-                let cond = self.lower_expr(cx, cond)?;
-                let body = self.lower_block(cx, body)?;
-                cx.alloc(HirNode::While { cond, body }, span)
-                    .map_err(crate::error::Error::from)
+                self.push_scope();
+                self.push_hoist_frame();
+                let res = (|| {
+                    let cond = self.lower_expr(cx, cond)?;
+                    let body = self.lower_block(cx, body)?;
+                    cx.alloc(HirNode::While { cond, body }, span)
+                        .map_err(crate::error::Error::from)
+                })();
+                let mut hoisted = self.pop_hoist_frame();
+                self.pop_scope();
+                let node = res?;
+                if hoisted.is_empty() {
+                    Ok(node)
+                } else {
+                    hoisted.push(node);
+                    cx.alloc(HirNode::Block(hoisted), span)
+                        .map_err(crate::error::Error::from)
+                }
             }
             CNode::DoWhile { body, cond } => {
                 let (body, cond) = (*body, *cond);
-                let body = self.lower_block(cx, body)?;
-                let cond = self.lower_expr(cx, cond)?;
-                cx.alloc(HirNode::DoWhile { body, cond }, span)
-                    .map_err(crate::error::Error::from)
+                self.push_scope();
+                self.push_hoist_frame();
+                let res = (|| {
+                    let body = self.lower_block(cx, body)?;
+                    let cond = self.lower_expr(cx, cond)?;
+                    cx.alloc(HirNode::DoWhile { body, cond }, span)
+                        .map_err(crate::error::Error::from)
+                })();
+                let mut hoisted = self.pop_hoist_frame();
+                self.pop_scope();
+                let node = res?;
+                if hoisted.is_empty() {
+                    Ok(node)
+                } else {
+                    hoisted.push(node);
+                    cx.alloc(HirNode::Block(hoisted), span)
+                        .map_err(crate::error::Error::from)
+                }
             }
             _ => Err(crate::error::Error::UnexpectedAstNode("loop statement")),
         }
@@ -178,13 +264,50 @@ impl CLowering<'_> {
                 Some(i) => Some(self.lower_for_init(cx, i)?),
                 None => None,
             };
-            let cond = match cond {
-                Some(c) => Some(self.lower_expr(cx, c)?),
-                None => None,
-            };
-            let step = match step {
-                Some(s) => Some(self.lower_expr(cx, s)?),
-                None => None,
+            self.push_hoist_frame();
+            let clauses = (|| {
+                let cond = match cond {
+                    Some(c) => {
+                        let lowered = self.lower_expr(cx, c)?;
+                        self.record_incomplete_object_expr_if_needed(
+                            c,
+                            true,
+                            self.ast.span(c),
+                            "controlling expression has incomplete type",
+                        );
+                        Some(lowered)
+                    }
+                    None => None,
+                };
+                let step = match step {
+                    Some(s) => {
+                        let lowered = self.lower_expr(cx, s)?;
+                        self.record_incomplete_object_expr_if_needed(
+                            s,
+                            true,
+                            self.ast.span(s),
+                            "invalid operand of incomplete type",
+                        );
+                        Some(lowered)
+                    }
+                    None => None,
+                };
+                Ok::<_, crate::error::Error>((cond, step))
+            })();
+            let hoisted = self.pop_hoist_frame();
+            let (cond, step) = clauses?;
+            let init = if hoisted.is_empty() {
+                init
+            } else {
+                let mut items = Vec::new();
+                if let Some(init_node) = init {
+                    match cx.node(init_node) {
+                        HirNode::Block(existing) => items.extend_from_slice(existing),
+                        _ => items.push(init_node),
+                    }
+                }
+                items.extend(hoisted);
+                Some(cx.alloc(HirNode::Block(items), span)?)
             };
             let body = self.lower_block(cx, body)?;
             cx.alloc(
@@ -222,42 +345,111 @@ impl CLowering<'_> {
             return Err(crate::error::Error::UnexpectedAstNode("switch statement"));
         };
         let (cond, body) = (*cond, *body);
-        let scrutinee = self.lower_expr(cx, cond)?;
-        let body = self.lower_block(cx, body)?;
-        cx.alloc(HirNode::Switch { scrutinee, body }, span)
-            .map_err(crate::error::Error::from)
+        self.push_scope();
+        self.push_hoist_frame();
+        let res = (|| {
+            let scrutinee = self.lower_expr(cx, cond)?;
+            let body = self.lower_block(cx, body)?;
+            cx.alloc(HirNode::Switch { scrutinee, body }, span)
+                .map_err(crate::error::Error::from)
+        })();
+        let mut hoisted = self.pop_hoist_frame();
+        self.pop_scope();
+        let node = res?;
+        if hoisted.is_empty() {
+            Ok(node)
+        } else {
+            hoisted.push(node);
+            cx.alloc(HirNode::Block(hoisted), span)
+                .map_err(crate::error::Error::from)
+        }
     }
 
-    /// Lowers a `case`, `default`, or named label, preserving the labelled statement.
-    fn lower_labelled(
+    /// Lowers a `case`, `default`, or named label directly into `out`, hoisting inline aggregate
+    /// and enum definitions (and any trailing declarations from multi-declarator labeled
+    /// declarations) into the enclosing block rather than wrapping them in a scope-creating
+    /// [`HirNode::Block`].
+    fn lower_labelled_into(
         &mut self,
         cx: &mut HirContext,
         id: CNodeId,
-    ) -> crate::error::Result<HirNodeId> {
+        out: &mut Vec<HirNodeId>,
+    ) -> crate::error::Result<()> {
+        enum LabelKind {
+            Case(HirNodeId),
+            Default,
+            Named(stratum_arena::Symbol),
+        }
+
         let span = self.ast.span(id);
-        match self.ast.node(id) {
+        let (kind, body) = match self.ast.node(id) {
             CNode::Case { value, body } => {
                 let (value, body) = (*value, *body);
                 let value = self.lower_expr(cx, value)?;
-                let body = self.lower_single_stmt(cx, body)?;
-                cx.alloc(HirNode::Case { value, body }, span)
-                    .map_err(crate::error::Error::from)
+                self.drain_hoisted_into(out);
+                (LabelKind::Case(value), body)
             }
-            CNode::Default { body } => {
-                let body = *body;
-                let body = self.lower_single_stmt(cx, body)?;
-                cx.alloc(HirNode::Default { body }, span)
-                    .map_err(crate::error::Error::from)
-            }
+            CNode::Default { body } => (LabelKind::Default, *body),
             CNode::Label { name, body } => {
                 let (name, body) = (*name, *body);
                 let name = self.lower_symbol(cx, name)?;
-                let body = self.lower_single_stmt(cx, body)?;
-                cx.alloc(HirNode::Label { name, body }, span)
-                    .map_err(crate::error::Error::from)
+                (LabelKind::Named(name), body)
             }
-            _ => Err(crate::error::Error::UnexpectedAstNode("labelled statement")),
-        }
+            _ => return Err(crate::error::Error::UnexpectedAstNode("labelled statement")),
+        };
+        let mut body_items = Vec::new();
+        self.lower_stmt_into(cx, body, &mut body_items)?;
+        self.drain_hoisted_into(&mut body_items);
+        // Never hoist `Record`, `ForwardRecord`, `Enumeration`, or `TypeAlias` declarations ahead
+        // of `HirNode::Case` / `Default` / `Label`: doing so would shadow outer declarations
+        // before `Case.value` is evaluated. Instead attach an empty statement to the label and
+        // emit those declarations in `tail_items` immediately after the label.
+        let mut iter = body_items.into_iter();
+        let (labelled_body, tail_items) = match iter.next() {
+            Some(first)
+                if !matches!(
+                    cx.node(first),
+                    HirNode::Record { .. }
+                        | HirNode::ForwardRecord { .. }
+                        | HirNode::Enumeration { .. }
+                        | HirNode::TypeAlias { .. }
+                ) =>
+            {
+                (first, iter.collect::<Vec<_>>())
+            }
+            Some(first) => {
+                let mut tail = Vec::new();
+                tail.push(first);
+                tail.extend(iter);
+                (cx.alloc(HirNode::ExprStmt(None), span)?, tail)
+            }
+            None => (cx.alloc(HirNode::ExprStmt(None), span)?, Vec::new()),
+        };
+        let labelled = match kind {
+            LabelKind::Case(value) => cx.alloc(
+                HirNode::Case {
+                    value,
+                    body: labelled_body,
+                },
+                span,
+            )?,
+            LabelKind::Default => cx.alloc(
+                HirNode::Default {
+                    body: labelled_body,
+                },
+                span,
+            )?,
+            LabelKind::Named(name) => cx.alloc(
+                HirNode::Label {
+                    name,
+                    body: labelled_body,
+                },
+                span,
+            )?,
+        };
+        out.push(labelled);
+        out.extend(tail_items);
+        Ok(())
     }
 }
 
@@ -386,7 +578,12 @@ mod tests {
         assert!(lowering.lower_while(&mut hir, literal).is_err());
         assert!(lowering.lower_for(&mut hir, literal).is_err());
         assert!(lowering.lower_switch(&mut hir, literal).is_err());
-        assert!(lowering.lower_labelled(&mut hir, literal).is_err());
+        let mut out = crate::alloc_prelude::Vec::new();
+        assert!(
+            lowering
+                .lower_labelled_into(&mut hir, literal, &mut out)
+                .is_err()
+        );
     }
 
     #[test]

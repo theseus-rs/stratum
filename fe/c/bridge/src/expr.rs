@@ -4,6 +4,32 @@
 //! `alignof` keep their original operator, compound assignment and increment/decrement stay
 //! first-class rather than being desugared, and the comma, conditional, and generic-selection
 //! operators survive intact.
+//!
+//! # Hoisted Inline Tag Completeness Ordering (Intentional Invariant)
+//!
+//! Because inline `struct`/`union`/`enum` definitions inside expressions are hoisted ahead of
+//! the enclosing statement/initializer in HIR, `CLowering` tracks incomplete-tag completeness
+//! requirements lexically during lowering. For multi-operand operators (`Binary`, `Assign`,
+//! `Conditional`, `Call`, `Index`), we intentionally follow **bottom-up AST / Clang 20–21
+//! checking order**:
+//! 1. Lower every child operand first, capturing each operand's `CGenericType` (with its lexical
+//!    `tag_id`) immediately after lowering that operand so later inner-scope shadowing cannot
+//!    alter earlier operand bindings.
+//! 2. Run the enclosing operator's `record_incomplete_*` checks only after all child operands
+//!    have been lowered.
+//!
+//! This matches Clang's bottom-up `ActOnBinOp` / `ActOnArraySubscriptExpr` / `ActOnCallExpr` /
+//! `ActOnConditionalOp` semantics: valid ISO C11/C23 expressions whose later operand completes
+//! the tag in the same scope before the outer operator is type-checked (e.g.
+//! `p + sizeof(struct S { int x; })`, `&p[sizeof(struct S { int x; })]`,
+//! `*p = (struct S { int x; }){ 1 }`, `g(sizeof(struct S { int x; })).x`,
+//! `h(*p, sizeof(struct S { int x; }))`, `(c ? *p : *(struct S { int x; } *)0).x`, and
+//! `*p + sizeof(enum E { A = 1 })`) are accepted, while any earlier subexpression that
+//! *internally* requires completeness (e.g. `((p + 1) != p) + sizeof(struct S { int x; })`,
+//! `p->x + sizeof(struct S { int x; })`, `sizeof(*p) + sizeof(struct S { int x; })`) already
+//! finishes lowering and records its requirement before the later operand executes, and is
+//! rejected. By contrast, `CNode::Comma` evaluates and discards `lhs` before `rhs`, so
+//! `lower_comma_expr` checks `lhs` before lowering `rhs`.
 
 use crate::alloc_prelude::*;
 use crate::lower::CLowering;
@@ -19,28 +45,51 @@ use stratum_hir::{
 
 impl CLowering<'_> {
     /// Lowers a C expression node into a HIR expression node.
+    #[expect(
+        clippy::too_many_lines,
+        reason = "dispatches across all C expression node variants"
+    )]
     pub(crate) fn lower_expr(
         &mut self,
         cx: &mut HirContext,
         id: CNodeId,
     ) -> crate::error::Result<HirNodeId> {
         let span = self.ast.span(id);
+        self.current_span = span;
         match self.ast.node(id) {
             CNode::Ident(sym) => {
                 let sym = *sym;
-                let name = self.lower_symbol(cx, sym)?;
+                let name = self.resolve_value_ref(cx, sym)?;
                 cx.alloc(HirNode::Name(name), span)
                     .map_err(crate::error::Error::from)
             }
             CNode::IntLiteral(sym) => {
-                let value = self.parse_int_literal(*sym, span)?;
-                cx.alloc(HirNode::IntLiteral(value), span)
-                    .map_err(crate::error::Error::from)
+                let (value, (signed, width), rank) =
+                    self.parse_int_literal_with_rank(*sym, span)?;
+                let node = cx
+                    .alloc(HirNode::IntLiteral(value), span)
+                    .map_err(crate::error::Error::from)?;
+                cx.set_int_literal_type(node, signed, width);
+                cx.set_int_literal_rank(node, rank);
+                Ok(node)
             }
-            CNode::CharLiteral(sym) => {
-                let value = self.parse_char_literal(*sym, span)?;
-                cx.alloc(HirNode::CharLiteral(value), span)
-                    .map_err(crate::error::Error::from)
+            CNode::CharLiteral { value, encoding } => {
+                let decoded = self.parse_char_literal(*value, *encoding, span)?;
+                let hir_enc = match encoding {
+                    stratum_c_ast::CharEncoding::Narrow => stratum_hir::CharEncoding::Narrow,
+                    stratum_c_ast::CharEncoding::Utf8 => stratum_hir::CharEncoding::Utf8,
+                    stratum_c_ast::CharEncoding::Wide => stratum_hir::CharEncoding::Wide,
+                    stratum_c_ast::CharEncoding::Utf16 => stratum_hir::CharEncoding::Utf16,
+                    stratum_c_ast::CharEncoding::Utf32 => stratum_hir::CharEncoding::Utf32,
+                };
+                cx.alloc(
+                    HirNode::CharLiteral {
+                        value: decoded,
+                        encoding: hir_enc,
+                    },
+                    span,
+                )
+                .map_err(crate::error::Error::from)
             }
             CNode::BoolLiteral(value) => cx
                 .alloc(HirNode::BoolLiteral(*value), span)
@@ -50,6 +99,11 @@ impl CLowering<'_> {
                 .map_err(crate::error::Error::from),
             CNode::FloatLiteral(sym) => {
                 let sym = *sym;
+                let raw = self.ast.resolve(sym)?;
+                if stratum_c_ast::parse_float_literal(raw).is_none() {
+                    let msg = format!("invalid floating constant `{raw}`");
+                    self.error(span, &msg);
+                }
                 let interned = self.lower_symbol(cx, sym)?;
                 cx.alloc(HirNode::FloatLiteral(interned), span)
                     .map_err(crate::error::Error::from)
@@ -57,13 +111,67 @@ impl CLowering<'_> {
             CNode::StringLiteral(sym) => {
                 let sym = *sym;
                 let interned = self.lower_symbol(cx, sym)?;
-                cx.alloc(HirNode::StringLiteral(interned), span)
-                    .map_err(crate::error::Error::from)
+                let node = cx
+                    .alloc(HirNode::StringLiteral(interned), span)
+                    .map_err(crate::error::Error::from)?;
+                let enc = match self.ast.string_literal_encoding(id) {
+                    stratum_c_ast::StringEncoding::Narrow => stratum_hir::StringEncoding::Narrow,
+                    stratum_c_ast::StringEncoding::Utf8 => stratum_hir::StringEncoding::Utf8,
+                    stratum_c_ast::StringEncoding::Wide => stratum_hir::StringEncoding::Wide,
+                    stratum_c_ast::StringEncoding::Utf16 => stratum_hir::StringEncoding::Utf16,
+                    stratum_c_ast::StringEncoding::Utf32 => stratum_hir::StringEncoding::Utf32,
+                };
+                cx.set_string_literal_encoding(node, enc);
+                if let Some(bytes) = self.ast.string_literal_bytes(id) {
+                    cx.set_string_literal_bytes(node, bytes.to_vec());
+                }
+                if let Some(units) = self.ast.string_literal_units(id) {
+                    cx.set_string_literal_units(node, units.to_vec());
+                }
+                if let Some(escapes) = self.ast.string_literal_unit_escapes(id) {
+                    cx.set_string_literal_unit_escapes(node, escapes.to_vec());
+                }
+                Ok(node)
             }
             CNode::Binary { op, lhs, rhs } => {
-                let (op, lhs, rhs) = (*op, *lhs, *rhs);
-                let lhs = self.lower_expr(cx, lhs)?;
-                let rhs = self.lower_expr(cx, rhs)?;
+                let (op, lhs_c, rhs_c) = (*op, *lhs, *rhs);
+                // Intentional bottom-up AST / Clang-matching order (see module doc):
+                // lower both operands before checking the outer binary operator's completeness
+                // requirements; inner subexpressions already checked themselves while lowering.
+                let lhs = self.lower_expr(cx, lhs_c)?;
+                let lhs_ty = self.expr_type_for_incomplete_check(lhs_c);
+                let rhs = self.lower_expr(cx, rhs_c)?;
+                let rhs_ty = self.expr_type_for_incomplete_check(rhs_c);
+                if matches!(op, CBinaryOp::Add | CBinaryOp::Sub) {
+                    if let Some(ty) = &lhs_ty {
+                        self.record_incomplete_pointee_type_if_needed(
+                            ty,
+                            span,
+                            "arithmetic on pointer to incomplete type",
+                        );
+                    }
+                    if let Some(ty) = &rhs_ty {
+                        self.record_incomplete_pointee_type_if_needed(
+                            ty,
+                            span,
+                            "arithmetic on pointer to incomplete type",
+                        );
+                    }
+                }
+                if let Some(ty) = &lhs_ty {
+                    self.record_incomplete_type_if_needed(
+                        ty,
+                        span,
+                        "invalid operand of incomplete type",
+                    );
+                }
+                if let Some(ty) = &rhs_ty {
+                    self.record_incomplete_type_if_needed(
+                        ty,
+                        span,
+                        "invalid operand of incomplete type",
+                    );
+                }
                 cx.alloc(
                     HirNode::Binary {
                         op: map_binary_op(op),
@@ -75,8 +183,32 @@ impl CLowering<'_> {
                 .map_err(crate::error::Error::from)
             }
             CNode::Unary { op, operand } => {
-                let (op, operand) = (*op, *operand);
-                let operand = self.lower_expr(cx, operand)?;
+                let (op, operand_c) = (*op, *operand);
+                let operand = self.lower_expr(cx, operand_c)?;
+                match op {
+                    CUnaryOp::PreInc | CUnaryOp::PreDec => {
+                        self.record_incomplete_pointee_expr_if_needed(
+                            operand_c,
+                            span,
+                            "arithmetic on pointer to incomplete type",
+                        );
+                        self.record_incomplete_object_expr_if_needed(
+                            operand_c,
+                            true,
+                            span,
+                            "invalid operand of incomplete type",
+                        );
+                    }
+                    CUnaryOp::Plus | CUnaryOp::Neg | CUnaryOp::Not | CUnaryOp::BitNot => {
+                        self.record_incomplete_object_expr_if_needed(
+                            operand_c,
+                            true,
+                            span,
+                            "invalid operand of incomplete type",
+                        );
+                    }
+                    CUnaryOp::AddressOf | CUnaryOp::Deref => {}
+                }
                 cx.alloc(
                     HirNode::Unary {
                         op: map_unary_op(op),
@@ -87,8 +219,19 @@ impl CLowering<'_> {
                 .map_err(crate::error::Error::from)
             }
             CNode::Postfix { op, operand } => {
-                let (op, operand) = (*op, *operand);
-                let operand = self.lower_expr(cx, operand)?;
+                let (op, operand_c) = (*op, *operand);
+                let operand = self.lower_expr(cx, operand_c)?;
+                self.record_incomplete_pointee_expr_if_needed(
+                    operand_c,
+                    span,
+                    "arithmetic on pointer to incomplete type",
+                );
+                self.record_incomplete_object_expr_if_needed(
+                    operand_c,
+                    true,
+                    span,
+                    "invalid operand of incomplete type",
+                );
                 cx.alloc(
                     HirNode::Postfix {
                         op: map_postfix_op(op),
@@ -99,9 +242,36 @@ impl CLowering<'_> {
                 .map_err(crate::error::Error::from)
             }
             CNode::Assign { op, target, value } => {
-                let (op, target, value) = (*op, *target, *value);
-                let target = self.lower_expr(cx, target)?;
-                let value = self.lower_expr(cx, value)?;
+                let (op, target_c, value_c) = (*op, *target, *value);
+                // Intentional bottom-up AST / Clang-matching order (see module doc):
+                // lower both `target` and `value` before checking assignment completeness.
+                let target = self.lower_expr(cx, target_c)?;
+                let target_ty = self.expr_type_for_incomplete_check(target_c);
+                let value = self.lower_expr(cx, value_c)?;
+                let value_ty = self.expr_type_for_incomplete_check(value_c);
+                if matches!(op, AssignOp::Add | AssignOp::Sub)
+                    && let Some(ty) = &target_ty
+                {
+                    self.record_incomplete_pointee_type_if_needed(
+                        ty,
+                        span,
+                        "arithmetic on pointer to incomplete type",
+                    );
+                }
+                if let Some(ty) = &target_ty {
+                    self.record_incomplete_type_if_needed(
+                        ty,
+                        span,
+                        "assignment involving incomplete type",
+                    );
+                }
+                if let Some(ty) = &value_ty {
+                    self.record_incomplete_type_if_needed(
+                        ty,
+                        span,
+                        "assignment involving incomplete type",
+                    );
+                }
                 cx.alloc(
                     HirNode::Assign {
                         op: compound_op(op),
@@ -125,14 +295,40 @@ impl CLowering<'_> {
     fn lower_conditional_expr(
         &mut self,
         cx: &mut HirContext,
-        cond: CNodeId,
-        then_expr: CNodeId,
-        else_expr: CNodeId,
+        cond_c: CNodeId,
+        then_c: CNodeId,
+        else_c: CNodeId,
         span: Span,
     ) -> crate::error::Result<HirNodeId> {
-        let cond = self.lower_expr(cx, cond)?;
-        let then_expr = self.lower_expr(cx, then_expr)?;
-        let else_expr = self.lower_expr(cx, else_expr)?;
+        // Intentional bottom-up AST / Clang-matching order (see module doc):
+        // lower all three operands before checking the conditional operator's completeness.
+        let cond = self.lower_expr(cx, cond_c)?;
+        let cond_ty = self.expr_type_for_incomplete_check(cond_c);
+        let then_expr = self.lower_expr(cx, then_c)?;
+        let then_ty = self.expr_type_for_incomplete_check(then_c);
+        let else_expr = self.lower_expr(cx, else_c)?;
+        let else_ty = self.expr_type_for_incomplete_check(else_c);
+        if let Some(ty) = &cond_ty {
+            self.record_incomplete_type_if_needed(
+                ty,
+                self.ast.span(cond_c),
+                "controlling expression has incomplete type",
+            );
+        }
+        if let Some(ty) = &then_ty {
+            self.record_incomplete_type_if_needed(
+                ty,
+                self.ast.span(then_c),
+                "invalid operand of incomplete type",
+            );
+        }
+        if let Some(ty) = &else_ty {
+            self.record_incomplete_type_if_needed(
+                ty,
+                self.ast.span(else_c),
+                "invalid operand of incomplete type",
+            );
+        }
         cx.alloc(
             HirNode::Ternary {
                 cond,
@@ -147,18 +343,34 @@ impl CLowering<'_> {
     fn lower_comma_expr(
         &mut self,
         cx: &mut HirContext,
-        lhs: CNodeId,
-        rhs: CNodeId,
+        lhs_c: CNodeId,
+        rhs_c: CNodeId,
         span: Span,
     ) -> crate::error::Result<HirNodeId> {
-        let lhs = self.lower_expr(cx, lhs)?;
-        let rhs = self.lower_expr(cx, rhs)?;
+        let lhs = self.lower_expr(cx, lhs_c)?;
+        self.record_incomplete_object_expr_if_needed(
+            lhs_c,
+            true,
+            self.ast.span(lhs_c),
+            "invalid operand of incomplete type",
+        );
+        let rhs = self.lower_expr(cx, rhs_c)?;
+        self.record_incomplete_object_expr_if_needed(
+            rhs_c,
+            true,
+            self.ast.span(rhs_c),
+            "invalid operand of incomplete type",
+        );
         cx.alloc(HirNode::Comma { lhs, rhs }, span)
             .map_err(crate::error::Error::from)
     }
 
     /// Lowers the call/access/type-operator family of expressions (calls, member access,
     /// subscripting, casts, and `sizeof`), keeping [`lower_expr`](Self::lower_expr) short.
+    #[expect(
+        clippy::too_many_lines,
+        reason = "dispatches postfix and type-operator expression variants with incomplete-tag checks"
+    )]
     fn lower_postfix_expr(
         &mut self,
         cx: &mut HirContext,
@@ -167,12 +379,29 @@ impl CLowering<'_> {
     ) -> crate::error::Result<HirNodeId> {
         match self.ast.node(id) {
             CNode::Call { callee, args } => {
-                let callee = *callee;
-                let args = args.clone();
-                let callee = self.lower_expr(cx, callee)?;
-                let mut lowered_args = Vec::with_capacity(args.len());
-                for arg in args {
+                let callee_c = *callee;
+                let args_c = args.clone();
+                // Intentional bottom-up AST / Clang-matching order (see module doc):
+                // lower `callee` and all `args` before checking call return/argument completeness.
+                let callee = self.lower_expr(cx, callee_c)?;
+                let callee_ty = self.expr_type_for_incomplete_check(callee_c);
+                let mut lowered_args = Vec::with_capacity(args_c.len());
+                let mut arg_tys = Vec::with_capacity(args_c.len());
+                for &arg in &args_c {
                     lowered_args.push(self.lower_expr(cx, arg)?);
+                    arg_tys.push((arg, self.expr_type_for_incomplete_check(arg)));
+                }
+                if let Some(ty) = &callee_ty {
+                    self.record_incomplete_call_return_type_if_needed(ty, span);
+                }
+                for (arg, ty) in &arg_tys {
+                    if let Some(ty) = ty {
+                        self.record_incomplete_type_if_needed(
+                            ty,
+                            self.ast.span(*arg),
+                            "argument has incomplete type",
+                        );
+                    }
                 }
                 cx.alloc(
                     HirNode::Call {
@@ -184,51 +413,133 @@ impl CLowering<'_> {
                 .map_err(crate::error::Error::from)
             }
             CNode::Member { base, field, arrow } => {
-                let (base, field, arrow) = (*base, *field, *arrow);
-                let base = self.lower_expr(cx, base)?;
+                let (base_c, field, arrow) = (*base, *field, *arrow);
+                let base = self.lower_expr(cx, base_c)?;
+                if arrow {
+                    self.record_incomplete_pointee_expr_if_needed(
+                        base_c,
+                        span,
+                        "member access into incomplete type",
+                    );
+                } else {
+                    self.record_incomplete_object_expr_if_needed(
+                        base_c,
+                        false,
+                        span,
+                        "member access into incomplete type",
+                    );
+                }
                 let field = self.lower_symbol(cx, field)?;
                 cx.alloc(HirNode::Member { base, field, arrow }, span)
                     .map_err(crate::error::Error::from)
             }
             CNode::Index { base, index } => {
-                let (base, index) = (*base, *index);
-                let base = self.lower_expr(cx, base)?;
-                let index = self.lower_expr(cx, index)?;
+                let (base_c, index_c) = (*base, *index);
+                // Intentional bottom-up AST / Clang-matching order (see module doc):
+                // lower both `base` and `index` before checking subscript completeness.
+                let base = self.lower_expr(cx, base_c)?;
+                let base_ty = self.expr_type_for_incomplete_check(base_c);
+                let index = self.lower_expr(cx, index_c)?;
+                let index_ty = self.expr_type_for_incomplete_check(index_c);
+                if let Some(ty) = &base_ty {
+                    self.record_incomplete_pointee_type_if_needed(
+                        ty,
+                        span,
+                        "subscript of pointer to incomplete type",
+                    );
+                    self.record_incomplete_type_if_needed(
+                        ty,
+                        span,
+                        "invalid operand of incomplete type",
+                    );
+                }
+                if let Some(ty) = &index_ty {
+                    self.record_incomplete_pointee_type_if_needed(
+                        ty,
+                        span,
+                        "subscript of pointer to incomplete type",
+                    );
+                    self.record_incomplete_type_if_needed(
+                        ty,
+                        span,
+                        "invalid operand of incomplete type",
+                    );
+                }
                 cx.alloc(HirNode::Index { base, index }, span)
                     .map_err(crate::error::Error::from)
             }
             CNode::Cast { type_name, expr } => {
                 let type_name = type_name.clone();
-                let expr = *expr;
+                let expr_c = *expr;
+                self.validate_specifier_qualifier_list(&type_name.specifiers, span, "type name");
+                let pre = self.incomplete_tag_before_type_name(&type_name);
                 let ty =
                     self.lower_type(cx, &type_name.specifiers, &type_name.declarator.derivations)?;
-                let operand = self.lower_expr(cx, expr)?;
+                self.record_incomplete_type_name_after_lower(pre, span, "cast to incomplete type");
+                let cast_ty = self.generic_type_from_decl(
+                    &type_name.specifiers,
+                    &type_name.declarator.derivations,
+                );
+                self.record_incomplete_type_if_needed(&cast_ty, span, "cast to incomplete type");
+                let operand = self.lower_expr(cx, expr_c)?;
+                self.record_incomplete_object_expr_if_needed(
+                    expr_c,
+                    true,
+                    span,
+                    "conversion of incomplete type",
+                );
                 cx.alloc(HirNode::Cast { ty, operand }, span)
                     .map_err(crate::error::Error::from)
             }
             CNode::SizeofExpr(operand) => {
-                let operand = *operand;
-                let operand = self.lower_expr(cx, operand)?;
+                let operand_c = *operand;
+                let operand = self.lower_expr(cx, operand_c)?;
+                self.record_incomplete_object_expr_if_needed(
+                    operand_c,
+                    false,
+                    span,
+                    "invalid application of `sizeof`/`alignof` to incomplete type",
+                );
                 cx.alloc(HirNode::SizeofExpr(operand), span)
                     .map_err(crate::error::Error::from)
             }
             CNode::SizeofType(type_name) => {
                 let type_name = type_name.clone();
+                self.validate_specifier_qualifier_list(&type_name.specifiers, span, "type name");
+                let pre = self.incomplete_tag_before_type_name(&type_name);
                 let ty =
                     self.lower_type(cx, &type_name.specifiers, &type_name.declarator.derivations)?;
+                self.record_incomplete_type_name_after_lower(
+                    pre,
+                    span,
+                    "invalid application of `sizeof`/`alignof` to incomplete type",
+                );
                 cx.alloc(HirNode::SizeofType(ty), span)
                     .map_err(crate::error::Error::from)
             }
             CNode::AlignofExpr(operand) => {
-                let operand = *operand;
-                let operand = self.lower_expr(cx, operand)?;
+                let operand_c = *operand;
+                let operand = self.lower_expr(cx, operand_c)?;
+                self.record_incomplete_object_expr_if_needed(
+                    operand_c,
+                    false,
+                    span,
+                    "invalid application of `sizeof`/`alignof` to incomplete type",
+                );
                 cx.alloc(HirNode::AlignofExpr(operand), span)
                     .map_err(crate::error::Error::from)
             }
             CNode::AlignofType(type_name) => {
                 let type_name = type_name.clone();
+                self.validate_specifier_qualifier_list(&type_name.specifiers, span, "type name");
+                let pre = self.incomplete_tag_before_type_name(&type_name);
                 let ty =
                     self.lower_type(cx, &type_name.specifiers, &type_name.declarator.derivations)?;
+                self.record_incomplete_type_name_after_lower(
+                    pre,
+                    span,
+                    "invalid application of `sizeof`/`alignof` to incomplete type",
+                );
                 cx.alloc(HirNode::AlignofType(ty), span)
                     .map_err(crate::error::Error::from)
             }
@@ -239,8 +550,24 @@ impl CLowering<'_> {
             CNode::CompoundLiteral { type_name, init } => {
                 let type_name = type_name.clone();
                 let init = *init;
+                self.validate_specifier_qualifier_list(&type_name.specifiers, span, "type name");
+                let pre = self.incomplete_tag_before_type_name(&type_name);
                 let ty =
                     self.lower_type(cx, &type_name.specifiers, &type_name.declarator.derivations)?;
+                self.record_incomplete_type_name_after_lower(
+                    pre,
+                    span,
+                    "compound literal has incomplete type",
+                );
+                let cl_ty = self.generic_type_from_decl(
+                    &type_name.specifiers,
+                    &type_name.declarator.derivations,
+                );
+                self.record_incomplete_type_if_needed(
+                    &cl_ty,
+                    span,
+                    "compound literal has incomplete type",
+                );
                 let init = self.lower_init(cx, init)?;
                 cx.alloc(HirNode::CompoundLiteral { ty, init }, span)
                     .map_err(crate::error::Error::from)
@@ -259,29 +586,54 @@ impl CLowering<'_> {
         associations: &[CGenericAssociation],
         span: Span,
     ) -> crate::error::Result<HirNodeId> {
-        let selected = self.select_generic_association_index(controlling, associations, span);
-        let controlling = self.lower_expr(cx, controlling)?;
+        let epoch_before = self.inline_decl_epoch;
+        let controlling_hir = self.lower_expr(cx, controlling)?;
         let mut lowered = Vec::with_capacity(associations.len());
         for association in associations {
             let ty = match &association.type_name {
                 Some(type_name) => {
+                    self.validate_specifier_qualifier_list(
+                        &type_name.specifiers,
+                        span,
+                        "type name",
+                    );
+                    let pre = self.incomplete_tag_before_type_name(type_name);
                     let derivations = &type_name.declarator.derivations;
-                    Some(self.lower_type(cx, &type_name.specifiers, derivations)?)
+                    let lowered_ty = self.lower_type(cx, &type_name.specifiers, derivations)?;
+                    self.record_incomplete_type_name_after_lower(
+                        pre,
+                        span,
+                        "type in `_Generic` association is incomplete",
+                    );
+                    Some(lowered_ty)
                 }
                 None => None,
             };
             let expr = self.lower_expr(cx, association.expr)?;
             lowered.push(HirGenericAssociation { ty, expr });
         }
-        cx.alloc(
-            HirNode::GenericSelection {
-                controlling,
-                associations: lowered,
-                selected,
-            },
-            span,
-        )
-        .map_err(crate::error::Error::from)
+        let (selected, tentative) = if self.inline_decl_epoch == epoch_before {
+            self.select_generic_association_index(controlling, associations, span)
+        } else {
+            // Lowering `controlling` or an association hoisted inline definitions or introduced
+            // tags/enumerators into lexical scope; defer selection to `stratum_hir::resolve` so
+            // matching uses exact post-mangling lexical scopes.
+            (None, true)
+        };
+        let node = cx
+            .alloc(
+                HirNode::GenericSelection {
+                    controlling: controlling_hir,
+                    associations: lowered,
+                    selected,
+                },
+                span,
+            )
+            .map_err(crate::error::Error::from)?;
+        if tentative {
+            cx.mark_generic_tentative(node);
+        }
+        Ok(node)
     }
 
     fn select_generic_association_index(
@@ -289,37 +641,64 @@ impl CLowering<'_> {
         controlling: CNodeId,
         associations: &[CGenericAssociation],
         span: Span,
-    ) -> Option<usize> {
+    ) -> (Option<usize>, bool) {
+        let (selected, tentative, unmatched) =
+            self.resolve_generic_association_index(controlling, associations);
+        if unmatched {
+            self.error(span, "no matching `_Generic` association");
+        }
+        (selected, tentative)
+    }
+
+    pub(crate) fn resolve_generic_association_index(
+        &self,
+        controlling: CNodeId,
+        associations: &[CGenericAssociation],
+    ) -> (Option<usize>, bool, bool) {
         let default = associations
             .iter()
             .position(|association| association.type_name.is_none());
+        let sole_default = default.filter(|_| associations.len() == 1);
         if let Some(controlling_ty) = self.generic_expr_type(controlling) {
+            if self.generic_type_is_uncertain(&controlling_ty) {
+                return if let Some(idx) = sole_default {
+                    (Some(idx), false, false)
+                } else {
+                    (None, true, false)
+                };
+            }
+            let mut matched = None;
             for (index, association) in associations.iter().enumerate() {
                 let Some(type_name) = &association.type_name else {
                     continue;
                 };
-                let association_ty = Self::generic_type_from_declaration(
+                let association_ty = self.generic_type_from_decl(
                     &type_name.specifiers,
                     &type_name.declarator.derivations,
                 );
-                if self.generic_types_compatible(&association_ty, &controlling_ty) {
-                    return Some(index);
+                if self.generic_type_is_uncertain(&association_ty) {
+                    return (None, true, false);
+                }
+                if matched.is_none()
+                    && self.generic_types_compatible(&association_ty, &controlling_ty)
+                {
+                    matched = Some(index);
                 }
             }
-            if let Some(default) = default {
-                return Some(default);
+            if let Some(index) = matched {
+                return (Some(index), false, false);
             }
-            self.error(span, "no matching `_Generic` association");
-            return None;
+            if let Some(default) = default {
+                return (Some(default), false, false);
+            }
+            return (None, false, true);
         }
-        if let Some(default) = default {
-            return Some(default);
+        if let Some(idx) = sole_default {
+            return (Some(idx), false, false);
         }
-        self.error(
-            span,
-            "cannot determine `_Generic` controlling expression type",
-        );
-        associations.first().map(|_| 0)
+        // Defer unknown controlling-expression types to HIR semantic resolution without
+        // publishing a tentative placeholder index as a resolved match.
+        (None, true, false)
     }
 }
 
@@ -612,10 +991,6 @@ mod tests {
     }
 
     #[test]
-    #[expect(
-        clippy::too_many_lines,
-        reason = "single synthetic fixture covers all `_Generic` diagnostic-selection paths"
-    )]
     fn generic_selection_reports_unmatched_and_unknown_controlling_types() {
         fn float_type_name() -> TypeName {
             TypeName {
@@ -719,11 +1094,9 @@ mod tests {
         );
 
         let lowered = lowering.lower_expr(&mut hir, unknown_missing).unwrap();
-        assert_eq!(
-            hir.dump(lowered).lines().next(),
-            Some("generic-selection selected 0")
-        );
-        assert_eq!(lowering.diagnostics.len(), 2);
+        assert_eq!(hir.dump(lowered).lines().next(), Some("generic-selection"));
+        assert!(hir.is_generic_tentative(lowered));
+        assert_eq!(lowering.diagnostics.len(), 1);
     }
 
     #[test]
@@ -796,8 +1169,14 @@ mod tests {
                 .unwrap()
         });
         assert_lower_expr_err(|ast| {
-            ast.alloc(CNode::CharLiteral(Symbol::default()), span())
-                .unwrap()
+            ast.alloc(
+                CNode::CharLiteral {
+                    value: Symbol::default(),
+                    encoding: stratum_c_ast::CharEncoding::Narrow,
+                },
+                span(),
+            )
+            .unwrap()
         });
         assert_lower_expr_err(|ast| {
             ast.alloc(CNode::FloatLiteral(Symbol::default()), span())
@@ -1095,5 +1474,174 @@ mod tests {
             )
             .unwrap()
         });
+    }
+
+    #[test]
+    fn generic_ptrdiff_and_size_rank_follow_data_model() {
+        use crate::lower::{CDataModel, lower_with_data_model};
+        use crate::test_utils::build;
+
+        // LLP64: ptrdiff_t is long long, size_t is unsigned long long.
+        let llp64_default =
+            build("int f(int *p) { return _Generic(p - p, long long: 1, default: 2); }");
+        let res = lower_with_data_model(&llp64_default, CDataModel::llp64()).unwrap();
+        assert!(!res.has_errors(), "{:?}", res.diagnostics);
+        assert!(
+            res.hir.dump_root().contains("generic-selection selected 0"),
+            "LLP64 p-p must select long long (0), got:\n{}",
+            res.hir.dump_root()
+        );
+        assert_eq!(
+            res.hir.size_type_rank(),
+            Some(stratum_hir::IntRank::LongLong)
+        );
+
+        let llp64_no_default = build("int f(int *p) { return _Generic(p - p, long long: 1); }");
+        let res_nd = lower_with_data_model(&llp64_no_default, CDataModel::llp64()).unwrap();
+        assert!(!res_nd.has_errors(), "{:?}", res_nd.diagnostics);
+        assert!(
+            res_nd
+                .hir
+                .dump_root()
+                .contains("generic-selection selected 0"),
+            "LLP64 p-p without default must select long long (0), got:\n{}",
+            res_nd.hir.dump_root()
+        );
+
+        // LP64: size_t is unsigned long, ptrdiff_t is long (independent of association order).
+        let lp64_sz = build(
+            "int f(void) { return _Generic(sizeof(int), unsigned long long: 1, unsigned long: 2, default: 3); }",
+        );
+        let res_lp64 = lower_with_data_model(&lp64_sz, CDataModel::lp64()).unwrap();
+        assert!(!res_lp64.has_errors(), "{:?}", res_lp64.diagnostics);
+        assert!(
+            res_lp64
+                .hir
+                .dump_root()
+                .contains("generic-selection selected 1"),
+            "LP64 sizeof must select unsigned long (1), got:\n{}",
+            res_lp64.hir.dump_root()
+        );
+        assert_eq!(
+            res_lp64.hir.size_type_rank(),
+            Some(stratum_hir::IntRank::Long)
+        );
+
+        // ILP32 & AVR16: ptrdiff_t is int.
+        for dm in [CDataModel::ilp32(), CDataModel::avr16()] {
+            let ast = build("int f(int *p) { return _Generic(p - p, int: 1, default: 2); }");
+            let r = lower_with_data_model(&ast, dm).unwrap();
+            assert!(!r.has_errors(), "{:?}", r.diagnostics);
+            assert!(
+                r.hir.dump_root().contains("generic-selection selected 0"),
+                "{dm:?} p-p must select int (0), got:\n{}",
+                r.hir.dump_root()
+            );
+            assert_eq!(r.hir.size_type_rank(), Some(stratum_hir::IntRank::Int));
+        }
+    }
+
+    #[test]
+    fn generic_selection_handles_typedefs_deref_quals_array_len_promotions_and_uncertain_assocs() {
+        use crate::lower::{CDataModel, lower_with_data_model};
+        use crate::test_utils::build;
+
+        // 1. Typedef aliases with qualifiers & array/function adjustment.
+        let ast1 = build(
+            "typedef const int CInt; \
+             typedef int Arr[4]; \
+             typedef int Fn(int); \
+             int f(const Arr a, Fn *fp) { \
+                 CInt x = 0; \
+                 return _Generic(x, int: 1, default: 2) \
+                      + _Generic(a, const int *: 1, int *: 2, default: 3) \
+                      + _Generic(&*a, const int *: 1, default: 2) \
+                      + _Generic(fp, int (*)(const int): 1, default: 2); \
+             }",
+        );
+        let r1 = lower_with_data_model(&ast1, CDataModel::lp64()).unwrap();
+        assert!(!r1.has_errors(), "{:?}", r1.diagnostics);
+        let dump1 = r1.hir.dump_root();
+        assert_eq!(
+            dump1.matches("generic-selection selected 0").count(),
+            4,
+            "expected all 4 generic selections to pick index 0:\n{dump1}"
+        );
+
+        // 2. &*p preserves pointee qualifiers and does not decay arrays.
+        let ast2 = build(
+            "int f(const int *p, int (*pa)[3]) { \
+                 return _Generic(&*p, const int *: 1, int *: 2, default: 3) \
+                      + _Generic(&*pa, int (*)[3]: 1, int **: 2, default: 3); \
+             }",
+        );
+        let r2 = lower_with_data_model(&ast2, CDataModel::lp64()).unwrap();
+        assert!(!r2.has_errors(), "{:?}", r2.diagnostics);
+        let dump2 = r2.hir.dump_root();
+        assert_eq!(
+            dump2.matches("generic-selection selected 0").count(),
+            2,
+            "expected &*p and &*pa to select 0:\n{dump2}"
+        );
+
+        // 3. Unary + / - / ~ promote narrow integers to int.
+        let ast3 = build(
+            "int f(signed char c, unsigned short s) { \
+                 return _Generic(+c, int: 1, signed char: 2, default: 3) \
+                      + _Generic(-c, int: 1, signed char: 2, default: 3) \
+                      + _Generic(~s, int: 1, unsigned short: 2, default: 3); \
+             }",
+        );
+        let r3 = lower_with_data_model(&ast3, CDataModel::lp64()).unwrap();
+        assert!(!r3.has_errors(), "{:?}", r3.diagnostics);
+        let dump3 = r3.hir.dump_root();
+        assert_eq!(
+            dump3.matches("generic-selection selected 0").count(),
+            3,
+            "expected unary + / - / ~ to promote to int:\n{dump3}"
+        );
+
+        // 4. Pointer-to-array distinguishes array lengths & defers non-literal bounds / uncertain assocs.
+        let ast4 = build(
+            "int f(int (*p)[3]) { \
+                 return _Generic(p, int (*)[2]: 1, int (*)[3]: 2, default: 3); \
+             }",
+        );
+        let r4 = lower_with_data_model(&ast4, CDataModel::lp64()).unwrap();
+        assert!(!r4.has_errors(), "{:?}", r4.diagnostics);
+        assert!(
+            r4.hir.dump_root().contains("generic-selection selected 1"),
+            "expected int(*)[3] to match index 1, got:\n{}",
+            r4.hir.dump_root()
+        );
+
+        // 5. Uncertain association type (e.g. non-literal constant array bound) defers
+        //    rather than falsely falling back to default, while unsupported C23/C99 types
+        //    (`typeof`, `_BitInt`, `_Complex`) emit explicit diagnostics instead of silently
+        //    mislowering.
+        let ast5 = build(
+            "int f(int (*p)[2]) { \
+                 return _Generic(p, int (*)[1 + 1]: 1, default: 2); \
+             }",
+        );
+        let r5 = lower_with_data_model(&ast5, CDataModel::lp64()).unwrap();
+        assert!(!r5.has_errors(), "{:?}", r5.diagnostics);
+        let dump5 = r5.hir.dump_root();
+        assert!(
+            !dump5.contains("generic-selection selected 1"),
+            "must defer uncertain associations rather than prematurely choosing default:\n{dump5}"
+        );
+        for unsupported in [
+            "int f(int x) { return _Generic(x, typeof(x): 1, default: 2); }",
+            "int f(int x) { return _Generic(x, _BitInt(8): 1, default: 2); }",
+            "int f(int x) { return _Generic(x, double _Complex: 1, default: 2); }",
+        ] {
+            let ast_u = build(unsupported);
+            let r_u = lower_with_data_model(&ast_u, CDataModel::lp64()).unwrap();
+            assert!(
+                r_u.has_errors(),
+                "unsupported type specifier must emit diagnostic: {unsupported}"
+            );
+        }
     }
 }
