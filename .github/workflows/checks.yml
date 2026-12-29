@@ -58,6 +58,8 @@ jobs:
           tool: cargo-deny
       - name: Check licenses
         run: cargo deny check
+      - name: Install audit tools
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends jq ripgrep
       - name: Check repository license policy
         env:
           RELEASE_ISA_PROVENANCE: ${{ inputs.release && '1' || '0' }}

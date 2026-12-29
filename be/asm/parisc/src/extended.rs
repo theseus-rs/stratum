@@ -99,9 +99,10 @@ fn encode_alu_and_bitfield(
     operands: &[Operand],
 ) -> Result<Option<u32>> {
     match base {
-        "addl" | "sh1add" | "sh2add" | "sh3add" | "sh1addl" | "sh2addl" | "sh3addl"
-            if completers.is_empty() =>
-        {
+        "addl" | "sh1add" | "sh2add" | "sh3add" | "sh1addl" | "sh2addl" | "sh3addl" => {
+            if !completers.is_empty() {
+                return Ok(None);
+            }
             let [lhs, rhs, dst] = expect_arr(operands, "parisc alu3")?;
             let ext = match base {
                 "addl" => 0x0a00,
@@ -137,7 +138,10 @@ fn encode_alu_and_bitfield(
                     | u32::from(gpr(module, dst)?),
             ))
         }
-        "zdep" | "depwz" | "dep" if completers.is_empty() => {
+        "zdep" | "depwz" | "dep" => {
+            if !completers.is_empty() {
+                return Ok(None);
+            }
             let [src, pos_op, len_op, dst] = expect_arr(operands, "parisc dep")?;
             let pos = imm_range(module, pos_op, 0, 31, "parisc dep position")?;
             let len = imm_range(module, len_op, 1, 32, "parisc dep length")?;

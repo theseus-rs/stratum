@@ -1100,15 +1100,14 @@ fn encode_single_ea(
     suffix: Option<Size>,
     operands: &[Operand],
 ) -> Result<Vec<u16>> {
-    match def.mnemonic {
-        "nbcd" | "tas" if !matches!(suffix, None | Some(Size::Byte)) => {
+    if matches!(def.mnemonic, "nbcd" | "tas") {
+        if !matches!(suffix, None | Some(Size::Byte)) {
             return Err(Error::Unsupported("m68k byte effective-address size"));
         }
-        "pea" => ensure_long_or_unsized_suffix(suffix, "m68k pea size")?,
-        "jsr" | "jmp" if suffix.is_some() => {
-            return Err(Error::Unsupported("m68k unsized control instruction"));
-        }
-        _ => {}
+    } else if def.mnemonic == "pea" {
+        ensure_long_or_unsized_suffix(suffix, "m68k pea size")?;
+    } else if matches!(def.mnemonic, "jsr" | "jmp") && suffix.is_some() {
+        return Err(Error::Unsupported("m68k unsized control instruction"));
     }
     expect_operands(operands, 1, "m68k effective-address instruction")?;
     let ea = encode_ea(module, operand(operands, 0)?, Size::Word)?;

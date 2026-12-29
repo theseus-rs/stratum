@@ -386,10 +386,12 @@ impl<'a> CLowering<'a> {
             (CGenericType::Float(lhs), CGenericType::Float(rhs)) => {
                 Some(CGenericType::Float(Self::max_float_rank(*lhs, *rhs)))
             }
-            (CGenericType::Float(rank), ty) | (ty, CGenericType::Float(rank))
-                if Self::is_integer_type(ty) =>
-            {
-                Some(CGenericType::Float(*rank))
+            (CGenericType::Float(rank), ty) | (ty, CGenericType::Float(rank)) => {
+                if Self::is_integer_type(ty) {
+                    Some(CGenericType::Float(*rank))
+                } else {
+                    Self::usual_integer_type(lhs, rhs)
+                }
             }
             (lhs, rhs) => Self::usual_integer_type(lhs, rhs),
         }

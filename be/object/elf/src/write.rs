@@ -2152,8 +2152,12 @@ fn validate_explicit_overlay_membership(
         "PT_DYNAMIC" if segment.sections.len() != 1 || segment.flags != expected_flags => {
             Err(Error::Malformed("PT_DYNAMIC metadata"))
         }
-        "PT_NOTE" | "PT_GNU_PROPERTY" if segment.flags != expected_flags => {
-            Err(Error::Malformed("ELF note overlay permissions"))
+        "PT_NOTE" | "PT_GNU_PROPERTY" => {
+            if segment.flags == expected_flags {
+                Ok(())
+            } else {
+                Err(Error::Malformed("ELF note overlay permissions"))
+            }
         }
         "PT_GNU_RELRO" if segment.flags != SectionFlags::read_only() => {
             Err(Error::Malformed("PT_GNU_RELRO metadata"))

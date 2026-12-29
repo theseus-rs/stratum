@@ -372,7 +372,13 @@ fn register_matches_form_width(
                 operands.get(1)
             }
         }
-        ENCODING_REG_OP | ENCODING_IMM if form.reg_ext != 0xff => operands.first(),
+        ENCODING_REG_OP | ENCODING_IMM => {
+            if form.reg_ext == 0xff {
+                None
+            } else {
+                operands.first()
+            }
+        }
         _ => None,
     };
     match reg_op {

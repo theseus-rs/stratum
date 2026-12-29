@@ -1,7 +1,10 @@
 //! The assembly state that conditional directives consult.
 
 use alloc::collections::{BTreeMap, BTreeSet};
+#[cfg(not(target_has_atomic = "ptr"))]
+use alloc::rc::Rc as Arc;
 use alloc::string::String;
+#[cfg(target_has_atomic = "ptr")]
 use alloc::sync::Arc;
 use alloc::vec::Vec;
 use core::fmt;
@@ -253,6 +256,9 @@ impl fmt::Debug for Environment {
 mod tests {
     use super::Environment;
     use crate::alloc_prelude::*;
+    #[cfg(not(target_has_atomic = "ptr"))]
+    use alloc::rc::Rc as Arc;
+    #[cfg(target_has_atomic = "ptr")]
     use alloc::sync::Arc;
 
     #[test]

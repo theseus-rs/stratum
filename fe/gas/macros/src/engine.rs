@@ -16,9 +16,13 @@ use crate::text::{
     split_statements_with_syntax, without_line_comment,
 };
 use alloc::collections::BTreeMap;
+#[cfg(not(target_has_atomic = "ptr"))]
+use alloc::rc::Rc as Arc;
 use alloc::string::{String, ToString};
+#[cfg(target_has_atomic = "ptr")]
 use alloc::sync::Arc;
 use alloc::vec::Vec;
+#[cfg(target_has_atomic = "ptr")]
 use core::sync::atomic::{AtomicUsize, Ordering};
 use stratum_gas_expr::EvalWarning;
 use stratum_gas_lexer::Syntax;
@@ -296,6 +300,52 @@ impl DefinitionParseBudget {
     }
 }
 
+#[cfg(target_has_atomic = "ptr")]
+#[derive(Debug)]
+struct InvocationCounter(AtomicUsize);
+
+#[cfg(target_has_atomic = "ptr")]
+impl InvocationCounter {
+    const fn new() -> Self {
+        Self(AtomicUsize::new(0))
+    }
+
+    fn load(&self) -> usize {
+        self.0.load(Ordering::Relaxed)
+    }
+
+    fn increment(&self) {
+        let _previous = self.0.fetch_add(1, Ordering::Relaxed);
+    }
+
+    fn decrement(&self) {
+        let _previous = self.0.fetch_sub(1, Ordering::Relaxed);
+    }
+}
+
+#[cfg(not(target_has_atomic = "ptr"))]
+#[derive(Debug)]
+struct InvocationCounter(core::cell::Cell<usize>);
+
+#[cfg(not(target_has_atomic = "ptr"))]
+impl InvocationCounter {
+    const fn new() -> Self {
+        Self(core::cell::Cell::new(0))
+    }
+
+    fn load(&self) -> usize {
+        self.0.get()
+    }
+
+    fn increment(&self) {
+        self.0.set(self.0.get().wrapping_add(1));
+    }
+
+    fn decrement(&self) {
+        self.0.set(self.0.get().wrapping_sub(1));
+    }
+}
+
 /// A recorded macro definition.
 #[derive(Debug)]
 struct Macro {
@@ -303,7 +353,7 @@ struct Macro {
     param_index: Vec<usize>,
     body: Vec<String>,
     retained_bytes: usize,
-    active_invocations: AtomicUsize,
+    active_invocations: InvocationCounter,
 }
 
 /// A reusable GAS macro-expansion engine.
@@ -801,7 +851,7 @@ impl Macros {
             param_index,
             body,
             retained_bytes: 0,
-            active_invocations: AtomicUsize::new(0),
+            active_invocations: InvocationCounter::new(),
         };
         definition.retained_bytes = definition_storage(name.capacity(), &definition)?;
         let next = self
@@ -821,7 +871,7 @@ impl Macros {
         let name = first_token(without_line_comment(normalized.as_ref(), self.syntax))
             .ok_or_else(|| Error::new(ErrorKind::MissingPurgemName))?;
         if let Some(definition) = self.defined.remove(name) {
-            if definition.active_invocations.load(Ordering::Relaxed) == 0 {
+            if definition.active_invocations.load() == 0 {
                 self.definition_bytes = self
                     .definition_bytes
                     .checked_sub(definition.retained_bytes)
@@ -839,7 +889,7 @@ impl Macros {
     fn release_retired_definitions(&mut self) -> Result<()> {
         let mut released = 0_usize;
         self.retired_definitions.retain(|definition| {
-            if definition.active_invocations.load(Ordering::Relaxed) == 0 {
+            if definition.active_invocations.load() == 0 {
                 released = released.saturating_add(definition.retained_bytes);
                 false
             } else {
@@ -953,7 +1003,7 @@ impl Macros {
         observer: &mut ActivityObserver<'_>,
         injector: &mut SourceInjector<'_>,
     ) -> Result<()> {
-        let _previous = mac.active_invocations.fetch_add(1, Ordering::Relaxed);
+        mac.active_invocations.increment();
         let result = self.invoke(
             mac.as_ref(),
             header,
@@ -964,7 +1014,7 @@ impl Macros {
             observer,
             injector,
         );
-        let _previous = mac.active_invocations.fetch_sub(1, Ordering::Relaxed);
+        mac.active_invocations.decrement();
         drop(mac);
         self.release_retired_definitions()?;
         result
