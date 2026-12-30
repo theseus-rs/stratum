@@ -16,11 +16,11 @@ All direct and transitive Rust dependencies in the workspace are permissively du
 under `Apache-2.0 OR MIT`. Upstream copyright notices and license terms for every external
 crate in `Cargo.lock` are preserved below for binary distributions (such as `stratum-c`):
 
-- `allocator-api2` `0.2.21` — `MIT OR Apache-2.0`
+- `allocator-api2` `0.2.22` — `MIT OR Apache-2.0`
   (Copyright (c) Zakarum and `allocator-api2` contributors; upstream `LICENSE-MIT` omits an explicit copyright line)
 - `hashbrown` `0.17.2` — `MIT OR Apache-2.0`
   (`Copyright (c) 2016 Amanieu d'Antras`)
-- `rustc-hash` `2.1.3` — `Apache-2.0 OR MIT`
+- `rustc-hash` `2.1.5` — `Apache-2.0 OR MIT`
   (Copyright (c) The Rust Project Developers; upstream `LICENSE-MIT` omits an explicit copyright line)
 
 Under the MIT option, the following permission notice applies to each crate above (and the

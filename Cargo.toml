@@ -45,7 +45,7 @@ version = "0.1.0"
 
 [workspace.dependencies]
 hashbrown = { version = "0.17.2", default-features = false, features = ["allocator-api2"] }
-rustc-hash = { version = "2.1.3", default-features = false }
+rustc-hash = { version = "2.1.5", default-features = false }
 stratum_arena = { path = "arena", version = "0.1.0" }
 stratum_c_ast = { path = "fe/c/ast", version = "0.1.0" }
 stratum_c_bridge = { path = "fe/c/bridge", version = "0.1.0" }
