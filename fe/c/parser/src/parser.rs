@@ -5,8 +5,8 @@ use stratum_utils::HashMap;
 
 use stratum_arena::{Interner, Symbol};
 use stratum_c_ast::{
-    CAst, CNode, CNodeId, DeclSpecifiers, Declarator, Designator, InitDeclarator, InitItem,
-    StorageClass,
+    AlignmentSpecifier, CAst, CNode, CNodeId, DeclSpecifiers, Declarator, Derivation, Designator,
+    InitDeclarator, InitItem, StorageClass, TypeName, TypeSpecifier, TypeofOperand,
 };
 use stratum_c_lexer::{Dialect, Keyword, Punctuator, Token, TokenKind};
 use stratum_diagnostics::{Diagnostic, FileId, Label, Span};
@@ -35,6 +35,7 @@ impl ParseResult {
 }
 
 /// A marker indicating a diagnostic has been recorded and the caller should recover.
+#[derive(Debug)]
 pub(crate) struct ParseError;
 
 pub(crate) type PResult<T> = Result<T, ParseError>;
@@ -131,6 +132,73 @@ impl<'a> Parser<'a> {
         self.token_at_or_eof(self.pos.saturating_add(1)).kind
     }
 
+    pub(crate) fn kind_at(&self, pos: usize) -> TokenKind {
+        self.token_at_or_eof(pos).kind
+    }
+
+    /// Scans past a single C23 `[[...]]` attribute specifier starting at `idx`, tracking balanced
+    /// `(`, `[`, and `{` delimiters on a LIFO stack per ISO C23 §6.7.12.1. Returns `Ok(next_idx)`
+    /// after the closing `]]` at empty stack, or `Err((err_idx, message))` on `Eof` or an
+    /// unmatched/mismatched closing delimiter.
+    fn scan_single_attribute_specifier(
+        &self,
+        mut idx: usize,
+    ) -> Result<usize, (usize, &'static str)> {
+        idx = idx.saturating_add(2); // opening `[[`
+        let mut stack: Vec<Punctuator> = Vec::new();
+        loop {
+            let kind = self.tokens.get(idx).map_or(TokenKind::Eof, |t| t.kind);
+            match kind {
+                TokenKind::Eof => return Err((idx, "unterminated attribute specifier")),
+                TokenKind::Punct(Punctuator::RBracket)
+                    if stack.is_empty()
+                        && self.tokens.get(idx.saturating_add(1)).map(|t| t.kind)
+                            == Some(TokenKind::Punct(Punctuator::RBracket)) =>
+                {
+                    return Ok(idx.saturating_add(2));
+                }
+                TokenKind::Punct(Punctuator::LParen) => {
+                    stack.push(Punctuator::RParen);
+                    idx = idx.saturating_add(1);
+                }
+                TokenKind::Punct(Punctuator::LBracket) => {
+                    stack.push(Punctuator::RBracket);
+                    idx = idx.saturating_add(1);
+                }
+                TokenKind::Punct(Punctuator::LBrace) => {
+                    stack.push(Punctuator::RBrace);
+                    idx = idx.saturating_add(1);
+                }
+                TokenKind::Punct(
+                    closing @ (Punctuator::RParen | Punctuator::RBracket | Punctuator::RBrace),
+                ) => {
+                    if stack.pop() != Some(closing) {
+                        return Err((idx, "mismatched delimiter in attribute specifier"));
+                    }
+                    idx = idx.saturating_add(1);
+                }
+                _ => {
+                    idx = idx.saturating_add(1);
+                }
+            }
+        }
+    }
+
+    /// Returns the index of the first token at or after `pos` following any leading C23 `[[...]]`
+    /// attribute specifiers, without consuming tokens.
+    pub(crate) fn skip_attribute_specifiers_from(&self, mut idx: usize) -> usize {
+        while self.tokens.get(idx).map(|t| t.kind) == Some(TokenKind::Punct(Punctuator::LBracket))
+            && self.tokens.get(idx.saturating_add(1)).map(|t| t.kind)
+                == Some(TokenKind::Punct(Punctuator::LBracket))
+        {
+            match self.scan_single_attribute_specifier(idx) {
+                Ok(next) => idx = next,
+                Err((err_idx, _)) => return err_idx,
+            }
+        }
+        idx
+    }
+
     fn token_at_or_eof(&self, pos: usize) -> Token {
         if let Some(token) = self.tokens.get(pos).copied() {
             return token;
@@ -198,25 +266,13 @@ impl<'a> Parser<'a> {
     pub(crate) fn skip_attribute_specifiers(&mut self) -> PResult<()> {
         while self.is_attribute_start() {
             self.require(Dialect::C23, "attribute specifier")?;
-            self.bump(); // `[`
-            self.bump(); // `[`
-            let mut depth = 1usize;
-            while depth != 0 {
-                if self.at_eof() {
-                    return Err(self.error("unterminated attribute specifier"));
+            match self.scan_single_attribute_specifier(self.pos) {
+                Ok(next) => {
+                    self.pos = next.min(self.tokens.len().saturating_sub(1));
                 }
-                if self.is_attribute_start() {
-                    self.bump();
-                    self.bump();
-                    depth = depth.saturating_add(1);
-                } else if self.is_punct(Punctuator::RBracket)
-                    && self.peek2_kind() == TokenKind::Punct(Punctuator::RBracket)
-                {
-                    self.bump();
-                    self.bump();
-                    depth = depth.saturating_sub(1);
-                } else {
-                    self.bump();
+                Err((err_idx, msg)) => {
+                    self.pos = err_idx.min(self.tokens.len().saturating_sub(1));
+                    return Err(self.error(msg));
                 }
             }
         }
@@ -282,6 +338,20 @@ impl<'a> Parser<'a> {
         self.names.pop();
     }
 
+    /// Executes `f` inside a fresh lexical scope that is guaranteed to be popped on both normal
+    /// return (including `Err`) and unwind.
+    pub(crate) fn with_scope<T>(&mut self, f: impl FnOnce(&mut Self) -> T) -> T {
+        struct ScopeGuard<'a, 'b>(&'a mut Parser<'b>);
+        impl Drop for ScopeGuard<'_, '_> {
+            fn drop(&mut self) {
+                self.0.exit_scope();
+            }
+        }
+        self.enter_scope();
+        let guard = ScopeGuard(self);
+        f(guard.0)
+    }
+
     pub(crate) fn add_typedef(&mut self, name: Symbol) {
         self.define_name(name, NameClass::Typedef);
     }
@@ -336,20 +406,54 @@ impl<'a> Parser<'a> {
             return self.parse_static_assert();
         }
         let start = self.peek().span;
-        let specifiers = self.parse_decl_specifiers()?;
+        let mut specifiers = self.parse_decl_specifiers()?;
 
-        if self.eat_punct(Punctuator::Semicolon) {
+        if self.is_punct(Punctuator::Semicolon) {
+            if specifiers.type_specifiers.is_empty() {
+                return Err(self.error("expected a type specifier in declaration"));
+            }
+            if !crate::decl::allows_declaratorless_declaration(&specifiers) {
+                return Err(self.error_at(
+                    start,
+                    "declaration does not declare anything (expected a declarator, tag, or enumerator)",
+                ));
+            }
+            let end = self.bump().span;
             let node = CNode::Declaration {
                 specifiers,
                 declarators: Vec::new(),
             };
-            return self.alloc_node(node, start);
+            return self.alloc_node(node, start.to(end));
         }
 
-        let declarator = self.parse_declarator(false)?;
+        if self.supports(Dialect::C99) && specifiers.type_specifiers.is_empty() {
+            return Err(self.error("expected a type specifier in declaration"));
+        }
+
+        let declarator = self.parse_declarator(crate::decl::DeclaratorMode::Named)?;
+        let is_func_declarator = matches!(
+            declarator.derivations.first(),
+            Some(Derivation::Function { .. })
+        );
 
         if self.is_punct(Punctuator::LBrace) {
+            if !is_func_declarator {
+                return Err(
+                    self.error("function definition requires a function declarator before `{`")
+                );
+            }
+            if specifiers.type_specifiers.is_empty() {
+                specifiers.type_specifiers.push(TypeSpecifier::Int);
+            }
             return self.finish_function_def(specifiers, declarator, start);
+        }
+        // C99+ with empty `type_specifiers` already returned an error above, so empty
+        // `specifiers` here only reaches C89 where only function declarators allow implicit `int`.
+        if crate::decl::decl_specifiers_is_empty(&specifiers) && !is_func_declarator {
+            return Err(self.error("expected a declaration specifier"));
+        }
+        if specifiers.type_specifiers.is_empty() {
+            specifiers.type_specifiers.push(TypeSpecifier::Int);
         }
         self.finish_declaration(specifiers, declarator, start)
     }
@@ -363,11 +467,10 @@ impl<'a> Parser<'a> {
         if let Some(name) = declarator.name {
             self.add_ordinary_identifier(name);
         }
-        self.enter_scope();
-        self.add_function_parameter_names(&declarator);
-        let body = self.parse_compound_statement();
-        self.exit_scope();
-        let body = body?;
+        let body = self.with_scope(|p| {
+            p.add_function_parameter_names(&declarator);
+            p.parse_compound_statement()
+        })?;
         let span = start.to(self.ast.span(body));
         let node = CNode::FunctionDef {
             specifiers,
@@ -393,7 +496,7 @@ impl<'a> Parser<'a> {
         let cond = self.parse_conditional()?;
         let message = if self.eat_punct(Punctuator::Comma) {
             match self.bump().kind {
-                TokenKind::String(sym) => Some(sym),
+                TokenKind::String(sym) | TokenKind::ByteString { text: sym, .. } => Some(sym),
                 _ => return Err(self.error("expected a string literal in static assertion")),
             }
         } else {
@@ -420,7 +523,7 @@ impl<'a> Parser<'a> {
             if !self.eat_punct(Punctuator::Comma) {
                 break;
             }
-            let declarator = self.parse_declarator(false)?;
+            let declarator = self.parse_declarator(crate::decl::DeclaratorMode::Named)?;
             self.push_init_declarator(declarator, is_typedef, &mut declarators)?;
         }
         let end = self.expect_punct(Punctuator::Semicolon)?;
@@ -452,15 +555,18 @@ impl<'a> Parser<'a> {
     }
 
     fn add_function_parameter_names(&mut self, declarator: &Declarator) {
-        for derivation in &declarator.derivations {
-            let stratum_c_ast::Derivation::Function { params, .. } = derivation else {
-                continue;
-            };
+        let mut names = Vec::new();
+        if let Some(Derivation::Function { params, .. }) = declarator.derivations.first() {
             for param in params {
+                collect_decl_specifier_enumerators(&self.ast, &param.specifiers, &mut names);
+                collect_declarator_enumerators(&self.ast, &param.declarator, &mut names);
                 if let Some(name) = param.declarator.name {
-                    self.add_ordinary_identifier(name);
+                    names.push(name);
                 }
             }
+        }
+        for name in names {
+            self.add_ordinary_identifier(name);
         }
     }
 
@@ -520,6 +626,164 @@ impl<'a> Parser<'a> {
             self.expect_punct(Punctuator::Assign)?;
         }
         Ok(designators)
+    }
+}
+
+/// Recursively collects enumeration constant names declared within `specifiers` so a function
+/// definition's body scope re-registers enumerators introduced in its own parameter list
+/// (ISO C11 §6.2.1p4 & §6.2.1p7) without descending into nested function prototype scopes.
+fn collect_decl_specifier_enumerators(
+    ast: &CAst,
+    specifiers: &DeclSpecifiers,
+    out: &mut Vec<Symbol>,
+) {
+    for spec in &specifiers.type_specifiers {
+        match spec {
+            TypeSpecifier::Enum {
+                enumerators: Some(enumerators),
+                ..
+            } => {
+                for enumerator in enumerators {
+                    out.push(enumerator.name);
+                    if let Some(value) = enumerator.value {
+                        collect_expr_enumerators(ast, value, out);
+                    }
+                }
+            }
+            TypeSpecifier::Struct {
+                fields: Some(fields),
+                ..
+            }
+            | TypeSpecifier::Union {
+                fields: Some(fields),
+                ..
+            } => {
+                for field in fields {
+                    if let Some(sa_id) = field.static_assert {
+                        if let CNode::StaticAssert { cond, .. } = *ast.node(sa_id) {
+                            collect_expr_enumerators(ast, cond, out);
+                        }
+                        continue;
+                    }
+                    if !field.continues_declaration {
+                        collect_decl_specifier_enumerators(ast, &field.specifiers, out);
+                    }
+                    collect_declarator_enumerators(ast, &field.declarator, out);
+                    if let Some(bit_width) = field.bit_width {
+                        collect_expr_enumerators(ast, bit_width, out);
+                    }
+                }
+            }
+            TypeSpecifier::Atomic(type_name) => {
+                collect_type_name_enumerators(ast, type_name, out);
+            }
+            TypeSpecifier::Typeof { operand, .. } => match operand {
+                TypeofOperand::Type(type_name) => {
+                    collect_type_name_enumerators(ast, type_name, out);
+                }
+                TypeofOperand::Expr(expr) => collect_expr_enumerators(ast, *expr, out),
+            },
+            TypeSpecifier::BitInt(expr) => collect_expr_enumerators(ast, *expr, out),
+            _ => {}
+        }
+    }
+    for align in &specifiers.alignments {
+        match align {
+            AlignmentSpecifier::Type(type_name) => {
+                collect_type_name_enumerators(ast, type_name, out);
+            }
+            AlignmentSpecifier::Expr(expr) => collect_expr_enumerators(ast, *expr, out),
+        }
+    }
+}
+
+fn collect_type_name_enumerators(ast: &CAst, type_name: &TypeName, out: &mut Vec<Symbol>) {
+    collect_decl_specifier_enumerators(ast, &type_name.specifiers, out);
+    collect_declarator_enumerators(ast, &type_name.declarator, out);
+}
+
+fn collect_declarator_enumerators(ast: &CAst, declarator: &Declarator, out: &mut Vec<Symbol>) {
+    for derivation in &declarator.derivations {
+        if let Derivation::Array { size: Some(expr) } = derivation {
+            collect_expr_enumerators(ast, *expr, out);
+        }
+        // Intentionally do not descend into nested `Derivation::Function` prototypes:
+        // their parameter lists have separate prototype scopes ending at their `)`.
+    }
+}
+
+fn collect_expr_enumerators(ast: &CAst, id: CNodeId, out: &mut Vec<Symbol>) {
+    match ast.node(id) {
+        CNode::Cast { type_name, expr } => {
+            collect_type_name_enumerators(ast, type_name, out);
+            collect_expr_enumerators(ast, *expr, out);
+        }
+        CNode::SizeofType(type_name) | CNode::AlignofType(type_name) => {
+            collect_type_name_enumerators(ast, type_name, out);
+        }
+        CNode::CompoundLiteral { type_name, init } => {
+            collect_type_name_enumerators(ast, type_name, out);
+            collect_expr_enumerators(ast, *init, out);
+        }
+        CNode::GenericSelection {
+            controlling,
+            associations,
+        } => {
+            collect_expr_enumerators(ast, *controlling, out);
+            for assoc in associations {
+                if let Some(type_name) = &assoc.type_name {
+                    collect_type_name_enumerators(ast, type_name, out);
+                }
+                collect_expr_enumerators(ast, assoc.expr, out);
+            }
+        }
+        CNode::Unary { operand, .. }
+        | CNode::Postfix { operand, .. }
+        | CNode::SizeofExpr(operand)
+        | CNode::AlignofExpr(operand)
+        | CNode::Member { base: operand, .. } => {
+            collect_expr_enumerators(ast, *operand, out);
+        }
+        CNode::Binary { lhs, rhs, .. }
+        | CNode::Assign {
+            target: lhs,
+            value: rhs,
+            ..
+        }
+        | CNode::Comma { lhs, rhs }
+        | CNode::Index {
+            base: lhs,
+            index: rhs,
+        } => {
+            collect_expr_enumerators(ast, *lhs, out);
+            collect_expr_enumerators(ast, *rhs, out);
+        }
+        CNode::Conditional {
+            cond,
+            then_expr,
+            else_expr,
+        } => {
+            collect_expr_enumerators(ast, *cond, out);
+            collect_expr_enumerators(ast, *then_expr, out);
+            collect_expr_enumerators(ast, *else_expr, out);
+        }
+        CNode::Call { callee, args } => {
+            collect_expr_enumerators(ast, *callee, out);
+            for &arg in args {
+                collect_expr_enumerators(ast, arg, out);
+            }
+        }
+        CNode::InitList(items) => {
+            for item in items {
+                for designator in &item.designators {
+                    if let Designator::Index(expr) = designator {
+                        collect_expr_enumerators(ast, *expr, out);
+                    }
+                }
+                collect_expr_enumerators(ast, item.value, out);
+            }
+        }
+        _ => {}
     }
 }
 
@@ -759,6 +1023,7 @@ mod tests {
                 kind: TokenKind::Integer {
                     value: 1,
                     unsigned: false,
+                    spelling: None,
                 },
                 span: span(),
             },
@@ -788,6 +1053,7 @@ mod tests {
                 kind: TokenKind::Integer {
                     value: 1,
                     unsigned: false,
+                    spelling: None,
                 },
                 span: span(),
             },
@@ -827,6 +1093,7 @@ mod tests {
                     declarator: Declarator::default(),
                 }],
                 variadic: false,
+                has_prototype: true,
             }],
         };
         assert!(
@@ -834,5 +1101,150 @@ mod tests {
                 .finish_function_def(stratum_c_ast::DeclSpecifiers::default(), declarator, span())
                 .is_ok()
         );
+    }
+
+    fn parse_src(src: &str, dialect: Dialect) -> crate::ParseResult {
+        let mut map = stratum_diagnostics::SourceMap::new();
+        let file = map.add_root("test.c", src).unwrap();
+        let mut interner = Interner::new();
+        let lexed = stratum_c_lexer::lex(src, file, &mut interner).unwrap();
+        let finalized = crate::finalize_with_dialect(&lexed.tokens, &mut interner, dialect);
+        crate::parse_with_dialect(&finalized.tokens, interner, dialect).unwrap()
+    }
+
+    #[test]
+    fn parameter_enumerators_shadow_outer_typedefs_in_function_body() {
+        // R-2: parameter-declared enumerators shadow outer typedefs in the function body,
+        // including inside structs/unions/_Atomic/typeof/array bounds, without leaking from
+        // nested function prototype scopes.
+        let res = parse_src(
+            "typedef double T;
+             int f(enum { T = 42 } x) { return (int)((T) - 1) + (int)sizeof(T); }
+             int g(struct { enum { T = 7 } m; } s) { return (int)((T) - 1); }
+             int h(int (*cb)(enum { T = 9 } y)) { T v = 1.5; return (int)v; }",
+            Dialect::C23,
+        );
+        assert!(
+            !res.has_errors(),
+            "unexpected errors: {:?}",
+            res.diagnostics
+        );
+        let dumped = stratum_c_ast::CAst::dump_root(&res.ast);
+        // Inside `f`, `(T) - 1` must parse as Binary(Sub), NOT Cast(T, Unary(Neg, 1)),
+        // and `sizeof(T)` must parse as SizeofExpr(Ident(T)) (`(sizeof T)`), NOT SizeofType.
+        assert!(
+            dumped.contains("(Sub T 1)"),
+            "expected `(T) - 1` as `(Sub T 1)`:\n{dumped}"
+        );
+        assert!(
+            dumped.contains("(sizeof T)"),
+            "expected `sizeof(T)` as `(sizeof T)`:\n{dumped}"
+        );
+    }
+
+    #[test]
+    fn function_returning_fn_ptr_does_not_leak_return_prototype_params() {
+        // R-11: return-type function prototype parameter names must not shadow typedefs in body.
+        let res = parse_src(
+            "typedef int T;
+             int (*f(void))(int T) { T x = 1; return 0; }",
+            Dialect::C11,
+        );
+        assert!(
+            !res.has_errors(),
+            "unexpected errors: {:?}",
+            res.diagnostics
+        );
+    }
+
+    #[test]
+    fn enumerator_initializer_sees_outer_typedef_before_shadowing() {
+        // R-12: an enumerator's own initializer still sees an outer typedef of the same name.
+        let res = parse_src(
+            "typedef int T;
+             int main(void) {
+                 enum { T = (T)42, U = T + 1 };
+                 enum { V = (int)sizeof(int) };
+                 return T + U + V;
+             }
+             typedef double D;
+             int g(void) {
+                 enum { D = (int)sizeof(D) };
+                 return D;
+             }",
+            Dialect::C11,
+        );
+        assert!(
+            !res.has_errors(),
+            "unexpected errors: {:?}",
+            res.diagnostics
+        );
+    }
+
+    #[test]
+    fn external_decl_rejects_non_function_braced_def_and_non_func_param_names() {
+        let res = parse_src("int x { return 0; }", Dialect::C11);
+        assert!(res.has_errors());
+
+        let mut parser = Parser::new(&[], Interner::new());
+        parser.add_function_parameter_names(&Declarator::default());
+    }
+
+    #[test]
+    fn parameter_enumerator_collection_covers_all_specifier_and_expr_forms() {
+        let src = "
+            int f1(
+                enum { E0 } a,
+                struct {
+                    _Static_assert(sizeof(enum { ESA = 1 }) > 0, \"ok\");
+                    enum { EC = 1 } m1, m2;
+                    int bf : sizeof(enum { EBF = 1 });
+                } b,
+                _Atomic(enum { EAT = 1 }) c,
+                typeof(enum { ETT = 1 }) d,
+                typeof((enum { ETE = 1 })0) e,
+                _BitInt(sizeof(enum { EBI = 1 }) * 8) f,
+                _Alignas(enum { EALT = 1 }) _Alignas(sizeof(enum { EALE = 1 })) int g,
+                int arr[sizeof(enum { EARR = 1 })]
+            ) {
+                return E0 + ESA + EC + EBF + EAT + ETT + ETE + EBI + EALT + EALE + EARR;
+            }
+            int f2(
+                int a[sizeof((struct { int f; }){ .f = sizeof(enum { EDF = 1 }) })],
+                int b[sizeof((int[4]){ [sizeof(enum { EDI = 1 })] = 1 })],
+                int c[_Generic(0, enum { EG1 = 1 }: 1, default: sizeof(enum { EG2 = 2 }))],
+                int d[+sizeof(enum { EU = 1 })],
+                int e[1 ? sizeof(enum { EQ1 = 1 }) : sizeof(enum { EQ2 = 2 })],
+                int f[sizeof(fn_call(sizeof(enum { ECALL = 1 })))]
+            ) {
+                return EDF + EDI + EG1 + EG2 + EU + EQ1 + EQ2 + ECALL;
+            }
+        ";
+        let res = parse_src(src, Dialect::C23);
+        assert!(
+            !res.has_errors(),
+            "unexpected errors: {:?}",
+            res.diagnostics
+        );
+
+        // Cover the defensive non-StaticAssert node fallback inside `field.static_assert`.
+        let mut ast = stratum_c_ast::CAst::new();
+        let non_sa = ast.alloc(stratum_c_ast::CNode::Nullptr, span()).unwrap();
+        let specs = stratum_c_ast::DeclSpecifiers {
+            type_specifiers: crate::alloc_prelude::vec![stratum_c_ast::TypeSpecifier::Struct {
+                tag: None,
+                fields: Some(crate::alloc_prelude::vec![stratum_c_ast::FieldDecl {
+                    specifiers: stratum_c_ast::DeclSpecifiers::default(),
+                    declarator: Declarator::default(),
+                    bit_width: None,
+                    continues_declaration: false,
+                    static_assert: Some(non_sa),
+                }]),
+            }],
+            ..stratum_c_ast::DeclSpecifiers::default()
+        };
+        let mut out = Vec::new();
+        super::collect_decl_specifier_enumerators(&ast, &specs, &mut out);
+        assert_eq!(out, Vec::new());
     }
 }

@@ -15,18 +15,15 @@ The key architectural rule: **language uniqueness is completely dissolved at the
 layer.** Up to that point each language keeps its own concrete and abstract syntax; after it,
 only HIR exists.
 
-```
- Lang A source        Lang B source
-      |                     |
-   lexer/parser         lexer/parser
-      |                     |
- Lang A AST/CST       Lang B AST/CST     (strictly private to each frontend)
-      \                     /
-       \                   /
-        bridge (HirBridge)               (the single convergence seam)
-                 |
-                 v
-            shared HIR                   (the universal frontend language)
+```mermaid
+flowchart TD
+    SrcA["Lang A source"] --> ParseA["Lang A lexer / parser"]
+    ParseA --> AstA["Lang A AST / CST (private to frontend)"]
+    SrcB["Lang B source"] --> ParseB["Lang B lexer / parser"]
+    ParseB --> AstB["Lang B AST / CST (private to frontend)"]
+    AstA --> Bridge["bridge (HirBridge — single convergence seam)"]
+    AstB --> Bridge
+    Bridge --> HIR["shared HIR (universal frontend language)"]
 ```
 
 ## CST / AST vs HIR separation
@@ -92,9 +89,11 @@ Parsers emit **unresolved** names. The C parser does not resolve variable bindin
 it only performs the minimal lookahead C grammar genuinely requires, the *typedef
 "lexer hack"*, via a scoped name table it maintains itself. Basic symbol collection lives in
 `stratum_c_sema`: it records ordinary identifiers, typedefs, functions, variables, parameters,
-and enum constants, and reports simple incompatible redeclarations. Full type resolution,
-linkage, promotions, and target-aware layout are future work that slot in before the HIR→MIR
-transition. The HIR continues to carry unresolved `Name` nodes until then.
+and enum constants, and reports simple incompatible redeclarations. The HIR itself continues
+to carry unresolved `Name` nodes, while `stratum_hir::resolve` / `resolve_with_layout` (`ResolvedHir`)
+computes a reusable, side-table semantic resolution (symbols, types, promotions, record/enum
+definitions, member indices, `_Generic` selections, and constant integer values) over
+`&HirContext` without mutating the HIR arena.
 
 ## The C frontend pipeline → crate mapping
 
@@ -159,10 +158,44 @@ directly in HIR.
 Because the HIR has dedicated representation for the C89/C99 core, lowering avoids
 "unsupported construct" diagnostics for that surface. The faithfulness is verified by
 `source ↔ HIR` **round-trip tests** (in `stratum_c_bridge`): a fixture is lowered to HIR,
-raised back to C, and lowered again, and the two HIR dumps must be identical. Newer dialect
-syntax and deeper language rules remain progressive-completion work: variable-length arrays,
-`_Complex`, `_Imaginary`, `_BitInt`, `typeof`, K&R parameter lists, full symbol/type
-resolution, promotions, linkage, and target layout are not complete semantic models yet.
+raised back to C, and lowered again, and the two HIR dumps must be identical. Newer dialect syntax and deeper language features remain progressive-completion work: `_Complex`,
+`_Imaginary`, `_BitInt`, `typeof`, and K&R parameter lists are not modeled yet, while reusable HIR
+semantic resolution (`stratum_hir::resolve` / `resolve_with_layout` -> `ResolvedHir`) models symbol
+and type resolution, promotions, linkage, variably modified types/VLAs, constant evaluation, and
+target layout.
+
+## The mid-level IR layer (`HIR ↔ MIR`)
+
+Downstream of HIR sits `stratum_mir` (`ir/mir/`), a `#![no_std]` + `alloc` target-neutral
+mid-level intermediate representation built on index arenas (`MirModule`, `MirFunction`,
+`BasicBlock`, `StackSlot`, `GlobalVar`):
+
+- **Representation.** Block-parameter SSA over an explicit CFG with opaque pointers (`ptr`),
+  signless integers (`i1..=i128`), IEEE-754 floats (`f32`, `f64`, `f128`), fixed-length SIMD
+  vectors (`vec<N x T>`), symbolic aggregates (`struct`, `union`, `array`), wrapping
+  arithmetic, explicit stack slots and dynamic `Alloca`/`StackSave`/`StackRestore`, full
+  atomics, explicit unwinding (`Invoke`/`Throw`/`Resume`), tail calls (`ReturnCall`), and
+  memory operations (`MemCopy`/`MemMove`/`MemSet`) modeled as intrinsics. An optional
+  `DataLayout` provides target presets (`lp64`, `llp64`, `ilp32`, `avr16`, etc.) without
+  baking ABI lowering into the IR.
+- **Verification & canonical text IR.** `verify_module` enforces structural well-formedness,
+  type rules, and strict SSA dominance; `dump()` / `parse_module()` provide a lossless
+  canonical textual round-trip format preserving spans and debug metadata (`!scope`, `!var`,
+  `!bind`, source type hints).
+- **Bidirectional bridge (`MirBridge` / `HirMirBridge`).** Lowering consumes
+  `stratum_hir::ResolvedHir` to translate HIR into verified MIR; raising recovers structured
+  `if`/`else`/`while`/`switch` control flow (with `goto` fallback for irreducible CFGs) back
+  into HIR while rejecting MIR-only constructs (`i128`, SIMD, unwinding, `Alloca`) with
+  `Error::Unsupported`.
+- **Optimization suite.** `PassManager` (`O0`/`O1`/`O2` or custom pass pipelines with
+  optional verify-each) implements 12 passes: `sroa`, `mem2reg`, `simplify_cfg`, `sccp`,
+  `inst_combine`, `gvn`, `licm`, `dse`, `dce`, `inline`, `tco`, and `loop_unroll`.
+- **Reference interpreter & CLI.** `MirInterpreter` is a `#![no_std]` provenance-tracked
+  reference interpreter supporting exact `DataLayout` memory layout, bounds/use-after-free
+  checks, variadics, atomics, SIMD, unwinding, true `ReturnCall` frame reuse, and pluggable
+  `ExternCallHandler` hooks. `stratum_mir_driver` (`mir/driver/`, binary `stratum-mir`)
+  exposes `parse`, `verify`, `opt`, `run`, and `raise`, while `stratum-c` supports
+  `--emit mir`, `--opt 0|1|2`, and `--layout <preset>`.
 
 ## The binary end: OIR and format codecs
 
@@ -326,32 +359,139 @@ language-frontend halves know nothing about each other, the parser does not depe
 preprocessor, the driver orchestrates them, and every binary codec depends only on the neutral
 object model):
 
-```text
-stratum_utils             -> hashbrown, rustc-hash
-stratum_arena             -> stratum_utils
-stratum_diagnostics       (no workspace deps)
-stratum_hir               -> stratum_arena, stratum_diagnostics
-stratum_c_lexer           -> stratum_arena, stratum_diagnostics
-stratum_c_preprocessor    -> stratum_arena, stratum_diagnostics, stratum_c_lexer, stratum_utils
-stratum_c_ast             -> stratum_arena, stratum_diagnostics
-stratum_c_parser          -> stratum_arena, stratum_diagnostics, stratum_c_ast, stratum_c_lexer, stratum_utils
-stratum_c_sema            -> stratum_arena, stratum_diagnostics, stratum_c_ast, stratum_utils
-stratum_c_bridge          -> stratum_arena, stratum_diagnostics, stratum_c_ast, stratum_hir
-stratum_c_driver          -> all stratum_c_* crates
-stratum_oir               -> stratum_arena, stratum_diagnostics
-stratum_asm               -> stratum_arena, stratum_diagnostics, stratum_oir
-stratum_asm_parser        -> stratum_arena, stratum_diagnostics, stratum_asm, stratum_oir
-stratum_asm_sema          -> stratum_diagnostics, stratum_asm, stratum_oir
-stratum_asm_targets       -> stratum_asm, stratum_oir, 83 stratum_asm_<isa> backends
-stratum_asm_driver        -> stratum_asm, stratum_asm_parser, stratum_asm_sema, stratum_asm_targets, stratum_elf, stratum_oir
-stratum_dwarf             -> stratum_oir, stratum_diagnostics
-stratum_codeview          -> stratum_oir, stratum_diagnostics
-stratum_pdb               -> stratum_oir, stratum_diagnostics
-stratum_elf | stratum_macho | stratum_pe | stratum_wasm -> stratum_oir
-stratum_object_driver     -> stratum_oir, stratum_elf, stratum_macho, stratum_pe, stratum_wasm
-stratum_emu               -> stratum_oir
-stratum_emu_<isa>         -> stratum_emu
-stratum_emu_external      -> stratum_oir
+```mermaid
+flowchart LR
+    subgraph Core["Core"]
+        utils["stratum_utils"]
+        arena["stratum_arena"]
+        diag["stratum_diagnostics"]
+        ext["hashbrown, rustc-hash"]
+        utils --> ext
+        arena --> utils
+    end
+
+    subgraph IR["Neutral IRs"]
+        hir["stratum_hir"]
+        mir["stratum_mir"]
+        mir_drv["stratum_mir_driver"]
+        oir["stratum_oir"]
+        asm["stratum_asm"]
+        hir --> arena
+        hir --> diag
+        hir --> utils
+        mir --> arena
+        mir --> diag
+        mir --> hir
+        mir --> utils
+        mir_drv --> mir
+        oir --> arena
+        oir --> diag
+        asm --> arena
+        asm --> diag
+        asm --> oir
+    end
+
+    subgraph CFE["C Frontend"]
+        c_lex["stratum_c_lexer"]
+        c_pp["stratum_c_preprocessor"]
+        c_ast["stratum_c_ast"]
+        c_parse["stratum_c_parser"]
+        c_sema["stratum_c_sema"]
+        c_br["stratum_c_bridge"]
+        c_drv["stratum_c_driver"]
+        c_lex --> arena
+        c_lex --> diag
+        c_pp --> arena
+        c_pp --> diag
+        c_pp --> c_lex
+        c_pp --> utils
+        c_ast --> arena
+        c_ast --> diag
+        c_parse --> arena
+        c_parse --> diag
+        c_parse --> c_ast
+        c_parse --> c_lex
+        c_parse --> utils
+        c_sema --> arena
+        c_sema --> diag
+        c_sema --> c_ast
+        c_sema --> utils
+        c_br --> arena
+        c_br --> diag
+        c_br --> c_ast
+        c_br --> hir
+        c_drv --> arena
+        c_drv --> diag
+        c_drv --> c_lex
+        c_drv --> c_pp
+        c_drv --> c_ast
+        c_drv --> c_parse
+        c_drv --> c_sema
+        c_drv --> c_br
+        c_drv --> hir
+        c_drv --> mir
+    end
+
+    subgraph ASMFE["Assembly & Backends"]
+        asm_parse["stratum_asm_parser"]
+        asm_sema["stratum_asm_sema"]
+        asm_isa["83 stratum_asm_isa backends"]
+        asm_tgt["stratum_asm_targets"]
+        asm_drv["stratum_asm_driver"]
+        asm_parse --> arena
+        asm_parse --> diag
+        asm_parse --> asm
+        asm_parse --> oir
+        asm_sema --> diag
+        asm_sema --> asm
+        asm_sema --> oir
+        asm_isa --> asm
+        asm_isa --> oir
+        asm_tgt --> asm
+        asm_tgt --> oir
+        asm_tgt --> asm_isa
+        asm_drv --> asm
+        asm_drv --> asm_parse
+        asm_drv --> asm_sema
+        asm_drv --> asm_tgt
+        asm_drv --> elf
+        asm_drv --> oir
+    end
+
+    subgraph BinDbg["Object & Debug Codecs"]
+        elf["stratum_elf"]
+        macho["stratum_macho"]
+        pe["stratum_pe"]
+        wasm["stratum_wasm"]
+        obj_drv["stratum_object_driver"]
+        dwarf["stratum_dwarf"]
+        cv["stratum_codeview"]
+        pdb["stratum_pdb"]
+        elf --> oir
+        macho --> oir
+        pe --> oir
+        wasm --> oir
+        obj_drv --> oir
+        obj_drv --> elf
+        obj_drv --> macho
+        obj_drv --> pe
+        obj_drv --> wasm
+        dwarf --> oir
+        dwarf --> diag
+        cv --> oir
+        cv --> diag
+        pdb --> oir
+        pdb --> diag
+    end
+
+    subgraph Emu["Emulation"]
+        emu_core["stratum_emu"]
+        emu_isa["16 stratum_emu_isa emulators"]
+        emu_ext["stratum_emu_external"]
+        emu_core --> oir
+        emu_isa --> emu_core
+        emu_ext --> oir
+    end
 ```
 
 ## Adding another language frontend

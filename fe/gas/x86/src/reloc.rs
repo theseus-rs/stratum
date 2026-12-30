@@ -82,19 +82,6 @@ impl RelocKind {
     }
 }
 
-#[cfg(test)]
-mod tests {
-    use super::RelocKind;
-
-    #[test]
-    fn absolute_relocation_kinds_report_elf_numbers() {
-        assert_eq!(RelocKind::Abs64.elf_type(), 1);
-        assert_eq!(RelocKind::Abs32.elf_type(), 10);
-        assert_eq!(RelocKind::Abs16.elf_type(), 12);
-        assert_eq!(RelocKind::Abs8.elf_type(), 14);
-    }
-}
-
 /// A single relocation request for an encoded instruction.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct RelocReq {
@@ -115,4 +102,17 @@ pub struct Encoded {
     pub bytes: Vec<u8>,
     /// The relocations to apply to those bytes.
     pub relocations: Vec<RelocReq>,
+}
+
+#[cfg(test)]
+mod tests {
+    use super::RelocKind;
+
+    #[test]
+    fn absolute_relocation_kinds_report_elf_numbers() {
+        assert_eq!(RelocKind::Abs64.elf_type(), 1);
+        assert_eq!(RelocKind::Abs32.elf_type(), 10);
+        assert_eq!(RelocKind::Abs16.elf_type(), 12);
+        assert_eq!(RelocKind::Abs8.elf_type(), 14);
+    }
 }

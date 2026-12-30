@@ -2327,6 +2327,8 @@ fn read_stream(reader: &mut dyn std::io::Read) -> std::io::Result<String> {
 
 #[cfg(test)]
 mod tests {
+    #[cfg(unix)]
+    use super::output_input_conflict;
     use super::{
         AssembleOptions, Command, CompressDebugSections, DebugFormat, DiagnosticDisplaySource,
         DiagnosticLineSource, DiagnosticLocation, ElfSttCommon, FileIncludeLoader, Input,
@@ -2337,13 +2339,13 @@ mod tests {
         expand_response_files, expand_response_files_with_budget, find_input_origin,
         fold_data_into_text_source, for_each_response_argument,
         for_each_response_argument_with_reserve, gas_severity_label, has_warnings, input_name,
-        output_input_conflict, parse_args, parse_defsym, parse_int,
-        push_response_argument_with_reserves, push_response_character, read_inputs,
-        read_inputs_with_limit, read_inputs_with_limits, read_inputs_with_limits_and_stdin,
-        read_limited_include, read_one_limited_with_stdin, read_one_with_stdin, read_response_file,
-        read_stream, read_stream_limited, remove_failed_output, render_diagnostics_gas,
-        render_diagnostics_gas_with_origins, render_listing, resolve_target, run, run_args,
-        run_assemble_with_hooks, run_assemble_with_hooks_and_stdin, usage, version,
+        parse_args, parse_defsym, parse_int, push_response_argument_with_reserves,
+        push_response_character, read_inputs, read_inputs_with_limit, read_inputs_with_limits,
+        read_inputs_with_limits_and_stdin, read_limited_include, read_one_limited_with_stdin,
+        read_one_with_stdin, read_response_file, read_stream, read_stream_limited,
+        remove_failed_output, render_diagnostics_gas, render_diagnostics_gas_with_origins,
+        render_listing, resolve_target, run, run_args, run_assemble_with_hooks,
+        run_assemble_with_hooks_and_stdin, usage, version,
     };
     use alloc::format;
     use alloc::string::{String, ToString};

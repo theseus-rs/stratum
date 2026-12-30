@@ -1,0 +1,32 @@
+[package]
+name = "stratum_mir_driver"
+description = "Command-line driver for inspecting, verifying, optimizing, raising, and interpreting Stratum MIR"
+authors.workspace = true
+categories = ["compilers", "command-line-utilities"]
+edition.workspace = true
+keywords = ["mir", "ssa", "cli", "compiler", "stratum"]
+license.workspace = true
+repository.workspace = true
+rust-version.workspace = true
+version.workspace = true
+readme = "README.md"
+documentation = "https://docs.rs/stratum_mir_driver"
+
+[features]
+default = ["std"]
+std = []
+
+[[bin]]
+name = "stratum-mir"
+path = "src/main.rs"
+required-features = ["std"]
+doc = false
+
+[dependencies]
+stratum_mir.workspace = true
+
+[lints]
+workspace = true
+
+[package.metadata.dist]
+dist = false

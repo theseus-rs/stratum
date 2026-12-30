@@ -157,3 +157,41 @@ fn variadic_prototype() {
 fn void_parameter_list() {
     assert_ok("int f(void);");
 }
+
+#[test]
+fn type_name_requires_abstract_declarator() {
+    use common::run_with_dialect;
+    use stratum_c_lexer::Dialect;
+
+    for invalid in [
+        "int f(void) { return (int)sizeof(int x); }",
+        "int f(void) { return (int y)42; }",
+        "int f(void) { return _Generic(1, int foo: 7, default: 8); }",
+        "int f(void) { return (int bar){ 1 }; }",
+        "_Atomic(int baz) g = 1;",
+        "int f(void) { return (int)sizeof(int (*p)[4]); }",
+        "typedef int T; int f(void) { return (int)sizeof(int T); }",
+        "int f(void) { return (int)sizeof(int (x)); }",
+    ] {
+        let parsed = run_with_dialect(invalid, Dialect::C23);
+        assert!(
+            parsed.has_errors,
+            "expected parse error for named declarator in type-name: {invalid:?}"
+        );
+    }
+
+    for valid in [
+        "int f(void) { return (int)sizeof(int (*)(int x)); }",
+        "int f(void) { return (int)sizeof(int (*)[4]); }",
+        "int f(void) { return (int)sizeof(int (int x)); }",
+        "typedef int T; int f(void) { return (int)sizeof(int (T)); }",
+        "int f(void) { return _Generic((int (*)(int))0, int (*)(int x): 1, default: 2); }",
+    ] {
+        let parsed = run_with_dialect(valid, Dialect::C23);
+        assert!(
+            !parsed.has_errors,
+            "expected valid abstract type-name to parse cleanly: {valid:?}, got {:?}",
+            parsed.diagnostics
+        );
+    }
+}

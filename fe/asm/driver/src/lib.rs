@@ -670,8 +670,10 @@ mod tests {
     use alloc::string::{String, ToString};
     use alloc::vec;
     use alloc::vec::Vec;
+    #[cfg(all(feature = "std", unix))]
+    use std::path::Path;
     #[cfg(feature = "std")]
-    use std::path::{Path, PathBuf};
+    use std::path::PathBuf;
     use stratum_elf::{ElfFile, ElfGroupFlags, ElfSectionFlags, ElfSectionType};
     use stratum_oir::{
         BinaryFormat, ObjectKind, ObjectModule, Section, SectionFlags, SectionKind, SymbolBinding,

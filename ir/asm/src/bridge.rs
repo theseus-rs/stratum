@@ -4229,7 +4229,7 @@ fn arm_alignment_width(
         .unwrap_or_default()
         .iter()
         .rev()
-        .find_map(|item| module.get_item(*item).and_then(&classify))
+        .find_map(|item| module.get_item(*item).and_then(classify))
         .map(Some)
         .ok_or(Error::Malformed(
             "ARM code alignment lacks a mapping symbol",

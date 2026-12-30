@@ -1491,7 +1491,7 @@ mod tests {
                     .find(|def| def.opcode == opcode && def.function == function);
                 let word = def.map_or_else(
                     || (u32::from(opcode) << 26) | (u32::from(function) << 5),
-                    &operate_word,
+                    operate_word,
                 );
                 assert_selector(&mut module, word, def.map(|def| def.mnemonic));
             }
@@ -1503,7 +1503,7 @@ mod tests {
                     .find(|def| def.opcode == opcode && def.function == function);
                 let word = def.map_or_else(
                     || (u32::from(opcode) << 26) | (u32::from(function) << 5),
-                    &float_word,
+                    float_word,
                 );
                 assert_selector(&mut module, word, def.map(|def| def.mnemonic));
             }

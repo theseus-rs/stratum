@@ -158,8 +158,12 @@ fn try_encode_special_syntax(
 ) -> Result<Option<ElfEncoded>> {
     match base {
         "movem" => encode_movem(size, operands).map(Some),
-        "mulu" | "muls" | "divu" | "divs" | "divul" | "divsl" if size == Some(Size::Long) => {
-            encode_mul_div_long(base, operands).map(Some)
+        "mulu" | "muls" | "divu" | "divs" | "divul" | "divsl" => {
+            if size == Some(Size::Long) {
+                encode_mul_div_long(base, operands).map(Some)
+            } else {
+                Ok(None)
+            }
         }
         "cinvl" | "cinvp" | "cinva" | "cpushl" | "cpushp" | "cpusha" => {
             encode_cache_op(base, operands).map(Some)

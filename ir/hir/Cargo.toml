@@ -15,6 +15,7 @@ documentation = "https://docs.rs/stratum_hir"
 [dependencies]
 stratum_arena.workspace = true
 stratum_diagnostics.workspace = true
+stratum_utils.workspace = true
 
 [lints]
 workspace = true

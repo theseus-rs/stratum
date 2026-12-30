@@ -1,0 +1,27 @@
+[package]
+name = "stratum_mir"
+description = "Shared mid-level SSA and CFG intermediate representation for the Stratum compiler"
+authors.workspace = true
+categories = ["compilers", "no-std"]
+edition.workspace = true
+keywords = ["mir", "ssa", "ir", "compiler", "stratum"]
+license.workspace = true
+repository.workspace = true
+rust-version.workspace = true
+version.workspace = true
+readme = "README.md"
+documentation = "https://docs.rs/stratum_mir"
+
+[dependencies]
+stratum_arena.workspace = true
+stratum_diagnostics.workspace = true
+stratum_hir.workspace = true
+stratum_utils.workspace = true
+
+[dev-dependencies]
+stratum_c_bridge.workspace = true
+stratum_c_lexer.workspace = true
+stratum_c_parser.workspace = true
+
+[lints]
+workspace = true

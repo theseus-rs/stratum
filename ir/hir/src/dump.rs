@@ -2,9 +2,57 @@
 
 use crate::alloc_prelude::*;
 use crate::context::{HirContext, HirNodeId, HirTypeId};
-use crate::node::{DeclFlags, Designator, HirInit, HirNode, InitEntry};
+use crate::node::{
+    DeclFlags, Designator, EnumVariant, Field, GenericAssociation, HirInit, HirNode, InitEntry,
+};
 use crate::types::HirType;
 use core::fmt::Write as _;
+use stratum_utils::HashSet;
+
+enum DumpWork<'a> {
+    Node {
+        id: HirNodeId,
+        depth: usize,
+    },
+    LeaveNode(HirNodeId),
+    Init {
+        init: &'a HirInit,
+        depth: usize,
+    },
+    InitEntry {
+        entry: &'a InitEntry,
+        depth: usize,
+    },
+    Designator {
+        designator: Designator,
+        depth: usize,
+    },
+    LiteralLine {
+        depth: usize,
+        text: &'static str,
+    },
+    RecordField {
+        field: &'a Field,
+        depth: usize,
+    },
+    FinishBitWidth,
+    EnumVariant {
+        variant: &'a EnumVariant,
+        depth: usize,
+    },
+    GenericAssoc {
+        index: usize,
+        assoc: &'a GenericAssociation,
+        depth: usize,
+    },
+}
+
+enum TypeWork {
+    Ty(HirTypeId),
+    LeaveTy(HirTypeId),
+    Str(&'static str),
+    ArrayClose(Option<u64>),
+}
 
 impl HirContext {
     /// Renders the program rooted at [`root`](HirContext::root) to a stable, indented form.
@@ -23,7 +71,7 @@ impl HirContext {
     #[must_use]
     pub fn dump(&self, id: HirNodeId) -> String {
         let mut out = String::new();
-        self.dump_node(id, 0, &mut out);
+        self.dump_node_iterative(id, &mut out);
         out
     }
 
@@ -33,29 +81,169 @@ impl HirContext {
         }
     }
 
-    fn dump_node(&self, id: HirNodeId, depth: usize, out: &mut String) {
-        match self.node(id) {
-            HirNode::Module(_)
-            | HirNode::Function { .. }
-            | HirNode::Var { .. }
-            | HirNode::TypeAlias { .. }
-            | HirNode::Record { .. }
-            | HirNode::Enumeration { .. } => self.dump_item(id, depth, out),
-            HirNode::Block(_)
-            | HirNode::Conditional { .. }
-            | HirNode::While { .. }
-            | HirNode::DoWhile { .. }
-            | HirNode::For { .. }
-            | HirNode::Switch { .. }
-            | HirNode::Case { .. }
-            | HirNode::Default { .. }
-            | HirNode::Label { .. }
-            | HirNode::Goto(_)
-            | HirNode::Break
-            | HirNode::Continue
-            | HirNode::Return(_)
-            | HirNode::ExprStmt(_) => self.dump_stmt(id, depth, out),
-            _ => self.dump_expr(id, depth, out),
+    #[expect(
+        clippy::let_underscore_must_use,
+        reason = "fmt::Write for String is infallible"
+    )]
+    #[expect(
+        clippy::too_many_lines,
+        reason = "iterative worklist handles all HIR nodes, initializers, and cycle guards without call-stack recursion"
+    )]
+    fn dump_node_iterative(&self, root: HirNodeId, out: &mut String) {
+        let mut stack: Vec<DumpWork<'_>> = vec![DumpWork::Node { id: root, depth: 0 }];
+        let mut active_nodes: HashSet<HirNodeId> = HashSet::default();
+        while let Some(work) = stack.pop() {
+            match work {
+                DumpWork::LeaveNode(id) => {
+                    let _ = active_nodes.remove(&id);
+                }
+                DumpWork::LiteralLine { depth, text } => {
+                    Self::indent(out, depth);
+                    out.push_str(text);
+                    out.push('\n');
+                }
+                DumpWork::FinishBitWidth => {
+                    out.truncate(out.trim_end().len());
+                    out.push('\n');
+                }
+                DumpWork::RecordField { field, depth } => {
+                    Self::indent(out, depth);
+                    let fname = field
+                        .name
+                        .map_or("<unnamed>", |n| self.resolve(n).unwrap_or("<invalid>"));
+                    let _ = write!(out, "field {fname}: {}", self.type_to_string(field.ty));
+                    if let Some(width) = field.bit_width {
+                        out.push_str(" : ");
+                        stack.push(DumpWork::FinishBitWidth);
+                        stack.push(DumpWork::Node {
+                            id: width,
+                            depth: 0,
+                        });
+                    } else {
+                        out.push('\n');
+                    }
+                }
+                DumpWork::EnumVariant { variant, depth } => {
+                    Self::indent(out, depth);
+                    let _ = writeln!(
+                        out,
+                        "variant {}",
+                        self.resolve(variant.name).unwrap_or("<invalid>")
+                    );
+                    if let Some(value) = variant.value {
+                        stack.push(DumpWork::Node {
+                            id: value,
+                            depth: depth + 1,
+                        });
+                    }
+                }
+                DumpWork::GenericAssoc {
+                    index,
+                    assoc,
+                    depth,
+                } => {
+                    Self::indent(out, depth);
+                    match assoc.ty {
+                        Some(ty) => {
+                            let _ =
+                                writeln!(out, "association {index} {}", self.type_to_string(ty));
+                        }
+                        None => {
+                            let _ = writeln!(out, "association {index} default");
+                        }
+                    }
+                    stack.push(DumpWork::Node {
+                        id: assoc.expr,
+                        depth: depth + 1,
+                    });
+                }
+                DumpWork::Init { init, depth } => match init {
+                    HirInit::Expr(expr) => {
+                        stack.push(DumpWork::Node { id: *expr, depth });
+                    }
+                    HirInit::List(entries) => {
+                        Self::indent(out, depth);
+                        out.push_str("init-list\n");
+                        for entry in entries.iter().rev() {
+                            stack.push(DumpWork::InitEntry {
+                                entry,
+                                depth: depth + 1,
+                            });
+                        }
+                    }
+                },
+                DumpWork::InitEntry { entry, depth } => {
+                    stack.push(DumpWork::Init {
+                        init: &entry.value,
+                        depth,
+                    });
+                    for &designator in entry.designators.iter().rev() {
+                        stack.push(DumpWork::Designator { designator, depth });
+                    }
+                }
+                DumpWork::Designator { designator, depth } => {
+                    Self::indent(out, depth);
+                    match designator {
+                        Designator::Field(field) => {
+                            let _ = writeln!(
+                                out,
+                                "designator .{}",
+                                self.resolve(field).unwrap_or("<invalid>")
+                            );
+                        }
+                        Designator::Index(index) => {
+                            out.push_str("designator []\n");
+                            stack.push(DumpWork::Node {
+                                id: index,
+                                depth: depth + 1,
+                            });
+                        }
+                    }
+                }
+                DumpWork::Node { id, depth } => {
+                    if !active_nodes.insert(id) {
+                        Self::indent(out, depth);
+                        let _ = writeln!(out, "<cycle node #{}>", id.raw());
+                        continue;
+                    }
+                    stack.push(DumpWork::LeaveNode(id));
+                    match self.node(id) {
+                        HirNode::Module(_)
+                        | HirNode::Function { .. }
+                        | HirNode::Var { .. }
+                        | HirNode::TypeAlias { .. }
+                        | HirNode::Record { .. }
+                        | HirNode::ForwardRecord { .. }
+                        | HirNode::Enumeration { .. }
+                        | HirNode::StaticAssert { .. } => {
+                            self.dump_item_step(id, depth, out, &mut stack);
+                        }
+                        HirNode::Block(_)
+                        | HirNode::Conditional { .. }
+                        | HirNode::While { .. }
+                        | HirNode::DoWhile { .. }
+                        | HirNode::For { .. }
+                        | HirNode::Switch { .. }
+                        | HirNode::Case { .. }
+                        | HirNode::Default { .. }
+                        | HirNode::Label { .. }
+                        | HirNode::Goto(_)
+                        | HirNode::Break
+                        | HirNode::Continue
+                        | HirNode::Return(_)
+                        | HirNode::ExprStmt(_) => {
+                            self.dump_stmt_step(id, depth, out, &mut stack);
+                        }
+                        _ => self.dump_expr_step(id, depth, out, &mut stack),
+                    }
+                }
+            }
+        }
+    }
+
+    fn push_children(children: &[HirNodeId], depth: usize, stack: &mut Vec<DumpWork<'_>>) {
+        for &child in children.iter().rev() {
+            stack.push(DumpWork::Node { id: child, depth });
         }
     }
 
@@ -63,14 +251,20 @@ impl HirContext {
         clippy::let_underscore_must_use,
         reason = "fmt::Write for String is infallible"
     )]
-    fn dump_item(&self, id: HirNodeId, depth: usize, out: &mut String) {
+    fn dump_item_step<'a>(
+        &'a self,
+        id: HirNodeId,
+        depth: usize,
+        out: &mut String,
+        stack: &mut Vec<DumpWork<'a>>,
+    ) {
         Self::indent(out, depth);
         match self.node(id) {
             HirNode::Module(items) => {
                 out.push_str("module\n");
-                self.dump_children(items, depth + 1, out);
+                Self::push_children(items, depth + 1, stack);
             }
-            HirNode::Function { .. } => self.dump_function(id, depth, out),
+            HirNode::Function { .. } => self.dump_function_step(id, depth, out, stack),
             HirNode::Var {
                 name,
                 ty,
@@ -85,7 +279,10 @@ impl HirContext {
                     self.type_to_string(*ty)
                 );
                 if let Some(init) = init {
-                    self.dump_init(init, depth + 1, out);
+                    stack.push(DumpWork::Init {
+                        init,
+                        depth: depth + 1,
+                    });
                 }
             }
             HirNode::TypeAlias { name, ty } => {
@@ -99,35 +296,38 @@ impl HirContext {
             HirNode::Record { kind, tag, fields } => {
                 let tag = tag.map_or("<anonymous>", |t| self.resolve(t).unwrap_or("<invalid>"));
                 let _ = writeln!(out, "{} {tag}", kind.spelling());
-                for field in fields {
-                    Self::indent(out, depth + 1);
-                    let fname = field
-                        .name
-                        .map_or("<unnamed>", |n| self.resolve(n).unwrap_or("<invalid>"));
-                    let _ = write!(out, "field {fname}: {}", self.type_to_string(field.ty));
-                    if let Some(width) = field.bit_width {
-                        out.push_str(" : ");
-                        let mut tmp = String::new();
-                        self.dump_node(width, 0, &mut tmp);
-                        out.push_str(tmp.trim_end());
-                    }
-                    out.push('\n');
+                for field in fields.iter().rev() {
+                    stack.push(DumpWork::RecordField {
+                        field,
+                        depth: depth + 1,
+                    });
                 }
+            }
+            HirNode::ForwardRecord { kind, tag } => {
+                let tag = self.resolve(*tag).unwrap_or("<invalid>");
+                let _ = writeln!(out, "forward {} {tag}", kind.spelling());
             }
             HirNode::Enumeration { tag, variants } => {
                 let tag = tag.map_or("<anonymous>", |t| self.resolve(t).unwrap_or("<invalid>"));
                 let _ = writeln!(out, "enum {tag}");
-                for variant in variants {
-                    Self::indent(out, depth + 1);
-                    let _ = writeln!(
-                        out,
-                        "variant {}",
-                        self.resolve(variant.name).unwrap_or("<invalid>")
-                    );
-                    if let Some(value) = variant.value {
-                        self.dump_node(value, depth + 2, out);
-                    }
+                for variant in variants.iter().rev() {
+                    stack.push(DumpWork::EnumVariant {
+                        variant,
+                        depth: depth + 1,
+                    });
                 }
+            }
+            HirNode::StaticAssert { cond, message } => {
+                if let Some(msg) = message {
+                    let msg = self.resolve(*msg).unwrap_or("<invalid>");
+                    let _ = writeln!(out, "static-assert \"{msg}\"");
+                } else {
+                    out.push_str("static-assert\n");
+                }
+                stack.push(DumpWork::Node {
+                    id: *cond,
+                    depth: depth + 1,
+                });
             }
             _ => out.push_str("<invalid-item>\n"),
         }
@@ -137,42 +337,155 @@ impl HirContext {
         clippy::let_underscore_must_use,
         reason = "fmt::Write for String is infallible"
     )]
-    fn dump_stmt(&self, id: HirNodeId, depth: usize, out: &mut String) {
+    #[expect(
+        clippy::too_many_lines,
+        reason = "renders every HIR statement variant iteratively onto the worklist"
+    )]
+    fn dump_stmt_step<'a>(
+        &'a self,
+        id: HirNodeId,
+        depth: usize,
+        out: &mut String,
+        stack: &mut Vec<DumpWork<'a>>,
+    ) {
         Self::indent(out, depth);
         match self.node(id) {
             HirNode::Block(stmts) => {
                 out.push_str("block\n");
-                self.dump_children(stmts, depth + 1, out);
+                Self::push_children(stmts, depth + 1, stack);
             }
-            HirNode::Conditional { .. } => self.dump_conditional(id, depth, out),
+            HirNode::Conditional {
+                cond,
+                then_block,
+                else_block,
+            } => {
+                out.push_str("if\n");
+                if let Some(else_block) = else_block {
+                    stack.push(DumpWork::Node {
+                        id: *else_block,
+                        depth: depth + 1,
+                    });
+                    stack.push(DumpWork::LiteralLine {
+                        depth,
+                        text: "else",
+                    });
+                }
+                stack.push(DumpWork::Node {
+                    id: *then_block,
+                    depth: depth + 1,
+                });
+                stack.push(DumpWork::LiteralLine {
+                    depth,
+                    text: "then",
+                });
+                stack.push(DumpWork::Node {
+                    id: *cond,
+                    depth: depth + 1,
+                });
+            }
             HirNode::While { cond, body } => {
                 out.push_str("while\n");
-                self.dump_node(*cond, depth + 1, out);
-                self.dump_node(*body, depth + 1, out);
+                stack.push(DumpWork::Node {
+                    id: *body,
+                    depth: depth + 1,
+                });
+                stack.push(DumpWork::Node {
+                    id: *cond,
+                    depth: depth + 1,
+                });
             }
             HirNode::DoWhile { body, cond } => {
                 out.push_str("do-while\n");
-                self.dump_node(*body, depth + 1, out);
-                self.dump_node(*cond, depth + 1, out);
+                stack.push(DumpWork::Node {
+                    id: *cond,
+                    depth: depth + 1,
+                });
+                stack.push(DumpWork::Node {
+                    id: *body,
+                    depth: depth + 1,
+                });
             }
-            HirNode::For { .. } => self.dump_for(id, depth, out),
+            HirNode::For {
+                init,
+                cond,
+                step,
+                body,
+            } => {
+                out.push_str("for\n");
+                stack.push(DumpWork::Node {
+                    id: *body,
+                    depth: depth + 2,
+                });
+                stack.push(DumpWork::LiteralLine {
+                    depth: depth + 1,
+                    text: "body",
+                });
+                if let Some(step) = step {
+                    stack.push(DumpWork::Node {
+                        id: *step,
+                        depth: depth + 2,
+                    });
+                }
+                stack.push(DumpWork::LiteralLine {
+                    depth: depth + 1,
+                    text: "step",
+                });
+                if let Some(cond) = cond {
+                    stack.push(DumpWork::Node {
+                        id: *cond,
+                        depth: depth + 2,
+                    });
+                }
+                stack.push(DumpWork::LiteralLine {
+                    depth: depth + 1,
+                    text: "cond",
+                });
+                if let Some(init) = init {
+                    stack.push(DumpWork::Node {
+                        id: *init,
+                        depth: depth + 2,
+                    });
+                }
+                stack.push(DumpWork::LiteralLine {
+                    depth: depth + 1,
+                    text: "init",
+                });
+            }
             HirNode::Switch { scrutinee, body } => {
                 out.push_str("switch\n");
-                self.dump_node(*scrutinee, depth + 1, out);
-                self.dump_node(*body, depth + 1, out);
+                stack.push(DumpWork::Node {
+                    id: *body,
+                    depth: depth + 1,
+                });
+                stack.push(DumpWork::Node {
+                    id: *scrutinee,
+                    depth: depth + 1,
+                });
             }
             HirNode::Case { value, body } => {
                 out.push_str("case\n");
-                self.dump_node(*value, depth + 1, out);
-                self.dump_node(*body, depth + 1, out);
+                stack.push(DumpWork::Node {
+                    id: *body,
+                    depth: depth + 1,
+                });
+                stack.push(DumpWork::Node {
+                    id: *value,
+                    depth: depth + 1,
+                });
             }
             HirNode::Default { body } => {
                 out.push_str("default\n");
-                self.dump_node(*body, depth + 1, out);
+                stack.push(DumpWork::Node {
+                    id: *body,
+                    depth: depth + 1,
+                });
             }
             HirNode::Label { name, body } => {
                 let _ = writeln!(out, "label {}", self.resolve(*name).unwrap_or("<invalid>"));
-                self.dump_node(*body, depth + 1, out);
+                stack.push(DumpWork::Node {
+                    id: *body,
+                    depth: depth + 1,
+                });
             }
             HirNode::Goto(name) => {
                 let _ = writeln!(out, "goto {}", self.resolve(*name).unwrap_or("<invalid>"));
@@ -182,13 +495,19 @@ impl HirContext {
             HirNode::Return(value) => {
                 out.push_str("return\n");
                 if let Some(value) = value {
-                    self.dump_node(*value, depth + 1, out);
+                    stack.push(DumpWork::Node {
+                        id: *value,
+                        depth: depth + 1,
+                    });
                 }
             }
             HirNode::ExprStmt(None) => out.push_str("empty-stmt\n"),
             HirNode::ExprStmt(Some(expr)) => {
                 out.push_str("expr-stmt\n");
-                self.dump_node(*expr, depth + 1, out);
+                stack.push(DumpWork::Node {
+                    id: *expr,
+                    depth: depth + 1,
+                });
             }
             _ => out.push_str("<invalid-stmt>\n"),
         }
@@ -198,7 +517,17 @@ impl HirContext {
         clippy::let_underscore_must_use,
         reason = "fmt::Write for String is infallible"
     )]
-    fn dump_expr(&self, id: HirNodeId, depth: usize, out: &mut String) {
+    #[expect(
+        clippy::too_many_lines,
+        reason = "renders every HIR expression variant in one flat match"
+    )]
+    fn dump_expr_step<'a>(
+        &'a self,
+        id: HirNodeId,
+        depth: usize,
+        out: &mut String,
+        stack: &mut Vec<DumpWork<'a>>,
+    ) {
         Self::indent(out, depth);
         match self.node(id) {
             HirNode::Assign { op, target, value } => {
@@ -208,21 +537,39 @@ impl HirContext {
                     }
                     None => out.push_str("assign\n"),
                 }
-                self.dump_node(*target, depth + 1, out);
-                self.dump_node(*value, depth + 1, out);
+                stack.push(DumpWork::Node {
+                    id: *value,
+                    depth: depth + 1,
+                });
+                stack.push(DumpWork::Node {
+                    id: *target,
+                    depth: depth + 1,
+                });
             }
             HirNode::Binary { op, lhs, rhs } => {
                 let _ = writeln!(out, "binary `{}`", op.symbol());
-                self.dump_node(*lhs, depth + 1, out);
-                self.dump_node(*rhs, depth + 1, out);
+                stack.push(DumpWork::Node {
+                    id: *rhs,
+                    depth: depth + 1,
+                });
+                stack.push(DumpWork::Node {
+                    id: *lhs,
+                    depth: depth + 1,
+                });
             }
             HirNode::Unary { op, operand } => {
                 let _ = writeln!(out, "unary `{}`", op.symbol());
-                self.dump_node(*operand, depth + 1, out);
+                stack.push(DumpWork::Node {
+                    id: *operand,
+                    depth: depth + 1,
+                });
             }
             HirNode::Postfix { op, operand } => {
                 let _ = writeln!(out, "postfix `{}`", op.symbol());
-                self.dump_node(*operand, depth + 1, out);
+                stack.push(DumpWork::Node {
+                    id: *operand,
+                    depth: depth + 1,
+                });
             }
             HirNode::Ternary {
                 cond,
@@ -230,14 +577,26 @@ impl HirContext {
                 else_expr,
             } => {
                 out.push_str("ternary\n");
-                self.dump_node(*cond, depth + 1, out);
-                self.dump_node(*then_expr, depth + 1, out);
-                self.dump_node(*else_expr, depth + 1, out);
+                stack.push(DumpWork::Node {
+                    id: *else_expr,
+                    depth: depth + 1,
+                });
+                stack.push(DumpWork::Node {
+                    id: *then_expr,
+                    depth: depth + 1,
+                });
+                stack.push(DumpWork::Node {
+                    id: *cond,
+                    depth: depth + 1,
+                });
             }
             HirNode::Call { callee, args } => {
                 out.push_str("call\n");
-                self.dump_node(*callee, depth + 1, out);
-                self.dump_children(args, depth + 1, out);
+                Self::push_children(args, depth + 1, stack);
+                stack.push(DumpWork::Node {
+                    id: *callee,
+                    depth: depth + 1,
+                });
             }
             HirNode::Member { base, field, arrow } => {
                 let arrow = if *arrow { "->" } else { "." };
@@ -246,32 +605,56 @@ impl HirContext {
                     "member {arrow}{}",
                     self.resolve(*field).unwrap_or("<invalid>")
                 );
-                self.dump_node(*base, depth + 1, out);
+                stack.push(DumpWork::Node {
+                    id: *base,
+                    depth: depth + 1,
+                });
             }
             HirNode::Index { base, index } => {
                 out.push_str("index\n");
-                self.dump_node(*base, depth + 1, out);
-                self.dump_node(*index, depth + 1, out);
+                stack.push(DumpWork::Node {
+                    id: *index,
+                    depth: depth + 1,
+                });
+                stack.push(DumpWork::Node {
+                    id: *base,
+                    depth: depth + 1,
+                });
             }
             HirNode::Cast { ty, operand } => {
                 let _ = writeln!(out, "cast {}", self.type_to_string(*ty));
-                self.dump_node(*operand, depth + 1, out);
+                stack.push(DumpWork::Node {
+                    id: *operand,
+                    depth: depth + 1,
+                });
             }
             HirNode::Comma { lhs, rhs } => {
                 out.push_str("comma\n");
-                self.dump_node(*lhs, depth + 1, out);
-                self.dump_node(*rhs, depth + 1, out);
+                stack.push(DumpWork::Node {
+                    id: *rhs,
+                    depth: depth + 1,
+                });
+                stack.push(DumpWork::Node {
+                    id: *lhs,
+                    depth: depth + 1,
+                });
             }
             HirNode::SizeofExpr(operand) => {
                 out.push_str("sizeof-expr\n");
-                self.dump_node(*operand, depth + 1, out);
+                stack.push(DumpWork::Node {
+                    id: *operand,
+                    depth: depth + 1,
+                });
             }
             HirNode::SizeofType(ty) => {
                 let _ = writeln!(out, "sizeof-type {}", self.type_to_string(*ty));
             }
             HirNode::AlignofExpr(operand) => {
                 out.push_str("alignof-expr\n");
-                self.dump_node(*operand, depth + 1, out);
+                stack.push(DumpWork::Node {
+                    id: *operand,
+                    depth: depth + 1,
+                });
             }
             HirNode::AlignofType(ty) => {
                 let _ = writeln!(out, "alignof-type {}", self.type_to_string(*ty));
@@ -280,10 +663,35 @@ impl HirContext {
                 controlling,
                 associations,
                 selected,
-            } => self.dump_generic_selection(*controlling, associations, *selected, depth, out),
+            } => {
+                match selected {
+                    Some(index) => {
+                        let _ = writeln!(out, "generic-selection selected {index}");
+                    }
+                    None => out.push_str("generic-selection\n"),
+                }
+                for (index, assoc) in associations.iter().enumerate().rev() {
+                    stack.push(DumpWork::GenericAssoc {
+                        index,
+                        assoc,
+                        depth: depth + 1,
+                    });
+                }
+                stack.push(DumpWork::Node {
+                    id: *controlling,
+                    depth: depth + 2,
+                });
+                stack.push(DumpWork::LiteralLine {
+                    depth: depth + 1,
+                    text: "controlling",
+                });
+            }
             HirNode::CompoundLiteral { ty, init } => {
                 let _ = writeln!(out, "compound-literal {}", self.type_to_string(*ty));
-                self.dump_init(init, depth + 1, out);
+                stack.push(DumpWork::Init {
+                    init,
+                    depth: depth + 1,
+                });
             }
             HirNode::Name(_)
             | HirNode::IntLiteral(_)
@@ -291,43 +699,8 @@ impl HirContext {
             | HirNode::Nullptr
             | HirNode::FloatLiteral(_)
             | HirNode::StringLiteral(_)
-            | HirNode::CharLiteral(_) => self.dump_leaf_expr(id, out),
+            | HirNode::CharLiteral { .. } => self.dump_leaf_expr(id, out),
             _ => out.push_str("<invalid-expr>\n"),
-        }
-    }
-
-    #[expect(
-        clippy::let_underscore_must_use,
-        reason = "fmt::Write for String is infallible"
-    )]
-    fn dump_generic_selection(
-        &self,
-        controlling: HirNodeId,
-        associations: &[crate::node::GenericAssociation],
-        selected: Option<usize>,
-        depth: usize,
-        out: &mut String,
-    ) {
-        match selected {
-            Some(index) => {
-                let _ = writeln!(out, "generic-selection selected {index}");
-            }
-            None => out.push_str("generic-selection\n"),
-        }
-        Self::indent(out, depth + 1);
-        out.push_str("controlling\n");
-        self.dump_node(controlling, depth + 2, out);
-        for (index, association) in associations.iter().enumerate() {
-            Self::indent(out, depth + 1);
-            match association.ty {
-                Some(ty) => {
-                    let _ = writeln!(out, "association {index} {}", self.type_to_string(ty));
-                }
-                None => {
-                    let _ = writeln!(out, "association {index} default");
-                }
-            }
-            self.dump_node(association.expr, depth + 2, out);
         }
     }
 
@@ -359,67 +732,32 @@ impl HirContext {
                 );
             }
             HirNode::StringLiteral(symbol) => {
+                let prefix = self.string_literal_encoding(id).prefix();
                 let _ = writeln!(
                     out,
-                    "string {:?}",
+                    "string {prefix}{:?}",
                     self.resolve(*symbol).unwrap_or("<invalid>")
                 );
             }
-            HirNode::CharLiteral(value) => {
-                let _ = writeln!(out, "char {value}");
+            HirNode::CharLiteral { value, encoding } => {
+                let prefix = encoding.prefix();
+                let _ = writeln!(out, "char {prefix}{value}");
             }
             _ => out.push_str("<invalid-expr>\n"),
         }
     }
 
-    fn dump_init(&self, init: &HirInit, depth: usize, out: &mut String) {
-        match init {
-            HirInit::Expr(expr) => self.dump_node(*expr, depth, out),
-            HirInit::List(entries) => {
-                Self::indent(out, depth);
-                out.push_str("init-list\n");
-                for entry in entries {
-                    self.dump_init_entry(entry, depth + 1, out);
-                }
-            }
-        }
-    }
-
     #[expect(
         clippy::let_underscore_must_use,
         reason = "fmt::Write for String is infallible"
     )]
-    fn dump_init_entry(&self, entry: &InitEntry, depth: usize, out: &mut String) {
-        for designator in &entry.designators {
-            Self::indent(out, depth);
-            match designator {
-                Designator::Field(field) => {
-                    let _ = writeln!(
-                        out,
-                        "designator .{}",
-                        self.resolve(*field).unwrap_or("<invalid>")
-                    );
-                }
-                Designator::Index(index) => {
-                    out.push_str("designator []\n");
-                    self.dump_node(*index, depth + 1, out);
-                }
-            }
-        }
-        self.dump_init(&entry.value, depth, out);
-    }
-
-    fn dump_children(&self, children: &[HirNodeId], depth: usize, out: &mut String) {
-        for child in children {
-            self.dump_node(*child, depth, out);
-        }
-    }
-
-    #[expect(
-        clippy::let_underscore_must_use,
-        reason = "fmt::Write for String is infallible"
-    )]
-    fn dump_function(&self, id: HirNodeId, depth: usize, out: &mut String) {
+    fn dump_function_step<'a>(
+        &'a self,
+        id: HirNodeId,
+        depth: usize,
+        out: &mut String,
+        stack: &mut Vec<DumpWork<'a>>,
+    ) {
         let HirNode::Function {
             name,
             params,
@@ -462,133 +800,107 @@ impl HirContext {
         }
         let _ = writeln!(out, ") -> {}", self.type_to_string(*ret));
         if let Some(body) = body {
-            self.dump_node(*body, depth + 1, out);
-        }
-    }
-
-    fn dump_conditional(&self, id: HirNodeId, depth: usize, out: &mut String) {
-        let HirNode::Conditional {
-            cond,
-            then_block,
-            else_block,
-        } = self.node(id)
-        else {
-            return;
-        };
-        out.push_str("if\n");
-        self.dump_node(*cond, depth + 1, out);
-        Self::indent(out, depth);
-        out.push_str("then\n");
-        self.dump_node(*then_block, depth + 1, out);
-        if let Some(else_block) = else_block {
-            Self::indent(out, depth);
-            out.push_str("else\n");
-            self.dump_node(*else_block, depth + 1, out);
-        }
-    }
-
-    fn dump_for(&self, id: HirNodeId, depth: usize, out: &mut String) {
-        let HirNode::For {
-            init,
-            cond,
-            step,
-            body,
-        } = self.node(id)
-        else {
-            return;
-        };
-        out.push_str("for\n");
-        self.dump_for_clause("init", *init, depth, out);
-        self.dump_for_clause("cond", *cond, depth, out);
-        self.dump_for_clause("step", *step, depth, out);
-        Self::indent(out, depth + 1);
-        out.push_str("body\n");
-        self.dump_node(*body, depth + 2, out);
-    }
-
-    #[expect(
-        clippy::let_underscore_must_use,
-        reason = "fmt::Write for String is infallible"
-    )]
-    fn dump_for_clause(
-        &self,
-        label: &str,
-        clause: Option<HirNodeId>,
-        depth: usize,
-        out: &mut String,
-    ) {
-        Self::indent(out, depth + 1);
-        let _ = writeln!(out, "{label}");
-        if let Some(clause) = clause {
-            self.dump_node(clause, depth + 2, out);
+            stack.push(DumpWork::Node {
+                id: *body,
+                depth: depth + 1,
+            });
         }
     }
 
     /// Formats a type to a stable single-line string.
     #[must_use]
-    pub fn type_to_string(&self, id: HirTypeId) -> String {
-        match self.ty(id) {
-            HirType::Void => "void".to_string(),
-            HirType::Bool => "bool".to_string(),
-            HirType::Int { signed, width } => {
-                format!("{}{}", if *signed { "i" } else { "u" }, width.bits())
-            }
-            HirType::Float { bits } => format!("f{bits}"),
-            HirType::Pointer(inner) => format!("*{}", self.type_to_string(*inner)),
-            HirType::Array { element, length } => match length {
-                Some(length) => format!("[{}; {}]", self.type_to_string(*element), length),
-                None => format!("[{}]", self.type_to_string(*element)),
-            },
-            HirType::Function {
-                params,
-                ret,
-                variadic,
-            } => self.function_type_to_string(params, *ret, *variadic),
-            HirType::Qualified { inner, qualifiers } => {
-                let mut prefix = String::new();
-                if qualifiers.is_const {
-                    prefix.push_str("const ");
-                }
-                if qualifiers.is_volatile {
-                    prefix.push_str("volatile ");
-                }
-                if qualifiers.is_restrict {
-                    prefix.push_str("restrict ");
-                }
-                if qualifiers.is_atomic {
-                    prefix.push_str("_Atomic ");
-                }
-                format!("{prefix}{}", self.type_to_string(*inner))
-            }
-            HirType::Tag { kind, name } => {
-                let name = name.map_or("<anonymous>", |n| self.resolve(n).unwrap_or("<invalid>"));
-                format!("{} {name}", kind.spelling())
-            }
-            HirType::Named(symbol) => self.resolve(*symbol).unwrap_or("<invalid>").to_string(),
-        }
-    }
-
     #[expect(
         clippy::let_underscore_must_use,
         reason = "fmt::Write for String is infallible"
     )]
-    fn function_type_to_string(
-        &self,
-        params: &[HirTypeId],
-        ret: HirTypeId,
-        variadic: bool,
-    ) -> String {
-        let mut out = String::from("fn(");
-        for (index, param) in params.iter().enumerate() {
-            if index > 0 {
-                out.push_str(", ");
+    pub fn type_to_string(&self, id: HirTypeId) -> String {
+        let mut out = String::new();
+        let mut stack: Vec<TypeWork> = vec![TypeWork::Ty(id)];
+        let mut active: HashSet<HirTypeId> = HashSet::default();
+        while let Some(work) = stack.pop() {
+            match work {
+                TypeWork::Str(s) => out.push_str(s),
+                TypeWork::ArrayClose(Some(length)) => {
+                    let _ = write!(out, "; {length}]");
+                }
+                TypeWork::ArrayClose(None) => out.push(']'),
+                TypeWork::LeaveTy(tid) => {
+                    let _ = active.remove(&tid);
+                }
+                TypeWork::Ty(tid) => {
+                    if !active.insert(tid) {
+                        let _ = write!(out, "<cycle type #{}>", tid.raw());
+                        continue;
+                    }
+                    stack.push(TypeWork::LeaveTy(tid));
+                    match self.ty(tid) {
+                        HirType::Void => out.push_str("void"),
+                        HirType::Bool => out.push_str("bool"),
+                        HirType::Int { signed, width } => {
+                            let _ =
+                                write!(out, "{}{}", if *signed { "i" } else { "u" }, width.bits());
+                        }
+                        HirType::Float { bits } => {
+                            let _ = write!(out, "f{bits}");
+                        }
+                        HirType::Pointer(inner) => {
+                            out.push('*');
+                            stack.push(TypeWork::Ty(*inner));
+                        }
+                        HirType::Array { element, length } => {
+                            out.push('[');
+                            stack.push(TypeWork::ArrayClose(*length));
+                            stack.push(TypeWork::Ty(*element));
+                        }
+                        HirType::Function {
+                            params,
+                            ret,
+                            variadic,
+                        } => {
+                            out.push_str("fn(");
+                            stack.push(TypeWork::Ty(*ret));
+                            stack.push(TypeWork::Str(") -> "));
+                            if *variadic {
+                                stack.push(TypeWork::Str(if params.is_empty() {
+                                    "..."
+                                } else {
+                                    ", ..."
+                                }));
+                            }
+                            for (index, &param) in params.iter().enumerate().rev() {
+                                stack.push(TypeWork::Ty(param));
+                                if index > 0 {
+                                    stack.push(TypeWork::Str(", "));
+                                }
+                            }
+                        }
+                        HirType::Qualified { inner, qualifiers } => {
+                            if qualifiers.is_const {
+                                out.push_str("const ");
+                            }
+                            if qualifiers.is_volatile {
+                                out.push_str("volatile ");
+                            }
+                            if qualifiers.is_restrict {
+                                out.push_str("restrict ");
+                            }
+                            if qualifiers.is_atomic {
+                                out.push_str("_Atomic ");
+                            }
+                            stack.push(TypeWork::Ty(*inner));
+                        }
+                        HirType::Tag { kind, name } => {
+                            let name = name
+                                .map_or("<anonymous>", |n| self.resolve(n).unwrap_or("<invalid>"));
+                            let _ = write!(out, "{} {name}", kind.spelling());
+                        }
+                        HirType::Named(symbol) => {
+                            out.push_str(self.resolve(*symbol).unwrap_or("<invalid>"));
+                        }
+                    }
+                }
             }
-            out.push_str(&self.type_to_string(*param));
         }
-        if variadic {
-            out.push_str(if params.is_empty() { "..." } else { ", ..." });
-        }
-        let _ = write!(out, ") -> {}", self.type_to_string(ret));
         out
     }
 }
@@ -599,6 +911,12 @@ fn flags_prefix(flags: DeclFlags) -> String {
     if let Some(storage) = flags.storage {
         prefix.push_str(storage.spelling());
         prefix.push(' ');
+    }
+    if flags.thread_local && flags.storage != Some(crate::node::StorageClass::ThreadLocal) {
+        prefix.push_str("_Thread_local ");
+    }
+    if flags.constexpr && flags.storage != Some(crate::node::StorageClass::Constexpr) {
+        prefix.push_str("constexpr ");
     }
     if flags.inline {
         prefix.push_str("inline ");
@@ -803,7 +1121,15 @@ module
         let two = hir.alloc(HirNode::IntLiteral(2), s).unwrap();
         let flt = hir.alloc(HirNode::FloatLiteral(name), s).unwrap();
         let string = hir.alloc(HirNode::StringLiteral(name), s).unwrap();
-        let ch = hir.alloc(HirNode::CharLiteral(65), s).unwrap();
+        let ch = hir
+            .alloc(
+                HirNode::CharLiteral {
+                    value: 65,
+                    encoding: crate::CharEncoding::Narrow,
+                },
+                s,
+            )
+            .unwrap();
         let var_init = HirInit::List(vec![InitEntry {
             designators: vec![Designator::Field(field), Designator::Index(one)],
             value: HirInit::Expr(two),
@@ -816,6 +1142,8 @@ module
                     ty: qualified_ty,
                     flags: DeclFlags {
                         storage: Some(StorageClass::Static),
+                        thread_local: false,
+                        constexpr: false,
                         inline: true,
                         noreturn: true,
                     },
@@ -1092,6 +1420,8 @@ module
                     variadic: true,
                     flags: DeclFlags {
                         storage: Some(StorageClass::Extern),
+                        thread_local: false,
+                        constexpr: false,
                         inline: false,
                         noreturn: false,
                     },
@@ -1109,6 +1439,8 @@ module
                     variadic: true,
                     flags: DeclFlags {
                         storage: Some(StorageClass::Auto),
+                        thread_local: false,
+                        constexpr: false,
                         inline: false,
                         noreturn: false,
                     },
@@ -1183,14 +1515,13 @@ module
         let lit = hir.alloc(HirNode::IntLiteral(1), s).unwrap();
         let module = hir.alloc(HirNode::Module(Vec::new()), s).unwrap();
         let mut out = String::new();
+        let mut stack = Vec::new();
 
-        hir.dump_item(lit, 0, &mut out);
-        hir.dump_stmt(lit, 0, &mut out);
-        hir.dump_expr(module, 0, &mut out);
+        hir.dump_item_step(lit, 0, &mut out, &mut stack);
+        hir.dump_stmt_step(lit, 0, &mut out, &mut stack);
+        hir.dump_expr_step(module, 0, &mut out, &mut stack);
         hir.dump_leaf_expr(module, &mut out);
-        hir.dump_function(lit, 0, &mut out);
-        hir.dump_conditional(lit, 0, &mut out);
-        hir.dump_for(lit, 0, &mut out);
+        hir.dump_function_step(lit, 0, &mut out, &mut stack);
 
         assert!(out.contains("<invalid-item>"));
         assert!(out.contains("<invalid-stmt>"));
@@ -1287,5 +1618,146 @@ module
             hir.dump(generic),
             "generic-selection selected 0\n  controlling\n    int 1\n  association 0 i32\n    int 1\n"
         );
+    }
+
+    #[test]
+    #[expect(
+        clippy::too_many_lines,
+        reason = "exercises 50,000-deep HirInit/HirNode/HirType chains, cycle markers, and shared DAG nodes"
+    )]
+    fn review_batch8_round4_r11_iterative_dump_and_cycle_guards() {
+        use crate::context::{HirNodeId, HirTypeId};
+
+        let s = span();
+
+        // 1. 50,000-deep `HirInit::List` dumps iteratively without stack overflow.
+        {
+            let mut hir = HirContext::new();
+            let i32_ty = hir
+                .alloc_type(HirType::Int {
+                    signed: true,
+                    width: IntWidth::W32,
+                })
+                .unwrap();
+            let x_sym = hir.intern("x").unwrap();
+            let zero = hir.alloc(HirNode::IntLiteral(0), s).unwrap();
+            let mut init = HirInit::Expr(zero);
+            for _ in 0..50_000 {
+                init = HirInit::List(vec![InitEntry {
+                    designators: Vec::new(),
+                    value: init,
+                }]);
+            }
+            let var = hir
+                .alloc(
+                    HirNode::Var {
+                        name: x_sym,
+                        ty: i32_ty,
+                        flags: DeclFlags::default(),
+                        init: Some(init),
+                    },
+                    s,
+                )
+                .unwrap();
+            let root = hir.alloc(HirNode::Module(vec![var]), s).unwrap();
+            hir.set_root(root);
+            let out = hir.dump_root();
+            assert!(out.contains("int 0\n"));
+        }
+
+        // 2. 50,000-deep `HirNode::Unary` expression chain dumps iteratively without stack overflow.
+        {
+            let mut hir = HirContext::new();
+            let mut cur = hir.alloc(HirNode::IntLiteral(7), s).unwrap();
+            for _ in 0..50_000 {
+                cur = hir
+                    .alloc(
+                        HirNode::Unary {
+                            op: UnaryOp::Plus,
+                            operand: cur,
+                        },
+                        s,
+                    )
+                    .unwrap();
+            }
+            hir.set_root(cur);
+            let out = hir.dump_root();
+            assert!(out.starts_with("unary `+`\n"));
+            assert!(out.contains("int 7\n"));
+        }
+
+        // 3. 50,000-deep `HirType::Pointer` chain formats iteratively without stack overflow.
+        {
+            let mut hir = HirContext::new();
+            let mut ty = hir
+                .alloc_type(HirType::Int {
+                    signed: true,
+                    width: IntWidth::W32,
+                })
+                .unwrap();
+            for _ in 0..50_000 {
+                ty = hir.alloc_type(HirType::Pointer(ty)).unwrap();
+            }
+            let text = hir.type_to_string(ty);
+            assert_eq!(text.len(), 50_003);
+            assert!(text.ends_with("i32"));
+        }
+
+        // 4. Cyclic `HirNode` (self-referencing unary and bit-field width) terminates cleanly with
+        // cycle markers, while non-cyclic shared DAG children still render completely.
+        {
+            let mut hir = HirContext::new();
+            let cyc_expr = hir
+                .alloc(
+                    HirNode::Unary {
+                        op: UnaryOp::Neg,
+                        operand: HirNodeId::from_raw(0),
+                    },
+                    s,
+                )
+                .unwrap();
+            assert_eq!(cyc_expr.raw(), 0);
+            let out = hir.dump(cyc_expr);
+            assert_eq!(out, "unary `-`\n  <cycle node #0>\n");
+
+            let shared_lit = hir.alloc(HirNode::IntLiteral(42), s).unwrap();
+            let dag = hir
+                .alloc(
+                    HirNode::Binary {
+                        op: BinaryOp::Add,
+                        lhs: shared_lit,
+                        rhs: shared_lit,
+                    },
+                    s,
+                )
+                .unwrap();
+            assert_eq!(hir.dump(dag), "binary `+`\n  int 42\n  int 42\n");
+        }
+
+        // 5. Cyclic `HirType` terminates cleanly with cycle marker, while shared DAG types still
+        // render completely.
+        {
+            let mut hir = HirContext::new();
+            let cyc_ty = hir
+                .alloc_type(HirType::Pointer(HirTypeId::from_raw(0)))
+                .unwrap();
+            assert_eq!(cyc_ty.raw(), 0);
+            assert_eq!(hir.type_to_string(cyc_ty), "*<cycle type #0>");
+
+            let i32_ty = hir
+                .alloc_type(HirType::Int {
+                    signed: true,
+                    width: IntWidth::W32,
+                })
+                .unwrap();
+            let fn_ty = hir
+                .alloc_type(HirType::Function {
+                    params: vec![i32_ty, i32_ty],
+                    ret: i32_ty,
+                    variadic: false,
+                })
+                .unwrap();
+            assert_eq!(hir.type_to_string(fn_ty), "fn(i32, i32) -> i32");
+        }
     }
 }

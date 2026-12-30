@@ -525,6 +525,51 @@ pub struct PpToken {
     pub at_bol: bool,
 }
 
+/// Encoding prefix carried by a C character constant token.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]
+pub enum CharEncoding {
+    /// Ordinary narrow character constant (`'a'`).
+    #[default]
+    Narrow,
+    /// UTF-8 character constant (`u8'a'`).
+    Utf8,
+    /// Wide character constant (`L'a'`).
+    Wide,
+    /// UTF-16 character constant (`u'a'`).
+    Utf16,
+    /// UTF-32 character constant (`U'a'`).
+    Utf32,
+}
+
+impl CharEncoding {
+    /// Returns the source-language prefix spelling (empty for [`Self::Narrow`]).
+    #[must_use]
+    pub const fn prefix(self) -> &'static str {
+        match self {
+            Self::Narrow => "",
+            Self::Utf8 => "u8",
+            Self::Wide => "L",
+            Self::Utf16 => "u",
+            Self::Utf32 => "U",
+        }
+    }
+}
+
+/// Encoding prefix carried by a C string literal token.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum StringEncoding {
+    /// Ordinary narrow string literal (`"..."`).
+    Narrow,
+    /// UTF-8 string literal (`u8"..."`).
+    Utf8,
+    /// Wide string literal (`L"..."`).
+    Wide,
+    /// UTF-16 string literal (`u"..."`).
+    Utf16,
+    /// UTF-32 string literal (`U"..."`).
+    Utf32,
+}
+
 /// The kind of a *finalized* token.
 ///
 /// Finalized tokens are produced after preprocessing, during token finalization in the
@@ -537,19 +582,39 @@ pub enum TokenKind {
     Keyword(Keyword),
     /// An identifier.
     Identifier(Symbol),
-    /// An integer constant and whether it carried an unsigned suffix.
+    /// An integer constant, whether it carried an unsigned suffix, and its optional raw spelling.
     Integer {
         /// The parsed value.
         value: i128,
         /// Whether an unsigned suffix (`u`/`U`) was present.
         unsigned: bool,
+        /// The original interned source spelling (e.g. `"0xffffffff"`, `"1UL"`), if preserved.
+        spelling: Option<Symbol>,
     },
     /// A floating constant, kept as its interned spelling for now.
     Float(Symbol),
-    /// A character constant's value.
-    Char(u32),
-    /// A string literal's interned contents (after concatenation).
+    /// A character constant's decoded code value and encoding prefix.
+    Char {
+        /// Decoded character code value.
+        value: u32,
+        /// Encoding prefix (`Narrow`, `Utf8`, `Wide`, `Utf16`, `Utf32`).
+        encoding: CharEncoding,
+    },
+    /// An ordinary narrow string literal's interned contents (after concatenation) whose raw
+    /// bytes match its UTF-8 encoding.
     String(Symbol),
+    /// A string literal carrying an explicit encoding prefix (`u8`, `L`, `u`, `U`) or exact
+    /// raw byte/code-unit data that differs from the UTF-8 encoding of `text` (e.g. `"\xff"`,
+    /// `U"\x100"`).
+    ByteString {
+        /// Encoding prefix of the concatenated string literal.
+        encoding: StringEncoding,
+        /// Decoded text symbol for human-readable display and compatibility.
+        text: Symbol,
+        /// Lowercase hex encoding of raw bytes (`Narrow`/`Utf8`: 2 hex digits per byte) or
+        /// `u32` code units (`Wide`/`Utf16`/`Utf32`: 8 big-endian hex digits per code unit).
+        hex: Symbol,
+    },
     /// A punctuator.
     Punct(Punctuator),
     /// The end of the token stream.

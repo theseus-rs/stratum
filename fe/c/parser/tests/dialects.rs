@@ -96,4 +96,28 @@ fn c23_features_are_rejected_by_c17() {
 #[test]
 fn c23_nested_attribute_tokens_are_skipped() {
     assert_ok_with_dialect("[[outer([[inner]])]] int x;", Dialect::C23);
+    assert_ok_with_dialect("[[vendor::attr(a[b[0]])]] int x;", Dialect::C23);
+    assert_ok_with_dialect(
+        "void f(void) { [[vendor::attr(a[b[0]])]] int y; }",
+        Dialect::C23,
+    );
+    assert_ok_with_dialect(
+        "void f(void) { int y = 0; [[vendor::attr(a[b[0]])]] y = 1; }",
+        Dialect::C23,
+    );
+    assert_ok_with_dialect("[[vendor::attr([[0] + 1])]] int x;", Dialect::C23);
+    assert_ok_with_dialect("[[vendor::attr({a[0], b[1]})]] int x;", Dialect::C23);
+    assert_ok_with_dialect("int [[vendor::attr(a[b[0]])]] *p;", Dialect::C23);
+    assert_errors_with_dialect("[[vendor::attr([)]] int x;", Dialect::C23);
+    assert_errors_with_dialect("[[vendor::attr(a[b[0])]] int x;", Dialect::C23);
+}
+
+#[test]
+fn parameterless_variadic_and_multiline_strings_respect_dialect() {
+    assert_ok_with_dialect("int f(...);", Dialect::C23);
+    assert_ok_with_dialect("int f(int a, ...);", Dialect::C89);
+    for dialect in [Dialect::C89, Dialect::C99, Dialect::C11, Dialect::C17] {
+        assert_errors_with_dialect("int f(...);", dialect);
+    }
+    assert_ok_with_dialect("const char *s = \"hello \"\n\"world\";", Dialect::C89);
 }

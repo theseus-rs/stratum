@@ -1,7 +1,9 @@
 //! The C AST container: a node arena with parallel spans and an interner.
 
 use crate::alloc_prelude::*;
+use crate::literal::StringEncoding;
 use crate::node::CNode;
+use alloc::collections::BTreeMap;
 use core::ops::Index;
 use stratum_arena::{Arena, Id, Interner, Symbol};
 use stratum_diagnostics::Span;
@@ -33,6 +35,10 @@ pub struct CAst {
     nodes: Arena<CNode>,
     spans: Vec<Span>,
     root: Option<CNodeId>,
+    string_literal_bytes: BTreeMap<u32, Vec<u8>>,
+    string_literal_encodings: BTreeMap<u32, StringEncoding>,
+    string_literal_units: BTreeMap<u32, Vec<u32>>,
+    string_literal_unit_escapes: BTreeMap<u32, Vec<bool>>,
 }
 
 impl CAst {
@@ -44,6 +50,10 @@ impl CAst {
             nodes: Arena::new(),
             spans: Vec::new(),
             root: None,
+            string_literal_bytes: BTreeMap::new(),
+            string_literal_encodings: BTreeMap::new(),
+            string_literal_units: BTreeMap::new(),
+            string_literal_unit_escapes: BTreeMap::new(),
         }
     }
 
@@ -58,6 +68,10 @@ impl CAst {
             nodes: Arena::new(),
             spans: Vec::new(),
             root: None,
+            string_literal_bytes: BTreeMap::new(),
+            string_literal_encodings: BTreeMap::new(),
+            string_literal_units: BTreeMap::new(),
+            string_literal_unit_escapes: BTreeMap::new(),
         }
     }
 
@@ -132,6 +146,61 @@ impl CAst {
     pub fn root(&self) -> Option<CNodeId> {
         self.root
     }
+
+    /// Records the exact narrow-string byte sequence for a [`CNode::StringLiteral`] node when it
+    /// differs from the UTF-8 encoding of its interned text (e.g. numeric escapes like `"\xff"`).
+    pub fn set_string_literal_bytes(&mut self, id: CNodeId, bytes: Vec<u8>) {
+        self.string_literal_bytes.insert(id.raw(), bytes);
+    }
+
+    /// Returns the exact narrow-string byte sequence recorded for `id`, if any.
+    #[must_use]
+    pub fn string_literal_bytes(&self, id: CNodeId) -> Option<&[u8]> {
+        self.string_literal_bytes.get(&id.raw()).map(Vec::as_slice)
+    }
+
+    /// Records the encoding prefix for a [`CNode::StringLiteral`] node.
+    pub fn set_string_literal_encoding(&mut self, id: CNodeId, encoding: StringEncoding) {
+        if encoding == StringEncoding::Narrow {
+            let _ = self.string_literal_encodings.remove(&id.raw());
+        } else {
+            self.string_literal_encodings.insert(id.raw(), encoding);
+        }
+    }
+
+    /// Returns the encoding prefix recorded for `id` (defaulting to [`StringEncoding::Narrow`]).
+    #[must_use]
+    pub fn string_literal_encoding(&self, id: CNodeId) -> StringEncoding {
+        self.string_literal_encodings
+            .get(&id.raw())
+            .copied()
+            .unwrap_or(StringEncoding::Narrow)
+    }
+
+    /// Records the decoded code-unit sequence for a wide/UTF-16/UTF-32 [`CNode::StringLiteral`].
+    pub fn set_string_literal_units(&mut self, id: CNodeId, units: Vec<u32>) {
+        self.string_literal_units.insert(id.raw(), units);
+    }
+
+    /// Returns the decoded code-unit sequence recorded for `id`, if any.
+    #[must_use]
+    pub fn string_literal_units(&self, id: CNodeId) -> Option<&[u32]> {
+        self.string_literal_units.get(&id.raw()).map(Vec::as_slice)
+    }
+
+    /// Records per-unit escape provenance (`true` for escape sequences, `false` for unescaped
+    /// source characters) parallel to [`Self::string_literal_units`].
+    pub fn set_string_literal_unit_escapes(&mut self, id: CNodeId, escapes: Vec<bool>) {
+        self.string_literal_unit_escapes.insert(id.raw(), escapes);
+    }
+
+    /// Returns the per-unit escape provenance flags recorded for `id`, if any.
+    #[must_use]
+    pub fn string_literal_unit_escapes(&self, id: CNodeId) -> Option<&[bool]> {
+        self.string_literal_unit_escapes
+            .get(&id.raw())
+            .map(Vec::as_slice)
+    }
 }
 
 impl Default for CAst {
@@ -190,5 +259,39 @@ mod tests {
         assert_eq!(ast.resolve(sym).unwrap(), "existing");
         assert_eq!(ast.node_count(), 0);
         assert_eq!(ast.root(), None);
+    }
+
+    #[test]
+    fn string_literal_metadata_round_trips() {
+        use crate::literal::StringEncoding;
+
+        let mut map = SourceMap::new();
+        let file = map.add_root("t.c", "\"hi\"").unwrap();
+        let span = Span::new(file, 0, 4);
+        let mut ast = CAst::new();
+        let sym = ast.intern("hi").unwrap();
+        let id = ast.alloc(CNode::StringLiteral(sym), span).unwrap();
+
+        assert_eq!(ast.string_literal_bytes(id), None);
+        assert_eq!(ast.string_literal_encoding(id), StringEncoding::Narrow);
+        assert_eq!(ast.string_literal_units(id), None);
+        assert_eq!(ast.string_literal_unit_escapes(id), None);
+
+        ast.set_string_literal_bytes(id, vec![b'h', 0xff]);
+        assert_eq!(ast.string_literal_bytes(id), Some(&[b'h', 0xff][..]));
+
+        ast.set_string_literal_encoding(id, StringEncoding::Wide);
+        assert_eq!(ast.string_literal_encoding(id), StringEncoding::Wide);
+        ast.set_string_literal_encoding(id, StringEncoding::Narrow);
+        assert_eq!(ast.string_literal_encoding(id), StringEncoding::Narrow);
+
+        ast.set_string_literal_units(id, vec![0x68, 0x69]);
+        assert_eq!(ast.string_literal_units(id), Some(&[0x68, 0x69][..]));
+
+        ast.set_string_literal_unit_escapes(id, vec![false, true]);
+        assert_eq!(
+            ast.string_literal_unit_escapes(id),
+            Some(&[false, true][..])
+        );
     }
 }

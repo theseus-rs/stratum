@@ -2,7 +2,8 @@
 //! and how statement bodies nest.
 
 mod common;
-use common::{assert_dump, assert_ok};
+use common::{assert_dump, assert_ok, run_with_dialect};
+use stratum_c_lexer::Dialect;
 
 /// Wraps `body` inside `f` and asserts the dumped block contents.
 fn stmt(body: &str, expected_inner: &str) {
@@ -113,11 +114,52 @@ fn goto_and_label() {
 #[test]
 fn c23_label_with_declaration_and_empty_body() {
     assert_ok("int f() { label_decl: int x; label_empty: }");
+    assert_ok("int f() { a: b: int x = 1; c: d: }");
+    assert_ok("int f(int x) { switch (x) { case 1: int y = 1; break; default: } }");
+}
+
+#[test]
+fn c23_label_decl_and_bare_rbrace_rejected_in_substatements() {
+    for bad in [
+        "int f(int x) { if (x) L: int y = 1; return x; }",
+        "int f(int x) { if (x) L1: L2: int y = 1; return x; }",
+        "int f(int x) { if (x) ; else L: int y = 1; return x; }",
+        "int f(int x) { while (x) L: int y = 1; return x; }",
+        "int f(int x) { for (; x;) L: int y = 1; return x; }",
+        "int f(int x) { switch (x) case 1: int y = 1; return x; }",
+        "int f(int x) { if (x) L: }",
+        "int f(int x) { while (x) L: }",
+        "int f(int x) { if (x) ; else L: }",
+        "int f(int x) { switch (x) default: }",
+    ] {
+        let parsed = run_with_dialect(bad, Dialect::C23);
+        assert!(
+            parsed.has_errors,
+            "expected C23 parse error for non-block-item label: {bad}"
+        );
+    }
 }
 
 #[test]
 fn empty_local_declaration_and_static_assert() {
-    assert_ok("int f() { int; _Static_assert(1, \"ok\"); }");
+    assert_ok("int f() { struct S; enum { A = 1 }; _Static_assert(1, \"ok\"); }");
+    for bad in [
+        "int;",
+        "typedef int;",
+        "static const int;",
+        "double _Complex;",
+        "_BitInt(8);",
+        "typeof(int);",
+        "struct { int x; };",
+        "int f(void) { int; return 0; }",
+        "int f(void) { typedef int; return 0; }",
+    ] {
+        let parsed = run_with_dialect(bad, Dialect::C23);
+        assert!(
+            parsed.has_errors,
+            "expected ISO C §6.7p2 parse error for declaratorless declaration: {bad}"
+        );
+    }
 }
 
 #[test]

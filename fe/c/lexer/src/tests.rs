@@ -1,7 +1,7 @@
 //! Unit tests for the C lexer.
 
 use crate::alloc_prelude::*;
-use crate::{Dialect, Keyword, PpTokenKind, Punctuator, lex};
+use crate::{CharEncoding, Dialect, Keyword, PpTokenKind, Punctuator, lex};
 use stratum_arena::Interner;
 use stratum_diagnostics::{FileId, SourceMap};
 
@@ -518,4 +518,13 @@ fn lexes_leading_dot_number_star_in_comment_lone_cr_splice_and_partial_digraph()
         kind(&partial, 2),
         Some(PpTokenKind::Identifier(_))
     ));
+}
+
+#[test]
+fn char_encoding_prefixes_are_stable() {
+    assert_eq!(CharEncoding::Narrow.prefix(), "");
+    assert_eq!(CharEncoding::Utf8.prefix(), "u8");
+    assert_eq!(CharEncoding::Wide.prefix(), "L");
+    assert_eq!(CharEncoding::Utf16.prefix(), "u");
+    assert_eq!(CharEncoding::Utf32.prefix(), "U");
 }

@@ -840,6 +840,8 @@ dependencies = [
  "stratum_c_preprocessor",
  "stratum_c_sema",
  "stratum_diagnostics",
+ "stratum_hir",
+ "stratum_mir",
 ]
 
 [[package]]
@@ -1841,6 +1843,7 @@ version = "0.1.0"
 dependencies = [
  "stratum_arena",
  "stratum_diagnostics",
+ "stratum_utils",
 ]
 
 [[package]]
@@ -1848,6 +1851,26 @@ name = "stratum_macho"
 version = "0.1.0"
 dependencies = [
  "stratum_oir",
+]
+
+[[package]]
+name = "stratum_mir"
+version = "0.1.0"
+dependencies = [
+ "stratum_arena",
+ "stratum_c_bridge",
+ "stratum_c_lexer",
+ "stratum_c_parser",
+ "stratum_diagnostics",
+ "stratum_hir",
+ "stratum_utils",
+]
+
+[[package]]
+name = "stratum_mir_driver"
+version = "0.1.0"
+dependencies = [
+ "stratum_mir",
 ]
 
 [[package]]

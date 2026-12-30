@@ -132,9 +132,19 @@ impl Parser<'_> {
     fn parse_sizeof(&mut self) -> PResult<CNodeId> {
         let start = self.bump().span; // `sizeof`
         if self.is_punct(Punctuator::LParen) && self.lparen_starts_type() {
-            self.bump();
+            let lparen_start = self.bump().span;
             let type_name = self.parse_type_name()?;
             let end = self.expect_punct(Punctuator::RParen)?;
+            if self.is_punct(Punctuator::LBrace) {
+                self.require(Dialect::C99, "compound literal")?;
+                let init = self.parse_brace_initializer()?;
+                let lit_span = lparen_start.to(self.ast.span(init));
+                let literal =
+                    self.alloc_node(CNode::CompoundLiteral { type_name, init }, lit_span)?;
+                let operand = self.parse_postfix_continuation(literal)?;
+                let span = start.to(self.ast.span(operand));
+                return self.alloc_node(CNode::SizeofExpr(operand), span);
+            }
             return self.alloc_node(CNode::SizeofType(type_name), start.to(end));
         }
         let operand = self.parse_unary()?;
@@ -154,9 +164,19 @@ impl Parser<'_> {
         }
         let start = self.bump().span;
         if self.is_punct(Punctuator::LParen) && self.lparen_starts_type() {
-            self.bump();
+            let lparen_start = self.bump().span;
             let type_name = self.parse_type_name()?;
             let end = self.expect_punct(Punctuator::RParen)?;
+            if self.is_punct(Punctuator::LBrace) {
+                self.require(Dialect::C23, "`alignof` expression operand")?;
+                let init = self.parse_brace_initializer()?;
+                let lit_span = lparen_start.to(self.ast.span(init));
+                let literal =
+                    self.alloc_node(CNode::CompoundLiteral { type_name, init }, lit_span)?;
+                let operand = self.parse_postfix_continuation(literal)?;
+                let span = start.to(self.ast.span(operand));
+                return self.alloc_node(CNode::AlignofExpr(operand), span);
+            }
             return self.alloc_node(CNode::AlignofType(type_name), start.to(end));
         }
         self.require(Dialect::C23, "`alignof` expression operand")?;
@@ -237,7 +257,7 @@ impl Parser<'_> {
                 self.bump();
                 self.alloc_node(CNode::Ident(sym), token.span)
             }
-            TokenKind::Integer { .. } | TokenKind::Char(_) => self.parse_int_like(),
+            TokenKind::Integer { .. } | TokenKind::Char { .. } => self.parse_int_like(),
             TokenKind::Float(sym) => {
                 self.bump();
                 self.alloc_node(CNode::FloatLiteral(sym), token.span)
@@ -245,6 +265,51 @@ impl Parser<'_> {
             TokenKind::String(sym) => {
                 self.bump();
                 self.alloc_node(CNode::StringLiteral(sym), token.span)
+            }
+            TokenKind::ByteString {
+                encoding,
+                text,
+                hex,
+            } => {
+                self.bump();
+                let node = self.alloc_node(CNode::StringLiteral(text), token.span)?;
+                let ast_enc = match encoding {
+                    stratum_c_lexer::StringEncoding::Narrow => {
+                        stratum_c_ast::StringEncoding::Narrow
+                    }
+                    stratum_c_lexer::StringEncoding::Utf8 => stratum_c_ast::StringEncoding::Utf8,
+                    stratum_c_lexer::StringEncoding::Wide => stratum_c_ast::StringEncoding::Wide,
+                    stratum_c_lexer::StringEncoding::Utf16 => stratum_c_ast::StringEncoding::Utf16,
+                    stratum_c_lexer::StringEncoding::Utf32 => stratum_c_ast::StringEncoding::Utf32,
+                };
+                self.ast.set_string_literal_encoding(node, ast_enc);
+                if let Ok(hex_str) = self.ast.resolve(hex) {
+                    match ast_enc {
+                        stratum_c_ast::StringEncoding::Narrow
+                        | stratum_c_ast::StringEncoding::Utf8 => {
+                            if let Some(bytes) = stratum_c_ast::decode_bytes_hex(hex_str) {
+                                self.ast.set_string_literal_bytes(node, bytes);
+                            }
+                        }
+                        stratum_c_ast::StringEncoding::Wide => {
+                            if let Some(tagged) = stratum_c_ast::decode_tagged_units_hex(hex_str) {
+                                let (units, escapes): (Vec<u32>, Vec<bool>) =
+                                    tagged.into_iter().unzip();
+                                self.ast.set_string_literal_units(node, units);
+                                self.ast.set_string_literal_unit_escapes(node, escapes);
+                            } else if let Some(units) = stratum_c_ast::decode_units_hex(hex_str) {
+                                self.ast.set_string_literal_units(node, units);
+                            }
+                        }
+                        stratum_c_ast::StringEncoding::Utf16
+                        | stratum_c_ast::StringEncoding::Utf32 => {
+                            if let Some(units) = stratum_c_ast::decode_units_hex(hex_str) {
+                                self.ast.set_string_literal_units(node, units);
+                            }
+                        }
+                    }
+                }
+                Ok(node)
             }
             TokenKind::Keyword(Keyword::True) => {
                 self.bump();
@@ -260,6 +325,18 @@ impl Parser<'_> {
             }
             TokenKind::Keyword(Keyword::Generic) => self.parse_generic_selection(),
             TokenKind::Punct(Punctuator::LParen) => {
+                if self.lparen_starts_type() {
+                    let start = self.bump().span;
+                    let type_name = self.parse_type_name()?;
+                    self.expect_punct(Punctuator::RParen)?;
+                    if !self.is_punct(Punctuator::LBrace) {
+                        return Err(self.error("expected `{` for compound literal"));
+                    }
+                    self.require(Dialect::C99, "compound literal")?;
+                    let init = self.parse_brace_initializer()?;
+                    let span = start.to(self.ast.span(init));
+                    return self.alloc_node(CNode::CompoundLiteral { type_name, init }, span);
+                }
                 self.bump();
                 let expr = self.parse_expr()?;
                 self.expect_punct(Punctuator::RParen)?;
@@ -272,15 +349,35 @@ impl Parser<'_> {
     /// Parses an integer or character literal, recording its spelling for later evaluation.
     fn parse_int_like(&mut self) -> PResult<CNodeId> {
         let token = self.bump();
-        let text = match token.kind {
-            TokenKind::Integer { value, .. } => value.to_string(),
-            TokenKind::Char(value) => value.to_string(),
-            _ => return Err(self.error_at(token.span, "expected an integer or character literal")),
-        };
-        let sym = self.intern_ast(&text)?;
         let node = match token.kind {
-            TokenKind::Char(_) => CNode::CharLiteral(sym),
-            _ => CNode::IntLiteral(sym),
+            TokenKind::Integer {
+                spelling: Some(sym),
+                ..
+            } => CNode::IntLiteral(sym),
+            TokenKind::Integer {
+                value, unsigned, ..
+            } => {
+                let text = if unsigned {
+                    format!("{value}u")
+                } else {
+                    value.to_string()
+                };
+                CNode::IntLiteral(self.intern_ast(&text)?)
+            }
+            TokenKind::Char { value, encoding } => {
+                let ast_enc = match encoding {
+                    stratum_c_lexer::CharEncoding::Narrow => stratum_c_ast::CharEncoding::Narrow,
+                    stratum_c_lexer::CharEncoding::Utf8 => stratum_c_ast::CharEncoding::Utf8,
+                    stratum_c_lexer::CharEncoding::Wide => stratum_c_ast::CharEncoding::Wide,
+                    stratum_c_lexer::CharEncoding::Utf16 => stratum_c_ast::CharEncoding::Utf16,
+                    stratum_c_lexer::CharEncoding::Utf32 => stratum_c_ast::CharEncoding::Utf32,
+                };
+                CNode::CharLiteral {
+                    value: self.intern_ast(&value.to_string())?,
+                    encoding: ast_enc,
+                }
+            }
+            _ => return Err(self.error_at(token.span, "expected an integer or character literal")),
         };
         self.alloc_node(node, token.span)
     }
@@ -512,5 +609,118 @@ mod tests {
             dialect: Dialect::DEFAULT,
         };
         assert!(parser.parse_alignof().is_err());
+    }
+
+    #[test]
+    fn sizeof_and_alignof_compound_literals_and_invalid_primary_cast() {
+        let parse_c23 = |src: &str| {
+            let mut interner = Interner::new();
+            let lexed = stratum_c_lexer::lex(src, FileId::from_raw(0), &mut interner).unwrap();
+            let finalized =
+                crate::finalize_with_dialect(&lexed.tokens, &mut interner, Dialect::C23);
+            crate::parse_with_dialect(&finalized.tokens, interner, Dialect::C23).unwrap()
+        };
+
+        let ok = parse_c23(
+            "int f(void) { return (int)sizeof (int){1} + (int)sizeof (int[]){1, 2}[0] + (int)alignof (int){1}; }",
+        );
+        assert!(!ok.has_errors(), "unexpected errors: {:?}", ok.diagnostics);
+
+        let err = parse_c23("void f(int x) { ++(int)x; }");
+        assert!(err.has_errors());
+    }
+
+    #[test]
+    fn parse_primary_handles_all_byte_string_and_char_encodings() {
+        let src = r#"void f(void) {
+            const void *a = "\xff";
+            const void *b = u8"hi";
+            const void *c = L"hi";
+            const void *d = u"hi";
+            const void *e = U"hi";
+            int k = 'a' + u8'a' + L'a' + u'a' + U'a';
+        }"#;
+        let mut interner = Interner::new();
+        let lexed = stratum_c_lexer::lex(src, FileId::from_raw(0), &mut interner).unwrap();
+        let finalized = crate::finalize_with_dialect(&lexed.tokens, &mut interner, Dialect::C23);
+        assert!(finalized.diagnostics.is_empty());
+        let parsed = crate::parse_with_dialect(&finalized.tokens, interner, Dialect::C23).unwrap();
+        assert!(!parsed.has_errors());
+
+        // Exercise ByteString hex-decoding fallback branches directly.
+        let uninterned = [Token {
+            kind: TokenKind::ByteString {
+                encoding: stratum_c_lexer::StringEncoding::Narrow,
+                text: Symbol::default(),
+                hex: Symbol::default(),
+            },
+            span: span(),
+        }];
+        let mut empty_parser = Parser {
+            tokens: &uninterned,
+            pos: 0,
+            ast: CAst::with_interner(Interner::new()),
+            diagnostics: Vec::new(),
+            names: vec![HashMap::default()],
+            dialect: Dialect::C23,
+        };
+        let n0 = empty_parser.parse_primary().ok().unwrap();
+        assert_eq!(empty_parser.ast.string_literal_bytes(n0), None);
+
+        let mut interner = Interner::new();
+        let text = interner.intern("A").unwrap();
+        let bad_hex = interner.intern("zz").unwrap();
+        let plain_units_hex = interner.intern("00000041").unwrap();
+        let tokens = [
+            Token {
+                kind: TokenKind::ByteString {
+                    encoding: stratum_c_lexer::StringEncoding::Narrow,
+                    text,
+                    hex: bad_hex,
+                },
+                span: span(),
+            },
+            Token {
+                kind: TokenKind::ByteString {
+                    encoding: stratum_c_lexer::StringEncoding::Wide,
+                    text,
+                    hex: plain_units_hex,
+                },
+                span: span(),
+            },
+            Token {
+                kind: TokenKind::ByteString {
+                    encoding: stratum_c_lexer::StringEncoding::Wide,
+                    text,
+                    hex: bad_hex,
+                },
+                span: span(),
+            },
+            Token {
+                kind: TokenKind::ByteString {
+                    encoding: stratum_c_lexer::StringEncoding::Utf16,
+                    text,
+                    hex: bad_hex,
+                },
+                span: span(),
+            },
+        ];
+        let mut parser = Parser {
+            tokens: &tokens,
+            pos: 0,
+            ast: CAst::with_interner(interner),
+            diagnostics: Vec::new(),
+            names: vec![HashMap::default()],
+            dialect: Dialect::C23,
+        };
+        let n1 = parser.parse_primary().ok().unwrap();
+        assert_eq!(parser.ast.string_literal_bytes(n1), None);
+        let n2 = parser.parse_primary().ok().unwrap();
+        assert_eq!(parser.ast.string_literal_units(n2), Some(&[0x41][..]));
+        assert_eq!(parser.ast.string_literal_unit_escapes(n2), None);
+        let n3 = parser.parse_primary().ok().unwrap();
+        assert_eq!(parser.ast.string_literal_units(n3), None);
+        let n4 = parser.parse_primary().ok().unwrap();
+        assert_eq!(parser.ast.string_literal_units(n4), None);
     }
 }

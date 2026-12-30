@@ -100,6 +100,7 @@ fn malformed_ast_expression_statement_is_rejected() -> TestResult {
                 derivations: vec![Derivation::Function {
                     params: Vec::new(),
                     variadic: false,
+                    has_prototype: true,
                 }],
             },
             body,
@@ -430,6 +431,8 @@ fn synthetic_control_function(
             variadic: true,
             flags: DeclFlags {
                 storage: Some(StorageClass::Static),
+                thread_local: false,
+                constexpr: false,
                 inline: true,
                 noreturn: true,
             },
@@ -461,7 +464,7 @@ fn raises_synthetic_hir_edges() -> TestResult {
     require_contains(&out, "long l;")?;
     require_contains(&out, "int (*fnp)(void);")?;
     require_contains(&out, "int (*vfp)(int, ...);")?;
-    require_contains(&out, "\"\\\\\\\"\\t\\r\\x7\"")?;
+    require_contains(&out, "\"\\\\\\\"\\t\\r\\007\"")?;
     require_contains(&out, "static inline _Noreturn int run(int y, ...)")?;
     require_contains(&out, "for (")?;
     Ok(())
@@ -667,4 +670,126 @@ fn raising_a_statement_with_an_illegal_expression_is_an_error() {
     let module = hir.alloc(HirNode::Module(vec![func]), span()).unwrap();
     hir.set_root(module);
     assert!(raise(&hir).is_err());
+}
+
+#[test]
+fn raises_vla_bound_and_decimal128_and_propagates_bad_string_symbol() -> TestResult {
+    // VLA parameter / local array length expression round-trips through raising.
+    let vla_out = raised("void f(int n) { int a[n + 1]; }")?;
+    require_contains(&vla_out, "[(n + 1)]")?;
+
+    // Unranked 128-bit float raises to _Decimal128.
+    let mut hir = HirContext::new();
+    let f128 = hir.alloc_type(HirType::Float { bits: 128 })?;
+    let name = hir.intern("d")?;
+    let var = hir.alloc(
+        HirNode::Var {
+            name,
+            ty: f128,
+            flags: DeclFlags::default(),
+            init: None,
+        },
+        span(),
+    )?;
+    let root = hir.alloc(HirNode::Module(vec![var]), span())?;
+    hir.set_root(root);
+    let d128_out = raise(&hir)?;
+    require_contains(&d128_out, "_Decimal128 d;")?;
+
+    // Invalid string literal symbol returns Err instead of silently printing "<invalid>".
+    let mut other_hir = HirContext::new();
+    let _ = other_hir.intern("s0")?;
+    let _ = other_hir.intern("s1")?;
+    let bogus_sym = other_hir.intern("s2")?;
+    let mut bad_hir = HirContext::new();
+    let bad_str = bad_hir.alloc(HirNode::StringLiteral(bogus_sym), span())?;
+    let ret = bad_hir.alloc(HirNode::Return(Some(bad_str)), span())?;
+    let blk = bad_hir.alloc(HirNode::Block(vec![ret]), span())?;
+    let f_sym = bad_hir.intern("f")?;
+    let ch = bad_hir.alloc_type(HirType::Int {
+        signed: true,
+        width: IntWidth::W8,
+    })?;
+    let ch_ptr = bad_hir.alloc_type(HirType::Pointer(ch))?;
+    let func = bad_hir.alloc(
+        HirNode::Function {
+            name: f_sym,
+            params: Vec::new(),
+            ret: ch_ptr,
+            variadic: false,
+            flags: DeclFlags::default(),
+            body: Some(blk),
+        },
+        span(),
+    )?;
+    let mod_node = bad_hir.alloc(HirNode::Module(vec![func]), span())?;
+    bad_hir.set_root(mod_node);
+    if raise(&bad_hir).is_ok() {
+        return Err(
+            std::io::Error::other("expected error on invalid string literal symbol").into(),
+        );
+    }
+    Ok(())
+}
+
+#[test]
+fn raises_atomic_groups_labeled_groups_func_alias_groups_and_decimals() -> TestResult {
+    // Grouped `_Atomic(T)` and qualified `const _Atomic(T)` declarations.
+    let out = raised("_Atomic(int) a, b; const _Atomic(int) c, d;")?;
+    require_contains(&out, "_Atomic(int) a, b;")?;
+    require_contains(&out, "const _Atomic(int) c, d;")?;
+
+    // Switch labels preceding multi-declarator declarations.
+    let out = raised(
+        "void f(int x) { switch (x) { case 1: int a = 1, b = 2; break; default: int c = 3, d = 4; break; } }",
+    )?;
+    require_contains(&out, "case 1: int a = 1, b = 2;")?;
+    require_contains(&out, "default: int c = 3, d = 4;")?;
+
+    // Grouped var with hoisted init def and grouped function declarations without decl_hoisted.
+    let out = raised("int a = sizeof(struct S1 { int x; }), b = 2; int f(int x), g(int y);")?;
+    require_contains(&out, "_S1 { int x; }")?;
+    require_contains(&out, "int f(int x), g(int y);")?;
+
+    // Function-typedef group merging across matching, mismatched-flag, and mismatched-name decls.
+    let out = raised(
+        "typedef int F(void); \
+         typedef int G; \
+         F f1; F *fp1, *fq1; \
+         F *fp2, *fq2; F f2; \
+         static F sf1; extern F *efp1, *efq1; \
+         extern F *efp2, *efq2; static F sf2; \
+         F f3; G ga, gb; \
+         G gc, gd; F f4; \
+         F f5; int ia, ib;",
+    )?;
+    require_contains(&out, "F f1, *fp1, *fq1;")?;
+    require_contains(&out, "F *fp2, *fq2, f2;")?;
+    require_contains(&out, "static F sf1;")?;
+    require_contains(&out, "extern F *efp1, *efq1;")?;
+    require_contains(&out, "G ga, gb;")?;
+    require_contains(&out, "int ia, ib;")?;
+
+    // `register` parameter, qualified anonymous record member, inline enum param, trailing
+    // non-member forward tag inside a parameter struct, `long long` / `unsigned long long`,
+    // and C23 decimal floats.
+    let out = raised(
+        "void reg_fn(register int x) {} \
+         struct QualAnon { const struct { int a; }; }; \
+         void enum_param(enum E { A = 1 } e); \
+         void fwd_in_param(struct Outer { int x; struct InnerFwd; } *p); \
+         long long ll; unsigned long long ull; \
+         _Decimal32 d32; _Decimal64 d64; _Decimal128 d128;",
+    )?;
+    require_contains(&out, "register int x")?;
+    require_contains(&out, "const struct { int a; };")?;
+    require_contains(&out, "enum")?;
+    require_contains(&out, "_InnerFwd;")?;
+    require_contains(&out, "long long ll;")?;
+    require_contains(&out, "unsigned long long ull;")?;
+    require_contains(&out, "_Decimal32 d32;")?;
+    require_contains(&out, "_Decimal64 d64;")?;
+    require_contains(&out, "_Decimal128 d128;")?;
+
+    Ok(())
 }

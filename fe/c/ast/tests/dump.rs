@@ -85,7 +85,13 @@ fn public_dump_covers_normal_library_instantiation() -> TestResult {
     let float = ast.intern("1.0")?;
     let float = ast.alloc(CNode::FloatLiteral(float), span())?;
     let ch = ast.intern("'a'")?;
-    let ch = ast.alloc(CNode::CharLiteral(ch), span())?;
+    let ch = ast.alloc(
+        CNode::CharLiteral {
+            value: ch,
+            encoding: stratum_c_ast::CharEncoding::Narrow,
+        },
+        span(),
+    )?;
     let unary = ast.alloc(
         CNode::Unary {
             op: UnaryOp::Not,

@@ -277,9 +277,14 @@ fn mips(name: &str, eight_argument_registers: bool) -> Option<u32> {
         "v0" | "v1" => numbered(name, "v", 1, 2),
         "a0" | "a1" | "a2" | "a3" => numbered(name, "a", 3, 4),
         "a4" | "a5" | "a6" | "a7" if eight_argument_registers => numbered(name, "a", 7, 4),
-        "t0" | "t1" | "t2" | "t3" if eight_argument_registers => numbered(name, "t", 3, 12),
-        "t4" | "t5" | "t6" | "t7" if eight_argument_registers => numbered(name, "t", 7, 8),
-        "t0" | "t1" | "t2" | "t3" | "t4" | "t5" | "t6" | "t7" => numbered(name, "t", 7, 8),
+        "t0" | "t1" | "t2" | "t3" => {
+            if eight_argument_registers {
+                numbered(name, "t", 3, 12)
+            } else {
+                numbered(name, "t", 7, 8)
+            }
+        }
+        "t4" | "t5" | "t6" | "t7" => numbered(name, "t", 7, 8),
         "s0" | "s1" | "s2" | "s3" | "s4" | "s5" | "s6" | "s7" => numbered(name, "s", 7, 16),
         "t8" | "t9" => numbered(name, "t", 9, 16),
         "k0" | "k1" => numbered(name, "k", 1, 26),

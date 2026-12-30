@@ -23,7 +23,13 @@ mod ops;
 mod tree;
 
 pub use error::{Error, Result};
-pub use literal::{decode_char_literal, decode_string_literal, parse_integer};
+pub use literal::{
+    CharEncoding, FloatLiteralInfo, FloatSuffix, StringEncoding, char_literal_encoding,
+    decode_bytes_hex, decode_char_literal, decode_string_literal, decode_string_literal_bytes,
+    decode_string_literal_units, decode_string_literal_units_tagged, decode_tagged_units_hex,
+    decode_units_hex, encode_bytes_hex, encode_tagged_units_hex, encode_units_hex,
+    parse_float_literal, parse_integer, parse_integer_suffix, string_literal_encoding,
+};
 pub use node::{
     AlignmentSpecifier, CNode, DeclSpecifiers, Declarator, Derivation, Designator, Enumerator,
     FieldDecl, GenericAssociation, InitDeclarator, InitItem, ParamDecl, StorageClass, TypeName,

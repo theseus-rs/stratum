@@ -6,7 +6,10 @@
 
 use crate::environment::Environment;
 use crate::error::{Error, ErrorKind, Result};
+#[cfg(not(target_has_atomic = "ptr"))]
+use alloc::rc::Rc as Arc;
 use alloc::string::{String, ToString};
+#[cfg(target_has_atomic = "ptr")]
 use alloc::sync::Arc;
 use alloc::vec::Vec;
 use core::fmt;
@@ -1036,6 +1039,9 @@ mod tests {
     use crate::alloc_prelude::*;
     use crate::environment::Environment;
     use crate::error::ErrorKind;
+    #[cfg(not(target_has_atomic = "ptr"))]
+    use alloc::rc::Rc as Arc;
+    #[cfg(target_has_atomic = "ptr")]
     use alloc::sync::Arc;
     use stratum_diagnostics::{FileId, Span};
     use stratum_gas_expr::{BinaryOp, EvalWarning, Expr};

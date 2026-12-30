@@ -11,6 +11,8 @@ pub enum Error {
     Lowering(stratum_c_bridge::Error),
     /// An error during C parsing.
     Parser(stratum_c_parser::Error),
+    /// An error during MIR lowering, optimization, or verification.
+    Mir(stratum_mir::Error),
 }
 
 impl fmt::Display for Error {
@@ -20,6 +22,7 @@ impl fmt::Display for Error {
             Self::Diagnostics(err) => write!(f, "{err}"),
             Self::Lowering(err) => write!(f, "{err}"),
             Self::Parser(err) => write!(f, "{err}"),
+            Self::Mir(err) => write!(f, "{err}"),
         }
     }
 }
@@ -31,6 +34,7 @@ impl core::error::Error for Error {
             Self::Diagnostics(err) => Some(err),
             Self::Lowering(err) => Some(err),
             Self::Parser(err) => Some(err),
+            Self::Mir(err) => Some(err),
         }
     }
 }
@@ -59,6 +63,12 @@ impl From<stratum_c_parser::Error> for Error {
     }
 }
 
+impl From<stratum_mir::Error> for Error {
+    fn from(err: stratum_mir::Error) -> Self {
+        Self::Mir(err)
+    }
+}
+
 /// Convenience result alias for `stratum_c_driver` operations.
 pub type Result<T> = core::result::Result<T, Error>;
 
@@ -81,6 +91,7 @@ mod tests {
             Error::from(stratum_c_parser::Error::from(
                 stratum_c_ast::Error::InconsistentNodeStorage,
             )),
+            Error::from(stratum_mir::Error::Verify("bad mir".to_string())),
         ];
 
         for err in cases {
