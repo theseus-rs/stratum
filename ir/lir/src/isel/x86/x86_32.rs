@@ -11,7 +11,7 @@ use crate::inst::{
 };
 use crate::isel::common::word::checked_branch_disp;
 use crate::isel::common::{emit_parallel_reg_moves, validate_native_widths};
-use crate::model::{LirBlockId, LirFunction, LirModule};
+use crate::model::{LirBlockId, LirFunction, LirGlobalId, LirModule, LirSection};
 use crate::target::{LirTarget, PhysReg, RegClass};
 use stratum_diagnostics::Span;
 use stratum_mir::AtomicRmwOp;
@@ -45,6 +45,7 @@ pub(crate) fn emit_function(module: &LirModule, func: &LirFunction) -> Result<Em
 }
 
 struct X86_32Isel<'a> {
+    module: &'a LirModule,
     target: LirTarget,
     func: &'a LirFunction,
     code: CodeEmitter,
@@ -70,6 +71,7 @@ impl<'a> X86_32Isel<'a> {
             0
         };
         Self {
+            module,
             target: module.target(),
             func,
             code: CodeEmitter::new(),
@@ -448,12 +450,40 @@ impl<'a> X86_32Isel<'a> {
         );
     }
 
+    fn emit_global_addr(&mut self, dst: u8, global: LirGlobalId, addend: i64, span: Span) {
+        let is_tls = matches!(
+            self.module.global(global).section,
+            LirSection::TData | LirSection::TBss
+        );
+        if is_tls && self.target == LirTarget::X86Linux {
+            // IA-32 ELF Local-Exec TLS:
+            //   movl %gs:0, dst              (65 8B modrm(0, dst, 5) 00 00 00 00)
+            //   addl $sym@ntpoff + addend, dst (81 modrm(3, 0, dst) imm32 [R_386_TLS_LE=14])
+            self.code
+                .push(vec![0x65, 0x8B, modrm(0, dst, 5), 0, 0, 0, 0], span);
+            let _ = self.code.push_with_fixup(
+                vec![0x81, modrm(3, 0, dst), 0, 0, 0, 0],
+                span,
+                EmittedFixup {
+                    offset: 2,
+                    width: 4,
+                    target: LirSymbolRef::Global(global),
+                    kind: RelocKind::Other(14), // R_386_TLS_LE
+                    addend,
+                    pc_relative: Some(false),
+                },
+            );
+        } else {
+            self.emit_sym_imm32(dst, LirSymbolRef::Global(global), addend, span);
+        }
+    }
+
     fn emit_addr_to_reg(&mut self, addr: AddrMode, dst: u8, span: Span) -> (u8, i32) {
         match addr {
             AddrMode::BaseOffset { base, offset } => (self.load_vreg(base, dst, span), offset),
             AddrMode::FrameOffset { slot, offset } => (EBP, self.slot_ebp_off(slot) + offset),
             AddrMode::GlobalOffset { global, offset } => {
-                self.emit_sym_imm32(dst, LirSymbolRef::Global(global), i64::from(offset), span);
+                self.emit_global_addr(dst, global, i64::from(offset), span);
                 (dst, 0)
             }
         }
@@ -509,7 +539,7 @@ impl<'a> X86_32Isel<'a> {
             }
             LirInstKind::GlobalAddr { dst, global } => {
                 let d = self.dst_reg(*dst, ECX);
-                self.emit_sym_imm32(d, LirSymbolRef::Global(*global), 0, span);
+                self.emit_global_addr(d, *global, 0, span);
                 self.commit_dst(*dst, d, span);
             }
             LirInstKind::FuncAddr { dst, func } => {
@@ -1638,6 +1668,7 @@ impl<'a> X86_32Isel<'a> {
                         self.code.push(vec![0xFF, modrm(3, 2, r)], span);
                     }
                 }
+                self.code.record_call_site();
                 for class in [RegClass::Gpr, RegClass::Fpr] {
                     let scratch = if class == RegClass::Gpr { ECX } else { XMM6 };
                     let mut reg_moves: Vec<(u8, u8)> = Vec::new();

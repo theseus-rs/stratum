@@ -1230,6 +1230,7 @@ fn unsupported_mir_constructs_return_clean_errors() {
             .is_err()
     );
 
+    // f128 globals now lower cleanly to 16-byte initialized LIR data.
     let mut mir_f128 = MirModule::with_data_layout(DataLayout::lp64());
     let f128_ty = mir_f128.ty_float(FloatKind::F128).unwrap();
     let gname = mir_f128.intern("bigf").unwrap();
@@ -1245,10 +1246,10 @@ fn unsupported_mir_constructs_return_clean_errors() {
             span: sp(),
         })
         .unwrap();
-    assert!(matches!(
-        MirLirBridge::new(LirTarget::X86_64SysV).lower_from_mir(&mir_f128),
-        Err(Error::Unsupported(_))
-    ));
+    let lir = MirLirBridge::new(LirTarget::X86_64SysV)
+        .lower_from_mir(&mir_f128)
+        .unwrap();
+    verify_module(&lir).unwrap();
 }
 
 #[test]
@@ -2902,7 +2903,7 @@ fn lower_mir_covers_all_mir_constructs_and_unsupported_errors() {
         ));
     }
 
-    // 2. Unsupported MIR constructs (each verified MIR, cleanly rejected by LIR lowering).
+    // 2. Previously unsupported MIR constructs now lower cleanly and verify in LIR.
     {
         // f128 global constant
         let mut m = MirModule::with_data_layout(DataLayout::lp64());
@@ -2919,10 +2920,8 @@ fn lower_mir_covers_all_mir_constructs_and_unsupported_errors() {
             span: sp(),
         })
         .unwrap();
-        assert!(matches!(
-            bridge.lower_from_mir(&m),
-            Err(Error::Unsupported(_))
-        ));
+        let lir = bridge.lower_from_mir(&m).unwrap();
+        verify_module(&lir).unwrap();
     }
     {
         // SIMD vector global constant
@@ -2949,10 +2948,8 @@ fn lower_mir_covers_all_mir_constructs_and_unsupported_errors() {
             span: sp(),
         })
         .unwrap();
-        assert!(matches!(
-            bridge.lower_from_mir(&m),
-            Err(Error::Unsupported(_))
-        ));
+        let lir = bridge.lower_from_mir(&m).unwrap();
+        verify_module(&lir).unwrap();
     }
     {
         // Relocation inside bit-field struct constant
@@ -3011,10 +3008,8 @@ fn lower_mir_covers_all_mir_constructs_and_unsupported_errors() {
             span: sp(),
         })
         .unwrap();
-        assert!(matches!(
-            bridge.lower_from_mir(&m),
-            Err(Error::Unsupported(_))
-        ));
+        let lir = bridge.lower_from_mir(&m).unwrap();
+        verify_module(&lir).unwrap();
     }
     {
         // i128 parameter
@@ -3030,10 +3025,8 @@ fn lower_mir_covers_all_mir_constructs_and_unsupported_errors() {
         let name = m.intern("f_i128").unwrap();
         m.add_func(MirFunction::new(name, sig, Linkage::External, sp()))
             .unwrap();
-        assert!(matches!(
-            bridge.lower_from_mir(&m),
-            Err(Error::Unsupported(_))
-        ));
+        let lir = bridge.lower_from_mir(&m).unwrap();
+        verify_module(&lir).unwrap();
     }
     {
         // f128 parameter
@@ -3049,10 +3042,8 @@ fn lower_mir_covers_all_mir_constructs_and_unsupported_errors() {
         let name = m.intern("f_f128").unwrap();
         m.add_func(MirFunction::new(name, sig, Linkage::External, sp()))
             .unwrap();
-        assert!(matches!(
-            bridge.lower_from_mir(&m),
-            Err(Error::Unsupported(_))
-        ));
+        let lir = bridge.lower_from_mir(&m).unwrap();
+        verify_module(&lir).unwrap();
     }
     {
         // SIMD vector parameter
@@ -3074,10 +3065,8 @@ fn lower_mir_covers_all_mir_constructs_and_unsupported_errors() {
         let name = m.intern("f_vec").unwrap();
         m.add_func(MirFunction::new(name, sig, Linkage::External, sp()))
             .unwrap();
-        assert!(matches!(
-            bridge.lower_from_mir(&m),
-            Err(Error::Unsupported(_))
-        ));
+        let lir = bridge.lower_from_mir(&m).unwrap();
+        verify_module(&lir).unwrap();
     }
     {
         // SIMD vector instruction (VecSplat)
@@ -3106,10 +3095,8 @@ fn lower_mir_covers_all_mir_constructs_and_unsupported_errors() {
             .emit_val(InstKind::VecSplat { val: x, lanes: 4 }, vec_ty)
             .unwrap();
         b.terminate(Terminator::Return(Some(x))).unwrap();
-        assert!(matches!(
-            bridge.lower_from_mir(&m),
-            Err(Error::Unsupported(_))
-        ));
+        let lir = bridge.lower_from_mir(&m).unwrap();
+        verify_module(&lir).unwrap();
     }
     {
         // BinOp::FRem
@@ -3130,10 +3117,8 @@ fn lower_mir_covers_all_mir_constructs_and_unsupported_errors() {
         let ps = b.entry_params();
         let r = b.binary(BinOp::FRem, ps[0], ps[1]).unwrap();
         b.terminate(Terminator::Return(Some(r))).unwrap();
-        assert!(matches!(
-            bridge.lower_from_mir(&m),
-            Err(Error::Unsupported(_))
-        ));
+        let lir = bridge.lower_from_mir(&m).unwrap();
+        verify_module(&lir).unwrap();
     }
     {
         // Intrinsic::VaStart
@@ -3159,10 +3144,8 @@ fn lower_mir_covers_all_mir_constructs_and_unsupported_errors() {
         })
         .unwrap();
         b.terminate(Terminator::Return(None)).unwrap();
-        assert!(matches!(
-            bridge.lower_from_mir(&m),
-            Err(Error::Unsupported(_))
-        ));
+        let lir = bridge.lower_from_mir(&m).unwrap();
+        verify_module(&lir).unwrap();
     }
     {
         // Intrinsic::Fma
@@ -3191,10 +3174,8 @@ fn lower_mir_covers_all_mir_constructs_and_unsupported_errors() {
             )
             .unwrap();
         b.terminate(Terminator::Return(Some(r))).unwrap();
-        assert!(matches!(
-            bridge.lower_from_mir(&m),
-            Err(Error::Unsupported(_))
-        ));
+        let lir = bridge.lower_from_mir(&m).unwrap();
+        verify_module(&lir).unwrap();
     }
     {
         // 64-bit SMulOverflow
@@ -3242,10 +3223,8 @@ fn lower_mir_covers_all_mir_constructs_and_unsupported_errors() {
             )
             .unwrap();
         b.terminate(Terminator::Return(Some(r))).unwrap();
-        assert!(matches!(
-            bridge.lower_from_mir(&m),
-            Err(Error::Unsupported(_))
-        ));
+        let lir = bridge.lower_from_mir(&m).unwrap();
+        verify_module(&lir).unwrap();
     }
     {
         // Terminator::Throw (exception unwinding)
@@ -3271,10 +3250,8 @@ fn lower_mir_covers_all_mir_constructs_and_unsupported_errors() {
             selector: ps[1],
         })
         .unwrap();
-        assert!(matches!(
-            bridge.lower_from_mir(&m),
-            Err(Error::Unsupported(_))
-        ));
+        let lir = bridge.lower_from_mir(&m).unwrap();
+        verify_module(&lir).unwrap();
     }
 
     // 3. Single rich verified MIR module exercising all remaining lowering paths.

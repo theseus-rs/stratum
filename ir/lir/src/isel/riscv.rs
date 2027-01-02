@@ -11,7 +11,7 @@ use crate::inst::{
 };
 use crate::isel::common::word::checked_branch_disp;
 use crate::isel::common::{emit_parallel_reg_moves, validate_native_widths};
-use crate::model::{LirBlockId, LirFunction, LirModule};
+use crate::model::{LirBlockId, LirFunction, LirGlobalId, LirModule, LirSection};
 use crate::target::{AbiLocation, LirTarget, PhysReg, RegClass};
 use stratum_diagnostics::Span;
 use stratum_mir::AtomicRmwOp;
@@ -49,6 +49,7 @@ pub(crate) fn emit_function(module: &LirModule, func: &LirFunction) -> Result<Em
 }
 
 struct Rv64Isel<'a> {
+    module: &'a LirModule,
     target: LirTarget,
     is_rv32: bool,
     func: &'a LirFunction,
@@ -69,6 +70,7 @@ impl<'a> Rv64Isel<'a> {
         let alloc_size = align_up_u32(raw, 16).unwrap_or(raw);
         let target = module.target();
         Self {
+            module,
             target,
             is_rv32: target == LirTarget::Riscv32Linux,
             func,
@@ -522,17 +524,63 @@ impl<'a> Rv64Isel<'a> {
         );
     }
 
+    fn emit_global_addr(&mut self, rd: u32, global: LirGlobalId, addend: i64, span: Span) {
+        let is_tls = matches!(
+            self.module.global(global).section,
+            LirSection::TData | LirSection::TBss
+        );
+        if is_tls {
+            // RISC-V ELF Local-Exec TLS:
+            //   lui  rd, %tprel_hi(sym)         (R_RISCV_TPREL_HI20 = 27)
+            //   add  rd, rd, tp                 (R_RISCV_TPREL_ADD = 30, tp = x4)
+            //   addi rd, rd, %tprel_lo(sym)     (R_RISCV_TPREL_LO12_I = 28)
+            self.emit_w_fixup(
+                rv_u(0x37, rd, 0),
+                span,
+                EmittedFixup {
+                    offset: 0,
+                    width: 4,
+                    target: LirSymbolRef::Global(global),
+                    kind: RelocKind::Other(27),
+                    addend,
+                    pc_relative: Some(false),
+                },
+            );
+            self.emit_w_fixup(
+                rv_r(0x33, rd, 0, rd, 4, 0),
+                span,
+                EmittedFixup {
+                    offset: 0,
+                    width: 4,
+                    target: LirSymbolRef::Global(global),
+                    kind: RelocKind::Other(30),
+                    addend,
+                    pc_relative: Some(false),
+                },
+            );
+            self.emit_w_fixup(
+                rv_i(0x13, rd, 0, rd, 0),
+                span,
+                EmittedFixup {
+                    offset: 0,
+                    width: 4,
+                    target: LirSymbolRef::Global(global),
+                    kind: RelocKind::Other(28),
+                    addend,
+                    pc_relative: Some(false),
+                },
+            );
+        } else {
+            self.emit_sym_addr(rd, LirSymbolRef::Global(global), addend, span);
+        }
+    }
+
     fn resolve_addr(&mut self, addr: AddrMode, scratch: u32, span: Span) -> (u32, i32) {
         match addr {
             AddrMode::BaseOffset { base, offset } => (self.load_vreg(base, scratch, span), offset),
             AddrMode::FrameOffset { slot, offset } => (FP, self.slot_fp_off(slot) + offset),
             AddrMode::GlobalOffset { global, offset } => {
-                self.emit_sym_addr(
-                    scratch,
-                    LirSymbolRef::Global(global),
-                    i64::from(offset),
-                    span,
-                );
+                self.emit_global_addr(scratch, global, i64::from(offset), span);
                 (scratch, 0)
             }
         }
@@ -644,7 +692,7 @@ impl<'a> Rv64Isel<'a> {
             }
             LirInstKind::GlobalAddr { dst, global } => {
                 let d = self.dst_reg(*dst, T5);
-                self.emit_sym_addr(d, LirSymbolRef::Global(*global), 0, span);
+                self.emit_global_addr(d, *global, 0, span);
                 self.commit_dst(*dst, d, span);
             }
             LirInstKind::FuncAddr { dst, func } => {
@@ -1618,6 +1666,7 @@ impl<'a> Rv64Isel<'a> {
                         self.emit_w(rv_i(0x67, RA, 0, T6, 0), span); // jalr ra, t6, 0
                     }
                 }
+                self.code.record_call_site();
                 let ret_items: Vec<(VReg, AbiLocation)> =
                     rets.iter().map(|r| (r.vreg, r.loc)).collect();
                 self.materialize_abi_reg_inputs(&ret_items, span);

@@ -25,6 +25,8 @@ doc = false
 [dependencies]
 stratum_lir.workspace = true
 stratum_mir.workspace = true
+stratum_object_driver.workspace = true
+stratum_oir.workspace = true
 
 [lints]
 workspace = true

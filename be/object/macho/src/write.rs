@@ -13,21 +13,19 @@ use crate::consts::{
     DYSYMTAB_COMMAND_SIZE, EXECUTABLE_ORDINAL, LC_BUILD_VERSION, LC_CODE_SIGNATURE,
     LC_DYLD_INFO_ONLY, LC_DYSYMTAB, LC_LOAD_DYLIB, LC_LOAD_DYLINKER, LC_MAIN, LC_SEGMENT,
     LC_SEGMENT_64, LC_SYMTAB, LIBSYSTEM_PATH, MACH_HEADER_32_SIZE, MACH_HEADER_64_SIZE,
-    MAIN_COMMAND_SIZE, MAX_LIBRARY_ORDINAL, MH_EXECUTE, MH_FLAGS, MH_MAGIC, MH_MAGIC_64,
+    MAIN_COMMAND_SIZE, MAX_LIBRARY_ORDINAL, MH_EXECUTE, MH_FLAGS, MH_MAGIC, MH_MAGIC_64, MH_OBJECT,
     MIN_MACOS_VERSION, N_ABS, N_EXT, N_SECT, N_UNDF, N_WEAK_DEF, N_WEAK_REF, NLIST_32_SIZE,
     NLIST_64_SIZE, PAGEZERO_32_SIZE, PAGEZERO_SIZE, PLATFORM_MACOS,
-    REFERENCE_FLAG_UNDEFINED_NON_LAZY, RELOCATION_INFO_SIZE, S_REGULAR, S_TEXT_FLAGS, S_ZEROFILL,
-    SECTION_32_SIZE, SECTION_64_SIZE, SEGMENT_COMMAND_32_SIZE, SEGMENT_COMMAND_64_SIZE,
-    SYMTAB_COMMAND_SIZE, TEXT_32_VMADDR, TEXT_VMADDR, VM_PROT_EXECUTE, VM_PROT_READ, VM_PROT_WRITE,
-    X86_PAGE_SIZE,
+    REFERENCE_FLAG_UNDEFINED_NON_LAZY, RELOCATION_INFO_SIZE, S_REGULAR, S_TEXT_FLAGS,
+    S_THREAD_LOCAL_REGULAR, S_THREAD_LOCAL_ZEROFILL, S_ZEROFILL, SECTION_32_SIZE, SECTION_64_SIZE,
+    SEGMENT_COMMAND_32_SIZE, SEGMENT_COMMAND_64_SIZE, SYMTAB_COMMAND_SIZE, TEXT_32_VMADDR,
+    TEXT_VMADDR, VM_PROT_EXECUTE, VM_PROT_READ, VM_PROT_WRITE, X86_PAGE_SIZE,
 };
 use stratum_oir::{
-    Architecture, ByteWriter, Endianness, Error, ObjectKind, ObjectModule, PtrWidth, Result,
-    Section, SectionFlags, SectionId, SectionKind, Symbol, SymbolBinding, SymbolEntry, SymbolKind,
-    SymbolVisibility,
+    Architecture, ByteWriter, Endianness, Error, ObjectKind, ObjectModule, PtrWidth, RelocKind,
+    Relocation, Result, Section, SectionFlags, SectionId, SectionKind, Symbol, SymbolBinding,
+    SymbolEntry, SymbolKind, SymbolVisibility, TlsTemplate,
 };
-#[cfg(test)]
-use stratum_oir::{RelocKind, Relocation};
 
 use crate::convert::{
     u8_from_u32, u16_from_usize, u32_from_u64, u32_from_usize, usize_from_u32, usize_from_u64,
@@ -163,7 +161,6 @@ struct Layout {
     segments: Vec<SegmentLayout>,
     dylibs: Vec<String>,
     symbols: Vec<SymbolLayout>,
-    #[cfg(test)]
     symbol_indices: Vec<u32>,
     string_table: Vec<u8>,
     linkedit: LinkEditLayout,
@@ -281,7 +278,13 @@ fn section_flags(section: &Section) -> u32 {
     if section.kind == SectionKind::Text {
         S_REGULAR | S_TEXT_FLAGS
     } else if section.kind == SectionKind::Bss {
-        S_ZEROFILL
+        if section.flags.tls {
+            S_THREAD_LOCAL_ZEROFILL
+        } else {
+            S_ZEROFILL
+        }
+    } else if section.kind == SectionKind::Data && section.flags.tls {
+        S_THREAD_LOCAL_REGULAR
     } else {
         S_REGULAR
     }
@@ -732,7 +735,6 @@ fn build_layout(module: &ObjectModule) -> Result<Layout> {
         segments,
         dylibs,
         symbols,
-        #[cfg(test)]
         symbol_indices,
         string_table,
         linkedit: LinkEditLayout {
@@ -760,21 +762,26 @@ fn validate_section_address_projection(
     Ok(())
 }
 
-/// Serializes `module` to a canonical 32- or 64-bit little-endian Mach-O executable.
+/// Serializes `module` to a canonical 32- or 64-bit little-endian Mach-O executable or
+/// relocatable object (`MH_OBJECT`).
 ///
-/// Emits `__PAGEZERO`, `__TEXT`, optional `__DATA`, and `__LINKEDIT` segments along with dyld
-/// load commands (`LC_LOAD_DYLINKER`, `LC_LOAD_DYLIB`, `LC_BUILD_VERSION`, `LC_MAIN`,
-/// `LC_DYLD_INFO_ONLY`, `LC_SYMTAB`, `LC_DYSYMTAB`) and an embedded pure-Rust SHA-256 ad-hoc
-/// `LC_CODE_SIGNATURE`. Pair with [`crate::read()`] or [`crate::MachO`] for round-trips.
+/// Executable images emit `__PAGEZERO`, `__TEXT`, optional `__DATA` (including optional
+/// `__thread_data` / `__thread_bss` TLS sections), and `__LINKEDIT` segments along with dyld load
+/// commands and an embedded pure-Rust SHA-256 ad-hoc `LC_CODE_SIGNATURE`. Relocatable objects
+/// emit a single unnamed `LC_SEGMENT(_64)` containing all sections, per-section Mach-O relocation
+/// tables, and `LC_SYMTAB`. Pair with [`crate::read()`] or [`crate::MachO`] for round-trips.
 ///
 /// # Errors
 ///
-/// Returns an error if the target is unsupported, the module is not an executable, fields overflow
-/// their Mach-O widths, or ad-hoc signing fails.
+/// Returns an error if the target is unsupported, the module kind is neither executable nor
+/// relocatable, fields overflow their Mach-O widths, or ad-hoc signing fails.
 pub fn write(module: &ObjectModule) -> Result<Vec<u8>> {
-    if module.kind() != ObjectKind::Executable {
+    if !matches!(
+        module.kind(),
+        ObjectKind::Executable | ObjectKind::Relocatable
+    ) {
         return Err(Error::Unsupported(
-            "Mach-O writer supports executable images only",
+            "Mach-O writer supports executable and relocatable images only",
         ));
     }
     if module.target().endian != Endianness::Little {
@@ -785,12 +792,277 @@ pub fn write(module: &ObjectModule) -> Result<Vec<u8>> {
     reject_unrepresentable_metadata(module)?;
     reject_initialized_bss(module)?;
     reject_initialized_section_size_mismatch(module)?;
+    if module.kind() == ObjectKind::Relocatable {
+        return write_relocatable(module);
+    }
     reject_unlinked_relocations(module)?;
     let layout = build_layout(module)?;
     validate_segment_projection(module, &layout)?;
+    validate_tls_template_projection(module, &layout.sections)?;
     let mut image = build_image(module, &layout)?;
     append_signature(&mut image, &layout)?;
     Ok(image)
+}
+
+fn compute_tls_template(module: &ObjectModule, sections: &[SectionLayout]) -> Option<TlsTemplate> {
+    let mut min_addr: Option<u64> = None;
+    let mut max_file_end = 0_u64;
+    let mut max_mem_end = 0_u64;
+    let mut max_align = 1_u64;
+    for sl in sections {
+        let sec = module.section(sl.id);
+        if !sec.flags.tls {
+            continue;
+        }
+        let start = sl.addr;
+        min_addr = Some(min_addr.map_or(start, |cur| cur.min(start)));
+        if sec.kind != SectionKind::Bss {
+            max_file_end = max_file_end.max(start.saturating_add(sec.file_size()));
+        }
+        max_mem_end = max_mem_end.max(start.saturating_add(sl.vm_size));
+        max_align = max_align.max(section_align(sec));
+    }
+    let address = min_addr?;
+    Some(TlsTemplate {
+        address,
+        file_size: max_file_end.saturating_sub(address),
+        memory_size: max_mem_end.saturating_sub(address),
+        align: max_align,
+    })
+}
+
+fn validate_tls_template_projection(
+    module: &ObjectModule,
+    sections: &[SectionLayout],
+) -> Result<()> {
+    let expected = compute_tls_template(module, sections);
+    match (module.tls_template(), expected) {
+        (None, _) => Ok(()),
+        (Some(actual), Some(exp)) if actual == exp => Ok(()),
+        _ => Err(Error::Unsupported("Mach-O TLS metadata")),
+    }
+}
+
+#[expect(
+    clippy::too_many_lines,
+    reason = "builds a canonical relocatable MH_OBJECT with single unnamed segment, section relocations, and LC_SYMTAB"
+)]
+fn write_relocatable(module: &ObjectModule) -> Result<Vec<u8>> {
+    if module.entry().is_some() {
+        return Err(Error::Unsupported(
+            "Mach-O relocatable object cannot define an entry point",
+        ));
+    }
+    if !module.segments().is_empty()
+        || !module.imports().is_empty()
+        || !module.exports().is_empty()
+        || module.tls_template().is_some()
+    {
+        return Err(Error::Unsupported(
+            "Mach-O relocatable object does not model segments, imports, exports, or TLS templates",
+        ));
+    }
+    let (width, cputype, cpusubtype, _, _, _) = arch_info(module)?;
+    let section_count = u32_from_usize(module.section_count());
+    let seg_cmd_size = width
+        .segment_command_size()
+        .saturating_add(section_count.saturating_mul(width.section_size()));
+    let ncmds = 2_u32;
+    let sizeofcmds = seg_cmd_size.saturating_add(SYMTAB_COMMAND_SIZE);
+    let header_and_cmds = u64::from(width.header_size()).saturating_add(u64::from(sizeofcmds));
+
+    let mut sections = Vec::with_capacity(module.section_count());
+    let mut vm_cursor = 0_u64;
+    let mut file_cursor = header_and_cmds;
+    for (id, section) in module.sections() {
+        let align = section_align(section);
+        vm_cursor = checked_align_up(vm_cursor, align, "Mach-O object VM alignment")?;
+        let vm_size = section.vm_size();
+        let file_offset = if section.kind == SectionKind::Bss {
+            0
+        } else {
+            file_cursor = checked_align_up(file_cursor, align, "Mach-O object file alignment")?;
+            let off = file_cursor;
+            file_cursor = file_cursor
+                .checked_add(section.file_size())
+                .ok_or(Error::ValueOutOfRange("Mach-O object file size"))?;
+            off
+        };
+        sections.push(SectionLayout {
+            id,
+            segment: segment_for(section),
+            addr: vm_cursor,
+            offset: file_offset,
+            vm_size,
+            reloc_offset: 0,
+            reloc_count: 0,
+        });
+        vm_cursor = vm_cursor
+            .checked_add(vm_size)
+            .ok_or(Error::ValueOutOfRange("Mach-O object VM size"))?;
+    }
+    validate_section_address_projection(module, &sections)?;
+    let seg_filesize = file_cursor
+        .checked_sub(header_and_cmds)
+        .ok_or(Error::Malformed("Mach-O object file size underflow"))?;
+
+    // Assign per-section relocation ranges right after section data.
+    let reloc_start64 = checked_align_up(file_cursor, 4, "Mach-O object relocation offset")?;
+    let mut reloc_cursor = u32_value(reloc_start64, "Mach-O object relocation offset")?;
+    for sl in &mut sections {
+        let mut count = 0_u32;
+        for (rid, reloc) in module.relocations() {
+            if reloc.section.raw() == sl.id.raw() {
+                validate_relocation(module, rid, reloc)?;
+                count = count.saturating_add(1);
+            }
+        }
+        sl.reloc_count = count;
+        sl.reloc_offset = if count == 0 { 0 } else { reloc_cursor };
+        reloc_cursor = reloc_cursor.saturating_add(count.saturating_mul(RELOCATION_INFO_SIZE));
+    }
+
+    // Build symbol & string tables preserving module symbol order so relocation symbol indices
+    // round-trip identically.
+    let mut strings = vec![0_u8];
+    let mut symbols = Vec::with_capacity(module.symbol_count());
+    let mut symbol_indices = vec![0_u32; module.symbol_count()];
+    for (table_index, (id, sym)) in module.symbols().enumerate() {
+        let name = module.resolve(sym.name)?;
+        let name_offset = symbol_string_offset(&mut strings, name);
+        let is_undef = sym.flags.undefined || sym.flags.common;
+        if is_undef && sym.section.is_some() {
+            return Err(Error::Malformed("undefined or common symbol has a section"));
+        }
+        let mut ty = if is_undef {
+            N_UNDF
+        } else if sym.section.is_some() {
+            N_SECT
+        } else {
+            N_ABS
+        };
+        if is_undef || sym.binding != SymbolBinding::Local {
+            ty |= N_EXT;
+        }
+        let desc = if sym.binding == SymbolBinding::Weak {
+            if sym.flags.undefined {
+                N_WEAK_REF
+            } else {
+                N_WEAK_DEF
+            }
+        } else {
+            0
+        };
+        let value = if let Some(section) = sym.section {
+            translate_section_value(module, &sections, section, sym.value)?
+        } else {
+            sym.value
+        };
+        if sym.flags.common && value == 0 {
+            return Err(Error::Malformed("Mach-O common symbol has zero size"));
+        }
+        symbols.push(SymbolLayout {
+            name_offset,
+            section_ordinal: if ty & crate::consts::N_TYPE == N_SECT {
+                section_ordinal(&sections, sym.section)?
+            } else {
+                0
+            },
+            ty,
+            desc,
+            value,
+        });
+        let slot = symbol_indices
+            .get_mut(usize_from_u32(id.raw()))
+            .ok_or(Error::Malformed("symbol arena is not dense"))?;
+        *slot = u32_from_usize(table_index);
+    }
+    if strings.len() == 1 {
+        strings.push(0);
+    }
+
+    let symoff64 = checked_align_up(u64::from(reloc_cursor), 8, "Mach-O object symtab offset")?;
+    let symoff = u32_value(symoff64, "Mach-O object symtab offset")?;
+    let nsyms = u32_from_usize(symbols.len());
+    let sym_bytes = u64::from(nsyms).saturating_mul(u64::from(width.nlist_size()));
+    let stroff64 = symoff64
+        .checked_add(sym_bytes)
+        .ok_or(Error::ValueOutOfRange("Mach-O object strtab offset"))?;
+    let stroff = u32_value(stroff64, "Mach-O object strtab offset")?;
+    let strsize = u32_from_usize(strings.len());
+    let total_size = stroff64
+        .checked_add(u64::from(strsize))
+        .ok_or(Error::ValueOutOfRange("Mach-O object size"))?;
+    if total_size > MAX_MATERIALIZED_MACHO_BYTES {
+        return Err(Error::ValueOutOfRange("Mach-O object size"));
+    }
+
+    let layout = Layout {
+        width,
+        cputype,
+        cpusubtype,
+        text_vmaddr: 0,
+        sizeofcmds,
+        ncmds,
+        sections,
+        segments: Vec::new(),
+        dylibs: Vec::new(),
+        symbols,
+        symbol_indices,
+        string_table: strings,
+        linkedit: LinkEditLayout {
+            symoff,
+            nsyms,
+            stroff,
+            strsize,
+            relocation_start: u32_value(reloc_start64, "Mach-O object relocation offset")?,
+            signature_offset: u32_value(total_size, "Mach-O object size")?,
+            signature_size: 0,
+        },
+    };
+
+    let mut w = ByteWriter::new(Endianness::Little);
+    w.try_reserve_exact(usize_from_u64(total_size))?;
+    // MH_OBJECT header
+    w.write_u32(if width.is_64() { MH_MAGIC_64 } else { MH_MAGIC });
+    w.write_u32(cputype);
+    w.write_u32(cpusubtype);
+    w.write_u32(MH_OBJECT);
+    w.write_u32(ncmds);
+    w.write_u32(sizeofcmds);
+    w.write_u32(0); // flags = 0
+    if width.is_64() {
+        w.write_u32(0);
+    }
+    // Single unnamed LC_SEGMENT / LC_SEGMENT_64 holding all sections.
+    w.write_u32(if width.is_64() {
+        LC_SEGMENT_64
+    } else {
+        LC_SEGMENT
+    });
+    w.write_u32(seg_cmd_size);
+    w.write_bytes(&[0_u8; 16]);
+    write_addr(&mut w, width, 0)?;
+    write_addr(&mut w, width, vm_cursor)?;
+    write_addr(&mut w, width, header_and_cmds)?;
+    write_addr(&mut w, width, seg_filesize)?;
+    let rwx = VM_PROT_READ | VM_PROT_WRITE | VM_PROT_EXECUTE;
+    w.write_u32(rwx);
+    w.write_u32(rwx);
+    w.write_u32(section_count);
+    w.write_u32(0);
+    for sl in &layout.sections {
+        write_section(&mut w, module, &layout, sl)?;
+    }
+    write_symtab(&mut w, &layout);
+
+    write_section_data(&mut w, module, &layout)?;
+    pad_to(&mut w, reloc_start64)?;
+    write_relocations(&mut w, module, &layout)?;
+    pad_to(&mut w, symoff64)?;
+    write_symbols(&mut w, &layout)?;
+    w.write_bytes(&layout.string_table);
+    w.finish()
 }
 
 fn reject_unrepresentable_metadata(module: &ObjectModule) -> Result<()> {
@@ -802,14 +1074,6 @@ fn reject_unrepresentable_metadata(module: &ObjectModule) -> Result<()> {
     }) {
         return Err(Error::Unsupported("Mach-O ELF-specific symbol semantics"));
     }
-    if module.tls_template().is_some()
-        || module.sections().any(|(_, section)| section.flags.tls)
-        || module
-            .symbols()
-            .any(|(_, symbol)| symbol.kind == SymbolKind::Tls)
-    {
-        return Err(Error::Unsupported("Mach-O TLS metadata"));
-    }
     if !module.debug().is_empty() {
         return Err(Error::Unsupported("Mach-O structured debug metadata"));
     }
@@ -819,14 +1083,17 @@ fn reject_unrepresentable_metadata(module: &ObjectModule) -> Result<()> {
         if name.len() > 16 {
             return Err(Error::ValueOutOfRange("Mach-O section name"));
         }
-        let expected_flags = match section.kind {
-            SectionKind::Text => SectionFlags::code(),
-            SectionKind::Data | SectionKind::Bss => SectionFlags::data(),
+        let flags_valid = match section.kind {
+            SectionKind::Text => section.flags == SectionFlags::code(),
+            SectionKind::Data | SectionKind::Bss => {
+                section.flags == SectionFlags::data()
+                    || section.flags == SectionFlags::data().with_tls()
+            }
             SectionKind::ReadOnlyData | SectionKind::Debug | SectionKind::Other => {
-                SectionFlags::read_only()
+                section.flags == SectionFlags::read_only()
             }
         };
-        if section.flags != expected_flags {
+        if !flags_valid {
             return Err(Error::Unsupported("Mach-O section permissions"));
         }
         let kind_is_recoverable = match section.kind {
@@ -855,7 +1122,12 @@ fn increment_count(counts: &mut BTreeMap<Symbol, usize>, name: Symbol) -> Result
     Ok(())
 }
 
+#[expect(
+    clippy::too_many_lines,
+    reason = "validates symbol linkage, import, and export consistency across executable and relocatable Mach-O images"
+)]
 fn validate_linkage_projection(module: &ObjectModule) -> Result<()> {
+    let is_relocatable = module.kind() == ObjectKind::Relocatable;
     let mut imported_symbols = BTreeMap::new();
     let mut exported_symbols = BTreeMap::new();
     for (_, symbol) in module.symbols() {
@@ -869,16 +1141,30 @@ fn validate_linkage_projection(module: &ObjectModule) -> Result<()> {
         if symbol.flags.visibility != SymbolVisibility::Default {
             return Err(Error::Unsupported("Mach-O symbol visibility"));
         }
-        if symbol.kind != SymbolKind::None {
+        let in_tls_section = symbol
+            .section
+            .is_some_and(|sid| module.section(sid).flags.tls);
+        let valid_kind = if in_tls_section {
+            symbol.kind == SymbolKind::Tls
+        } else {
+            symbol.kind == SymbolKind::None
+        };
+        if !valid_kind {
             return Err(Error::Unsupported("Mach-O symbol kind"));
         }
         if symbol.size != 0 {
             return Err(Error::Unsupported("Mach-O symbol size"));
         }
-        if symbol.flags.common {
+        if symbol.flags.common && !is_relocatable {
             return Err(Error::Unsupported(
                 "Mach-O executable writer does not support common symbols",
             ));
+        }
+        if is_relocatable {
+            if symbol.flags.imported || symbol.flags.exported {
+                return Err(Error::Unsupported("Mach-O relocatable linkage flags"));
+            }
+            continue;
         }
         if symbol.flags.imported && !symbol.flags.undefined {
             return Err(Error::Malformed("imported Mach-O symbol is not undefined"));
@@ -897,6 +1183,9 @@ fn validate_linkage_projection(module: &ObjectModule) -> Result<()> {
                 return Err(Error::Malformed("duplicate exported Mach-O symbol name"));
             }
         }
+    }
+    if is_relocatable {
+        return Ok(());
     }
 
     let mut imports = BTreeMap::new();
@@ -1033,7 +1322,6 @@ fn reject_unlinked_relocations(module: &ObjectModule) -> Result<()> {
     }
 }
 
-#[cfg(test)]
 fn validate_relocation(
     module: &ObjectModule,
     id: stratum_oir::RelocationId,
@@ -1112,7 +1400,6 @@ fn build_image(module: &ObjectModule, layout: &Layout) -> Result<Vec<u8>> {
     write_symbols(&mut w, layout)?;
     w.write_bytes(&layout.string_table);
     pad_to(&mut w, u64::from(layout.linkedit.relocation_start))?;
-    #[cfg(test)]
     write_relocations(&mut w, module, layout)?;
     pad_to(&mut w, u64::from(layout.linkedit.signature_offset))?;
     w.finish()
@@ -1376,18 +1663,14 @@ fn write_section_data(w: &mut ByteWriter, module: &ObjectModule, layout: &Layout
         if section.kind != SectionKind::Bss {
             pad_to(w, section_layout.offset)?;
             let data = section.data.as_slice();
-            #[cfg(test)]
             let materialized =
                 materialize_implicit_addends(module, section_layout.id, section_layout.addr, data)?;
-            #[cfg(test)]
-            let data = materialized.as_slice();
-            w.write_bytes(data);
+            w.write_bytes(&materialized);
         }
     }
     Ok(())
 }
 
-#[cfg(test)]
 fn materialize_implicit_addends(
     module: &ObjectModule,
     section: SectionId,
@@ -1454,7 +1737,6 @@ fn materialize_implicit_addends(
     Ok(data)
 }
 
-#[cfg(test)]
 const fn normalized_implicit_addend(arch: Architecture, kind: RelocKind) -> bool {
     match arch {
         Architecture::X86 => matches!(kind, RelocKind::Relative32 | RelocKind::Relative64),
@@ -1466,7 +1748,6 @@ const fn normalized_implicit_addend(arch: Architecture, kind: RelocKind) -> bool
     }
 }
 
-#[cfg(test)]
 fn raw_implicit_addend(
     arch: Architecture,
     kind: RelocKind,
@@ -1516,7 +1797,6 @@ fn write_symbols(w: &mut ByteWriter, layout: &Layout) -> Result<()> {
     Ok(())
 }
 
-#[cfg(test)]
 fn write_relocations(w: &mut ByteWriter, module: &ObjectModule, layout: &Layout) -> Result<()> {
     for section_layout in &layout.sections {
         for (id, reloc) in module.relocations() {
@@ -1549,7 +1829,6 @@ fn write_relocations(w: &mut ByteWriter, module: &ObjectModule, layout: &Layout)
     Ok(())
 }
 
-#[cfg(test)]
 fn reloc_encoding(
     kind: RelocKind,
     cputype: u32,
@@ -1708,9 +1987,9 @@ mod tests {
         assert!(write(&module_for(TargetSpec::riscv64())).is_err());
         assert!(write(&module_for(TargetSpec::aarch64_be())).is_err());
 
-        let mut relocatable = module_for(TargetSpec::x86_64());
-        relocatable.set_kind(ObjectKind::Relocatable);
-        assert!(write(&relocatable).is_err());
+        let mut shared = module_for(TargetSpec::x86_64());
+        shared.set_kind(ObjectKind::Shared);
+        assert!(write(&shared).is_err());
 
         let mut initialized_bss = module_for(TargetSpec::x86_64());
         let name = intern(&mut initialized_bss, "__bss");

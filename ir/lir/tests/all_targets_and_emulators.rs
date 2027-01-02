@@ -4367,6 +4367,11 @@ fn regression_r8_macho_and_pe_relocs_and_globals() {
         let (_, lir) = compile_c_for_target(src, target, OptLevel::O0);
         let fmt = target.default_format();
         let oir = emit_object(&lir, fmt).unwrap();
+        assert_eq!(
+            oir.kind(),
+            stratum_oir::ObjectKind::Relocatable,
+            "{target:?} should emit a relocatable {fmt:?} object"
+        );
         let sym_names: HashSet<&str> = oir
             .symbols()
             .filter_map(|(_, s)| oir.resolve(s.name).ok())
@@ -4380,25 +4385,25 @@ fn regression_r8_macho_and_pe_relocs_and_globals() {
             sym_names.contains(format!("{pfx}g_ptr").as_str()),
             "{target:?} missing global symbol g_ptr"
         );
-        let mut saw_nonzero_data = false;
-        for (_, sec) in oir.sections() {
-            if sec.kind == stratum_oir::SectionKind::Data
-                && sec.data.len() >= usize::from(target.ptr_bytes())
-            {
-                let tail = &sec.data[sec.data.len() - usize::from(target.ptr_bytes())..];
-                if tail.iter().any(|&b| b != 0) {
-                    saw_nonzero_data = true;
-                }
-            }
-        }
+        let saw_data_reloc = oir.relocations().any(|(_, r)| {
+            oir.section(r.section).kind == stratum_oir::SectionKind::Data
+                && matches!(
+                    r.kind,
+                    stratum_oir::RelocKind::Absolute64 | stratum_oir::RelocKind::Absolute32
+                )
+        });
         assert!(
-            saw_nonzero_data,
-            "{target:?} left LirDataItem::Reloc unpatched zeroes"
+            saw_data_reloc,
+            "{target:?} missing relocatable data relocation for g_ptr -> g_val"
         );
         let native_bytes = emit_native_object_bytes(&lir).unwrap();
         assert_eq!(stratum_object_driver::sniff(&native_bytes), Some(fmt));
+        let roundtripped = stratum_object_driver::read(&native_bytes).unwrap();
+        assert_eq!(roundtripped.kind(), stratum_oir::ObjectKind::Relocatable);
+        assert_eq!(roundtripped.relocation_count(), oir.relocation_count());
 
-        // Unresolved external call must return an explicit error instead of silently emitting zeroes.
+        // Unresolved external call is preserved as an undefined symbol + relocation in relocatable
+        // objects, while linking into an executable rejects it explicitly.
         let sp = Span::new(FileId::from_raw(0), 0, 0);
         let mut bad = LirModule::new(target);
         let ext_name = bad.intern("extern_missing").unwrap();
@@ -4422,10 +4427,19 @@ fn regression_r8_macho_and_pe_relocs_and_globals() {
         mf.set_terminator(mbb, LirTerm::Return(vec![]));
         bad.add_func(mf).unwrap();
         compile_lir(&mut bad).unwrap();
+        let bad_obj = emit_object(&bad, fmt).unwrap();
         assert!(
-            emit_object(&bad, fmt).is_err(),
-            "{target:?} silently accepted unresolved external fixup"
+            bad_obj.symbols().any(|(_, s)| s.flags.undefined
+                && bad_obj.resolve(s.name).ok() == Some(format!("{pfx}extern_missing").as_str())),
+            "{target:?} relocatable object missing undefined symbol for extern_missing"
         );
+        if !matches!(target, LirTarget::X86Darwin) {
+            let link_opts = stratum_lir::LinkOptions::with_entry("main");
+            assert!(
+                stratum_lir::link_objects_to_executable(&[&bad_obj], &link_opts).is_err(),
+                "{target:?} linker silently accepted unresolved external fixup"
+            );
+        }
     }
 }
 
@@ -14542,7 +14556,10 @@ fn fix_r1_through_r12_review_regressions() {
         let parsed = stratum_elf::read(&elf_bytes).unwrap();
         let call_relocs: Vec<_> = parsed
             .relocations()
-            .filter(|(_, r)| parsed.resolve(parsed.symbol(r.symbol).name).ok() == Some("callee"))
+            .filter(|(_, r)| {
+                parsed.section(r.section).kind == stratum_oir::SectionKind::Text
+                    && parsed.resolve(parsed.symbol(r.symbol).name).ok() == Some("callee")
+            })
             .collect();
         assert!(
             !call_relocs.is_empty(),

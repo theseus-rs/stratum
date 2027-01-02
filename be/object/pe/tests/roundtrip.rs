@@ -918,15 +918,163 @@ fn incompatible_pe_architecture_and_pointer_widths_are_rejected() {
 
 #[test]
 fn non_executable_object_kinds_are_rejected() {
-    for kind in [
-        ObjectKind::Relocatable,
-        ObjectKind::Shared,
-        ObjectKind::Core,
-    ] {
+    for kind in [ObjectKind::Shared, ObjectKind::Core] {
         let mut module = ObjectModule::new(BinaryFormat::Pe, TargetSpec::x86_64());
         module.set_kind(kind);
         assert!(write(&module).is_err());
     }
+}
+
+#[test]
+#[expect(
+    clippy::too_many_lines,
+    reason = "verifies relocatable COFF .obj and TLS PE executable round-trips"
+)]
+fn relocatable_coff_object_and_pe_tls_roundtrip_byte_identically() {
+    // 1. Relocatable COFF .obj with long section names, TLS, undefined symbols, and relocations.
+    for target in [
+        TargetSpec::x86_64(),
+        TargetSpec::aarch64(),
+        TargetSpec::x86(),
+    ] {
+        let mut obj = ObjectModule::new(BinaryFormat::Pe, target);
+        obj.set_kind(ObjectKind::Relocatable);
+        let text_n = obj.intern(".text").unwrap();
+        let text_sec = obj
+            .add_section(Section {
+                name: text_n,
+                kind: SectionKind::Text,
+                address: 0,
+                align: 16,
+                flags: SectionFlags::code(),
+                data: vec![0xE8, 0, 0, 0, 0, 0xC3],
+                size: 6,
+            })
+            .unwrap();
+        let tls_n = obj.intern(".tls").unwrap();
+        let tls_sec = obj
+            .add_section(Section {
+                name: tls_n,
+                kind: SectionKind::Data,
+                address: 0,
+                align: 8,
+                flags: SectionFlags::data().with_tls(),
+                data: 77_u64.to_le_bytes().to_vec(),
+                size: 8,
+            })
+            .unwrap();
+        let stk_n = obj.intern(".llvm_stackmaps").unwrap();
+        let _stk_sec = obj
+            .add_section(Section {
+                name: stk_n,
+                kind: SectionKind::Other,
+                address: 0,
+                align: 8,
+                flags: SectionFlags::read_only(),
+                data: vec![3, 0, 0, 0, 0, 0, 0, 0],
+                size: 8,
+            })
+            .unwrap();
+
+        let fn_n = obj.intern("caller_fn_long_name").unwrap();
+        let _fn_sym = obj
+            .add_symbol(SymbolEntry {
+                name: fn_n,
+                value: 0,
+                size: 0,
+                section: Some(text_sec),
+                kind: SymbolKind::Function,
+                binding: SymbolBinding::Global,
+                flags: SymbolFlags::none(),
+            })
+            .unwrap();
+        let ext_n = obj.intern("external_callee").unwrap();
+        let ext_sym = obj
+            .add_symbol(SymbolEntry {
+                name: ext_n,
+                value: 0,
+                size: 0,
+                section: None,
+                kind: SymbolKind::Function,
+                binding: SymbolBinding::Global,
+                flags: SymbolFlags::undefined(),
+            })
+            .unwrap();
+        let tv_n = obj.intern("tls_counter").unwrap();
+        let _tv_sym = obj
+            .add_symbol(SymbolEntry {
+                name: tv_n,
+                value: 0,
+                size: 0,
+                section: Some(tls_sec),
+                kind: SymbolKind::Tls,
+                binding: SymbolBinding::Global,
+                flags: SymbolFlags::none(),
+            })
+            .unwrap();
+        let rid = obj
+            .add_relocation_with_width(
+                Relocation {
+                    section: text_sec,
+                    offset: 1,
+                    symbol: ext_sym,
+                    kind: RelocKind::Relative32,
+                    addend: 0,
+                },
+                4,
+            )
+            .unwrap();
+        obj.set_relocation_explicit_addend(rid, false).unwrap();
+
+        let bytes1 = write(&obj).unwrap();
+        let parsed = read(&bytes1).unwrap();
+        assert_eq!(parsed.kind(), ObjectKind::Relocatable);
+        assert_eq!(parsed.section_count(), 3);
+        assert_eq!(parsed.symbol_count(), 3);
+        assert_eq!(parsed.relocation_count(), 1);
+        let bytes2 = write(&parsed).unwrap();
+        assert_eq!(bytes1, bytes2, "COFF .obj must round-trip byte-identically");
+    }
+
+    // 2. PE executable with .tls section and synthesized IMAGE_DIRECTORY_ENTRY_TLS (.tlsdir).
+    let mut exe = ObjectModule::new(BinaryFormat::Pe, TargetSpec::x86_64());
+    exe.set_kind(ObjectKind::Executable);
+    let tn = exe.intern(".text").unwrap();
+    let _tsec = exe
+        .add_section(Section {
+            name: tn,
+            kind: SectionKind::Text,
+            address: 0x1000,
+            align: 0x1000,
+            flags: SectionFlags::code(),
+            data: vec![0xC3],
+            size: 1,
+        })
+        .unwrap();
+    let tlsn = exe.intern(".tls").unwrap();
+    let _tlssec = exe
+        .add_section(Section {
+            name: tlsn,
+            kind: SectionKind::Data,
+            address: 0x2000,
+            align: 0x1000,
+            flags: SectionFlags::data().with_tls(),
+            data: 123_u64.to_le_bytes().to_vec(),
+            size: 8,
+        })
+        .unwrap();
+    exe.set_entry(0x1000);
+    let bytes1 = write(&exe).unwrap();
+    let parsed = read(&bytes1).unwrap();
+    let tpl = parsed.tls_template().unwrap();
+    assert_eq!(tpl.address, 0x2000);
+    assert_eq!(tpl.file_size, 8);
+    assert_eq!(tpl.memory_size, 8);
+    let bytes2 = write(&parsed).unwrap();
+    assert_eq!(
+        bytes1, bytes2,
+        "PE TLS executable must round-trip byte-identically"
+    );
 }
 
 #[test]

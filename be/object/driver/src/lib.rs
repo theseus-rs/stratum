@@ -16,8 +16,9 @@ use stratum_wasm::Wasm;
 /// Detects the [`BinaryFormat`] of `bytes` from its leading magic bytes.
 ///
 /// Recognises ELF (`\x7FELF`), 64- and 32-bit little-endian Mach-O (`\xCF\xFA\xED\xFE` and
-/// `\xCE\xFA\xED\xFE`), PE/COFF (`MZ`), and WebAssembly (`\0asm`). Returns `None` when the
-/// prefix matches none of the supported formats.
+/// `\xCE\xFA\xED\xFE`), PE executables (`MZ`) and COFF relocatable objects (`IMAGE_FILE_MACHINE_*`
+/// with `SizeOfOptionalHeader == 0`), and WebAssembly (`\0asm`). Returns `None` when the prefix
+/// matches none of the supported formats.
 ///
 /// Use [`read`] to sniff and parse in a single step.
 #[must_use]
@@ -27,8 +28,27 @@ pub fn sniff(bytes: &[u8]) -> Option<BinaryFormat> {
         [0xCF | 0xCE, 0xFA, 0xED, 0xFE, ..] => Some(BinaryFormat::MachO),
         [0x4D, 0x5A, ..] => Some(BinaryFormat::Pe),
         [0x00, b'a', b's', b'm', ..] => Some(BinaryFormat::Wasm),
+        _ if is_coff_object_prefix(bytes) => Some(BinaryFormat::Pe),
         _ => None,
     }
+}
+
+fn is_coff_object_prefix(bytes: &[u8]) -> bool {
+    if bytes.len() < 20 {
+        return false;
+    }
+    let Some((b0, b1, opt0, opt1)) = bytes
+        .first()
+        .zip(bytes.get(1))
+        .zip(bytes.get(16))
+        .zip(bytes.get(17))
+        .map(|(((&a, &b), &c), &d)| (a, b, c, d))
+    else {
+        return false;
+    };
+    let machine = u16::from_le_bytes([b0, b1]);
+    let opt_size = u16::from_le_bytes([opt0, opt1]);
+    opt_size == 0 && matches!(machine, 0x014C | 0x01C4 | 0x8664 | 0xAA64)
 }
 
 /// Reads `bytes` into an [`ObjectModule`], selecting the concrete [`OirBridge`] codec via

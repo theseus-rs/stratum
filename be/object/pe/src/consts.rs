@@ -38,8 +38,16 @@ pub const DIRECTORY_IMPORT: usize = 1;
 pub const DIRECTORY_BASERELOC: usize = 5;
 /// Index of the debug table data directory.
 pub const DIRECTORY_DEBUG: usize = 6;
+/// Index of the thread-local storage (TLS) data directory.
+pub const DIRECTORY_TLS: usize = 9;
 /// `IMAGE_DEBUG_TYPE_CODEVIEW`.
 pub const IMAGE_DEBUG_TYPE_CODEVIEW: u32 = 2;
+/// Byte size of `IMAGE_TLS_DIRECTORY32`.
+pub const TLS_DIRECTORY_SIZE_PE32: u32 = 24;
+/// Byte size of `IMAGE_TLS_DIRECTORY64`.
+pub const TLS_DIRECTORY_SIZE_PE32PLUS: u32 = 40;
+/// Bit mask extracting COFF object section alignment (`IMAGE_SCN_ALIGN_*BYTES`).
+pub const SCN_ALIGN_MASK: u32 = 0x00F0_0000;
 
 /// Section contains executable code.
 pub const SCN_CNT_CODE: u32 = 0x0000_0020;
@@ -70,6 +78,8 @@ pub const SYM_SECTION_DEBUG: u16 = u16::MAX - 1;
 
 /// `IMAGE_REL_I386_DIR32`.
 pub const PE_RELOC_I386_DIR32: u16 = 0x0006;
+/// `IMAGE_REL_I386_SECREL`.
+pub const PE_RELOC_I386_SECREL: u16 = 0x000B;
 /// `IMAGE_REL_I386_REL32`.
 pub const PE_RELOC_I386_REL32: u16 = 0x0014;
 /// `IMAGE_REL_AMD64_ADDR64`.
@@ -88,6 +98,8 @@ pub const PE_RELOC_AMD64_REL32_3: u16 = 0x0007;
 pub const PE_RELOC_AMD64_REL32_4: u16 = 0x0008;
 /// `IMAGE_REL_AMD64_REL32_5`.
 pub const PE_RELOC_AMD64_REL32_5: u16 = 0x0009;
+/// `IMAGE_REL_AMD64_SECREL`.
+pub const PE_RELOC_AMD64_SECREL: u16 = 0x000B;
 /// `IMAGE_REL_ARM_ADDR32`.
 pub const PE_RELOC_ARM_ADDR32: u16 = 0x0001;
 /// `IMAGE_REL_ARM_REL32`.
@@ -96,6 +108,14 @@ pub const PE_RELOC_ARM_REL32: u16 = 0x0003;
 pub const PE_RELOC_ARM64_ADDR32: u16 = 0x0001;
 /// `IMAGE_REL_ARM64_ADDR64`.
 pub const PE_RELOC_ARM64_ADDR64: u16 = 0x0002;
+/// `IMAGE_REL_ARM64_BRANCH26`.
+pub const PE_RELOC_ARM64_BRANCH26: u16 = 0x0003;
+/// `IMAGE_REL_ARM64_PAGEBASE_REL21`.
+pub const PE_RELOC_ARM64_PAGEBASE_REL21: u16 = 0x0004;
+/// `IMAGE_REL_ARM64_PAGEOFFSET_12A`.
+pub const PE_RELOC_ARM64_PAGEOFFSET_12A: u16 = 0x0006;
+/// `IMAGE_REL_ARM64_SECREL`.
+pub const PE_RELOC_ARM64_SECREL: u16 = 0x0008;
 /// `IMAGE_REL_ARM64_REL32`.
 pub const PE_RELOC_ARM64_REL32: u16 = 0x0011;
 
@@ -113,11 +133,23 @@ pub(crate) const fn coff_reloc_width(machine: u16, raw: u16) -> Option<u8> {
             | PE_RELOC_AMD64_REL32_2
             | PE_RELOC_AMD64_REL32_3
             | PE_RELOC_AMD64_REL32_4
-            | PE_RELOC_AMD64_REL32_5,
+            | PE_RELOC_AMD64_REL32_5
+            | PE_RELOC_AMD64_SECREL,
         )
-        | (IMAGE_FILE_MACHINE_I386, PE_RELOC_I386_DIR32 | PE_RELOC_I386_REL32)
+        | (
+            IMAGE_FILE_MACHINE_I386,
+            PE_RELOC_I386_DIR32 | PE_RELOC_I386_REL32 | PE_RELOC_I386_SECREL,
+        )
         | (IMAGE_FILE_MACHINE_ARMNT, PE_RELOC_ARM_ADDR32 | PE_RELOC_ARM_REL32)
-        | (IMAGE_FILE_MACHINE_ARM64, PE_RELOC_ARM64_ADDR32 | PE_RELOC_ARM64_REL32) => Some(4),
+        | (
+            IMAGE_FILE_MACHINE_ARM64,
+            PE_RELOC_ARM64_ADDR32
+            | PE_RELOC_ARM64_BRANCH26
+            | PE_RELOC_ARM64_PAGEBASE_REL21
+            | PE_RELOC_ARM64_PAGEOFFSET_12A
+            | PE_RELOC_ARM64_SECREL
+            | PE_RELOC_ARM64_REL32,
+        ) => Some(4),
         _ => None,
     }
 }
@@ -137,14 +169,29 @@ pub(crate) const fn coff_reloc_pc_relative(machine: u16, raw: u16) -> Option<boo
         )
         | (IMAGE_FILE_MACHINE_I386, PE_RELOC_I386_REL32)
         | (IMAGE_FILE_MACHINE_ARMNT, PE_RELOC_ARM_REL32)
-        | (IMAGE_FILE_MACHINE_ARM64, PE_RELOC_ARM64_REL32) => Some(true),
-        (IMAGE_FILE_MACHINE_AMD64, PE_RELOC_AMD64_ADDR32 | PE_RELOC_AMD64_ADDR64)
-        | (IMAGE_FILE_MACHINE_I386, PE_RELOC_I386_DIR32)
+        | (
+            IMAGE_FILE_MACHINE_ARM64,
+            PE_RELOC_ARM64_BRANCH26 | PE_RELOC_ARM64_PAGEBASE_REL21 | PE_RELOC_ARM64_REL32,
+        ) => Some(true),
+        (
+            IMAGE_FILE_MACHINE_AMD64,
+            PE_RELOC_AMD64_ADDR32 | PE_RELOC_AMD64_ADDR64 | PE_RELOC_AMD64_SECREL,
+        )
+        | (IMAGE_FILE_MACHINE_I386, PE_RELOC_I386_DIR32 | PE_RELOC_I386_SECREL)
         | (IMAGE_FILE_MACHINE_ARMNT, PE_RELOC_ARM_ADDR32)
-        | (IMAGE_FILE_MACHINE_ARM64, PE_RELOC_ARM64_ADDR32 | PE_RELOC_ARM64_ADDR64) => Some(false),
+        | (
+            IMAGE_FILE_MACHINE_ARM64,
+            PE_RELOC_ARM64_ADDR32
+            | PE_RELOC_ARM64_ADDR64
+            | PE_RELOC_ARM64_PAGEOFFSET_12A
+            | PE_RELOC_ARM64_SECREL,
+        ) => Some(false),
         _ => None,
     }
 }
+
+/// COFF relocation entry size in bytes (`IMAGE_RELOCATION`).
+pub const RELOCATION_ENTRY_SIZE: u32 = 10;
 
 /// COFF header size in bytes.
 pub const COFF_HEADER_SIZE: u32 = 20;

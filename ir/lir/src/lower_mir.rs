@@ -9,6 +9,8 @@ use crate::inst::{
     IntWidth, LirCallee, LirDataItem, LirFloatKind, LirInstKind, LirSymbolRef, LirTerm, LirType,
     MemSize, VReg,
 };
+use crate::lower_helpers::{HelperKind, materialize_needed_helpers};
+use crate::lower_mir_ext::{ExcStateGlobal, ValRepr, maybe_synthesize_exc_state, va_arg_stride};
 use crate::model::{
     FuncRetSpec, LirBlockId, LirFuncId, LirFunction, LirGlobal, LirGlobalId, LirModule, LirSection,
 };
@@ -66,13 +68,16 @@ pub(crate) fn lower_mir_to_lir(mir: &MirModule, target: LirTarget) -> Result<Lir
 
     let mut func_map: HashMap<FuncId, LirFuncId> = HashMap::default();
     let mut func_sret: HashMap<FuncId, bool> = HashMap::default();
+    let mut func_va_pack: HashMap<FuncId, bool> = HashMap::default();
     for (fid, mfunc) in mir.funcs() {
         let name = lir.intern(mir.resolve(mfunc.name)?)?;
         let lfid = lir.add_func(LirFunction::new(name, mfunc.linkage, mfunc.span))?;
         func_map.insert(fid, lfid);
-        let (_, ret_ty, _) = mir_func_sig(mir, mfunc.sig);
-        func_sret.insert(fid, is_aggregate_type(mir.ty(ret_ty)));
+        let (_, ret_ty, variadic) = mir_func_sig(mir, mfunc.sig);
+        func_sret.insert(fid, is_slot_value_type(mir.ty(ret_ty)));
+        func_va_pack.insert(fid, variadic && mfunc.entry.is_some());
     }
+    let has_defined_variadic = func_va_pack.values().any(|&v| v);
 
     // Pass 2: flatten global initializers to byte/zero/reloc data items.
     for (gid, gvar) in mir.globals() {
@@ -97,6 +102,11 @@ pub(crate) fn lower_mir_to_lir(mir: &MirModule, target: LirTarget) -> Result<Lir
         g.items = Some(coalesced);
     }
 
+    // Pass 2b: synthesize on-demand internal helper functions and unwinding state (after user
+    // functions/globals so user ID numbering stays unchanged).
+    let helper_map = materialize_needed_helpers(mir, &mut lir)?;
+    let exc_state = maybe_synthesize_exc_state(mir, &mut lir)?;
+
     // Pass 3: lower function signatures and bodies, recording slot/val maps for debug info.
     let mut func_slot_maps: HashMap<FuncId, HashMap<StackSlotId, FrameSlotId>> = HashMap::default();
     let mut func_scalar_maps: HashMap<FuncId, HashMap<ValueId, VReg>> = HashMap::default();
@@ -114,6 +124,10 @@ pub(crate) fn lower_mir_to_lir(mir: &MirModule, target: LirTarget) -> Result<Lir
             &global_map,
             &func_map,
             &func_sret,
+            &func_va_pack,
+            has_defined_variadic,
+            &helper_map,
+            exc_state,
         )?;
         func_slot_maps.insert(fid, slot_map);
         func_scalar_maps.insert(fid, scalar_map);
@@ -153,7 +167,7 @@ fn classify_global_section(gvar: &stratum_mir::GlobalVar) -> LirSection {
     }
 }
 
-fn mir_func_sig(mir: &MirModule, sig: MirTypeId) -> (&[MirTypeId], MirTypeId, bool) {
+pub(crate) fn mir_func_sig(mir: &MirModule, sig: MirTypeId) -> (&[MirTypeId], MirTypeId, bool) {
     match mir.ty(sig) {
         MirType::Func {
             params,
@@ -164,14 +178,18 @@ fn mir_func_sig(mir: &MirModule, sig: MirTypeId) -> (&[MirTypeId], MirTypeId, bo
     }
 }
 
-const fn is_aggregate_type(ty: &MirType) -> bool {
+pub(crate) const fn is_slot_value_type(ty: &MirType) -> bool {
     matches!(
         ty,
-        MirType::Array { .. } | MirType::Struct { .. } | MirType::Union { .. }
-    )
+        MirType::Array { .. }
+            | MirType::Struct { .. }
+            | MirType::Union { .. }
+            | MirType::Vector { .. }
+            | MirType::Float(FloatKind::F128)
+    ) || matches!(ty, MirType::Int(bits) if bits.bits() > 64)
 }
 
-fn legalize_int_bits(bits: IntBits) -> Result<IntWidth> {
+pub(crate) fn legalize_int_bits(bits: IntBits) -> Result<IntWidth> {
     match bits.bits() {
         1..=8 => Ok(IntWidth::I8),
         9..=16 => Ok(IntWidth::I16),
@@ -181,14 +199,15 @@ fn legalize_int_bits(bits: IntBits) -> Result<IntWidth> {
     }
 }
 
-fn legalize_scalar_type(mir: &MirModule, ty: MirTypeId) -> Result<LirType> {
+pub(crate) fn legalize_scalar_type(mir: &MirModule, ty: MirTypeId) -> Result<LirType> {
     match mir.ty(ty) {
-        MirType::Int(bits) => Ok(legalize_int_bits(*bits)?.to_lir_type()),
+        MirType::Int(bits) if bits.bits() <= 64 => Ok(legalize_int_bits(*bits)?.to_lir_type()),
         MirType::Float(FloatKind::F32) => Ok(LirType::F32),
         MirType::Float(FloatKind::F64) => Ok(LirType::F64),
-        MirType::Float(FloatKind::F128) => Err(Error::Unsupported("f128 floating-point")),
-        MirType::Vector { .. } => Err(Error::Unsupported("SIMD vector types")),
-        MirType::Ptr
+        MirType::Int(_)
+        | MirType::Float(FloatKind::F128)
+        | MirType::Vector { .. }
+        | MirType::Ptr
         | MirType::Array { .. }
         | MirType::Struct { .. }
         | MirType::Union { .. }
@@ -211,17 +230,27 @@ fn flatten_const(
 ) -> Result<()> {
     match cv {
         ConstValue::Int { bits, value } => {
-            let width = legalize_int_bits(*bits)?;
-            let val = u64::try_from(bits.trunc(*value)).unwrap_or(0);
-            let len = usize::from(width.bytes());
-            if dl.endian == Endian::Big {
-                let bytes = val.to_be_bytes();
-                out.push(LirDataItem::Bytes(
-                    bytes.get(8 - len..).unwrap_or(&[]).to_vec(),
-                ));
+            let masked = bits.trunc(*value);
+            if bits.bits() > 64 {
+                let b = if dl.endian == Endian::Big {
+                    masked.to_be_bytes()
+                } else {
+                    masked.to_le_bytes()
+                };
+                out.push(LirDataItem::Bytes(b.to_vec()));
             } else {
-                let bytes = val.to_le_bytes();
-                out.push(LirDataItem::Bytes(bytes.get(..len).unwrap_or(&[]).to_vec()));
+                let width = legalize_int_bits(*bits)?;
+                let val = u64::try_from(masked).unwrap_or(0);
+                let len = usize::from(width.bytes());
+                if dl.endian == Endian::Big {
+                    let bytes = val.to_be_bytes();
+                    out.push(LirDataItem::Bytes(
+                        bytes.get(8 - len..).unwrap_or(&[]).to_vec(),
+                    ));
+                } else {
+                    let bytes = val.to_le_bytes();
+                    out.push(LirDataItem::Bytes(bytes.get(..len).unwrap_or(&[]).to_vec()));
+                }
             }
         }
         ConstValue::Float32(bits) => {
@@ -240,7 +269,14 @@ fn flatten_const(
             };
             out.push(LirDataItem::Bytes(b.to_vec()));
         }
-        ConstValue::Float128(_) => return Err(Error::Unsupported("f128 constant")),
+        ConstValue::Float128(bits) => {
+            let b = if dl.endian == Endian::Big {
+                bits.to_be_bytes()
+            } else {
+                bits.to_le_bytes()
+            };
+            out.push(LirDataItem::Bytes(b.to_vec()));
+        }
         ConstValue::NullPtr => {
             out.push(LirDataItem::Zero(u64::from(dl.pointer_bytes)));
         }
@@ -284,6 +320,7 @@ fn flatten_const(
                 if has_bf {
                     let buf_len = usize::try_from(total_sz).unwrap_or(0);
                     let mut buf = vec![0_u8; buf_len];
+                    let mut relocs: Vec<(usize, usize, LirDataItem)> = Vec::new();
                     #[expect(
                         clippy::indexing_slicing,
                         reason = "verified struct field offsets and sizes stay within `total_sz`"
@@ -305,16 +342,34 @@ fn flatten_const(
                                     LirDataItem::Zero(z) => {
                                         cursor += usize::try_from(z).unwrap_or(0);
                                     }
-                                    LirDataItem::Reloc { .. } => {
-                                        return Err(Error::Unsupported(
-                                            "relocation inside bit-field struct constant",
-                                        ));
+                                    rel @ LirDataItem::Reloc { width, .. } => {
+                                        let w = usize::from(width);
+                                        buf[cursor..cursor + w].fill(0);
+                                        relocs.push((cursor, w, rel));
+                                        cursor += w;
                                     }
                                 }
                             }
                         }
                     }
-                    out.push(LirDataItem::Bytes(buf));
+                    if relocs.is_empty() {
+                        out.push(LirDataItem::Bytes(buf));
+                    } else {
+                        relocs.sort_by_key(|&(off, _, _)| off);
+                        let mut pos = 0_usize;
+                        for (off, w, rel) in relocs {
+                            if off > pos {
+                                out.push(LirDataItem::Bytes(
+                                    buf.get(pos..off).unwrap_or(&[]).to_vec(),
+                                ));
+                            }
+                            out.push(rel);
+                            pos = off + w;
+                        }
+                        if pos < buf.len() {
+                            out.push(LirDataItem::Bytes(buf.get(pos..).unwrap_or(&[]).to_vec()));
+                        }
+                    }
                 } else {
                     let mut cursor = 0_u64;
                     for (idx, el) in elements.iter().enumerate() {
@@ -338,7 +393,23 @@ fn flatten_const(
                     }
                 }
             }
-            _ => return Err(Error::Unsupported("SIMD vector constant")),
+            MirType::Vector { .. } => {
+                let start = out.len();
+                for el in elements {
+                    flatten_const(mir, dl, el, global_map, func_map, out)?;
+                }
+                let emitted: u64 = out
+                    .get(start..)
+                    .unwrap_or(&[])
+                    .iter()
+                    .map(LirDataItem::byte_len)
+                    .sum();
+                let total = dl.size_of(mir, *ty);
+                if emitted < total {
+                    out.push(LirDataItem::Zero(total - emitted));
+                }
+            }
+            _ => {}
         },
     }
     Ok(())
@@ -477,18 +548,27 @@ fn lower_function(
     global_map: &HashMap<GlobalId, LirGlobalId>,
     func_map: &HashMap<FuncId, LirFuncId>,
     func_sret: &HashMap<FuncId, bool>,
+    func_va_pack: &HashMap<FuncId, bool>,
+    has_defined_variadic: bool,
+    helper_map: &HashMap<HelperKind, LirFuncId>,
+    exc_state: Option<ExcStateGlobal>,
 ) -> Result<LoweredFnMaps> {
     let target = lir.target();
     let (sig_params, ret_ty, variadic) = mir_func_sig(mir, mfunc.sig);
-    let has_sret = is_aggregate_type(mir.ty(ret_ty));
+    let has_sret = is_slot_value_type(mir.ty(ret_ty));
+    let has_va_pack = variadic && mfunc.entry.is_some();
 
-    // Determine ABI classes for incoming params (prepend hidden sret pointer when returning agg).
+    // Determine ABI classes for incoming params (prepend hidden sret pointer when returning a
+    // slot-backed value; append hidden va_pack pointer for defined variadic functions).
     let mut param_types: Vec<LirType> = Vec::new();
     if has_sret {
         param_types.push(LirType::Ptr);
     }
     for &pty in sig_params {
         param_types.push(legalize_scalar_type(mir, pty)?);
+    }
+    if has_va_pack {
+        param_types.push(LirType::Ptr);
     }
     let param_locs = target.assign_typed_arg_locations(&param_types);
 
@@ -505,6 +585,7 @@ fn lower_function(
     lir.func_mut(lfid).returns = returns;
 
     let mut sret_vreg: Option<VReg> = None;
+    let mut va_pack_vreg: Option<VReg> = None;
     let mut param_vregs: Vec<VReg> = Vec::with_capacity(param_types.len());
     for (idx, (&lty, &loc)) in param_types.iter().zip(param_locs.iter()).enumerate() {
         let role = match loc {
@@ -517,6 +598,9 @@ fn lower_function(
     }
     if has_sret {
         sret_vreg = param_vregs.first().copied();
+    }
+    if has_va_pack {
+        va_pack_vreg = param_vregs.last().copied();
     }
 
     let mut slot_map: HashMap<StackSlotId, FrameSlotId> = HashMap::default();
@@ -579,7 +663,7 @@ fn lower_function(
     for (idx, &val_id) in mfunc.block(mir_entry).params.iter().enumerate() {
         let mty = mfunc.value_ty(val_id);
         let incoming = param_vregs[param_offset + idx];
-        if is_aggregate_type(mir.ty(mty)) {
+        if is_slot_value_type(mir.ty(mty)) {
             let slot = alloc_temp_agg_slot(mir, dl, lir.func_mut(lfid), mty, mfunc.span)?;
             let sz = dl.size_of(mir, mty);
             entry_param_copies.push((slot, incoming, sz, mfunc.span));
@@ -612,7 +696,7 @@ fn lower_function(
         )?;
     }
 
-    // Also preserve hidden sret pointer into a general vreg if present.
+    // Also preserve hidden sret and va_pack pointers into general vregs if present.
     let sret_saved = if let Some(sv) = sret_vreg {
         let gen_sret = lir
             .func_mut(lfid)
@@ -629,6 +713,22 @@ fn lower_function(
     } else {
         None
     };
+    let va_pack_saved = if let Some(vp) = va_pack_vreg {
+        let gen_vp = lir
+            .func_mut(lfid)
+            .add_vreg(LirType::Ptr, RegRole::General)?;
+        let _ = lir.func_mut(lfid).append_inst(
+            entry_lbb,
+            LirInstKind::Move {
+                dst: gen_vp,
+                src: vp,
+            },
+            mfunc.span,
+        )?;
+        Some(gen_vp)
+    } else {
+        None
+    };
 
     for &bid in &ordered_blocks {
         if bid == mir_entry {
@@ -636,7 +736,7 @@ fn lower_function(
         }
         for &val_id in &mfunc.block(bid).params {
             let mty = mfunc.value_ty(val_id);
-            if is_aggregate_type(mir.ty(mty)) {
+            if is_slot_value_type(mir.ty(mty)) {
                 let slot =
                     alloc_temp_agg_slot(mir, dl, lir.func_mut(lfid), mty, mfunc.block(bid).span)?;
                 agg_map.insert(val_id, (slot, mty));
@@ -653,20 +753,11 @@ fn lower_function(
     for &bid in &ordered_blocks {
         for &iid in &mfunc.block(bid).insts {
             let inst = mfunc.inst(iid);
-            if matches!(
-                inst.kind,
-                InstKind::VecSplat { .. }
-                    | InstKind::VecExtract { .. }
-                    | InstKind::VecInsert { .. }
-                    | InstKind::VecShuffle { .. }
-            ) {
-                continue;
-            }
             let Some(res_id) = inst.result else {
                 continue;
             };
             let mty = mfunc.value_ty(res_id);
-            if is_aggregate_type(mir.ty(mty)) {
+            if is_slot_value_type(mir.ty(mty)) {
                 let slot = alloc_temp_agg_slot(mir, dl, lir.func_mut(lfid), mty, inst.span)?;
                 agg_map.insert(res_id, (slot, mty));
             } else {
@@ -687,11 +778,16 @@ fn lower_function(
         global_map,
         func_map,
         func_sret,
+        func_va_pack,
+        has_defined_variadic,
+        helper_map,
+        exc_state,
         slot_map: &slot_map,
         scalar_map: &scalar_map,
         agg_map: &agg_map,
         block_map: &block_map,
         sret_ptr: sret_saved,
+        va_pack_ptr: va_pack_saved,
     };
 
     for &bid in &ordered_blocks {
@@ -708,7 +804,7 @@ fn lower_function(
     Ok((slot_map, scalar_map, agg_map))
 }
 
-fn alloc_temp_agg_slot(
+pub(crate) fn alloc_temp_agg_slot(
     mir: &MirModule,
     dl: DataLayout,
     lfunc: &mut LirFunction,
@@ -727,7 +823,7 @@ fn alloc_temp_agg_slot(
     })
 }
 
-fn emit_slot_copy_from_ptr(
+pub(crate) fn emit_slot_copy_from_ptr(
     lfunc: &mut LirFunction,
     bb: LirBlockId,
     dst_slot: FrameSlotId,
@@ -767,7 +863,7 @@ fn emit_slot_copy_from_ptr(
     Ok(())
 }
 
-fn emit_slot_copy_to_slot(
+pub(crate) fn emit_slot_copy_to_slot(
     lfunc: &mut LirFunction,
     bb: LirBlockId,
     dst_slot: FrameSlotId,
@@ -816,37 +912,97 @@ fn emit_slot_copy_to_slot(
     Ok(())
 }
 
-struct FnLowerCtx<'a> {
-    mir: &'a MirModule,
-    dl: DataLayout,
-    target: LirTarget,
-    mfunc: &'a MirFunction,
-    lfunc: &'a mut LirFunction,
-    global_map: &'a HashMap<GlobalId, LirGlobalId>,
-    func_map: &'a HashMap<FuncId, LirFuncId>,
-    func_sret: &'a HashMap<FuncId, bool>,
-    slot_map: &'a HashMap<StackSlotId, FrameSlotId>,
-    scalar_map: &'a HashMap<ValueId, VReg>,
-    agg_map: &'a HashMap<ValueId, (FrameSlotId, MirTypeId)>,
-    block_map: &'a HashMap<BlockId, LirBlockId>,
-    sret_ptr: Option<VReg>,
+pub(crate) struct FnLowerCtx<'a> {
+    pub(crate) mir: &'a MirModule,
+    pub(crate) dl: DataLayout,
+    pub(crate) target: LirTarget,
+    pub(crate) mfunc: &'a MirFunction,
+    pub(crate) lfunc: &'a mut LirFunction,
+    pub(crate) global_map: &'a HashMap<GlobalId, LirGlobalId>,
+    pub(crate) func_map: &'a HashMap<FuncId, LirFuncId>,
+    pub(crate) func_sret: &'a HashMap<FuncId, bool>,
+    pub(crate) func_va_pack: &'a HashMap<FuncId, bool>,
+    pub(crate) has_defined_variadic: bool,
+    pub(crate) helper_map: &'a HashMap<HelperKind, LirFuncId>,
+    pub(crate) exc_state: Option<ExcStateGlobal>,
+    pub(crate) slot_map: &'a HashMap<StackSlotId, FrameSlotId>,
+    pub(crate) scalar_map: &'a HashMap<ValueId, VReg>,
+    pub(crate) agg_map: &'a HashMap<ValueId, (FrameSlotId, MirTypeId)>,
+    pub(crate) block_map: &'a HashMap<BlockId, LirBlockId>,
+    pub(crate) sret_ptr: Option<VReg>,
+    pub(crate) va_pack_ptr: Option<VReg>,
 }
 
 impl FnLowerCtx<'_> {
-    fn scalar(&self, vid: ValueId) -> VReg {
+    pub(crate) fn scalar(&self, vid: ValueId) -> VReg {
         self.scalar_map[&vid]
     }
 
-    fn agg(&self, vid: ValueId) -> (FrameSlotId, MirTypeId) {
+    pub(crate) fn agg(&self, vid: ValueId) -> (FrameSlotId, MirTypeId) {
         self.agg_map[&vid]
     }
 
-    fn emit(&mut self, bb: LirBlockId, kind: LirInstKind, span: Span) -> Result<()> {
+    pub(crate) fn emit(&mut self, bb: LirBlockId, kind: LirInstKind, span: Span) -> Result<()> {
         let _ = self.lfunc.append_inst(bb, kind, span)?;
         Ok(())
     }
 
-    fn const_int(&mut self, bb: LirBlockId, ty: LirType, value: u64, span: Span) -> Result<VReg> {
+    pub(crate) fn emit_helper_call(
+        &mut self,
+        bb: LirBlockId,
+        kind: HelperKind,
+        arg_vregs: &[VReg],
+        ret_dst: Option<VReg>,
+        span: Span,
+    ) -> Result<()> {
+        let helper_fid = self.helper_map[&kind];
+        let arg_types: Vec<LirType> = arg_vregs.iter().map(|&v| self.lfunc.vreg(v).ty).collect();
+        let arg_locs = self.target.assign_typed_arg_locations(&arg_types);
+        let mut max_out = self.target.call_shadow_bytes();
+        for (&loc, &ty) in arg_locs.iter().zip(&arg_types) {
+            if let AbiLocation::Stack(off) = loc {
+                let (sz, _) = self.target.stack_arg_layout(ty);
+                let end = u32::try_from(off)
+                    .unwrap_or(0)
+                    .saturating_add(u32::try_from(sz).unwrap_or(0));
+                max_out = max_out.max(end);
+            }
+        }
+        if max_out > self.lfunc.frame.outgoing_arg_size {
+            self.lfunc.frame.outgoing_arg_size = max_out;
+        }
+        self.lfunc.frame.has_calls = true;
+        let call_args: Vec<CallArg> = arg_vregs
+            .iter()
+            .copied()
+            .zip(arg_locs)
+            .map(|(vreg, loc)| CallArg { vreg, loc })
+            .collect();
+        let mut call_rets = Vec::new();
+        if let Some(dst) = ret_dst {
+            let loc = self.target.assign_ret_location(self.lfunc.vreg(dst).class);
+            call_rets.push(CallRet { vreg: dst, loc });
+        }
+        let clobbers = self.target.caller_saved_clobbers();
+        self.emit(
+            bb,
+            LirInstKind::Call {
+                callee: LirCallee::Direct(helper_fid),
+                args: call_args,
+                rets: call_rets,
+                clobbers,
+            },
+            span,
+        )
+    }
+
+    pub(crate) fn const_int(
+        &mut self,
+        bb: LirBlockId,
+        ty: LirType,
+        value: u64,
+        span: Span,
+    ) -> Result<VReg> {
         let v = self.lfunc.add_vreg(ty, RegRole::General)?;
         self.emit(bb, LirInstKind::ConstInt { dst: v, value }, span)?;
         Ok(v)
@@ -855,7 +1011,9 @@ impl FnLowerCtx<'_> {
     /// Returns `Some((orig_bits, width))` when `mty` is a sub-width integer type whose bit width
     /// is strictly narrower than its legalized machine integer width.
     fn subwidth_int_spec(&self, mty: MirTypeId) -> Result<Option<(u8, IntWidth)>> {
-        if let MirType::Int(bits) = self.mir.ty(mty) {
+        if let MirType::Int(bits) = self.mir.ty(mty)
+            && bits.bits() <= 64
+        {
             let width = legalize_int_bits(*bits)?;
             if bits.bits() < width.bits() {
                 return Ok(Some((bits.bits(), width)));
@@ -865,7 +1023,7 @@ impl FnLowerCtx<'_> {
     }
 
     /// Masks `dst` in-place down to its original MIR bit width when `mty` is a sub-width integer.
-    fn mask_subwidth_in_place(
+    pub(crate) fn mask_subwidth_in_place(
         &mut self,
         bb: LirBlockId,
         dst: VReg,
@@ -880,7 +1038,7 @@ impl FnLowerCtx<'_> {
     }
 
     /// Masks `vreg` down to `orig_bits` when `orig_bits` is narrower than its machine `width`.
-    fn mask_subwidth(
+    pub(crate) fn mask_subwidth(
         &mut self,
         bb: LirBlockId,
         vreg: VReg,
@@ -909,7 +1067,7 @@ impl FnLowerCtx<'_> {
     }
 
     /// Sign-extends `vreg` from `orig_bits` up to machine `width` using shifts.
-    fn sext_subwidth(
+    pub(crate) fn sext_subwidth(
         &mut self,
         bb: LirBlockId,
         vreg: VReg,
@@ -951,7 +1109,7 @@ impl FnLowerCtx<'_> {
 
     /// Converts an arbitrary integer register to the target's pointer-width integer type
     /// (`I8` / `I16` / `I32` / `I64`), extending or truncating as needed.
-    fn convert_to_ptr_int(
+    pub(crate) fn convert_to_ptr_int(
         &mut self,
         bb: LirBlockId,
         v: VReg,
@@ -1024,7 +1182,13 @@ impl FnLowerCtx<'_> {
     }
 
     /// Converts an arbitrary integer register to `I64` (sign-extending or zero-extending).
-    fn extend_to_i64(&mut self, bb: LirBlockId, v: VReg, signed: bool, span: Span) -> Result<VReg> {
+    pub(crate) fn extend_to_i64(
+        &mut self,
+        bb: LirBlockId,
+        v: VReg,
+        signed: bool,
+        span: Span,
+    ) -> Result<VReg> {
         self.extend_to_width(bb, v, IntWidth::I64, signed, span)
     }
 
@@ -1306,218 +1470,100 @@ impl FnLowerCtx<'_> {
 
             InstKind::Binary { op, lhs, rhs } => {
                 let res_id = inst.result.unwrap_or(ValueId::from_raw(0));
-                let mty = self.mir.ty(self.mfunc.value_ty(res_id));
-                let dst = self.scalar(res_id);
-                let lv = self.scalar(*lhs);
-                let rv = self.scalar(*rhs);
-                if let MirType::Int(bits) = mty {
-                    let width = legalize_int_bits(*bits)?;
-                    let ibin = map_int_bin(*op);
-                    let is_signed_op = matches!(op, BinOp::SDiv | BinOp::SRem | BinOp::AShr);
-                    let adj_l = if is_signed_op {
-                        self.sext_subwidth(bb, lv, bits.bits(), width, span)?
-                    } else {
-                        self.mask_subwidth(bb, lv, bits.bits(), width, span)?
-                    };
-                    let adj_r = if matches!(op, BinOp::SDiv | BinOp::SRem) {
-                        self.sext_subwidth(bb, rv, bits.bits(), width, span)?
-                    } else if matches!(op, BinOp::Shl | BinOp::LShr | BinOp::AShr)
-                        && bits.bits() < width.bits()
-                    {
-                        let shift_in = self.mask_subwidth(bb, rv, bits.bits(), width, span)?;
-                        let mod_v =
-                            self.const_int(bb, width.to_lir_type(), u64::from(bits.bits()), span)?;
-                        let r_masked =
-                            self.lfunc.add_vreg(width.to_lir_type(), RegRole::General)?;
-                        self.emit(
-                            bb,
-                            LirInstKind::IntBin {
-                                op: IntBinOp::URem,
-                                width,
-                                dst: r_masked,
-                                lhs: shift_in,
-                                rhs: mod_v,
-                            },
-                            span,
+                let res_ty = self.mfunc.value_ty(res_id);
+                match *self.mir.ty(res_ty) {
+                    MirType::Vector { elem, lanes } => {
+                        let (dst_slot, _) = self.agg(res_id);
+                        let (lhs_slot, _) = self.agg(*lhs);
+                        let (rhs_slot, _) = self.agg(*rhs);
+                        self.lower_vec_binary(
+                            bb, *op, elem, lanes, dst_slot, lhs_slot, rhs_slot, span,
                         )?;
-                        r_masked
-                    } else {
-                        self.mask_subwidth(bb, rv, bits.bits(), width, span)?
-                    };
-                    let raw_dst = if bits.bits() < width.bits() {
-                        self.lfunc.add_vreg(width.to_lir_type(), RegRole::General)?
-                    } else {
-                        dst
-                    };
-                    self.emit(
-                        bb,
-                        LirInstKind::IntBin {
-                            op: ibin,
-                            width,
-                            dst: raw_dst,
-                            lhs: adj_l,
-                            rhs: adj_r,
-                        },
-                        span,
-                    )?;
-                    if bits.bits() < width.bits() {
-                        let masked = self.mask_subwidth(bb, raw_dst, bits.bits(), width, span)?;
-                        self.emit(bb, LirInstKind::Move { dst, src: masked }, span)?;
                     }
-                } else {
-                    let kind = match mty {
-                        MirType::Float(FloatKind::F32) => LirFloatKind::F32,
-                        _ => LirFloatKind::F64,
-                    };
-                    let fop = match op {
-                        BinOp::FAdd => FloatBinOp::FAdd,
-                        BinOp::FSub => FloatBinOp::FSub,
-                        BinOp::FMul => FloatBinOp::FMul,
-                        BinOp::FDiv => FloatBinOp::FDiv,
-                        _ => return Err(Error::Unsupported("floating-point frem")),
-                    };
-                    self.emit(
-                        bb,
-                        LirInstKind::FloatBin {
-                            op: fop,
-                            kind,
-                            dst,
-                            lhs: lv,
-                            rhs: rv,
-                        },
-                        span,
-                    )?;
+                    MirType::Int(bits) if bits.bits() > 64 => {
+                        let (dst_slot, _) = self.agg(res_id);
+                        let (lhs_slot, _) = self.agg(*lhs);
+                        let (rhs_slot, _) = self.agg(*rhs);
+                        self.lower_wide_int_binary(
+                            bb, *op, bits, dst_slot, lhs_slot, rhs_slot, span,
+                        )?;
+                    }
+                    MirType::Float(FloatKind::F128) => {
+                        let (dst_slot, _) = self.agg(res_id);
+                        let (lhs_slot, _) = self.agg(*lhs);
+                        let (rhs_slot, _) = self.agg(*rhs);
+                        self.lower_f128_binary(bb, *op, dst_slot, lhs_slot, rhs_slot, span)?;
+                    }
+                    _ => {
+                        let dst = self.scalar(res_id);
+                        let lv = self.scalar(*lhs);
+                        let rv = self.scalar(*rhs);
+                        self.lower_scalar_binary(bb, *op, res_ty, dst, lv, rv, span)?;
+                    }
                 }
             }
 
             InstKind::Unary { op, operand } => {
                 let res_id = inst.result.unwrap_or(ValueId::from_raw(0));
-                let mty = self.mir.ty(self.mfunc.value_ty(res_id));
-                let dst = self.scalar(res_id);
-                let src = self.scalar(*operand);
-                match (op, mty) {
-                    (UnOp::Neg | UnOp::Not, MirType::Int(bits)) => {
-                        let width = legalize_int_bits(*bits)?;
-                        let iop = if *op == UnOp::Neg {
-                            IntUnOp::Neg
-                        } else {
-                            IntUnOp::Not
-                        };
-                        let raw_dst = if bits.bits() < width.bits() {
-                            self.lfunc.add_vreg(width.to_lir_type(), RegRole::General)?
-                        } else {
-                            dst
-                        };
-                        self.emit(
-                            bb,
-                            LirInstKind::IntUnary {
-                                op: iop,
-                                width,
-                                dst: raw_dst,
-                                src,
-                            },
-                            span,
-                        )?;
-                        if bits.bits() < width.bits() {
-                            let masked =
-                                self.mask_subwidth(bb, raw_dst, bits.bits(), width, span)?;
-                            self.emit(bb, LirInstKind::Move { dst, src: masked }, span)?;
-                        }
+                let res_ty = self.mfunc.value_ty(res_id);
+                match *self.mir.ty(res_ty) {
+                    MirType::Vector { elem, lanes } => {
+                        let (dst_slot, _) = self.agg(res_id);
+                        let (src_slot, _) = self.agg(*operand);
+                        self.lower_vec_unary(bb, *op, elem, lanes, dst_slot, src_slot, span)?;
                     }
-                    (_, MirType::Float(FloatKind::F32)) => {
-                        self.emit(
-                            bb,
-                            LirInstKind::FloatUnary {
-                                op: FloatUnOp::FNeg,
-                                kind: LirFloatKind::F32,
-                                dst,
-                                src,
-                            },
-                            span,
-                        )?;
+                    MirType::Int(bits) if bits.bits() > 64 => {
+                        let (dst_slot, _) = self.agg(res_id);
+                        let (src_slot, _) = self.agg(*operand);
+                        self.lower_wide_int_unary(bb, *op, bits, dst_slot, src_slot, span)?;
+                    }
+                    MirType::Float(FloatKind::F128) => {
+                        let (dst_slot, _) = self.agg(res_id);
+                        let (src_slot, _) = self.agg(*operand);
+                        self.lower_f128_neg(bb, dst_slot, src_slot, span)?;
                     }
                     _ => {
-                        self.emit(
-                            bb,
-                            LirInstKind::FloatUnary {
-                                op: FloatUnOp::FNeg,
-                                kind: LirFloatKind::F64,
-                                dst,
-                                src,
-                            },
-                            span,
-                        )?;
+                        let dst = self.scalar(res_id);
+                        let src = self.scalar(*operand);
+                        self.lower_scalar_unary(bb, *op, res_ty, dst, src, span)?;
                     }
                 }
             }
 
             InstKind::Cmp { op, lhs, rhs } => {
                 let res_id = inst.result.unwrap_or(ValueId::from_raw(0));
-                let dst = self.scalar(res_id);
-                let lv = self.scalar(*lhs);
-                let rv = self.scalar(*rhs);
-                let op_ty = self.mir.ty(self.mfunc.value_ty(*lhs));
-                match op_ty {
-                    MirType::Int(bits) => {
-                        let width = legalize_int_bits(*bits)?;
-                        let pred = map_int_pred(*op);
-                        let signed = matches!(
-                            pred,
-                            IntPred::SLt | IntPred::SLe | IntPred::SGt | IntPred::SGe
-                        );
-                        let adj_l = if signed {
-                            self.sext_subwidth(bb, lv, bits.bits(), width, span)?
-                        } else {
-                            self.mask_subwidth(bb, lv, bits.bits(), width, span)?
+                let op_ty_id = self.mfunc.value_ty(*lhs);
+                let res_ty_id = self.mfunc.value_ty(res_id);
+                match *self.mir.ty(op_ty_id) {
+                    MirType::Vector { elem, lanes } => {
+                        let (dst_slot, _) = self.agg(res_id);
+                        let (lhs_slot, _) = self.agg(*lhs);
+                        let (rhs_slot, _) = self.agg(*rhs);
+                        let dst_elem = match *self.mir.ty(res_ty_id) {
+                            MirType::Vector { elem: de, .. } => de,
+                            _ => res_ty_id,
                         };
-                        let adj_r = if signed {
-                            self.sext_subwidth(bb, rv, bits.bits(), width, span)?
-                        } else {
-                            self.mask_subwidth(bb, rv, bits.bits(), width, span)?
-                        };
-                        self.emit(
-                            bb,
-                            LirInstKind::IntCmp {
-                                pred,
-                                width,
-                                dst,
-                                lhs: adj_l,
-                                rhs: adj_r,
-                            },
-                            span,
+                        self.lower_vec_cmp(
+                            bb, *op, elem, lanes, dst_slot, dst_elem, lhs_slot, rhs_slot, span,
                         )?;
                     }
-                    MirType::Ptr => {
-                        let pred = map_int_pred(*op);
-                        self.emit(
-                            bb,
-                            LirInstKind::IntCmp {
-                                pred,
-                                width: self.target.ptr_int_width(),
-                                dst,
-                                lhs: lv,
-                                rhs: rv,
-                            },
-                            span,
-                        )?;
+                    MirType::Int(bits) if bits.bits() > 64 => {
+                        let dst = self.scalar(res_id);
+                        let (lhs_slot, _) = self.agg(*lhs);
+                        let (rhs_slot, _) = self.agg(*rhs);
+                        self.lower_wide_int_cmp(bb, *op, bits, dst, lhs_slot, rhs_slot, span)?;
+                    }
+                    MirType::Float(FloatKind::F128) => {
+                        let dst = self.scalar(res_id);
+                        let (lhs_slot, _) = self.agg(*lhs);
+                        let (rhs_slot, _) = self.agg(*rhs);
+                        self.lower_f128_cmp(bb, *op, dst, lhs_slot, rhs_slot, span)?;
                     }
                     _ => {
-                        let kind = match op_ty {
-                            MirType::Float(FloatKind::F32) => LirFloatKind::F32,
-                            _ => LirFloatKind::F64,
-                        };
-                        let pred = map_float_pred(*op);
-                        self.emit(
-                            bb,
-                            LirInstKind::FloatCmp {
-                                pred,
-                                kind,
-                                dst,
-                                lhs: lv,
-                                rhs: rv,
-                            },
-                            span,
-                        )?;
+                        let dst = self.scalar(res_id);
+                        let lv = self.scalar(*lhs);
+                        let rv = self.scalar(*rhs);
+                        self.lower_scalar_cmp(bb, *op, op_ty_id, dst, lv, rv, span)?;
                     }
                 }
             }
@@ -1527,92 +1573,148 @@ impl FnLowerCtx<'_> {
                 then_val,
                 else_val,
             } => {
-                let cond_v = self.scalar(*cond);
-                for &rid in res_id.as_slice() {
-                    if let Some(&(dslot, ty)) = self.agg_map.get(&rid) {
-                        let (tslot, _) = self.agg(*then_val);
-                        let (eslot, _) = self.agg(*else_val);
-                        let tp = self.lfunc.add_vreg(LirType::Ptr, RegRole::General)?;
-                        let ep = self.lfunc.add_vreg(LirType::Ptr, RegRole::General)?;
-                        let sp = self.lfunc.add_vreg(LirType::Ptr, RegRole::General)?;
-                        self.emit(
-                            bb,
-                            LirInstKind::FrameAddr {
-                                dst: tp,
-                                slot: tslot,
-                            },
-                            span,
-                        )?;
-                        self.emit(
-                            bb,
-                            LirInstKind::FrameAddr {
-                                dst: ep,
-                                slot: eslot,
-                            },
-                            span,
-                        )?;
-                        self.emit(
-                            bb,
-                            LirInstKind::Select {
-                                dst: sp,
-                                cond: cond_v,
-                                then_val: tp,
-                                else_val: ep,
-                            },
-                            span,
-                        )?;
-                        let sz = self.dl.size_of(self.mir, ty);
-                        emit_slot_copy_from_ptr(self.lfunc, bb, dslot, sp, sz, self.target, span)?;
-                    } else {
-                        let dst = self.scalar(rid);
-                        let tv = self.scalar(*then_val);
-                        let ev = self.scalar(*else_val);
-                        self.emit(
-                            bb,
-                            LirInstKind::Select {
-                                dst,
-                                cond: cond_v,
-                                then_val: tv,
-                                else_val: ev,
-                            },
-                            span,
-                        )?;
+                if let Some(&(cond_slot, cond_ty)) = self.agg_map.get(cond) {
+                    if let MirType::Vector {
+                        elem: cond_elem, ..
+                    } = *self.mir.ty(cond_ty)
+                    {
+                        for &rid in res_id.as_slice() {
+                            let (dst_slot, res_ty) = self.agg(rid);
+                            let (then_slot, _) = self.agg(*then_val);
+                            let (else_slot, _) = self.agg(*else_val);
+                            if let MirType::Vector { elem, lanes } = *self.mir.ty(res_ty) {
+                                self.lower_vec_select(
+                                    bb, cond_slot, cond_elem, then_slot, else_slot, dst_slot, elem,
+                                    lanes, span,
+                                )?;
+                            }
+                        }
+                    }
+                } else {
+                    let cond_v = self.scalar(*cond);
+                    for &rid in res_id.as_slice() {
+                        if let Some(&(dslot, ty)) = self.agg_map.get(&rid) {
+                            let (tslot, _) = self.agg(*then_val);
+                            let (eslot, _) = self.agg(*else_val);
+                            let tp = self.lfunc.add_vreg(LirType::Ptr, RegRole::General)?;
+                            let ep = self.lfunc.add_vreg(LirType::Ptr, RegRole::General)?;
+                            let sp = self.lfunc.add_vreg(LirType::Ptr, RegRole::General)?;
+                            self.emit(
+                                bb,
+                                LirInstKind::FrameAddr {
+                                    dst: tp,
+                                    slot: tslot,
+                                },
+                                span,
+                            )?;
+                            self.emit(
+                                bb,
+                                LirInstKind::FrameAddr {
+                                    dst: ep,
+                                    slot: eslot,
+                                },
+                                span,
+                            )?;
+                            self.emit(
+                                bb,
+                                LirInstKind::Select {
+                                    dst: sp,
+                                    cond: cond_v,
+                                    then_val: tp,
+                                    else_val: ep,
+                                },
+                                span,
+                            )?;
+                            let sz = self.dl.size_of(self.mir, ty);
+                            emit_slot_copy_from_ptr(
+                                self.lfunc,
+                                bb,
+                                dslot,
+                                sp,
+                                sz,
+                                self.target,
+                                span,
+                            )?;
+                        } else {
+                            let dst = self.scalar(rid);
+                            let tv = self.scalar(*then_val);
+                            let ev = self.scalar(*else_val);
+                            self.emit(
+                                bb,
+                                LirInstKind::Select {
+                                    dst,
+                                    cond: cond_v,
+                                    then_val: tv,
+                                    else_val: ev,
+                                },
+                                span,
+                            )?;
+                        }
                     }
                 }
             }
 
             InstKind::Cast { op, val, to } => {
                 let res_id = inst.result.unwrap_or(ValueId::from_raw(0));
-                let dst = self.scalar(res_id);
-                let src = self.scalar(*val);
                 let from_ty = self.mfunc.value_ty(*val);
-                self.lower_cast(bb, *op, src, from_ty, dst, *to, span)?;
+                let src_repr = self.val_repr(*val);
+                let dst_repr = self.val_repr(res_id);
+                if *op != CastOp::BitCast
+                    && let (
+                        &MirType::Vector {
+                            elem: fe,
+                            lanes: fl,
+                        },
+                        &MirType::Vector { elem: te, .. },
+                    ) = (self.mir.ty(from_ty), self.mir.ty(*to))
+                    && let (ValRepr::Slot(fs), ValRepr::Slot(ds)) = (src_repr, dst_repr)
+                {
+                    self.lower_vec_cast(bb, *op, fs, fe, ds, te, fl, span)?;
+                } else if matches!(src_repr, ValRepr::Slot(_))
+                    || matches!(dst_repr, ValRepr::Slot(_))
+                {
+                    self.lower_ext_cast(bb, *op, src_repr, from_ty, dst_repr, *to, span)?;
+                } else if let (ValRepr::Scalar(src), ValRepr::Scalar(dst)) = (src_repr, dst_repr) {
+                    self.lower_cast(bb, *op, src, from_ty, dst, *to, span)?;
+                }
             }
 
             InstKind::SizeOf { ty, result_ty } => {
                 let res_id = inst.result.unwrap_or(ValueId::from_raw(0));
-                let dst = self.scalar(res_id);
                 let bits = int_bits_of_mir(self.mir, *result_ty);
                 let sz = self.dl.size_of(self.mir, *ty);
-                #[expect(
-                    clippy::cast_possible_truncation,
-                    reason = "result_ty is legalized to <= 64 bits before instruction lowering"
-                )]
-                let value = bits.trunc(u128::from(sz)) as u64;
-                self.emit(bb, LirInstKind::ConstInt { dst, value }, span)?;
+                if let Some(&(dslot, _)) = self.agg_map.get(&res_id) {
+                    let lo = self.const_int(bb, LirType::I64, sz, span)?;
+                    let hi = self.const_int(bb, LirType::I64, 0, span)?;
+                    self.store_i128_slot(bb, dslot, lo, hi, span)?;
+                } else {
+                    let dst = self.scalar(res_id);
+                    #[expect(
+                        clippy::cast_possible_truncation,
+                        reason = "result_ty is legalized to <= 64 bits before instruction lowering"
+                    )]
+                    let value = bits.trunc(u128::from(sz)) as u64;
+                    self.emit(bb, LirInstKind::ConstInt { dst, value }, span)?;
+                }
             }
 
             InstKind::AlignOf { ty, result_ty } => {
                 let res_id = inst.result.unwrap_or(ValueId::from_raw(0));
-                let dst = self.scalar(res_id);
                 let bits = int_bits_of_mir(self.mir, *result_ty);
                 let align = self.dl.align_of(self.mir, *ty);
-                #[expect(
-                    clippy::cast_possible_truncation,
-                    reason = "result_ty is legalized to <= 64 bits before instruction lowering"
-                )]
-                let value = bits.trunc(u128::from(align)) as u64;
-                self.emit(bb, LirInstKind::ConstInt { dst, value }, span)?;
+                if let Some(&(dslot, _)) = self.agg_map.get(&res_id) {
+                    let lo = self.const_int(bb, LirType::I64, align, span)?;
+                    let hi = self.const_int(bb, LirType::I64, 0, span)?;
+                    self.store_i128_slot(bb, dslot, lo, hi, span)?;
+                } else {
+                    let dst = self.scalar(res_id);
+                    #[expect(
+                        clippy::cast_possible_truncation,
+                        reason = "result_ty is legalized to <= 64 bits before instruction lowering"
+                    )]
+                    let value = bits.trunc(u128::from(align)) as u64;
+                    self.emit(bb, LirInstKind::ConstInt { dst, value }, span)?;
+                }
             }
 
             InstKind::StackAddr(sid) => {
@@ -1639,7 +1741,11 @@ impl FnLowerCtx<'_> {
             InstKind::Alloca { ty, count, align } => {
                 let res_id = inst.result.unwrap_or(ValueId::from_raw(0));
                 let dst = self.scalar(res_id);
-                let cnt_v = self.scalar(*count);
+                let cnt_v = if let Some(&(cslot, _)) = self.agg_map.get(count) {
+                    self.load_i128_slot(bb, cslot, span)?.0
+                } else {
+                    self.scalar(*count)
+                };
                 let ptr_w = self.target.ptr_int_width();
                 let ptr_ty = ptr_w.to_lir_type();
                 let cnt_p = self.convert_to_ptr_int(bb, cnt_v, false, span)?;
@@ -1718,13 +1824,18 @@ impl FnLowerCtx<'_> {
                 let res_id = inst.result.unwrap_or(ValueId::from_raw(0));
                 let dst = self.scalar(res_id);
                 let base_v = self.scalar(*base);
-                let idx_v = self.scalar(*index);
-                let idx_bits = int_bits_of_mir(self.mir, self.mfunc.value_ty(*index));
-                let idx_w = legalize_int_bits(idx_bits)?;
-                let idx_sext = self.sext_subwidth(bb, idx_v, idx_bits.bits(), idx_w, span)?;
                 let ptr_w = self.target.ptr_int_width();
                 let ptr_ty = ptr_w.to_lir_type();
-                let idx_p = self.convert_to_ptr_int(bb, idx_sext, true, span)?;
+                let idx_p = if let Some(&(islot, _)) = self.agg_map.get(index) {
+                    let (lo, _) = self.load_i128_slot(bb, islot, span)?;
+                    self.convert_to_ptr_int(bb, lo, true, span)?
+                } else {
+                    let idx_v = self.scalar(*index);
+                    let idx_bits = int_bits_of_mir(self.mir, self.mfunc.value_ty(*index));
+                    let idx_w = legalize_int_bits(idx_bits)?;
+                    let idx_sext = self.sext_subwidth(bb, idx_v, idx_bits.bits(), idx_w, span)?;
+                    self.convert_to_ptr_int(bb, idx_sext, true, span)?
+                };
                 let elem_sz = self.dl.size_of(self.mir, *elem_ty);
                 let elem_align = self.dl.align_of(self.mir, *elem_ty);
                 let stride = stratum_mir::align_up(elem_sz, elem_align);
@@ -1835,36 +1946,44 @@ impl FnLowerCtx<'_> {
 
             InstKind::AtomicLoad { ptr, ty, ordering } => {
                 let res_id = inst.result.unwrap_or(ValueId::from_raw(0));
-                let dst = self.scalar(res_id);
                 let ptr_v = self.scalar(*ptr);
-                let size = self.lfunc.vreg(dst).ty.mem_size_for(self.target);
-                self.emit(
-                    bb,
-                    LirInstKind::AtomicLoad {
-                        dst,
-                        ptr: ptr_v,
-                        size,
-                        ordering: *ordering,
-                    },
-                    span,
-                )?;
-                self.mask_subwidth_in_place(bb, dst, *ty, span)?;
+                if let Some(&(dst_slot, _)) = self.agg_map.get(&res_id) {
+                    self.lower_wide_atomic_load(bb, ptr_v, dst_slot, *ty, *ordering, span)?;
+                } else {
+                    let dst = self.scalar(res_id);
+                    let size = self.lfunc.vreg(dst).ty.mem_size_for(self.target);
+                    self.emit(
+                        bb,
+                        LirInstKind::AtomicLoad {
+                            dst,
+                            ptr: ptr_v,
+                            size,
+                            ordering: *ordering,
+                        },
+                        span,
+                    )?;
+                    self.mask_subwidth_in_place(bb, dst, *ty, span)?;
+                }
             }
 
             InstKind::AtomicStore { ptr, val, ordering } => {
                 let ptr_v = self.scalar(*ptr);
-                let val_v = self.scalar(*val);
-                let size = self.lfunc.vreg(val_v).ty.mem_size_for(self.target);
-                self.emit(
-                    bb,
-                    LirInstKind::AtomicStore {
-                        ptr: ptr_v,
-                        val: val_v,
-                        size,
-                        ordering: *ordering,
-                    },
-                    span,
-                )?;
+                if let Some(&(val_slot, _)) = self.agg_map.get(val) {
+                    self.lower_wide_atomic_store(bb, ptr_v, val_slot, *ordering, span)?;
+                } else {
+                    let val_v = self.scalar(*val);
+                    let size = self.lfunc.vreg(val_v).ty.mem_size_for(self.target);
+                    self.emit(
+                        bb,
+                        LirInstKind::AtomicStore {
+                            ptr: ptr_v,
+                            val: val_v,
+                            size,
+                            ordering: *ordering,
+                        },
+                        span,
+                    )?;
+                }
             }
 
             InstKind::AtomicRmw {
@@ -1874,28 +1993,36 @@ impl FnLowerCtx<'_> {
                 ordering,
             } => {
                 let res_id = inst.result.unwrap_or(ValueId::from_raw(0));
-                let dst = self.scalar(res_id);
                 let ptr_v = self.scalar(*ptr);
-                let val_v = self.scalar(*val);
                 let vty = self.mfunc.value_ty(*val);
-                if let Some((orig_bits, width)) = self.subwidth_int_spec(vty)? {
-                    return self.lower_subwidth_atomic_rmw(
-                        bb, *op, dst, ptr_v, val_v, orig_bits, width, *ordering, span,
-                    );
+                if let (Some(&(dst_slot, _)), Some(&(val_slot, _))) =
+                    (self.agg_map.get(&res_id), self.agg_map.get(val))
+                {
+                    self.lower_wide_atomic_rmw(
+                        bb, *op, ptr_v, val_slot, dst_slot, vty, *ordering, span,
+                    )?;
+                } else {
+                    let dst = self.scalar(res_id);
+                    let val_v = self.scalar(*val);
+                    if let Some((orig_bits, width)) = self.subwidth_int_spec(vty)? {
+                        return self.lower_subwidth_atomic_rmw(
+                            bb, *op, dst, ptr_v, val_v, orig_bits, width, *ordering, span,
+                        );
+                    }
+                    let size = self.lfunc.vreg(dst).ty.mem_size_for(self.target);
+                    self.emit(
+                        bb,
+                        LirInstKind::AtomicRmw {
+                            op: *op,
+                            dst,
+                            ptr: ptr_v,
+                            val: val_v,
+                            size,
+                            ordering: *ordering,
+                        },
+                        span,
+                    )?;
                 }
-                let size = self.lfunc.vreg(dst).ty.mem_size_for(self.target);
-                self.emit(
-                    bb,
-                    LirInstKind::AtomicRmw {
-                        op: *op,
-                        dst,
-                        ptr: ptr_v,
-                        val: val_v,
-                        size,
-                        ordering: *ordering,
-                    },
-                    span,
-                )?;
             }
 
             InstKind::AtomicCmpXchg {
@@ -1909,61 +2036,70 @@ impl FnLowerCtx<'_> {
                 let res_id = inst.result.unwrap_or(ValueId::from_raw(0));
                 let (res_slot, res_ty) = self.agg(res_id);
                 let ptr_v = self.scalar(*ptr);
-                let exp_v = self.scalar(*expected);
-                let des_v = self.scalar(*desired);
                 let vty = self.mfunc.value_ty(*expected);
-                let val_ty = self.lfunc.vreg(exp_v).ty;
-                let val_sz = val_ty.mem_size_for(self.target);
-                let ok_off = i32::try_from(self.dl.field_offset(self.mir, res_ty, 1).unwrap_or(0))
-                    .unwrap_or(0);
-                if let Some((orig_bits, width)) = self.subwidth_int_spec(vty)? {
-                    return self.lower_subwidth_atomic_cmpxchg(
-                        bb, res_slot, ok_off, ptr_v, exp_v, des_v, orig_bits, width, *success,
-                        *failure, span,
-                    );
+                if let (Some(&(exp_slot, _)), Some(&(des_slot, _))) =
+                    (self.agg_map.get(expected), self.agg_map.get(desired))
+                {
+                    self.lower_wide_atomic_cmpxchg(
+                        bb, ptr_v, exp_slot, des_slot, res_slot, res_ty, vty, *success, span,
+                    )?;
+                } else {
+                    let exp_v = self.scalar(*expected);
+                    let des_v = self.scalar(*desired);
+                    let val_ty = self.lfunc.vreg(exp_v).ty;
+                    let val_sz = val_ty.mem_size_for(self.target);
+                    let ok_off =
+                        i32::try_from(self.dl.field_offset(self.mir, res_ty, 1).unwrap_or(0))
+                            .unwrap_or(0);
+                    if let Some((orig_bits, width)) = self.subwidth_int_spec(vty)? {
+                        return self.lower_subwidth_atomic_cmpxchg(
+                            bb, res_slot, ok_off, ptr_v, exp_v, des_v, orig_bits, width, *success,
+                            *failure, span,
+                        );
+                    }
+                    let old_dst = self.lfunc.add_vreg(val_ty, RegRole::General)?;
+                    let ok_dst = self.lfunc.add_vreg(LirType::I8, RegRole::General)?;
+                    self.emit(
+                        bb,
+                        LirInstKind::AtomicCmpXchg {
+                            old_dst,
+                            ok_dst,
+                            ptr: ptr_v,
+                            expected: exp_v,
+                            desired: des_v,
+                            size: val_sz,
+                            success: *success,
+                            failure: *failure,
+                        },
+                        span,
+                    )?;
+                    self.emit(
+                        bb,
+                        LirInstKind::Store {
+                            addr: AddrMode::FrameOffset {
+                                slot: res_slot,
+                                offset: 0,
+                            },
+                            val: old_dst,
+                            size: val_sz,
+                            volatile: false,
+                        },
+                        span,
+                    )?;
+                    self.emit(
+                        bb,
+                        LirInstKind::Store {
+                            addr: AddrMode::FrameOffset {
+                                slot: res_slot,
+                                offset: ok_off,
+                            },
+                            val: ok_dst,
+                            size: MemSize::B1,
+                            volatile: false,
+                        },
+                        span,
+                    )?;
                 }
-                let old_dst = self.lfunc.add_vreg(val_ty, RegRole::General)?;
-                let ok_dst = self.lfunc.add_vreg(LirType::I8, RegRole::General)?;
-                self.emit(
-                    bb,
-                    LirInstKind::AtomicCmpXchg {
-                        old_dst,
-                        ok_dst,
-                        ptr: ptr_v,
-                        expected: exp_v,
-                        desired: des_v,
-                        size: val_sz,
-                        success: *success,
-                        failure: *failure,
-                    },
-                    span,
-                )?;
-                self.emit(
-                    bb,
-                    LirInstKind::Store {
-                        addr: AddrMode::FrameOffset {
-                            slot: res_slot,
-                            offset: 0,
-                        },
-                        val: old_dst,
-                        size: val_sz,
-                        volatile: false,
-                    },
-                    span,
-                )?;
-                self.emit(
-                    bb,
-                    LirInstKind::Store {
-                        addr: AddrMode::FrameOffset {
-                            slot: res_slot,
-                            offset: ok_off,
-                        },
-                        val: ok_dst,
-                        size: MemSize::B1,
-                        volatile: false,
-                    },
-                    span,
-                )?;
             }
 
             InstKind::Fence { ordering } => {
@@ -2129,15 +2265,37 @@ impl FnLowerCtx<'_> {
                 }
             }
 
-            InstKind::VecSplat { .. }
-            | InstKind::VecExtract { .. }
-            | InstKind::VecInsert { .. }
-            | InstKind::VecShuffle { .. } => {
-                return Err(Error::Unsupported("SIMD vector instructions"));
+            InstKind::VecSplat { val, lanes } => {
+                let (dst_slot, _) = self.agg(res_id.unwrap_or(ValueId::from_raw(0)));
+                self.lower_vec_splat(bb, *val, *lanes, dst_slot, span)?;
+            }
+            InstKind::VecExtract { vec, lane } => {
+                return self.lower_vec_extract(
+                    bb,
+                    *vec,
+                    *lane,
+                    res_id.unwrap_or(ValueId::from_raw(0)),
+                    span,
+                );
+            }
+            InstKind::VecInsert { vec, val, lane } => {
+                return self.lower_vec_insert(
+                    bb,
+                    *vec,
+                    *val,
+                    *lane,
+                    res_id.unwrap_or(ValueId::from_raw(0)),
+                    span,
+                );
+            }
+            InstKind::VecShuffle { lhs, rhs, mask } => {
+                let (dst_slot, _) = self.agg(res_id.unwrap_or(ValueId::from_raw(0)));
+                self.lower_vec_shuffle(bb, *lhs, *rhs, mask, dst_slot, span)?;
             }
 
             InstKind::Call { callee, args, .. } => {
                 self.lower_call(bb, *callee, args, res_id, false, span)?;
+                return self.emit_call_unwind_check(bb, span);
             }
 
             InstKind::CallIntrinsic { intrinsic, args } => {
@@ -2145,6 +2303,256 @@ impl FnLowerCtx<'_> {
             }
         }
         Ok(bb)
+    }
+
+    #[expect(
+        clippy::too_many_arguments,
+        reason = "mirrors MIR binary instruction operands (block, op, type, dst, lhs, rhs, span)"
+    )]
+    pub(crate) fn lower_scalar_binary(
+        &mut self,
+        bb: LirBlockId,
+        op: BinOp,
+        ty: MirTypeId,
+        dst: VReg,
+        lv: VReg,
+        rv: VReg,
+        span: Span,
+    ) -> Result<()> {
+        let mty = self.mir.ty(ty);
+        if let MirType::Int(bits) = mty {
+            let width = legalize_int_bits(*bits)?;
+            let ibin = map_int_bin(op);
+            let is_signed_op = matches!(op, BinOp::SDiv | BinOp::SRem | BinOp::AShr);
+            let adj_l = if is_signed_op {
+                self.sext_subwidth(bb, lv, bits.bits(), width, span)?
+            } else {
+                self.mask_subwidth(bb, lv, bits.bits(), width, span)?
+            };
+            let adj_r = if matches!(op, BinOp::SDiv | BinOp::SRem) {
+                self.sext_subwidth(bb, rv, bits.bits(), width, span)?
+            } else if matches!(op, BinOp::Shl | BinOp::LShr | BinOp::AShr)
+                && bits.bits() < width.bits()
+            {
+                let shift_in = self.mask_subwidth(bb, rv, bits.bits(), width, span)?;
+                let mod_v =
+                    self.const_int(bb, width.to_lir_type(), u64::from(bits.bits()), span)?;
+                let r_masked = self.lfunc.add_vreg(width.to_lir_type(), RegRole::General)?;
+                self.emit(
+                    bb,
+                    LirInstKind::IntBin {
+                        op: IntBinOp::URem,
+                        width,
+                        dst: r_masked,
+                        lhs: shift_in,
+                        rhs: mod_v,
+                    },
+                    span,
+                )?;
+                r_masked
+            } else {
+                self.mask_subwidth(bb, rv, bits.bits(), width, span)?
+            };
+            let raw_dst = if bits.bits() < width.bits() {
+                self.lfunc.add_vreg(width.to_lir_type(), RegRole::General)?
+            } else {
+                dst
+            };
+            self.emit(
+                bb,
+                LirInstKind::IntBin {
+                    op: ibin,
+                    width,
+                    dst: raw_dst,
+                    lhs: adj_l,
+                    rhs: adj_r,
+                },
+                span,
+            )?;
+            if bits.bits() < width.bits() {
+                let masked = self.mask_subwidth(bb, raw_dst, bits.bits(), width, span)?;
+                self.emit(bb, LirInstKind::Move { dst, src: masked }, span)?;
+            }
+        } else {
+            let kind = match mty {
+                MirType::Float(FloatKind::F32) => LirFloatKind::F32,
+                _ => LirFloatKind::F64,
+            };
+            if op == BinOp::FRem {
+                let hk = if kind == LirFloatKind::F32 {
+                    HelperKind::FRemF32
+                } else {
+                    HelperKind::FRemF64
+                };
+                self.emit_helper_call(bb, hk, &[lv, rv], Some(dst), span)?;
+            } else {
+                let fop = match op {
+                    BinOp::FAdd => FloatBinOp::FAdd,
+                    BinOp::FSub => FloatBinOp::FSub,
+                    BinOp::FMul => FloatBinOp::FMul,
+                    _ => FloatBinOp::FDiv,
+                };
+                self.emit(
+                    bb,
+                    LirInstKind::FloatBin {
+                        op: fop,
+                        kind,
+                        dst,
+                        lhs: lv,
+                        rhs: rv,
+                    },
+                    span,
+                )?;
+            }
+        }
+        Ok(())
+    }
+
+    pub(crate) fn lower_scalar_unary(
+        &mut self,
+        bb: LirBlockId,
+        op: UnOp,
+        ty: MirTypeId,
+        dst: VReg,
+        src: VReg,
+        span: Span,
+    ) -> Result<()> {
+        let mty = self.mir.ty(ty);
+        match (op, mty) {
+            (UnOp::Neg | UnOp::Not, MirType::Int(bits)) => {
+                let width = legalize_int_bits(*bits)?;
+                let iop = if op == UnOp::Neg {
+                    IntUnOp::Neg
+                } else {
+                    IntUnOp::Not
+                };
+                let raw_dst = if bits.bits() < width.bits() {
+                    self.lfunc.add_vreg(width.to_lir_type(), RegRole::General)?
+                } else {
+                    dst
+                };
+                self.emit(
+                    bb,
+                    LirInstKind::IntUnary {
+                        op: iop,
+                        width,
+                        dst: raw_dst,
+                        src,
+                    },
+                    span,
+                )?;
+                if bits.bits() < width.bits() {
+                    let masked = self.mask_subwidth(bb, raw_dst, bits.bits(), width, span)?;
+                    self.emit(bb, LirInstKind::Move { dst, src: masked }, span)?;
+                }
+            }
+            (_, MirType::Float(FloatKind::F32)) => {
+                self.emit(
+                    bb,
+                    LirInstKind::FloatUnary {
+                        op: FloatUnOp::FNeg,
+                        kind: LirFloatKind::F32,
+                        dst,
+                        src,
+                    },
+                    span,
+                )?;
+            }
+            _ => {
+                self.emit(
+                    bb,
+                    LirInstKind::FloatUnary {
+                        op: FloatUnOp::FNeg,
+                        kind: LirFloatKind::F64,
+                        dst,
+                        src,
+                    },
+                    span,
+                )?;
+            }
+        }
+        Ok(())
+    }
+
+    #[expect(
+        clippy::too_many_arguments,
+        reason = "mirrors MIR comparison operands (block, op, type, dst, lhs, rhs, span)"
+    )]
+    pub(crate) fn lower_scalar_cmp(
+        &mut self,
+        bb: LirBlockId,
+        op: CmpOp,
+        op_ty_id: MirTypeId,
+        dst: VReg,
+        lv: VReg,
+        rv: VReg,
+        span: Span,
+    ) -> Result<()> {
+        let op_ty = self.mir.ty(op_ty_id);
+        match op_ty {
+            MirType::Int(bits) => {
+                let width = legalize_int_bits(*bits)?;
+                let pred = map_int_pred(op);
+                let signed = matches!(
+                    pred,
+                    IntPred::SLt | IntPred::SLe | IntPred::SGt | IntPred::SGe
+                );
+                let adj_l = if signed {
+                    self.sext_subwidth(bb, lv, bits.bits(), width, span)?
+                } else {
+                    self.mask_subwidth(bb, lv, bits.bits(), width, span)?
+                };
+                let adj_r = if signed {
+                    self.sext_subwidth(bb, rv, bits.bits(), width, span)?
+                } else {
+                    self.mask_subwidth(bb, rv, bits.bits(), width, span)?
+                };
+                self.emit(
+                    bb,
+                    LirInstKind::IntCmp {
+                        pred,
+                        width,
+                        dst,
+                        lhs: adj_l,
+                        rhs: adj_r,
+                    },
+                    span,
+                )?;
+            }
+            MirType::Ptr => {
+                let pred = map_int_pred(op);
+                self.emit(
+                    bb,
+                    LirInstKind::IntCmp {
+                        pred,
+                        width: self.target.ptr_int_width(),
+                        dst,
+                        lhs: lv,
+                        rhs: rv,
+                    },
+                    span,
+                )?;
+            }
+            _ => {
+                let kind = match op_ty {
+                    MirType::Float(FloatKind::F32) => LirFloatKind::F32,
+                    _ => LirFloatKind::F64,
+                };
+                let pred = map_float_pred(op);
+                self.emit(
+                    bb,
+                    LirInstKind::FloatCmp {
+                        pred,
+                        kind,
+                        dst,
+                        lhs: lv,
+                        rhs: rv,
+                    },
+                    span,
+                )?;
+            }
+        }
+        Ok(())
     }
 
     #[expect(
@@ -2477,7 +2885,7 @@ impl FnLowerCtx<'_> {
         clippy::too_many_lines,
         reason = "cast lowering exhaustively handles every MIR CastOp variant"
     )]
-    fn lower_cast(
+    pub(crate) fn lower_cast(
         &mut self,
         bb: LirBlockId,
         op: CastOp,
@@ -2801,12 +3209,112 @@ impl FnLowerCtx<'_> {
             | Intrinsic::Ctz
             | Intrinsic::Popcnt
             | Intrinsic::Bswap
+            | Intrinsic::BitReverse
+            | Intrinsic::Rotl
+            | Intrinsic::Rotr
+            | Intrinsic::FAbs
+            | Intrinsic::FSqrt
+            | Intrinsic::FMin
+            | Intrinsic::FMax
+            | Intrinsic::Fma
+            | Intrinsic::FFloor
+            | Intrinsic::FCeil
+            | Intrinsic::FTrunc
+            | Intrinsic::FRound => {
+                let first_ty = self.mfunc.value_ty(args[0]);
+                match *self.mir.ty(first_ty) {
+                    MirType::Vector { .. } => {
+                        let (dst_slot, vec_ty) = self.agg(rid);
+                        self.lower_vec_intrinsic(bb, intrinsic, args, dst_slot, vec_ty, span)?;
+                    }
+                    MirType::Int(bits) if bits.bits() > 64 => {
+                        let arg_reprs: Vec<ValRepr> =
+                            args.iter().map(|&a| self.val_repr(a)).collect();
+                        let dst_repr = self.val_repr(rid);
+                        let rty = self.mfunc.value_ty(rid);
+                        self.lower_wide_int_intrinsic(
+                            bb,
+                            intrinsic,
+                            bits.bits(),
+                            &arg_reprs,
+                            dst_repr,
+                            rty,
+                            span,
+                        )?;
+                    }
+                    MirType::Float(FloatKind::F128) => {
+                        let arg_reprs: Vec<ValRepr> =
+                            args.iter().map(|&a| self.val_repr(a)).collect();
+                        let (dst_slot, _) = self.agg(rid);
+                        self.lower_f128_intrinsic(bb, intrinsic, &arg_reprs, dst_slot, span)?;
+                    }
+                    _ => {
+                        let dst = self.scalar(rid);
+                        let sargs: Vec<VReg> = args.iter().map(|&a| self.scalar(a)).collect();
+                        self.lower_scalar_math_intrinsic(
+                            bb, intrinsic, first_ty, &sargs, dst, span,
+                        )?;
+                    }
+                }
+            }
+            Intrinsic::SAddOverflow
+            | Intrinsic::UAddOverflow
+            | Intrinsic::SSubOverflow
+            | Intrinsic::USubOverflow
+            | Intrinsic::SMulOverflow
+            | Intrinsic::UMulOverflow => {
+                let (res_slot, res_ty) = self.agg(rid);
+                let orig_bits = int_bits_of_mir(self.mir, self.mfunc.value_ty(args[0])).bits();
+                if orig_bits > 64 {
+                    let arg_reprs: Vec<ValRepr> = args.iter().map(|&a| self.val_repr(a)).collect();
+                    self.lower_wide_int_intrinsic(
+                        bb,
+                        intrinsic,
+                        orig_bits,
+                        &arg_reprs,
+                        ValRepr::Slot(res_slot),
+                        res_ty,
+                        span,
+                    )?;
+                } else {
+                    let lhs = self.scalar(args[0]);
+                    let rhs = self.scalar(args[1]);
+                    self.lower_overflow_intrinsic(
+                        bb, intrinsic, orig_bits, lhs, rhs, res_slot, res_ty, span,
+                    )?;
+                }
+            }
+            Intrinsic::VaStart | Intrinsic::VaArg { .. } | Intrinsic::VaEnd | Intrinsic::VaCopy => {
+                self.lower_va_intrinsic(bb, intrinsic, args, res_id, span)?;
+            }
+        }
+        Ok(())
+    }
+
+    #[expect(
+        clippy::too_many_lines,
+        clippy::indexing_slicing,
+        reason = "handles all scalar bit-manipulation and float math intrinsics for <=64-bit ints and f32/f64"
+    )]
+    pub(crate) fn lower_scalar_math_intrinsic(
+        &mut self,
+        bb: LirBlockId,
+        intrinsic: Intrinsic,
+        operand_ty: MirTypeId,
+        args: &[VReg],
+        dst: VReg,
+        span: Span,
+    ) -> Result<()> {
+        match intrinsic {
+            Intrinsic::Clz
+            | Intrinsic::Ctz
+            | Intrinsic::Popcnt
+            | Intrinsic::Bswap
             | Intrinsic::BitReverse => {
-                let dst = self.scalar(rid);
-                let src = self.scalar(args[0]);
+                let src = args[0];
                 let ty = self.lfunc.vreg(dst).ty;
                 let width = ty.as_int_width().unwrap_or(IntWidth::I64);
-                let orig_bits = int_bits_of_mir(self.mir, self.mfunc.value_ty(args[0])).bits();
+                let orig_bits = int_bits_of_mir(self.mir, operand_ty).bits();
                 let op = match intrinsic {
                     Intrinsic::Clz => IntUnOp::Clz,
                     Intrinsic::Ctz => IntUnOp::Ctz,
@@ -2883,9 +3391,6 @@ impl FnLowerCtx<'_> {
                             )?;
                         }
                         _ => {
-                            // `Bswap` and `BitReverse`: reverse/swap the full widened word, then
-                            // shift right by `width.bits() - orig_bits` so the original low bits
-                            // occupy bits `orig_bits - 1 ..= 0` with upper bits zeroed.
                             let rev = self.lfunc.add_vreg(ty, RegRole::General)?;
                             let sh = self.const_int(bb, ty, extra, span)?;
                             self.emit(
@@ -2925,12 +3430,11 @@ impl FnLowerCtx<'_> {
                 }
             }
             Intrinsic::Rotl | Intrinsic::Rotr => {
-                let dst = self.scalar(rid);
-                let x = self.scalar(args[0]);
-                let r = self.scalar(args[1]);
+                let x = args[0];
+                let r = args[1];
                 let ty = self.lfunc.vreg(dst).ty;
                 let width = ty.as_int_width().unwrap_or(IntWidth::I64);
-                let orig_bits = int_bits_of_mir(self.mir, self.mfunc.value_ty(args[0])).bits();
+                let orig_bits = int_bits_of_mir(self.mir, operand_ty).bits();
                 let (op1, op2) = if matches!(intrinsic, Intrinsic::Rotl) {
                     (IntBinOp::Shl, IntBinOp::LShr)
                 } else {
@@ -2956,8 +3460,6 @@ impl FnLowerCtx<'_> {
                         },
                         span,
                     )?;
-                    // `1 <= orig_bits - amt <= orig_bits < width.bits()`, so shifting `clean_x`
-                    // by `inv` when `amt == 0` zeroes the low `orig_bits` bits branchlessly.
                     self.emit(
                         bb,
                         LirInstKind::IntBin {
@@ -3080,23 +3582,8 @@ impl FnLowerCtx<'_> {
                     )?;
                 }
             }
-            Intrinsic::SAddOverflow
-            | Intrinsic::UAddOverflow
-            | Intrinsic::SSubOverflow
-            | Intrinsic::USubOverflow
-            | Intrinsic::SMulOverflow
-            | Intrinsic::UMulOverflow => {
-                let (res_slot, res_ty) = self.agg(rid);
-                let lhs = self.scalar(args[0]);
-                let rhs = self.scalar(args[1]);
-                let orig_bits = int_bits_of_mir(self.mir, self.mfunc.value_ty(args[0])).bits();
-                self.lower_overflow_intrinsic(
-                    bb, intrinsic, orig_bits, lhs, rhs, res_slot, res_ty, span,
-                )?;
-            }
             Intrinsic::FAbs | Intrinsic::FSqrt => {
-                let dst = self.scalar(rid);
-                let src = self.scalar(args[0]);
+                let src = args[0];
                 let kind = self
                     .lfunc
                     .vreg(dst)
@@ -3111,9 +3598,8 @@ impl FnLowerCtx<'_> {
                 self.emit(bb, LirInstKind::FloatUnary { op, kind, dst, src }, span)?;
             }
             Intrinsic::FMin | Intrinsic::FMax => {
-                let dst = self.scalar(rid);
-                let lhs = self.scalar(args[0]);
-                let rhs = self.scalar(args[1]);
+                let lhs = args[0];
+                let rhs = args[1];
                 let kind = self
                     .lfunc
                     .vreg(dst)
@@ -3137,16 +3623,62 @@ impl FnLowerCtx<'_> {
                     span,
                 )?;
             }
-            Intrinsic::VaStart | Intrinsic::VaArg { .. } | Intrinsic::VaEnd | Intrinsic::VaCopy => {
-                return Err(Error::Unsupported("variadic va_list intrinsics"));
-            }
             Intrinsic::Fma
             | Intrinsic::FFloor
             | Intrinsic::FCeil
             | Intrinsic::FTrunc
             | Intrinsic::FRound => {
-                return Err(Error::Unsupported("libm rounding/fma intrinsics"));
+                let kind = self
+                    .lfunc
+                    .vreg(dst)
+                    .ty
+                    .as_float_kind()
+                    .unwrap_or(LirFloatKind::F64);
+                let is_f32 = kind == LirFloatKind::F32;
+                let hk = match intrinsic {
+                    Intrinsic::Fma => {
+                        if is_f32 {
+                            HelperKind::FmaF32
+                        } else {
+                            HelperKind::FmaF64
+                        }
+                    }
+                    Intrinsic::FFloor => {
+                        if is_f32 {
+                            HelperKind::FFloorF32
+                        } else {
+                            HelperKind::FFloorF64
+                        }
+                    }
+                    Intrinsic::FCeil => {
+                        if is_f32 {
+                            HelperKind::FCeilF32
+                        } else {
+                            HelperKind::FCeilF64
+                        }
+                    }
+                    Intrinsic::FTrunc => {
+                        if is_f32 {
+                            HelperKind::FTruncF32
+                        } else {
+                            HelperKind::FTruncF64
+                        }
+                    }
+                    _ => {
+                        if is_f32 {
+                            HelperKind::FRoundF32
+                        } else {
+                            HelperKind::FRoundF64
+                        }
+                    }
+                };
+                if matches!(intrinsic, Intrinsic::Fma) {
+                    self.emit_helper_call(bb, hk, &[args[0], args[1], args[2]], Some(dst), span)?;
+                } else {
+                    self.emit_helper_call(bb, hk, &[args[0]], Some(dst), span)?;
+                }
             }
+            _ => {}
         }
         Ok(())
     }
@@ -3174,10 +3706,6 @@ impl FnLowerCtx<'_> {
             intrinsic,
             Intrinsic::SAddOverflow | Intrinsic::SSubOverflow | Intrinsic::SMulOverflow
         );
-        if matches!(intrinsic, Intrinsic::SMulOverflow | Intrinsic::UMulOverflow) && orig_bits == 64
-        {
-            return Err(Error::Unsupported("64-bit mul-with-overflow intrinsic"));
-        }
         let al = if is_signed {
             self.sext_subwidth(bb, lhs, orig_bits, width, span)?
         } else {
@@ -3915,39 +4443,69 @@ impl FnLowerCtx<'_> {
         is_tail: bool,
         span: Span,
     ) -> Result<()> {
-        let (lcallee, callee_sret) = match callee {
-            Callee::Direct(fid) => (LirCallee::Direct(self.func_map[&fid]), self.func_sret[&fid]),
+        let ret_dest = res_id.map(|rid| self.val_repr(rid));
+        self.lower_call_with_ret(bb, callee, args, ret_dest, is_tail, span)
+    }
+
+    #[expect(
+        clippy::too_many_lines,
+        reason = "handles direct/indirect calls, sret, slot-backed args, portable va_pack buffers, and tail-call lowering"
+    )]
+    pub(crate) fn lower_call_with_ret(
+        &mut self,
+        bb: LirBlockId,
+        callee: Callee,
+        args: &[ValueId],
+        ret_dest: Option<ValRepr>,
+        is_tail: bool,
+        span: Span,
+    ) -> Result<()> {
+        let (lcallee, callee_sret, fixed_param_count, uses_va_pack) = match callee {
+            Callee::Direct(fid) => {
+                let (params, _, _) = mir_func_sig(self.mir, self.mir.func(fid).sig);
+                (
+                    LirCallee::Direct(self.func_map[&fid]),
+                    self.func_sret[&fid],
+                    params.len(),
+                    self.func_va_pack[&fid],
+                )
+            }
             Callee::Indirect { ptr, sig } => {
                 let pv = self.scalar(ptr);
-                let (_, ret_ty, _) = mir_func_sig(self.mir, sig);
+                let (params, ret_ty, variadic) = mir_func_sig(self.mir, sig);
                 (
                     LirCallee::Indirect(pv),
-                    is_aggregate_type(self.mir.ty(ret_ty)),
+                    is_slot_value_type(self.mir.ty(ret_ty)),
+                    params.len(),
+                    variadic && self.has_defined_variadic,
                 )
             }
         };
 
         let mut uses_local_temp = false;
-        let mut arg_vregs: Vec<VReg> = Vec::with_capacity(args.len() + usize::from(callee_sret));
+        let mut arg_vregs: Vec<VReg> = Vec::with_capacity(args.len() + 2);
         if callee_sret {
-            // `stratum_mir::verify_module` (run at `lower_mir_to_lir` entry) guarantees:
-            // - Every non-tail `InstKind::Call` to an aggregate-returning callee produces an SSA
-            //   `result: Some(rid)` pre-allocated in `self.agg_map` (`ir/mir/src/verify.rs:1330-1342`),
-            //   even when C discards the return value (`(void)make_pair();`).
-            // - Every `Terminator::ReturnCall` (`is_tail == true`) matches the caller's return
-            //   type (`ir/mir/src/verify.rs:1797-1804`), so `self.sret_ptr` is `Some`.
             let sret_addr = if is_tail {
                 self.sret_ptr.unwrap_or(VReg::from_raw(0))
-            } else {
-                let (slot, _) = self.agg(res_id.unwrap_or(ValueId::from_raw(0)));
+            } else if let Some(ValRepr::Slot(slot)) = ret_dest {
                 let p = self.lfunc.add_vreg(LirType::Ptr, RegRole::General)?;
                 self.emit(bb, LirInstKind::FrameAddr { dst: p, slot }, span)?;
+                p
+            } else {
+                let tmp = self.alloc_raw_slot(16, 16, span)?;
+                let p = self.lfunc.add_vreg(LirType::Ptr, RegRole::General)?;
+                self.emit(bb, LirInstKind::FrameAddr { dst: p, slot: tmp }, span)?;
                 p
             };
             arg_vregs.push(sret_addr);
         }
 
-        for &arg_id in args {
+        let fixed_end = if uses_va_pack {
+            fixed_param_count.min(args.len())
+        } else {
+            args.len()
+        };
+        for &arg_id in args.get(..fixed_end).unwrap_or(&[]) {
             if let Some(&(slot, ty)) = self.agg_map.get(&arg_id) {
                 let tmp = alloc_temp_agg_slot(self.mir, self.dl, self.lfunc, ty, span)?;
                 let sz = self.dl.size_of(self.mir, ty);
@@ -3958,6 +4516,93 @@ impl FnLowerCtx<'_> {
                 uses_local_temp = true;
             } else {
                 arg_vregs.push(self.scalar(arg_id));
+            }
+        }
+
+        if uses_va_pack {
+            let trailing = args.get(fixed_end..).unwrap_or(&[]);
+            if trailing.is_empty() {
+                let null_p = self.const_int(bb, LirType::Ptr, 0, span)?;
+                arg_vregs.push(null_p);
+            } else {
+                let mut total = 0_u64;
+                let mut offsets: Vec<(ValueId, u64, MirTypeId)> =
+                    Vec::with_capacity(trailing.len());
+                for &aid in trailing {
+                    let aty = self.mfunc.value_ty(aid);
+                    offsets.push((aid, total, aty));
+                    total += va_arg_stride(self.dl, self.mir, aty);
+                }
+                let pack_slot =
+                    self.alloc_raw_slot(u32::try_from(total).unwrap_or(u32::MAX), 16, span)?;
+                let pack_ptr = self.lfunc.add_vreg(LirType::Ptr, RegRole::General)?;
+                self.emit(
+                    bb,
+                    LirInstKind::FrameAddr {
+                        dst: pack_ptr,
+                        slot: pack_slot,
+                    },
+                    span,
+                )?;
+                for (aid, off, aty) in offsets {
+                    let off_i32 = i32::try_from(off).unwrap_or(0);
+                    if let Some(&(src_slot, _)) = self.agg_map.get(&aid) {
+                        let dst_p = self.lfunc.add_vreg(LirType::Ptr, RegRole::General)?;
+                        let src_p = self.lfunc.add_vreg(LirType::Ptr, RegRole::General)?;
+                        let sz = self.dl.size_of(self.mir, aty);
+                        let len_v = self.const_int(
+                            bb,
+                            self.target.ptr_int_width().to_lir_type(),
+                            sz,
+                            span,
+                        )?;
+                        self.emit(
+                            bb,
+                            LirInstKind::PtrAddImm {
+                                dst: dst_p,
+                                base: pack_ptr,
+                                offset: i64::from(off_i32),
+                            },
+                            span,
+                        )?;
+                        self.emit(
+                            bb,
+                            LirInstKind::FrameAddr {
+                                dst: src_p,
+                                slot: src_slot,
+                            },
+                            span,
+                        )?;
+                        self.emit(
+                            bb,
+                            LirInstKind::MemCopy {
+                                dst: dst_p,
+                                src: src_p,
+                                len: len_v,
+                                volatile: false,
+                            },
+                            span,
+                        )?;
+                    } else {
+                        let v = self.scalar(aid);
+                        let size = self.lfunc.vreg(v).ty.mem_size_for(self.target);
+                        self.emit(
+                            bb,
+                            LirInstKind::Store {
+                                addr: AddrMode::FrameOffset {
+                                    slot: pack_slot,
+                                    offset: off_i32,
+                                },
+                                val: v,
+                                size,
+                                volatile: false,
+                            },
+                            span,
+                        )?;
+                    }
+                }
+                arg_vregs.push(pack_ptr);
+                uses_local_temp = true;
             }
         }
 
@@ -4000,7 +4645,7 @@ impl FnLowerCtx<'_> {
         let mut call_rets = Vec::new();
         if is_tail {
             // Tail call references a caller-local temporary frame slot (e.g., by-value aggregate
-            // argument): keep the caller frame alive by lowering as a normal Call + Return.
+            // or va_pack argument): keep the caller frame alive by lowering as Call + Return.
             for ret_spec in self.lfunc.returns.clone() {
                 let dst = self.lfunc.add_vreg(ret_spec.ty, RegRole::General)?;
                 call_rets.push(CallRet {
@@ -4008,12 +4653,9 @@ impl FnLowerCtx<'_> {
                     loc: ret_spec.loc,
                 });
             }
-        } else if !callee_sret {
-            for &rid in res_id.as_slice() {
-                let dst = self.scalar(rid);
-                let loc = self.target.assign_ret_location(self.lfunc.vreg(dst).class);
-                call_rets.push(CallRet { vreg: dst, loc });
-            }
+        } else if !callee_sret && let Some(ValRepr::Scalar(dst)) = ret_dest {
+            let loc = self.target.assign_ret_location(self.lfunc.vreg(dst).class);
+            call_rets.push(CallRet { vreg: dst, loc });
         }
         let clobbers = self.target.caller_saved_clobbers();
         self.emit(
@@ -4033,18 +4675,33 @@ impl FnLowerCtx<'_> {
     }
 
     fn emit_edge_copies(&mut self, bb: LirBlockId, target: &BlockTarget, span: Span) -> Result<()> {
+        self.emit_edge_copies_with_prefix(bb, target, &[], span)
+    }
+
+    pub(crate) fn emit_edge_copies_with_prefix(
+        &mut self,
+        bb: LirBlockId,
+        target: &BlockTarget,
+        prefix: &[ValRepr],
+        span: Span,
+    ) -> Result<()> {
         let dest_params = &self.mfunc.block(target.block).params;
         let mut pairs: Vec<(VReg, VReg)> = Vec::new();
         let mut agg_copies: Vec<(FrameSlotId, FrameSlotId, MirTypeId)> = Vec::new();
-        for (&param_val, &arg_val) in dest_params.iter().zip(target.args.iter()) {
+        let mut arg_reprs: Vec<ValRepr> = Vec::with_capacity(prefix.len() + target.args.len());
+        arg_reprs.extend_from_slice(prefix);
+        for &arg_val in &target.args {
+            arg_reprs.push(self.val_repr(arg_val));
+        }
+        for (&param_val, src_repr) in dest_params.iter().zip(arg_reprs) {
             if let Some(&(dslot, ty)) = self.agg_map.get(&param_val) {
-                let (sslot, _) = self.agg(arg_val);
-                if dslot != sslot {
+                if let ValRepr::Slot(sslot) = src_repr
+                    && dslot != sslot
+                {
                     agg_copies.push((dslot, sslot, ty));
                 }
-            } else {
+            } else if let ValRepr::Scalar(s) = src_repr {
                 let d = self.scalar(param_val);
-                let s = self.scalar(arg_val);
                 if d != s {
                     pairs.push((d, s));
                 }
@@ -4082,7 +4739,11 @@ impl FnLowerCtx<'_> {
         Ok(())
     }
 
-    fn lower_edge_target(&mut self, target: &BlockTarget, span: Span) -> Result<LirBlockId> {
+    pub(crate) fn lower_edge_target(
+        &mut self,
+        target: &BlockTarget,
+        span: Span,
+    ) -> Result<LirBlockId> {
         let dest = self.block_map[&target.block];
         if target.args.is_empty() {
             return Ok(dest);
@@ -4093,6 +4754,10 @@ impl FnLowerCtx<'_> {
         Ok(tramp)
     }
 
+    #[expect(
+        clippy::too_many_lines,
+        reason = "dispatches all MIR control-flow terminators including Switch, Invoke, Throw, and Resume"
+    )]
     fn lower_term(&mut self, bb: LirBlockId, term: &Terminator, span: Span) -> Result<()> {
         match term {
             Terminator::Jump(target) => {
@@ -4122,27 +4787,32 @@ impl FnLowerCtx<'_> {
                 default,
                 cases,
             } => {
-                let scrut_v = self.scalar(*scrutinee);
-                let default_bb = self.lower_edge_target(default, span)?;
-                let mut lcases = Vec::with_capacity(cases.len());
-                for (key, target) in cases {
-                    #[expect(
-                        clippy::cast_possible_truncation,
-                        clippy::cast_possible_wrap,
-                        reason = "verified switch keys fit within <= 64-bit scrutinee width and preserve bit pattern as i64"
-                    )]
-                    let key_i64 = (*key as u64) as i64;
-                    let target_bb = self.lower_edge_target(target, span)?;
-                    lcases.push((key_i64, target_bb));
+                if let Some(&(scrut_slot, scrut_ty)) = self.agg_map.get(scrutinee) {
+                    let bits = int_bits_of_mir(self.mir, scrut_ty);
+                    self.lower_wide_switch(bb, scrut_slot, bits, default, cases, span)?;
+                } else {
+                    let scrut_v = self.scalar(*scrutinee);
+                    let default_bb = self.lower_edge_target(default, span)?;
+                    let mut lcases = Vec::with_capacity(cases.len());
+                    for (key, target) in cases {
+                        #[expect(
+                            clippy::cast_possible_truncation,
+                            clippy::cast_possible_wrap,
+                            reason = "verified switch keys fit within <= 64-bit scrutinee width and preserve bit pattern as i64"
+                        )]
+                        let key_i64 = (*key as u64) as i64;
+                        let target_bb = self.lower_edge_target(target, span)?;
+                        lcases.push((key_i64, target_bb));
+                    }
+                    self.lfunc.set_terminator(
+                        bb,
+                        LirTerm::SwitchTable {
+                            scrutinee: scrut_v,
+                            default_bb,
+                            cases: lcases,
+                        },
+                    );
                 }
-                self.lfunc.set_terminator(
-                    bb,
-                    LirTerm::SwitchTable {
-                        scrutinee: scrut_v,
-                        default_bb,
-                        cases: lcases,
-                    },
-                );
             }
             Terminator::Return(val_opt) => {
                 let mut rets = Vec::new();
@@ -4179,8 +4849,23 @@ impl FnLowerCtx<'_> {
             Terminator::ReturnCall { callee, args } => {
                 self.lower_call(bb, *callee, args, None, true, span)?;
             }
-            Terminator::Invoke { .. } | Terminator::Resume { .. } | Terminator::Throw { .. } => {
-                return Err(Error::Unsupported("exception unwinding terminators"));
+            Terminator::Invoke {
+                callee,
+                args,
+                normal,
+                unwind,
+            } => {
+                self.lower_invoke(bb, *callee, args, normal, unwind, span)?;
+            }
+            Terminator::Resume {
+                exception,
+                selector,
+            }
+            | Terminator::Throw {
+                exception,
+                selector,
+            } => {
+                self.lower_throw_or_resume(bb, *exception, *selector, span)?;
             }
             Terminator::Trap { code } => {
                 self.lfunc.set_terminator(bb, LirTerm::Trap(*code));
@@ -4193,7 +4878,7 @@ impl FnLowerCtx<'_> {
     }
 }
 
-fn int_bits_of_mir(mir: &MirModule, ty: MirTypeId) -> IntBits {
+pub(crate) fn int_bits_of_mir(mir: &MirModule, ty: MirTypeId) -> IntBits {
     match mir.ty(ty) {
         MirType::Int(bits) if *bits != IntBits::I64 => *bits,
         _ => IntBits::I64,

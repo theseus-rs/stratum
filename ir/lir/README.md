@@ -31,9 +31,13 @@ flowchart LR
   register class compatibility, CFG termination, ABI role alignment, and frame layout bounds.
 - **Lossless textual format (`dump` / `dump_compact` / `parse_module`)**: canonical round-trip
   textual LIR preserving spans, debug bindings, register roles, and physical allocations.
-- **Bidirectional `MIR <-> LIR` bridge (`LirBridge` / `MirLirBridge`)**: lowers MIR aggregates,
-  bit-fields, symbolic GEPs, `sizeof`/`alignof`, SSA block parameters, and calls into
-  layout-committed LIR, and raises LIR back into verified MIR.
+- **Bidirectional `MIR <-> LIR` bridge (`LirBridge` / `MirLirBridge`)**: lowers full MIR —
+  aggregates, bit-fields (including relocations inside bit-field struct constants), symbolic GEPs,
+  `sizeof`/`alignof`, SSA block parameters, `i128` and sub-128 wide integers, IEEE-754 `f128`,
+  fixed-length SIMD vectors (`vec<N x T>` with OOB bounds traps), `frem`, libm rounding/FMA
+  (`floor`/`ceil`/`trunc`/`round`/`fma`), 64-bit/128-bit `mul_with_overflow`, variadic `va_*`,
+  and `Invoke`/`Throw`/`Resume` unwinding — into target-portable layout-committed LIR, and raises
+  LIR back into verified MIR.
 - **Peephole passes, register allocator & frame lowering (`peephole`, `allocate_registers`,
   `finalize_frames`)**: address folding, trivial move elimination, liveness analysis, linear-scan
   allocation with fixed ABI constraints and call-clobber spilling, cycle-safe parallel-copy
@@ -41,13 +45,17 @@ flowchart LR
 - **Reference `#![no_std]` interpreter (`LirInterpreter`)**: executes `Virtual`, `Allocated`, or
   `Framed` LIR modules directly against flat memory and stack frames for differential testing
   against `MirInterpreter`.
-- **Native code generation (`lower_to_asm`, `emit_object`, `emit_elf_bytes`,
-  `emit_native_object_bytes`, `emit_executable_bytes`, `emit_flat_image`)**: per-ISA
-  instruction-selection modules under `src/isel/` (matching all 83 `IsaFamily` variants) emit
-  structured `stratum_asm::AsmModule` instructions, lower through `ObjectLowering` into
-  `stratum_oir` / native container binaries (ELF, Mach-O, PE, and WebAssembly), link bare-metal
-  `FlatImage` machine code for all 16 native Rust emulators, and emit freestanding executables
-  for host and WebAssembly execution tests.
+- **Native code generation, TLS, unwind/stackmaps, and multi-object linker (`lower_to_asm`,
+  `emit_object`, `emit_elf_bytes`, `emit_native_object_bytes`, `emit_executable_bytes`,
+  `emit_flat_image`, `link_lir_modules`, `link_objects_to_executable`,
+  `emit_linked_executable_bytes`)**: per-ISA instruction-selection modules under `src/isel/`
+  (matching all 83 `IsaFamily` variants) emit structured `stratum_asm::AsmModule` instructions,
+  full-stack TLS (`TData`/`TBss` across ELF `SHF_TLS`/`PT_TLS`, Mach-O
+  `__thread_data`/`__thread_bss`, PE `.tls`/`.tlsdir`, and Wasm `$__tls_base`), DWARF `.eh_frame`
+  unwind tables and LLVM Stack Map v3 (`.llvm_stackmaps`), relocatable objects (`ELF` `ET_REL`,
+  `Mach-O` `MH_OBJECT`, `PE` COFF `.obj`), real WebAssembly Import Sections, bare-metal
+  `FlatImage` linking for all 16 native Rust emulators, and multi-object static + external/runtime
+  linking into runnable executables.
 
 ## Features
 

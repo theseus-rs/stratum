@@ -11,7 +11,7 @@ use crate::inst::{
 };
 use crate::isel::common::word::checked_branch_disp;
 use crate::isel::common::{emit_parallel_reg_moves, validate_native_widths};
-use crate::model::{LirBlockId, LirFunction, LirModule};
+use crate::model::{LirBlockId, LirFunction, LirGlobalId, LirModule, LirSection};
 use crate::target::{AbiLocation, LirTarget, PhysReg, RegClass};
 use stratum_diagnostics::Span;
 use stratum_mir::AtomicRmwOp;
@@ -42,6 +42,7 @@ pub(crate) fn emit_function(module: &LirModule, func: &LirFunction) -> Result<Em
 }
 
 struct Arm32Isel<'a> {
+    module: &'a LirModule,
     target: LirTarget,
     big_endian: bool,
     func: &'a LirFunction,
@@ -62,6 +63,7 @@ impl<'a> Arm32Isel<'a> {
         let alloc_size = align_up_u32(raw, 8).unwrap_or(raw);
         let target = module.target();
         Self {
+            module,
             target,
             big_endian: target.is_big_endian(),
             func,
@@ -506,12 +508,50 @@ impl<'a> Arm32Isel<'a> {
         );
     }
 
+    fn emit_global_addr(&mut self, rd: u32, global: LirGlobalId, span: Span) {
+        let is_tls = matches!(
+            self.module.global(global).section,
+            LirSection::TData | LirSection::TBss
+        );
+        if is_tls {
+            // ARMv7 ELF Local-Exec TLS:
+            //   mrc p15, 0, ip, c13, c0, 3   (0xEE1D_CF70)
+            //   ldr rd, [pc, #0]             (loads following .word at +8 from this instruction)
+            //   b +0                         (skips the 4-byte .word literal)
+            //   .word sym(tpoff)             (R_ARM_TLS_LE32 = 108)
+            //   add rd, rd, ip
+            self.emit_w(0xEE1D_CF70, span);
+            self.emit_w(0xE59F_0000 | (rd << 12), span);
+            self.emit_w(0xEA00_0000, span);
+            let word = if self.big_endian {
+                0_u32.to_be_bytes().to_vec()
+            } else {
+                0_u32.to_le_bytes().to_vec()
+            };
+            self.code.push_data_with_fixup(
+                word,
+                span,
+                EmittedFixup {
+                    offset: 0,
+                    width: 4,
+                    target: LirSymbolRef::Global(global),
+                    kind: RelocKind::Other(108), // R_ARM_TLS_LE32
+                    addend: 0,
+                    pc_relative: Some(false),
+                },
+            );
+            self.emit_w(0xE080_0000 | (rd << 16) | (rd << 12) | IP, span);
+        } else {
+            self.emit_sym_addr(rd, LirSymbolRef::Global(global), span);
+        }
+    }
+
     fn emit_addr(&mut self, addr: AddrMode, scratch: u32, span: Span) -> (u32, i32) {
         match addr {
             AddrMode::BaseOffset { base, offset } => (self.load_vreg(base, scratch, span), offset),
             AddrMode::FrameOffset { slot, offset } => (FP, self.slot_fp_off(slot) + offset),
             AddrMode::GlobalOffset { global, offset } => {
-                self.emit_sym_addr(scratch, LirSymbolRef::Global(global), span);
+                self.emit_global_addr(scratch, global, span);
                 (scratch, offset)
             }
         }
@@ -557,7 +597,7 @@ impl<'a> Arm32Isel<'a> {
             }
             LirInstKind::GlobalAddr { dst, global } => {
                 let d = self.dst_reg(*dst, R9);
-                self.emit_sym_addr(d, LirSymbolRef::Global(*global), span);
+                self.emit_global_addr(d, *global, span);
                 self.commit_dst(*dst, d, span);
             }
             LirInstKind::FuncAddr { dst, func } => {
@@ -1384,6 +1424,7 @@ impl<'a> Arm32Isel<'a> {
                         self.emit_w(0xE12F_FF3C, span); // blx ip
                     }
                 }
+                self.code.record_call_site();
                 let ret_items: Vec<(VReg, AbiLocation)> =
                     rets.iter().map(|r| (r.vreg, r.loc)).collect();
                 self.materialize_abi_reg_inputs(&ret_items, span);

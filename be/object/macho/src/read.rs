@@ -15,20 +15,19 @@ use crate::consts::{
     MAIN_COMMAND_SIZE, MH_CORE, MH_DYLIB, MH_EXECUTE, MH_FLAGS, MH_MAGIC, MH_MAGIC_64, MH_OBJECT,
     MIN_MACOS_VERSION, N_ABS, N_DESC_LIBRARY_ORDINAL_MASK, N_EXT, N_PEXT, N_SECT, N_STAB, N_TYPE,
     N_UNDF, N_WEAK_DEF, N_WEAK_REF, NLIST_32_SIZE, NLIST_64_SIZE, PLATFORM_MACOS, S_REGULAR,
-    S_TEXT_FLAGS, S_ZEROFILL, SECTION_32_SIZE, SECTION_64_SIZE, SECTION_TYPE_MASK,
-    SEGMENT_COMMAND_32_SIZE, SEGMENT_COMMAND_64_SIZE, SYMTAB_COMMAND_SIZE,
-    THREAD_COMMAND_HEADER_SIZE, VM_PROT_EXECUTE, VM_PROT_READ, VM_PROT_WRITE, X86_THREAD_STATE32,
-    X86_THREAD_STATE32_COUNT, X86_THREAD_STATE64, X86_THREAD_STATE64_COUNT,
+    S_TEXT_FLAGS, S_THREAD_LOCAL_REGULAR, S_THREAD_LOCAL_ZEROFILL, S_ZEROFILL, SECTION_32_SIZE,
+    SECTION_64_SIZE, SECTION_TYPE_MASK, SEGMENT_COMMAND_32_SIZE, SEGMENT_COMMAND_64_SIZE,
+    SYMTAB_COMMAND_SIZE, THREAD_COMMAND_HEADER_SIZE, VM_PROT_EXECUTE, VM_PROT_READ, VM_PROT_WRITE,
+    X86_THREAD_STATE32, X86_THREAD_STATE32_COUNT, X86_THREAD_STATE64, X86_THREAD_STATE64_COUNT,
 };
 use crate::convert::{u64_from_usize, usize_from_u32, usize_from_u64};
 use crate::write::SIGNING_IDENTIFIER;
 use stratum_oir::{
     Architecture, BinaryFormat, ByteReader, Endianness, Error, Export, Import, ObjectKind,
-    ObjectModule, Result, Section, SectionFlags, SectionId, SectionKind, Segment, Symbol,
-    SymbolBinding, SymbolEntry, SymbolFlags, SymbolId, SymbolKind, SymbolVisibility, TargetSpec,
+    ObjectModule, RelocKind, Relocation, Result, Section, SectionFlags, SectionId, SectionKind,
+    Segment, Symbol, SymbolBinding, SymbolEntry, SymbolFlags, SymbolId, SymbolKind,
+    SymbolVisibility, TargetSpec, TlsTemplate,
 };
-#[cfg(test)]
-use stratum_oir::{RelocKind, Relocation};
 
 extern crate alloc;
 use alloc::string::String;
@@ -72,7 +71,6 @@ struct SectionRecord {
     size: u64,
     offset: u32,
     align_exp: u32,
-    #[cfg(test)]
     reloff: u32,
     nreloc: u32,
     flags: u32,
@@ -158,8 +156,13 @@ fn project_parsed(bytes: &[u8], parsed: &Parsed) -> Result<ObjectModule> {
     for section in &parsed.sections {
         section_ids.push(add_section(&mut module, bytes, section)?);
     }
-    for segment in &parsed.segments {
-        add_segment(&mut module, segment, &section_ids)?;
+    if parsed.kind == ObjectKind::Executable {
+        for segment in &parsed.segments {
+            add_segment(&mut module, segment, &section_ids)?;
+        }
+        if let Some(tpl) = synthesize_tls_template(&parsed.sections) {
+            module.set_tls_template(tpl);
+        }
     }
     if let Some(entry) = parsed.entry {
         module.set_entry(entry);
@@ -167,7 +170,7 @@ fn project_parsed(bytes: &[u8], parsed: &Parsed) -> Result<ObjectModule> {
     let symtab = parsed.symtab.ok_or(Error::Malformed(
         "canonical Mach-O image has no symbol table",
     ))?;
-    let _ = read_symbols(
+    let symbol_ids = read_symbols(
         &mut module,
         bytes,
         parsed.width,
@@ -175,7 +178,45 @@ fn project_parsed(bytes: &[u8], parsed: &Parsed) -> Result<ObjectModule> {
         &section_ids,
         &parsed.dylibs,
     )?;
+    if parsed.kind == ObjectKind::Relocatable {
+        read_relocations(
+            &mut module,
+            bytes,
+            parsed.target.arch,
+            &parsed.sections,
+            &section_ids,
+            &symbol_ids,
+        )?;
+    }
     Ok(module)
+}
+
+fn synthesize_tls_template(sections: &[SectionRecord]) -> Option<TlsTemplate> {
+    let mut min_addr: Option<u64> = None;
+    let mut max_file_end = 0_u64;
+    let mut max_mem_end = 0_u64;
+    let mut max_align = 1_u64;
+    for sec in sections {
+        let stype = sec.flags & SECTION_TYPE_MASK;
+        if !matches!(stype, S_THREAD_LOCAL_REGULAR | S_THREAD_LOCAL_ZEROFILL) {
+            continue;
+        }
+        let start = sec.addr;
+        min_addr = Some(min_addr.map_or(start, |cur| cur.min(start)));
+        if stype == S_THREAD_LOCAL_REGULAR {
+            max_file_end = max_file_end.max(start.saturating_add(sec.size));
+        }
+        max_mem_end = max_mem_end.max(start.saturating_add(sec.size));
+        let align = 1_u64.checked_shl(sec.align_exp).unwrap_or(1).max(4);
+        max_align = max_align.max(align);
+    }
+    let address = min_addr?;
+    Some(TlsTemplate {
+        address,
+        file_size: max_file_end.saturating_sub(address),
+        memory_size: max_mem_end.saturating_sub(address),
+        align: max_align,
+    })
 }
 
 fn parse_header(
@@ -203,7 +244,12 @@ fn parse_header(
         cpu_subtype_for(cputype, width)?,
         "unsupported Mach-O CPU subtype",
     )?;
-    require_u32(flags, MH_FLAGS, "unsupported Mach-O header flags")?;
+    let expected_flags = if kind == ObjectKind::Relocatable {
+        0
+    } else {
+        MH_FLAGS
+    };
+    require_u32(flags, expected_flags, "unsupported Mach-O header flags")?;
     let commands_start = r.position();
     let command_bytes = usize_from_u32(sizeofcmds);
     let commands_end = commands_start.saturating_add(command_bytes);
@@ -230,9 +276,7 @@ fn require_u32(actual: u32, expected: u32, message: &'static str) -> Result<()> 
 fn object_kind(raw: u32) -> Result<ObjectKind> {
     match raw {
         MH_EXECUTE => Ok(ObjectKind::Executable),
-        MH_OBJECT => Err(Error::Unsupported(
-            "Mach-O relocatable objects are not modeled",
-        )),
+        MH_OBJECT => Ok(ObjectKind::Relocatable),
         MH_DYLIB | MH_CORE => Err(Error::Unsupported(
             "non-executable Mach-O images are not modeled",
         )),
@@ -280,10 +324,11 @@ fn parse_load_commands(bytes: &[u8]) -> Result<Parsed> {
                 if (cmd == LC_SEGMENT_64) != width.is_64() {
                     return Err(Error::Malformed("segment command width mismatch"));
                 }
-                parse_segment(
+                parse_segment_for_kind(
                     &mut r,
                     bytes,
                     width,
+                    kind,
                     cmdsize,
                     &mut sections,
                     &mut segments,
@@ -380,6 +425,34 @@ fn parse_load_commands(bytes: &[u8]) -> Result<Parsed> {
     }
     if r.position() != commands_end {
         return Err(Error::Malformed("load commands do not match sizeofcmds"));
+    }
+    if kind == ObjectKind::Relocatable {
+        if segments.len() != 1
+            || segments.first().is_none_or(|s| !s.name.is_empty())
+            || load_dylinker
+            || build_version
+            || dyld_info
+            || entryoff.is_some()
+            || thread_entry.is_some()
+            || symtab.is_none()
+            || dysymtab.is_some()
+            || code_signature.is_some()
+            || !dylibs.is_empty()
+        {
+            return Err(Error::Unsupported(
+                "noncanonical Mach-O relocatable object command set",
+            ));
+        }
+        return Ok(Parsed {
+            width,
+            target,
+            kind,
+            entry: None,
+            sections,
+            segments,
+            dylibs,
+            symtab,
+        });
     }
     let code_signature = validate_canonical_executable_commands(
         &segments,
@@ -905,10 +978,37 @@ fn target_for(cputype: u32, width: Width) -> Result<TargetSpec> {
     Ok(spec)
 }
 
+#[cfg(test)]
 fn parse_segment(
     r: &mut ByteReader<'_>,
     bytes: &[u8],
     width: Width,
+    cmdsize: u32,
+    sections: &mut Vec<SectionRecord>,
+    segments: &mut Vec<SegmentRecord>,
+    text_segment: &mut TextSegmentFacts,
+) -> Result<()> {
+    parse_segment_for_kind(
+        r,
+        bytes,
+        width,
+        ObjectKind::Executable,
+        cmdsize,
+        sections,
+        segments,
+        text_segment,
+    )
+}
+
+#[expect(
+    clippy::too_many_arguments,
+    reason = "segment parsing coordinates reader state, object kind, and accumulated section/segment lists"
+)]
+fn parse_segment_for_kind(
+    r: &mut ByteReader<'_>,
+    bytes: &[u8],
+    width: Width,
+    kind: ObjectKind,
     cmdsize: u32,
     sections: &mut Vec<SectionRecord>,
     segments: &mut Vec<SegmentRecord>,
@@ -933,6 +1033,7 @@ fn parse_segment(
     }
     require_u32(flags, 0, "unsupported Mach-O segment flags")?;
     let expected_protection = match segname.as_str() {
+        "" if kind == ObjectKind::Relocatable => VM_PROT_READ | VM_PROT_WRITE | VM_PROT_EXECUTE,
         "__PAGEZERO" => 0,
         "__TEXT" => VM_PROT_READ | VM_PROT_EXECUTE,
         "__DATA" => VM_PROT_READ | VM_PROT_WRITE,
@@ -1023,7 +1124,10 @@ fn parse_section(r: &mut ByteReader<'_>, bytes: &[u8], width: Width) -> Result<S
             "unsupported Mach-O section reserved field",
         )?;
     }
-    if !matches!(flags & SECTION_TYPE_MASK, S_REGULAR | S_ZEROFILL) {
+    if !matches!(
+        flags & SECTION_TYPE_MASK,
+        S_REGULAR | S_ZEROFILL | S_THREAD_LOCAL_REGULAR | S_THREAD_LOCAL_ZEROFILL
+    ) {
         return Err(Error::Unsupported("unsupported Mach-O section type"));
     }
     if align_exp >= 64 {
@@ -1043,16 +1147,22 @@ fn parse_section(r: &mut ByteReader<'_>, bytes: &[u8], width: Width) -> Result<S
         size,
         offset,
         align_exp,
-        #[cfg(test)]
         reloff,
         nreloc,
         flags,
     };
     let kind = section_kind(&record);
+    let stype = flags & SECTION_TYPE_MASK;
     let expected_flags = if kind == SectionKind::Text {
         S_TEXT_FLAGS
     } else if kind == SectionKind::Bss {
-        S_ZEROFILL
+        if stype == S_THREAD_LOCAL_ZEROFILL {
+            S_THREAD_LOCAL_ZEROFILL
+        } else {
+            S_ZEROFILL
+        }
+    } else if kind == SectionKind::Data && stype == S_THREAD_LOCAL_REGULAR {
+        S_THREAD_LOCAL_REGULAR
     } else {
         S_REGULAR
     };
@@ -1068,19 +1178,27 @@ fn validate_section_in_segment(
     fileoff: u64,
     filesize: u64,
 ) -> Result<()> {
-    if section.segname != segment_name {
-        return Err(Error::Malformed("Mach-O section names a different segment"));
-    }
     let kind = section_kind(section);
     let expected_segment = if matches!(kind, SectionKind::Data | SectionKind::Bss) {
         "__DATA"
     } else {
         "__TEXT"
     };
-    if segment_name != expected_segment {
-        return Err(Error::Unsupported(
-            "unsupported Mach-O section/segment combination",
-        ));
+    if segment_name.is_empty() {
+        if section.segname != expected_segment {
+            return Err(Error::Unsupported(
+                "unsupported Mach-O section/segment combination",
+            ));
+        }
+    } else {
+        if section.segname != segment_name {
+            return Err(Error::Malformed("Mach-O section names a different segment"));
+        }
+        if segment_name != expected_segment {
+            return Err(Error::Unsupported(
+                "unsupported Mach-O section/segment combination",
+            ));
+        }
     }
     require_contained_range(
         section.addr,
@@ -1229,6 +1347,7 @@ fn read_symbols(
     section_ids: &[SectionId],
     dylibs: &[String],
 ) -> Result<Vec<SymbolId>> {
+    let is_relocatable = module.kind() == ObjectKind::Relocatable;
     let entry_size = width.nlist_size();
     check_range(
         bytes,
@@ -1256,12 +1375,13 @@ fn read_symbols(
         if !matches!(symbol_type, N_UNDF | N_ABS | N_SECT) {
             return Err(Error::Unsupported("Mach-O symbol type"));
         }
-        validate_symbol_description(n_type, symbol_type, desc, raw_value)?;
-        let undefined = symbol_type == N_UNDF;
+        validate_symbol_description(n_type, symbol_type, desc, raw_value, is_relocatable)?;
+        let common = is_relocatable && symbol_type == N_UNDF && raw_value != 0;
+        let undefined = symbol_type == N_UNDF && !common;
         let ordinal = u8::try_from((desc & N_DESC_LIBRARY_ORDINAL_MASK) >> 8)
             .ok()
             .ok_or(Error::ValueOutOfRange("Mach-O library ordinal"))?;
-        let imported = undefined && ordinal != 0;
+        let imported = !is_relocatable && undefined && ordinal != 0;
         let section = match (symbol_type, sect) {
             (N_SECT, 1..) => section_ids.get(usize::from(sect) - 1).copied(),
             (N_SECT, 0) => return Err(Error::Malformed("section symbol has no section")),
@@ -1271,11 +1391,13 @@ fn read_symbols(
         if symbol_type == N_SECT && section.is_none() {
             return Err(Error::Malformed("symbol references missing section"));
         }
+        let mut in_tls_section = false;
         if let Some(section_id) = section {
             let referenced = module
                 .sections()
                 .find_map(|(candidate, section)| (candidate == section_id).then_some(section))
                 .ok_or(Error::Malformed("symbol references missing section"))?;
+            in_tls_section = referenced.flags.tls;
             let section_end = referenced
                 .address
                 .checked_add(referenced.vm_size())
@@ -1289,8 +1411,8 @@ fn read_symbols(
         let flags = SymbolFlags {
             undefined,
             imported,
-            exported: n_type & N_EXT != 0 && !undefined,
-            common: false,
+            exported: !is_relocatable && n_type & N_EXT != 0 && !undefined,
+            common,
             signed_absolute: false,
             elf_type: None,
             elf_other: 0,
@@ -1313,7 +1435,11 @@ fn read_symbols(
             value: raw_value,
             size: 0,
             section,
-            kind: SymbolKind::None,
+            kind: if in_tls_section {
+                SymbolKind::Tls
+            } else {
+                SymbolKind::None
+            },
             binding,
             flags,
         };
@@ -1342,10 +1468,11 @@ fn validate_symbol_description(
     symbol_type: u8,
     desc: u16,
     raw_value: u64,
+    allow_common: bool,
 ) -> Result<()> {
     let external = n_type & N_EXT != 0;
     if symbol_type == N_UNDF {
-        if raw_value != 0 {
+        if raw_value != 0 && !allow_common {
             return Err(Error::Unsupported("Mach-O common symbol"));
         }
         if !external {
@@ -1416,7 +1543,6 @@ fn add_import(
     Ok(())
 }
 
-#[cfg(test)]
 fn read_relocations(
     module: &mut ObjectModule,
     bytes: &[u8],
@@ -1499,7 +1625,6 @@ fn read_relocations(
     Ok(())
 }
 
-#[cfg(test)]
 const fn implicit_addend_is_plain(
     arch: Architecture,
     pcrel: bool,
@@ -1516,7 +1641,6 @@ const fn implicit_addend_is_plain(
     }
 }
 
-#[cfg(test)]
 const fn normalized_implicit_addend(arch: Architecture, kind: RelocKind) -> bool {
     match arch {
         Architecture::X86 => matches!(kind, RelocKind::Relative32 | RelocKind::Relative64),
@@ -1528,7 +1652,6 @@ const fn normalized_implicit_addend(arch: Architecture, kind: RelocKind) -> bool
     }
 }
 
-#[cfg(test)]
 fn neutral_implicit_addend(
     arch: Architecture,
     kind: RelocKind,
@@ -1553,7 +1676,6 @@ fn neutral_implicit_addend(
     }
 }
 
-#[cfg(test)]
 fn take_implicit_addend(
     module: &mut ObjectModule,
     section: SectionId,
@@ -1585,7 +1707,6 @@ fn take_implicit_addend(
     Ok(addend)
 }
 
-#[cfg(test)]
 fn reloc_kind(arch: Architecture, pcrel: bool, len: u32, rtype: u32) -> RelocKind {
     if !pcrel && len == 3 && rtype == 0 {
         RelocKind::Absolute64
@@ -1617,11 +1738,12 @@ fn reloc_kind(arch: Architecture, pcrel: bool, len: u32, rtype: u32) -> RelocKin
 }
 
 fn section_kind(record: &SectionRecord) -> SectionKind {
-    if record.flags & SECTION_TYPE_MASK == S_ZEROFILL {
+    let stype = record.flags & SECTION_TYPE_MASK;
+    if matches!(stype, S_ZEROFILL | S_THREAD_LOCAL_ZEROFILL) {
         SectionKind::Bss
     } else if record.sectname == "__text" || record.flags & S_TEXT_FLAGS == S_TEXT_FLAGS {
         SectionKind::Text
-    } else if record.segname == "__DATA" {
+    } else if record.segname == "__DATA" || stype == S_THREAD_LOCAL_REGULAR {
         SectionKind::Data
     } else if record.sectname == "__const" || record.sectname == "__cstring" {
         SectionKind::ReadOnlyData
@@ -1633,6 +1755,10 @@ fn section_kind(record: &SectionRecord) -> SectionKind {
 }
 
 fn section_flags(record: &SectionRecord) -> SectionFlags {
+    let stype = record.flags & SECTION_TYPE_MASK;
+    if matches!(stype, S_THREAD_LOCAL_REGULAR | S_THREAD_LOCAL_ZEROFILL) {
+        return SectionFlags::data().with_tls();
+    }
     match section_kind(record) {
         SectionKind::Text => SectionFlags::code(),
         SectionKind::Data | SectionKind::Bss => SectionFlags::data(),
@@ -1989,7 +2115,8 @@ mod tests {
         );
         assert!(target_for(0xFFFF, Width::W32).is_err());
         assert_eq!(object_kind(MH_EXECUTE).unwrap(), ObjectKind::Executable);
-        for raw in [MH_OBJECT, MH_DYLIB, MH_CORE, u32::MAX] {
+        assert_eq!(object_kind(MH_OBJECT).unwrap(), ObjectKind::Relocatable);
+        for raw in [MH_DYLIB, MH_CORE, u32::MAX] {
             assert!(object_kind(raw).is_err());
         }
 

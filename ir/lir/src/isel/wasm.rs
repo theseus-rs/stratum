@@ -14,11 +14,11 @@ use crate::inst::{
     AddrMode, FloatBinOp, FloatPred, FloatUnOp, IntBinOp, IntPred, IntUnOp, IntWidth, LirCallee,
     LirDataItem, LirFloatKind, LirInstKind, LirSymbolRef, LirTerm, LirType, MemSize, VReg,
 };
-use crate::model::{LirBlockId, LirFuncId, LirFunction, LirGlobalId, LirModule};
+use crate::model::{LirBlockId, LirFuncId, LirFunction, LirGlobalId, LirModule, LirSection};
 use crate::target::LirTarget;
 use stratum_mir::{AtomicRmwOp, Linkage};
 use stratum_oir::{
-    BinaryFormat, Export, ObjectKind, ObjectModule, Section, SectionFlags, SectionKind,
+    BinaryFormat, Export, Import, ObjectKind, ObjectModule, Section, SectionFlags, SectionKind,
     SymbolBinding, SymbolEntry, SymbolFlags, SymbolKind, WasmSection,
 };
 use stratum_utils::HashMap;
@@ -34,16 +34,24 @@ const VALTYPE_I64: u8 = 0x7E;
 const VALTYPE_F32: u8 = 0x7D;
 const VALTYPE_F64: u8 = 0x7C;
 
-/// Layout of functions, types, and globals inside a compiled WebAssembly module.
+/// Layout of functions, types, imports, TLS, and globals inside a compiled WebAssembly module.
 struct WasmModuleLayout {
     is_wasm64: bool,
     func_indices: HashMap<LirFuncId, u32>,
+    imported_funcs: Vec<(LirFuncId, u32)>,
+    defined_funcs: Vec<(LirFuncId, u32)>,
+    imported_globals: Vec<LirGlobalId>,
+    imported_global_idxs: HashMap<LirGlobalId, u32>,
     global_addrs: HashMap<LirGlobalId, u32>,
+    tls_offsets: HashMap<LirGlobalId, u32>,
+    tls_base: u32,
+    has_tls: bool,
+    sp_global_idx: u32,
+    tls_base_global_idx: u32,
     data_bytes: Vec<u8>,
     initial_sp: u32,
     memory_pages: u32,
     sigs: Vec<(Vec<u8>, Vec<u8>)>,
-    func_type_idxs: Vec<u32>,
 }
 
 impl WasmModuleLayout {
@@ -67,15 +75,18 @@ impl WasmModuleLayout {
 
     #[expect(
         clippy::too_many_lines,
-        reason = "computes Wasm function indices, signatures, indirect table, and data layout"
+        reason = "computes Wasm imported/defined function indices, TLS layout, signatures, indirect table, and data layout"
     )]
     fn compute(module: &LirModule) -> Self {
         let is_wasm64 = module.target() == LirTarget::Wasm64;
         let mut func_indices = HashMap::default();
         let mut sigs: Vec<(Vec<u8>, Vec<u8>)> = Vec::new();
-        let mut func_type_idxs: Vec<u32> = Vec::new();
-        for (idx, (fid, func)) in module.funcs().enumerate() {
-            func_indices.insert(fid, u32::try_from(idx).unwrap_or(0));
+        let mut imported_funcs: Vec<(LirFuncId, u32)> = Vec::new();
+        let mut defined_funcs: Vec<(LirFuncId, u32)> = Vec::new();
+
+        // WebAssembly requires all imported functions to occupy indices 0..num_imports,
+        // followed by defined functions at num_imports..total.
+        for (fid, func) in module.funcs() {
             let params: Vec<u8> = func
                 .params
                 .iter()
@@ -86,8 +97,23 @@ impl WasmModuleLayout {
                 .iter()
                 .map(|r| wasm_valtype(r.ty, is_wasm64))
                 .collect();
-            func_type_idxs.push(Self::intern_sig(&mut sigs, (params, results)));
+            let tidx = Self::intern_sig(&mut sigs, (params, results));
+            if func.is_declaration() {
+                imported_funcs.push((fid, tidx));
+            } else {
+                defined_funcs.push((fid, tidx));
+            }
         }
+        let mut next_fidx = 0_u32;
+        for &(fid, _) in &imported_funcs {
+            func_indices.insert(fid, next_fidx);
+            next_fidx += 1;
+        }
+        for &(fid, _) in &defined_funcs {
+            func_indices.insert(fid, next_fidx);
+            next_fidx += 1;
+        }
+
         // Also intern signatures for all indirect calls and indirect tail calls so `call_indirect`
         // always references its exact WebAssembly type index.
         for (_, func) in module.funcs() {
@@ -130,23 +156,66 @@ impl WasmModuleLayout {
             }
         }
 
+        let mut imported_globals: Vec<LirGlobalId> = Vec::new();
+        let mut imported_global_idxs: HashMap<LirGlobalId, u32> = HashMap::default();
         let mut global_addrs = HashMap::default();
+        let mut tls_offsets = HashMap::default();
         let mut cursor = DATA_BASE_ADDR;
+        // 1. Regular defined globals + track external global declarations.
         for (gid, g) in module.globals() {
+            if g.is_declaration() {
+                let gidx = u32::try_from(imported_globals.len()).unwrap_or(0);
+                imported_globals.push(gid);
+                imported_global_idxs.insert(gid, gidx);
+                continue;
+            }
+            if matches!(g.section, LirSection::TData | LirSection::TBss) {
+                continue;
+            }
             let align = g.align.max(1);
             cursor = align_up_u32(cursor, align).unwrap_or(cursor);
             global_addrs.insert(gid, cursor);
             cursor = cursor.saturating_add(u32::try_from(g.size.max(1)).unwrap_or(1));
         }
 
-        let data_len = usize::try_from(cursor.saturating_sub(DATA_BASE_ADDR)).unwrap_or(0);
+        // 2. TLS defined globals (`TData` followed by `TBss`) laid out in a contiguous TLS region
+        //    addressed dynamically via `$__tls_base + offset`.
+        let tls_base = align_up_u32(cursor, 16).unwrap_or(cursor);
+        let mut tls_cursor = 0_u32;
+        let mut has_tls = false;
+        for target_sec in [LirSection::TData, LirSection::TBss] {
+            for (gid, g) in module.globals() {
+                if g.is_declaration() || g.section != target_sec {
+                    continue;
+                }
+                has_tls = true;
+                let align = g.align.max(1);
+                tls_cursor = align_up_u32(tls_cursor, align).unwrap_or(tls_cursor);
+                tls_offsets.insert(gid, tls_cursor);
+                global_addrs.insert(gid, tls_base.saturating_add(tls_cursor));
+                tls_cursor = tls_cursor.saturating_add(u32::try_from(g.size.max(1)).unwrap_or(1));
+            }
+        }
+        let end_cursor = if has_tls {
+            tls_base.saturating_add(tls_cursor)
+        } else {
+            cursor
+        };
+
+        let sp_global_idx = u32::try_from(imported_globals.len()).unwrap_or(0);
+        let tls_base_global_idx = sp_global_idx.saturating_add(1);
+
+        let data_len = usize::try_from(end_cursor.saturating_sub(DATA_BASE_ADDR)).unwrap_or(0);
         let mut data_bytes = vec![0_u8; data_len];
         #[expect(
             clippy::indexing_slicing,
             reason = "global offsets and item lengths fit within computed `data_len`"
         )]
         for (gid, g) in module.globals() {
-            let base = usize::try_from(global_addrs[&gid] - DATA_BASE_ADDR).unwrap_or(0);
+            let Some(&addr) = global_addrs.get(&gid) else {
+                continue;
+            };
+            let base = usize::try_from(addr - DATA_BASE_ADDR).unwrap_or(0);
             if let Some(items) = &g.items {
                 let mut off = base;
                 for item in items {
@@ -164,7 +233,9 @@ impl WasmModuleLayout {
                             width,
                         } => {
                             let sym_val: u64 = match target {
-                                LirSymbolRef::Global(rg) => u64::from(global_addrs[rg]),
+                                LirSymbolRef::Global(rg) => {
+                                    u64::from(global_addrs.get(rg).copied().unwrap_or(0))
+                                }
                                 // Table slot 0 is reserved as uninitialized/null so no valid
                                 // function pointer ever compares equal to NULL (0).
                                 LirSymbolRef::Func(rf) => u64::from(func_indices[rf]) + 1,
@@ -200,12 +271,20 @@ impl WasmModuleLayout {
         Self {
             is_wasm64,
             func_indices,
+            imported_funcs,
+            defined_funcs,
+            imported_globals,
+            imported_global_idxs,
             global_addrs,
+            tls_offsets,
+            tls_base,
+            has_tls,
+            sp_global_idx,
+            tls_base_global_idx,
             data_bytes,
             initial_sp,
             memory_pages,
             sigs,
-            func_type_idxs,
         }
     }
 }
@@ -251,43 +330,30 @@ pub(crate) fn emit_function(module: &LirModule, func: &LirFunction) -> Result<Em
 #[expect(
     clippy::too_many_lines,
     clippy::indexing_slicing,
-    reason = "assembles all standard WebAssembly sections (type, function, table, memory, global, export, element, code, data)"
+    reason = "assembles all standard WebAssembly sections (type, import, function, table, memory, global, export, element, code, data)"
 )]
 pub(crate) fn emit_wasm_object(module: &LirModule) -> Result<ObjectModule> {
-    crate::emit_asm::reject_tls_globals(module)?;
     let layout = WasmModuleLayout::compute(module);
     let mut oir = ObjectModule::new(BinaryFormat::Wasm, module.target().oir_target());
     oir.set_kind(ObjectKind::Executable);
 
-    // Compile bodies using pre-interned module signatures.
-    let mut func_bodies: Vec<Vec<u8>> = Vec::new();
-    let mut all_fids: Vec<LirFuncId> = Vec::new();
-
-    for (fid, func) in module.funcs() {
-        all_fids.push(fid);
-
-        if func.is_declaration() {
-            // Stub trap body for declarations so module validates standalone.
-            let mut body = Vec::new();
-            write_uleb(&mut body, 0); // 0 local decls
-            body.push(0x00); // unreachable
-            body.push(0x0B); // end
-            func_bodies.push(body);
-        } else {
-            let compiled = compile_func_body(module, func, &layout)?;
-            let mut body = Vec::new();
-            write_uleb(
-                &mut body,
-                u64::try_from(compiled.extra_locals.len()).unwrap_or(0),
-            );
-            for vt in compiled.extra_locals {
-                write_uleb(&mut body, 1);
-                body.push(vt);
-            }
-            body.extend_from_slice(&compiled.instructions);
-            body.push(0x0B); // end
-            func_bodies.push(body);
+    // Compile bodies for defined functions only (declarations become real Wasm imports).
+    let mut func_bodies: Vec<Vec<u8>> = Vec::with_capacity(layout.defined_funcs.len());
+    for &(fid, _) in &layout.defined_funcs {
+        let func = module.func(fid);
+        let compiled = compile_func_body(module, func, &layout)?;
+        let mut body = Vec::new();
+        write_uleb(
+            &mut body,
+            u64::try_from(compiled.extra_locals.len()).unwrap_or(0),
+        );
+        for vt in compiled.extra_locals {
+            write_uleb(&mut body, 1);
+            body.push(vt);
         }
+        body.extend_from_slice(&compiled.instructions);
+        body.push(0x0B); // end
+        func_bodies.push(body);
     }
 
     // 1. Type section (id = 1)
@@ -302,19 +368,76 @@ pub(crate) fn emit_wasm_object(module: &LirModule) -> Result<ObjectModule> {
     }
     add_wasm_section(&mut oir, 1, "wasm.type", SectionKind::Other, type_sec)?;
 
-    // 2. Function section (id = 3)
+    // 2. Import section (id = 2): real WebAssembly imports for external functions and globals.
+    let total_imports = layout.imported_funcs.len() + layout.imported_globals.len();
+    if total_imports > 0 {
+        let mut imp_sec = Vec::new();
+        write_uleb(&mut imp_sec, u64::try_from(total_imports).unwrap_or(0));
+        let env_sym = oir.intern("env")?;
+        for &(fid, tidx) in &layout.imported_funcs {
+            let fname = module.resolve(module.func(fid).name)?;
+            write_uleb(&mut imp_sec, 3);
+            imp_sec.extend_from_slice(b"env");
+            write_uleb(&mut imp_sec, u64::try_from(fname.len()).unwrap_or(0));
+            imp_sec.extend_from_slice(fname.as_bytes());
+            imp_sec.push(0x00); // DESC_FUNC
+            write_uleb(&mut imp_sec, u64::from(tidx));
+            let sym = oir.intern(fname)?;
+            oir.add_import(Import {
+                library: env_sym,
+                name: sym,
+                ordinal: None,
+                hint: None,
+            });
+            let _ = oir.add_symbol(SymbolEntry {
+                name: sym,
+                value: u64::from(layout.func_indices[&fid]),
+                size: 0,
+                section: None,
+                kind: SymbolKind::Function,
+                binding: SymbolBinding::Global,
+                flags: SymbolFlags::none(),
+            })?;
+        }
+        let ptr_vt = if layout.is_wasm64 {
+            VALTYPE_I64
+        } else {
+            VALTYPE_I32
+        };
+        for &gid in &layout.imported_globals {
+            let gname = module.resolve(module.global(gid).name)?;
+            write_uleb(&mut imp_sec, 3);
+            imp_sec.extend_from_slice(b"env");
+            write_uleb(&mut imp_sec, u64::try_from(gname.len()).unwrap_or(0));
+            imp_sec.extend_from_slice(gname.as_bytes());
+            imp_sec.push(0x03); // DESC_GLOBAL
+            imp_sec.push(ptr_vt);
+            imp_sec.push(0x00); // immutable address global
+            let sym = oir.intern(gname)?;
+            oir.add_import(Import {
+                library: env_sym,
+                name: sym,
+                ordinal: None,
+                hint: None,
+            });
+        }
+        add_wasm_section(&mut oir, 2, "wasm.import", SectionKind::Other, imp_sec)?;
+    }
+
+    // 3. Function section (id = 3): defined functions only
     let mut fn_sec = Vec::new();
     write_uleb(
         &mut fn_sec,
-        u64::try_from(layout.func_type_idxs.len()).unwrap_or(0),
+        u64::try_from(layout.defined_funcs.len()).unwrap_or(0),
     );
-    for &tidx in &layout.func_type_idxs {
+    for &(_, tidx) in &layout.defined_funcs {
         write_uleb(&mut fn_sec, u64::from(tidx));
     }
     add_wasm_section(&mut oir, 3, "wasm.function", SectionKind::Other, fn_sec)?;
 
-    // 3. Table section (id = 4): funcref table for indirect calls (slot 0 reserved for NULL)
-    let fn_count = u32::try_from(all_fids.len()).unwrap_or(0);
+    // 4. Table section (id = 4): funcref table for indirect calls (slot 0 reserved for NULL)
+    let fn_count =
+        u32::try_from(layout.imported_funcs.len() + layout.defined_funcs.len()).unwrap_or(0);
     if fn_count > 0 {
         let mut tbl_sec = Vec::new();
         write_uleb(&mut tbl_sec, 1); // 1 table
@@ -324,36 +447,44 @@ pub(crate) fn emit_wasm_object(module: &LirModule) -> Result<ObjectModule> {
         add_wasm_section(&mut oir, 4, "wasm.table", SectionKind::Other, tbl_sec)?;
     }
 
-    // 4. Memory section (id = 5)
+    // 5. Memory section (id = 5)
     let mut mem_sec = Vec::new();
     write_uleb(&mut mem_sec, 1);
     mem_sec.push(if layout.is_wasm64 { 0x04 } else { 0x00 }); // memory64 flag bit 2 when wasm64
     write_uleb(&mut mem_sec, u64::from(layout.memory_pages));
     add_wasm_section(&mut oir, 5, "wasm.memory", SectionKind::Other, mem_sec)?;
 
-    // 5. Global section (id = 6): global 0 = mutable $sp
-    let mut glob_sec = Vec::new();
-    write_uleb(&mut glob_sec, 1);
-    glob_sec.push(if layout.is_wasm64 {
+    // 6. Global section (id = 6): mutable $sp (+ mutable $__tls_base when TLS globals exist)
+    let ptr_vt = if layout.is_wasm64 {
         VALTYPE_I64
     } else {
         VALTYPE_I32
-    });
+    };
+    let const_op = if layout.is_wasm64 { 0x42 } else { 0x41 };
+    let num_globals = if layout.has_tls { 2_u64 } else { 1_u64 };
+    let mut glob_sec = Vec::new();
+    write_uleb(&mut glob_sec, num_globals);
+    // $sp
+    glob_sec.push(ptr_vt);
     glob_sec.push(0x01); // mutable
-    if layout.is_wasm64 {
-        glob_sec.push(0x42); // i64.const
-    } else {
-        glob_sec.push(0x41); // i32.const
-    }
+    glob_sec.push(const_op);
     write_sleb(&mut glob_sec, i64::from(layout.initial_sp));
     glob_sec.push(0x0B); // end
+    if layout.has_tls {
+        // $__tls_base
+        glob_sec.push(ptr_vt);
+        glob_sec.push(0x01); // mutable
+        glob_sec.push(const_op);
+        write_sleb(&mut glob_sec, i64::from(layout.tls_base));
+        glob_sec.push(0x0B); // end
+    }
     add_wasm_section(&mut oir, 6, "wasm.global", SectionKind::Other, glob_sec)?;
 
-    // 6. Export section (id = 7): export "memory" and every external defined function
+    // 7. Export section (id = 7): export "memory" and every external defined function
     let mut exports: Vec<(String, u8, u32)> = vec![("memory".to_string(), 0x02, 0)];
-    for &fid in &all_fids {
+    for &(fid, _) in &layout.defined_funcs {
         let f = module.func(fid);
-        if !f.is_declaration() && f.linkage != Linkage::Internal {
+        if f.linkage != Linkage::Internal {
             let fname = module.resolve(f.name)?.to_string();
             let fidx = layout.func_indices[&fid];
             exports.push((fname, 0x00, fidx));
@@ -649,16 +780,43 @@ impl<'a> WasmFnEmitter<'a> {
     }
 
     fn emit_epilogue(&mut self) {
+        let sp = u64::from(self.layout.sp_global_idx);
         if self.frame_size > 0 {
             self.emit_get(self.fp_local);
             self.emit_ptr_const(u64::from(self.frame_size));
             self.emit_ptr_add();
             self.out.push(0x24); // global.set $sp
-            write_uleb(&mut self.out, 0);
+            write_uleb(&mut self.out, sp);
         } else if self.has_dyn_alloca {
             self.emit_get(self.fp_local);
             self.out.push(0x24); // global.set $sp
-            write_uleb(&mut self.out, 0);
+            write_uleb(&mut self.out, sp);
+        }
+    }
+
+    fn emit_global_ptr(&mut self, global: LirGlobalId, offset: i32) {
+        if let Some(&imp_idx) = self.layout.imported_global_idxs.get(&global) {
+            self.out.push(0x23); // global.get $imported_global
+            write_uleb(&mut self.out, u64::from(imp_idx));
+            if offset != 0 {
+                #[expect(clippy::cast_sign_loss, reason = "two's-complement offset")]
+                self.emit_ptr_const(offset as u64);
+                self.emit_ptr_add();
+            }
+        } else if let Some(&tls_off) = self.layout.tls_offsets.get(&global) {
+            self.out.push(0x23); // global.get $__tls_base
+            write_uleb(&mut self.out, u64::from(self.layout.tls_base_global_idx));
+            let total = i64::from(tls_off) + i64::from(offset);
+            if total != 0 {
+                #[expect(clippy::cast_sign_loss, reason = "two's-complement TLS offset")]
+                self.emit_ptr_const(total as u64);
+                self.emit_ptr_add();
+            }
+        } else {
+            let base = i64::from(self.layout.global_addrs.get(&global).copied().unwrap_or(0))
+                + i64::from(offset);
+            #[expect(clippy::cast_sign_loss, reason = "two's-complement address")]
+            self.emit_ptr_const(base as u64);
         }
     }
 
@@ -686,9 +844,7 @@ impl<'a> WasmFnEmitter<'a> {
                 }
             }
             AddrMode::GlobalOffset { global, offset } => {
-                let base = i64::from(self.layout.global_addrs[&global]) + i64::from(offset);
-                #[expect(clippy::cast_sign_loss, reason = "two's-complement address")]
-                self.emit_ptr_const(base as u64);
+                self.emit_global_ptr(global, offset);
             }
         }
     }
@@ -760,7 +916,7 @@ impl<'a> WasmFnEmitter<'a> {
                 self.emit_set(self.vreg_locals[dst]);
             }
             LirInstKind::GlobalAddr { dst, global } => {
-                self.emit_ptr_const(u64::from(self.layout.global_addrs[global]));
+                self.emit_global_ptr(*global, 0);
                 self.emit_set(self.vreg_locals[dst]);
             }
             LirInstKind::FuncAddr { dst, func } => {
@@ -1422,10 +1578,11 @@ impl<'a> WasmFnEmitter<'a> {
                 self.out.extend_from_slice(&[0xFC, 0x0B, 0x00]);
             }
             LirInstKind::DynAlloca { dst, bytes, align } => {
+                let sp = u64::from(self.layout.sp_global_idx);
                 let eff_align = (*align).max(16);
                 let align_mask = !u64::from(eff_align - 1);
                 self.out.push(0x23); // global.get $sp
-                write_uleb(&mut self.out, 0);
+                write_uleb(&mut self.out, sp);
                 self.emit_ptr_width_operand(*bytes);
                 self.emit_ptr_sub();
                 self.emit_ptr_const(align_mask);
@@ -1433,17 +1590,17 @@ impl<'a> WasmFnEmitter<'a> {
                 self.out.push(0x22); // local.tee dst
                 write_uleb(&mut self.out, u64::from(self.vreg_locals[dst]));
                 self.out.push(0x24); // global.set $sp
-                write_uleb(&mut self.out, 0);
+                write_uleb(&mut self.out, sp);
             }
             LirInstKind::StackSave { dst } => {
                 self.out.push(0x23);
-                write_uleb(&mut self.out, 0);
+                write_uleb(&mut self.out, u64::from(self.layout.sp_global_idx));
                 self.emit_set(self.vreg_locals[dst]);
             }
             LirInstKind::StackRestore { ptr } => {
                 self.emit_get(self.vreg_locals[ptr]);
                 self.out.push(0x24);
-                write_uleb(&mut self.out, 0);
+                write_uleb(&mut self.out, u64::from(self.layout.sp_global_idx));
             }
             LirInstKind::AtomicLoad { dst, ptr, size, .. } => {
                 self.emit_get(self.vreg_locals[ptr]);
@@ -1820,19 +1977,20 @@ impl<'a> WasmFnEmitter<'a> {
     }
 
     fn emit_all(mut self) -> Result<CompiledWasmBody> {
+        let sp = u64::from(self.layout.sp_global_idx);
         // Prologue: allocate linear-memory stack frame if needed.
         if self.frame_size > 0 {
             self.out.push(0x23); // global.get $sp
-            write_uleb(&mut self.out, 0);
+            write_uleb(&mut self.out, sp);
             self.emit_ptr_const(u64::from(self.frame_size));
             self.emit_ptr_sub();
             self.out.push(0x22); // local.tee $fp
             write_uleb(&mut self.out, u64::from(self.fp_local));
             self.out.push(0x24); // global.set $sp
-            write_uleb(&mut self.out, 0);
+            write_uleb(&mut self.out, sp);
         } else {
             self.out.push(0x23);
-            write_uleb(&mut self.out, 0);
+            write_uleb(&mut self.out, sp);
             self.emit_set(self.fp_local);
         }
 

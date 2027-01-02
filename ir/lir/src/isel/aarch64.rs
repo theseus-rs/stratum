@@ -10,8 +10,8 @@ use crate::inst::{
 };
 use crate::isel::common::emit_parallel_reg_moves;
 use crate::isel::common::word::checked_branch_disp;
-use crate::model::{LirBlockId, LirFunction, LirModule};
-use crate::target::{AbiLocation, PhysReg, RegClass};
+use crate::model::{LirBlockId, LirFunction, LirGlobalId, LirModule, LirSection};
+use crate::target::{AbiLocation, LirTarget, PhysReg, RegClass};
 use stratum_diagnostics::Span;
 use stratum_mir::AtomicRmwOp;
 use stratum_oir::RelocKind;
@@ -58,7 +58,7 @@ pub(crate) fn emit_function(module: &LirModule, func: &LirFunction) -> Result<Em
 }
 
 struct A64Isel<'a> {
-    _module: &'a LirModule,
+    module: &'a LirModule,
     func: &'a LirFunction,
     code: CodeEmitter,
     alloc_size: u32,
@@ -76,7 +76,7 @@ impl<'a> A64Isel<'a> {
             .saturating_add(func.frame.outgoing_arg_size);
         let alloc_size = align_up_u32(raw, 16).unwrap_or(raw);
         Self {
-            _module: module,
+            module,
             func,
             code: CodeEmitter::new(),
             alloc_size,
@@ -480,6 +480,11 @@ impl<'a> A64Isel<'a> {
     }
 
     fn emit_sym_addr(&mut self, rd: u32, target: LirSymbolRef, addend: i64, span: Span) {
+        let split_addend = matches!(
+            self.module.target(),
+            LirTarget::Aarch64Darwin | LirTarget::Aarch64Windows
+        ) && addend != 0;
+        let reloc_addend = if split_addend { 0 } else { addend };
         // adrp rd, sym; add rd, rd, :lo12:sym
         self.emit_w_fixup(
             0x9000_0000 | rd,
@@ -489,7 +494,7 @@ impl<'a> A64Isel<'a> {
                 width: 4,
                 target,
                 kind: R_AARCH64_ADR_PREL_PG_HI21,
-                addend,
+                addend: reloc_addend,
                 pc_relative: Some(true),
             },
         );
@@ -501,10 +506,58 @@ impl<'a> A64Isel<'a> {
                 width: 4,
                 target,
                 kind: R_AARCH64_ADD_ABS_LO12_NC,
-                addend,
+                addend: reloc_addend,
                 pc_relative: Some(false),
             },
         );
+        if split_addend {
+            self.emit_add_imm_signed(rd, rd, addend, span);
+        }
+    }
+
+    fn emit_global_addr(&mut self, rd: u32, global: LirGlobalId, addend: i64, span: Span) {
+        let is_tls = matches!(
+            self.module.global(global).section,
+            LirSection::TData | LirSection::TBss
+        );
+        if is_tls
+            && matches!(
+                self.module.target(),
+                LirTarget::Aarch64Linux | LirTarget::Aarch64BeLinux
+            )
+        {
+            // AArch64 ELF Local-Exec TLS (Variant I):
+            //   mrs rd, tpidr_el0
+            //   add rd, rd, #:tprel_hi12:sym (R_AARCH64_TLSLE_ADD_TPREL_HI12 = 549)
+            //   add rd, rd, #:tprel_lo12_nc:sym (R_AARCH64_TLSLE_ADD_TPREL_LO12_NC = 551)
+            self.emit_w(0xD53B_D040 | rd, span);
+            self.emit_w_fixup(
+                0x9140_0000 | (rd << 5) | rd,
+                span,
+                EmittedFixup {
+                    offset: 0,
+                    width: 4,
+                    target: LirSymbolRef::Global(global),
+                    kind: RelocKind::Other(549),
+                    addend,
+                    pc_relative: Some(false),
+                },
+            );
+            self.emit_w_fixup(
+                0x9100_0000 | (rd << 5) | rd,
+                span,
+                EmittedFixup {
+                    offset: 0,
+                    width: 4,
+                    target: LirSymbolRef::Global(global),
+                    kind: RelocKind::Other(551),
+                    addend,
+                    pc_relative: Some(false),
+                },
+            );
+        } else {
+            self.emit_sym_addr(rd, LirSymbolRef::Global(global), addend, span);
+        }
     }
 
     fn resolve_addr_to_base_off(&mut self, addr: AddrMode, scratch: u32, span: Span) -> (u32, i32) {
@@ -515,12 +568,7 @@ impl<'a> A64Isel<'a> {
             }
             AddrMode::FrameOffset { slot, offset } => (FP, self.slot_fp_off(slot) + offset),
             AddrMode::GlobalOffset { global, offset } => {
-                self.emit_sym_addr(
-                    scratch,
-                    LirSymbolRef::Global(global),
-                    i64::from(offset),
-                    span,
-                );
+                self.emit_global_addr(scratch, global, i64::from(offset), span);
                 (scratch, 0)
             }
         }
@@ -584,7 +632,7 @@ impl<'a> A64Isel<'a> {
             }
             LirInstKind::GlobalAddr { dst, global } => {
                 let d = self.dst_reg(*dst, IP0);
-                self.emit_sym_addr(d, LirSymbolRef::Global(*global), 0, span);
+                self.emit_global_addr(d, *global, 0, span);
                 self.commit_dst(*dst, d, span);
             }
             LirInstKind::FuncAddr { dst, func } => {
@@ -1380,6 +1428,7 @@ impl<'a> A64Isel<'a> {
                         self.emit_w(0xD63F_0000 | (IP1 << 5), span); // blr x17
                     }
                 }
+                self.code.record_call_site();
                 let ret_items: Vec<(VReg, AbiLocation)> =
                     rets.iter().map(|r| (r.vreg, r.loc)).collect();
                 self.materialize_abi_reg_inputs(&ret_items, span);

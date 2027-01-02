@@ -2091,6 +2091,7 @@ impl<'a, E: TargetEmitter> GenericIsel<'a, E> {
                             .emit_call_indirect(&mut self.code, self.s0, span)?;
                     }
                 }
+                self.code.record_call_site();
                 #[expect(
                     clippy::indexing_slicing,
                     reason = "every LirTarget defines at least one GPR return register"

@@ -218,26 +218,32 @@ layout-committed low-level IR built on index arenas (`LirModule`, `LirFunction`,
   and `parse_module()` provide lossless textual round-tripping preserving debug scopes,
   variables, and bindings.
 - **Bidirectional bridge (`LirBridge` / `MirLirBridge`).** `lower_from_mir` translates
-  verified MIR into `Virtual` LIR for any supported `LirTarget` (rejecting unsupported
-  `i128`, `f128`, SIMD vectors, `frem`, variadic `va_*`, libm rounding/FMA, 64-bit overflow
-  mul, and exception unwinding with `Error::Unsupported`). `raise_to_mir` lifts any stage of
-  LIR back into verified target-neutral MIR for differential verification.
+  verified MIR into target-portable `Virtual` LIR for any supported `LirTarget`, covering the full
+  MIR surface including `i128` and sub-128 wide integers, IEEE-754 `f128`, fixed-length SIMD
+  vectors (with OOB lane-index traps), `frem`, libm rounding/FMA (`floor`/`ceil`/`trunc`/`round`/
+  `fma`), 64-bit/128-bit `mul_with_overflow`, relocations inside bit-field struct constants,
+  variadic `va_*`, and `Invoke`/`Throw`/`Resume` exception unwinding. `raise_to_mir` lifts any
+  stage of LIR back into verified target-neutral MIR for differential verification.
 - **Lowering pipeline & reference interpreter.** `peephole_optimize` eliminates redundant
   moves and dead pure instructions; `allocate_registers` runs linear-scan register allocation
   with spilling and parallel-copy cycle resolution; `finalize_frames` computes concrete
   frame-pointer offsets, callee-saved register sets, and 16-byte aligned frame sizes.
   `LirInterpreter` executes `Virtual`, `Allocated`, or `Framed` LIR directly in `#![no_std]`
   with exact byte-addressed memory and pluggable `LirExternHandler` hooks.
-- **Native code generation & CLI.** Per-ISA instruction-selection modules under
-  `ir/lir/src/isel/` cover all 83 ISA families 1-to-1 with `be/asm/*` (dedicated selectors in
-  `x86/{x86_32,x86_64}`, `aarch64`, `arm`, `riscv`, and `wasm`, plus per-ISA hardware emitters
-  built on `isel/common/{generic,catalog}.rs` for the 9 major RISC/CISC architectures, all
-  16 native Rust emulator ISAs, and the 53 catalog ISAs), emitting canonical
-  `stratum_asm::AsmModule`, lowering through `stratum_asm_targets` + `stratum_oir` +
-  `stratum_object_driver` into native ELF, Mach-O, PE, and WebAssembly binaries, and linking
-  bare-metal flat images for all 16 native Rust emulators. `stratum_lir_driver` (`lir/driver/`,
-  binary `stratum-lir`) exposes `parse`, `verify`, `lower`, `alloc`, `run`, `raise`, `emit-asm`,
-  and `emit-obj`; `stratum-c` supports `--emit lir|asm|obj`, `--target <triple>`, and `-o <path>`.
+- **Native code generation, TLS, unwind/stackmaps, multi-object linking & CLI.** Per-ISA
+  instruction-selection modules under `ir/lir/src/isel/` cover all 83 ISA families 1-to-1 with
+  `be/asm/*` (dedicated selectors in `x86/{x86_32,x86_64}`, `aarch64`, `arm`, `riscv`, and `wasm`,
+  plus per-ISA hardware emitters built on `isel/common/{generic,catalog}.rs` for the 9 major
+  RISC/CISC architectures, all 16 native Rust emulator ISAs, and the 53 catalog ISAs). Emission
+  supports full-stack thread-local storage (`TData`/`TBss` across ELF `SHF_TLS`/`PT_TLS`, Mach-O
+  `__thread_data`/`__thread_bss`, PE `.tls`/`.tlsdir`, and Wasm `$__tls_base`), DWARF `.eh_frame`
+  unwind tables, LLVM Stack Map v3 (`.llvm_stackmaps`), relocatable objects (`ELF` `ET_REL`,
+  `Mach-O` `MH_OBJECT`, `PE` COFF `.obj`), real WebAssembly Import Sections, bare-metal flat
+  images for all 16 native Rust emulators, and multi-object static + external/runtime linking
+  (`link_lir_modules`, `link_objects_to_executable`, `emit_linked_executable_bytes`).
+  `stratum_lir_driver` (`lir/driver/`, binary `stratum-lir`) exposes `parse`, `verify`, `lower`,
+  `alloc`, `run`, `raise`, `emit-asm`, `emit-obj`, and `link`; `stratum-c` supports
+  `--emit lir|asm|obj`, `--target <triple>`, and `-o <path>`.
 
 ## The binary end: OIR and format codecs
 
@@ -348,14 +354,17 @@ accepts only metadata in Stratum's documented canonical subset and rejects ABI-s
 OIR cannot preserve. Runnable Linux hello-world fixtures cover `x86_64` and `aarch64`, and
 structural round-trip fixtures cover the mapped target families.
 
-The Mach-O codec covers 32-/64-bit `arm64`, `x86_64`, `i386`, and `arm` fixtures; load
-commands for segments, symbol tables, dynamic symbols, dyld info, dylinker/dylib metadata,
-build version, main entry, and code signatures; pure-Rust ad-hoc signing; and runnable signed
-`arm64` plus `cfg`-gated `x86_64` macOS hello-world fixtures.
+The Mach-O codec covers 32-/64-bit `arm64`, `x86_64`, `i386`, and `arm` executables and
+relocatable `MH_OBJECT` files; load commands for segments, TLS sections
+(`S_THREAD_LOCAL_REGULAR`/`S_THREAD_LOCAL_ZEROFILL`), section relocations, symbol tables, dynamic
+symbols, dyld info, dylinker/dylib metadata, build version, main entry, and code signatures;
+pure-Rust ad-hoc signing; and runnable signed `arm64` plus `cfg`-gated `x86_64` macOS fixtures.
 
-The PE/COFF codec covers PE32/PE32+, `x64`, `arm64`, `i386`, and `armnt` machine types, data
-directories, import/export/base-reloc tables, COFF symbol/string tables, and runnable Windows
-hello-world fixtures that are `cfg`-gated to matching runners.
+The PE/COFF codec covers PE32/PE32+ executables and relocatable COFF `.obj` files across `x64`,
+`arm64`, `i386`, and `armnt` machine types, data directories (including `IMAGE_DIRECTORY_ENTRY_TLS`
+/ `.tlsdir`), import/export/base-reloc tables, COFF relocation and symbol/string tables (including
+`/offset` long section names), and runnable Windows fixtures that are `cfg`-gated to matching
+runners.
 
 The Wasm codec covers every standard WebAssembly section plus the custom `name` section, and
 emits a runnable `wasm32-wasi` hello-world module that executes when `wasmtime` is present.
