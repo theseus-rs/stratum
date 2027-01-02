@@ -1,0 +1,374 @@
+<!DOCTYPE html>
+<html lang="en" id="oranda" class="dark">
+  <head>
+    <title>My Oranda Project</title>
+    
+    
+      <link rel="icon" href="/stratum/stratum/favicon.ico" />
+    
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    
+    <meta property="og:type" content="website" />
+    <meta property="og:title" content="My Oranda Project" />
+    
+    
+    
+    <meta http-equiv="Permissions-Policy" content="interest-cohort=()" />
+    <link rel="stylesheet" href="/stratum/stratum/oranda-v0.6.1.css" />
+    
+    
+  </head>
+  <body>
+    <div class="container">
+      <div class="page-body">
+        
+
+        <main>
+          <header>
+            
+            <h1 class="title">My Oranda Project</h1>
+            
+  <nav class="nav">
+    <ul>
+      <li><a href="/stratum/stratum/">Home</a></li>
+
+      
+
+      
+
+      
+
+      
+        <li><a href="/stratum/stratum/funding/">Funding</a></li>
+      
+
+      
+    </ul>
+  </nav>
+
+          </header>
+
+          
+
+
+    <h1>Stratum</h1>
+<p><a href="https://github.com/theseus-rs/stratum/actions/workflows/ci.yml" rel="noopener noreferrer"><img src="https://github.com/theseus-rs/stratum/actions/workflows/ci.yml/badge.svg?branch=main" alt="ci"></a>
+<a href="https://docs.rs/stratum_hir" rel="noopener noreferrer"><img src="https://docs.rs/stratum_hir/badge.svg" alt="Documentation"></a>
+<a href="https://codecov.io/gh/theseus-rs/stratum" rel="noopener noreferrer"><img src="https://codecov.io/gh/theseus-rs/stratum/branch/main/graph/badge.svg" alt="Code Coverage"></a>
+<a href="https://crates.io/crates/stratum_hir" rel="noopener noreferrer"><img src="https://img.shields.io/crates/v/stratum_hir.svg" alt="Latest version"></a>
+<a href="https://github.com/theseus-rs/stratum#license" rel="noopener noreferrer"><img src="https://img.shields.io/crates/l/stratum_hir" alt="License"></a>
+<a href="https://semver.org/spec/v2.0.0.html" rel="noopener noreferrer"><img src="https://img.shields.io/badge/%E2%9A%99%EF%B8%8F_SemVer-2.0.0-blue" alt="Semantic Versioning"></a></p>
+<p>Stratum is an experimental compiler toolkit written in Rust. You can compile C programs
+through HIR, MIR, LIR, assembly, and object files, run them in an interpreter, or work
+directly with assembly and object files. The command-line tools share the same
+intermediate representations (IRs) as the Rust libraries.</p>
+<table>
+<thead>
+<tr>
+<th>Tool</th>
+<th>What you can do</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><a href="fe/c/driver/README.md" rel="noopener noreferrer"><code>stratum-c</code></a></td>
+<td>Print C tokens, the syntax tree, HIR, MIR, LIR, or assembly, or emit native binary objects (<code>--emit obj</code>: ELF, Mach-O, PE, or Wasm).</td>
+</tr>
+<tr>
+<td><a href="mir/driver/README.md" rel="noopener noreferrer"><code>stratum-mir</code></a></td>
+<td>Parse, verify, optimize, or run textual MIR. Convert supported MIR back to HIR.</td>
+</tr>
+<tr>
+<td><a href="lir/driver/README.md" rel="noopener noreferrer"><code>stratum-lir</code></a></td>
+<td>Parse, verify, lower MIR to LIR, run register allocation/frame layout, interpret LIR, raise LIR back to MIR, or emit assembly and native object files.</td>
+</tr>
+<tr>
+<td><a href="fe/asm/driver/README.md" rel="noopener noreferrer"><code>stratum-asm</code></a></td>
+<td>Check canonical Stratum assembly, assemble it into ELF objects, or disassemble supported ELF objects.</td>
+</tr>
+<tr>
+<td><a href="fe/gas/as/README.md" rel="noopener noreferrer"><code>stratum-gas-as</code></a></td>
+<td>Assemble GNU Assembler (GAS) source into relocatable objects for a selected target.</td>
+</tr>
+</tbody>
+</table>
+<p>Native code generation from C through LIR covers all <strong>83 ISA families</strong> (103 target ABI
+profiles across 8-, 16-, 32-, and 64-bit little- and big-endian targets, emitting ELF, Mach-O,
+PE, WebAssembly, and bare-metal emulator flat images). The assembly tools also work
+independently across all 83 ISA families.</p>
+<h2>Quick start</h2>
+<p>Use Rust 1.101.0 or newer. With rustup, the repository selects the
+<a href="rust-toolchain.toml" rel="noopener noreferrer">pinned toolchain</a> automatically. Run the commands from the
+repository root in a POSIX shell. Each example uses its own temporary directory.</p>
+<h3>Optimize and run a C function</h3>
+<p><code>stratum-c</code> prints HIR by default. Use <code>--emit mir</code> to save a module that <code>stratum-mir</code>
+can verify, optimize, and interpret.</p>
+<pre style="background-color:#263238;"><span style="color:#eeffff;">work</span><span style="color:#89ddff;">=$(</span><span style="color:#82aaff;">mktemp</span><span style="color:#89ddff;"> -</span><span style="color:#f78c6c;">d</span><span style="color:#89ddff;">)
+</span><span style="color:#82aaff;">printf </span><span style="color:#89ddff;">'</span><span style="color:#c3e88d;">%s\n</span><span style="color:#89ddff;">' '</span><span style="color:#c3e88d;">int main(void) { return 6 * 7; }</span><span style="color:#89ddff;">' &gt; "$</span><span style="color:#eeffff;">work</span><span style="color:#c3e88d;">/answer.c</span><span style="color:#89ddff;">"
+</span><span style="color:#eeffff;">
+</span><span style="color:#82aaff;">cargo run</span><span style="color:#89ddff;"> -</span><span style="color:#f78c6c;">q</span><span style="color:#89ddff;"> --</span><span style="color:#f78c6c;">bin</span><span style="color:#82aaff;"> stratum-c</span><span style="color:#89ddff;"> --</span><span style="color:#82aaff;"> --emit mir </span><span style="color:#89ddff;">"$</span><span style="color:#eeffff;">work</span><span style="color:#c3e88d;">/answer.c</span><span style="color:#89ddff;">" &gt; "$</span><span style="color:#eeffff;">work</span><span style="color:#c3e88d;">/answer.mir</span><span style="color:#89ddff;">"
+</span><span style="color:#82aaff;">cargo run</span><span style="color:#89ddff;"> -</span><span style="color:#f78c6c;">q</span><span style="color:#89ddff;"> --</span><span style="color:#f78c6c;">bin</span><span style="color:#82aaff;"> stratum-mir</span><span style="color:#89ddff;"> --</span><span style="color:#82aaff;"> verify </span><span style="color:#89ddff;">"$</span><span style="color:#eeffff;">work</span><span style="color:#c3e88d;">/answer.mir</span><span style="color:#89ddff;">"
+</span><span style="color:#82aaff;">cargo run</span><span style="color:#89ddff;"> -</span><span style="color:#f78c6c;">q</span><span style="color:#89ddff;"> --</span><span style="color:#f78c6c;">bin</span><span style="color:#82aaff;"> stratum-mir</span><span style="color:#89ddff;"> --</span><span style="color:#82aaff;"> opt -O2 </span><span style="color:#89ddff;">"$</span><span style="color:#eeffff;">work</span><span style="color:#c3e88d;">/answer.mir</span><span style="color:#89ddff;">"</span><span style="color:#82aaff;"> -o </span><span style="color:#89ddff;">"$</span><span style="color:#eeffff;">work</span><span style="color:#c3e88d;">/optimized.mir</span><span style="color:#89ddff;">"
+</span><span style="color:#82aaff;">cargo run</span><span style="color:#89ddff;"> -</span><span style="color:#f78c6c;">q</span><span style="color:#89ddff;"> --</span><span style="color:#f78c6c;">bin</span><span style="color:#82aaff;"> stratum-mir</span><span style="color:#89ddff;"> --</span><span style="color:#82aaff;"> run </span><span style="color:#89ddff;">"$</span><span style="color:#eeffff;">work</span><span style="color:#c3e88d;">/optimized.mir</span><span style="color:#89ddff;">"
+</span></pre>
+
+<p>The interpreter calls <code>main</code> and prints <code>i32 42</code>. To see how the optimizer folded the
+multiplication into a constant, compare the two modules. <code>--compact</code> hides source spans
+and debug metadata.</p>
+<pre style="background-color:#263238;"><span style="color:#82aaff;">cargo run</span><span style="color:#89ddff;"> -</span><span style="color:#f78c6c;">q</span><span style="color:#89ddff;"> --</span><span style="color:#f78c6c;">bin</span><span style="color:#82aaff;"> stratum-mir</span><span style="color:#89ddff;"> --</span><span style="color:#82aaff;"> parse --compact </span><span style="color:#89ddff;">"$</span><span style="color:#eeffff;">work</span><span style="color:#c3e88d;">/answer.mir</span><span style="color:#89ddff;">"
+</span><span style="color:#82aaff;">cargo run</span><span style="color:#89ddff;"> -</span><span style="color:#f78c6c;">q</span><span style="color:#89ddff;"> --</span><span style="color:#f78c6c;">bin</span><span style="color:#82aaff;"> stratum-mir</span><span style="color:#89ddff;"> --</span><span style="color:#82aaff;"> parse --compact </span><span style="color:#89ddff;">"$</span><span style="color:#eeffff;">work</span><span style="color:#c3e88d;">/optimized.mir</span><span style="color:#89ddff;">"
+</span></pre>
+
+<h3>Lower C through LIR to assembly and native object files</h3>
+<p><code>stratum-c</code> can compile C all the way through LIR to canonical assembly (<code>--emit asm</code>) or a
+native binary object (<code>--emit obj</code>: ELF, Mach-O, PE, or WebAssembly) for any of the 103 target
+profiles across all 83 ISA families, and <code>stratum-lir</code> lets you inspect, allocate, interpret,
+or lower textual LIR directly.</p>
+<pre style="background-color:#263238;"><span style="color:#eeffff;">work</span><span style="color:#89ddff;">=$(</span><span style="color:#82aaff;">mktemp</span><span style="color:#89ddff;"> -</span><span style="color:#f78c6c;">d</span><span style="color:#89ddff;">)
+</span><span style="color:#82aaff;">printf </span><span style="color:#89ddff;">'</span><span style="color:#c3e88d;">%s\n</span><span style="color:#89ddff;">' '</span><span style="color:#c3e88d;">int main(void) { return 6 * 7; }</span><span style="color:#89ddff;">' &gt; "$</span><span style="color:#eeffff;">work</span><span style="color:#c3e88d;">/answer.c</span><span style="color:#89ddff;">"
+</span><span style="color:#eeffff;">
+</span><span style="color:#82aaff;">cargo run</span><span style="color:#89ddff;"> -</span><span style="color:#f78c6c;">q</span><span style="color:#89ddff;"> --</span><span style="color:#f78c6c;">bin</span><span style="color:#82aaff;"> stratum-c</span><span style="color:#89ddff;"> --</span><span style="color:#82aaff;"> --emit lir --target x86_64-linux-gnu -O2 </span><span style="color:#89ddff;">"$</span><span style="color:#eeffff;">work</span><span style="color:#c3e88d;">/answer.c</span><span style="color:#89ddff;">"</span><span style="color:#82aaff;"> -o </span><span style="color:#89ddff;">"$</span><span style="color:#eeffff;">work</span><span style="color:#c3e88d;">/answer.lir</span><span style="color:#89ddff;">"
+</span><span style="color:#82aaff;">cargo run</span><span style="color:#89ddff;"> -</span><span style="color:#f78c6c;">q</span><span style="color:#89ddff;"> --</span><span style="color:#f78c6c;">bin</span><span style="color:#82aaff;"> stratum-lir</span><span style="color:#89ddff;"> --</span><span style="color:#82aaff;"> run </span><span style="color:#89ddff;">"$</span><span style="color:#eeffff;">work</span><span style="color:#c3e88d;">/answer.lir</span><span style="color:#89ddff;">"
+</span><span style="color:#82aaff;">cargo run</span><span style="color:#89ddff;"> -</span><span style="color:#f78c6c;">q</span><span style="color:#89ddff;"> --</span><span style="color:#f78c6c;">bin</span><span style="color:#82aaff;"> stratum-c</span><span style="color:#89ddff;"> --</span><span style="color:#82aaff;"> --emit asm --target aarch64-linux-gnu -O2 </span><span style="color:#89ddff;">"$</span><span style="color:#eeffff;">work</span><span style="color:#c3e88d;">/answer.c</span><span style="color:#89ddff;">" &gt; "$</span><span style="color:#eeffff;">work</span><span style="color:#c3e88d;">/answer.asm</span><span style="color:#89ddff;">"
+</span><span style="color:#82aaff;">cargo run</span><span style="color:#89ddff;"> -</span><span style="color:#f78c6c;">q</span><span style="color:#89ddff;"> --</span><span style="color:#f78c6c;">bin</span><span style="color:#82aaff;"> stratum-c</span><span style="color:#89ddff;"> --</span><span style="color:#82aaff;"> --emit obj --target x86_64-linux-gnu -O2 </span><span style="color:#89ddff;">"$</span><span style="color:#eeffff;">work</span><span style="color:#c3e88d;">/answer.c</span><span style="color:#89ddff;">"</span><span style="color:#82aaff;"> -o </span><span style="color:#89ddff;">"$</span><span style="color:#eeffff;">work</span><span style="color:#c3e88d;">/answer.o</span><span style="color:#89ddff;">"
+</span></pre>
+
+<h3>Assemble and inspect an x86-64 ELF object</h3>
+<p>The example <a href="fixtures/gas/x86_64-linux-gnu/emit/call_program.s" rel="noopener noreferrer"><code>call_program.s</code></a>
+defines <code>foo</code> and leaves <code>ext</code> for the linker to resolve. The repository includes the
+matching object from GNU <code>as</code>, so you can compare the bytes without installing GNU Binutils.</p>
+<pre style="background-color:#263238;"><span style="color:#eeffff;">work</span><span style="color:#89ddff;">=$(</span><span style="color:#82aaff;">mktemp</span><span style="color:#89ddff;"> -</span><span style="color:#f78c6c;">d</span><span style="color:#89ddff;">)
+</span><span style="color:#eeffff;">fixture</span><span style="color:#89ddff;">=</span><span style="color:#c3e88d;">fixtures/gas/x86_64-linux-gnu/emit/call_program
+</span><span style="color:#82aaff;">cargo run</span><span style="color:#89ddff;"> -</span><span style="color:#f78c6c;">q</span><span style="color:#89ddff;"> --</span><span style="color:#f78c6c;">bin</span><span style="color:#82aaff;"> stratum-gas-as</span><span style="color:#89ddff;"> --</span><span style="color:#82aaff;"> --target x86_64-linux-gnu -o </span><span style="color:#89ddff;">"$</span><span style="color:#eeffff;">work</span><span style="color:#c3e88d;">/call.o</span><span style="color:#89ddff;">" "$</span><span style="color:#eeffff;">fixture</span><span style="color:#c3e88d;">.s</span><span style="color:#89ddff;">"
+</span><span style="color:#82aaff;">cmp </span><span style="color:#89ddff;">"$</span><span style="color:#eeffff;">fixture</span><span style="color:#c3e88d;">.o</span><span style="color:#89ddff;">" "$</span><span style="color:#eeffff;">work</span><span style="color:#c3e88d;">/call.o</span><span style="color:#89ddff;">"
+</span></pre>
+
+<p>Now disassemble the object into canonical Stratum assembly and reassemble it. The
+<code>.fixup</code> records in <code>call.asm</code> describe relocations for the two calls and the jump.</p>
+<pre style="background-color:#263238;"><span style="color:#82aaff;">cargo run</span><span style="color:#89ddff;"> -</span><span style="color:#f78c6c;">q</span><span style="color:#89ddff;"> --</span><span style="color:#f78c6c;">bin</span><span style="color:#82aaff;"> stratum-asm</span><span style="color:#89ddff;"> --</span><span style="color:#82aaff;"> disassemble </span><span style="color:#89ddff;">"$</span><span style="color:#eeffff;">work</span><span style="color:#c3e88d;">/call.o</span><span style="color:#89ddff;">" &gt; "$</span><span style="color:#eeffff;">work</span><span style="color:#c3e88d;">/call.asm</span><span style="color:#89ddff;">"
+</span><span style="color:#82aaff;">grep </span><span style="color:#89ddff;">'</span><span style="color:#c3e88d;">^\.fixup </span><span style="color:#89ddff;">' "$</span><span style="color:#eeffff;">work</span><span style="color:#c3e88d;">/call.asm</span><span style="color:#89ddff;">"
+</span><span style="color:#82aaff;">cargo run</span><span style="color:#89ddff;"> -</span><span style="color:#f78c6c;">q</span><span style="color:#89ddff;"> --</span><span style="color:#f78c6c;">bin</span><span style="color:#82aaff;"> stratum-asm</span><span style="color:#89ddff;"> --</span><span style="color:#82aaff;"> assemble </span><span style="color:#89ddff;">"$</span><span style="color:#eeffff;">work</span><span style="color:#c3e88d;">/call.asm</span><span style="color:#89ddff;">"</span><span style="color:#82aaff;"> -o </span><span style="color:#89ddff;">"$</span><span style="color:#eeffff;">work</span><span style="color:#c3e88d;">/rebuilt.o</span><span style="color:#89ddff;">"
+</span><span style="color:#82aaff;">cargo run</span><span style="color:#89ddff;"> -</span><span style="color:#f78c6c;">q</span><span style="color:#89ddff;"> --</span><span style="color:#f78c6c;">bin</span><span style="color:#82aaff;"> stratum-asm</span><span style="color:#89ddff;"> --</span><span style="color:#82aaff;"> disassemble </span><span style="color:#89ddff;">"$</span><span style="color:#eeffff;">work</span><span style="color:#c3e88d;">/rebuilt.o</span><span style="color:#89ddff;">" | </span><span style="color:#82aaff;">cmp </span><span style="color:#89ddff;">"$</span><span style="color:#eeffff;">work</span><span style="color:#c3e88d;">/call.asm</span><span style="color:#89ddff;">"</span><span style="color:#82aaff;"> -
+</span></pre>
+
+<p>Both <code>cmp</code> commands succeed silently. The first compares the GAS output byte for byte.
+The second compares the canonical assembly because the rebuilt ELF file can have a
+different layout.</p>
+<h2>Pipeline</h2>
+<p>The optimizer works on target-neutral MIR, <a href="ir/lir/README.md" rel="noopener noreferrer"><code>stratum_lir</code></a> commits ABI
+calling conventions, data layout, register roles, and stack frames, and the assembler lowers
+canonical assembly IR (ASM) into object files. The <a href="docs/architecture.md" rel="noopener noreferrer">architecture guide</a>
+explains the design.</p>
+<pre style="background-color:#263238;"><span style="color:#eeffff;">flowchart LR
+</span><span style="color:#eeffff;">    C["C source"] --&gt; HIR
+</span><span style="color:#eeffff;">    HIR &lt;--&gt; MIR
+</span><span style="color:#eeffff;">    MIR &lt;--&gt; LIR
+</span><span style="color:#eeffff;">    LIR --&gt; ASM
+</span><span style="color:#eeffff;">    ASM &lt;--&gt; OIR
+</span><span style="color:#eeffff;">    OIR &lt;--&gt; Binary["Binary"]
+</span></pre>
+
+<h3>C frontend, MIR, and LIR</h3>
+<pre style="background-color:#263238;"><span style="color:#eeffff;">flowchart LR
+</span><span style="color:#eeffff;">    C["C source"] --&gt;|Preprocess| Tokens
+</span><span style="color:#eeffff;">    Tokens --&gt;|Parse| AST["C syntax tree"]
+</span><span style="color:#eeffff;">    AST --&gt; Sema["C diagnostics"]
+</span><span style="color:#eeffff;">    AST --&gt;|Lower| HIR
+</span><span style="color:#eeffff;">    HIR &lt;--&gt; MIR
+</span><span style="color:#eeffff;">    MIR --&gt; Opt["Optimizer"]
+</span><span style="color:#eeffff;">    MIR --&gt; Run["MIR Interpreter"]
+</span><span style="color:#eeffff;">    MIR &lt;--&gt; LIR
+</span><span style="color:#eeffff;">    LIR --&gt; Alloc["Peephole + Regalloc + Frame"]
+</span><span style="color:#eeffff;">    Alloc --&gt; LirRun["LIR Interpreter"]
+</span><span style="color:#eeffff;">    Alloc --&gt; Codegen["Instruction Selection → ASM / OIR"]
+</span></pre>
+
+<p>The C frontend defaults to C23. Use <code>--std</code> to select <code>c89</code>/<code>c90</code>, <code>c99</code>, <code>c11</code>,
+<code>c17</code>/<code>c18</code>, or <code>c23</code>. The <a href="fe/c/bridge/README.md" rel="noopener noreferrer">C bridge</a> preserves the structure
+of the C89/C99 core. Some newer constructs parse successfully but lack a dedicated
+HIR representation.</p>
+<p><a href="ir/hir/README.md" rel="noopener noreferrer"><code>stratum_hir</code></a> keeps named bindings, lexical scopes, and structured
+control flow. <code>stratum_hir::resolve</code> records symbol and type information in <code>ResolvedHir</code>
+without changing the original tree.</p>
+<p><a href="ir/mir/README.md" rel="noopener noreferrer"><code>stratum_mir</code></a> represents functions as control-flow graphs in static
+single assignment (SSA) form, with parameters on basic blocks. <code>HirMirBridge</code> lowers HIR
+to verified MIR. The <code>stratum-mir raise</code> command reconstructs HIR and rejects constructs
+that HIR cannot express, such as SIMD vectors and unwinding.</p>
+<p>To optimize while emitting MIR, pass <code>--emit mir -O2</code> to <code>stratum-c</code>. Add <code>--layout lp64</code>
+to let the optimizer evaluate layout-dependent expressions such as <code>sizeof</code>. To choose
+individual passes on an existing module, use <code>stratum-mir opt --passes mem2reg,simplify_cfg,dce</code>.</p>
+<p><a href="ir/lir/README.md" rel="noopener noreferrer"><code>stratum_lir</code></a> bridges target-neutral MIR to all <strong>83 ISA families</strong>
+(103 concrete <code>LirTarget</code> ABI profiles, including x86-64/x86-32, AArch64/ARM32, RISC-V 64/32,
+WebAssembly 32/64, major RISC/CISC ISAs, all 16 native Rust emulator ISAs, and the remaining
+catalog ISAs). It models explicit <code>Virtual -&gt; Allocated -&gt; Framed</code> stages with peephole cleanup,
+linear-scan register allocation with parallel-copy cycle resolution, stack frame finalization, a
+<code>#![no_std]</code> reference interpreter, a lossless bidirectional <code>MirLirBridge</code> (<code>MIR &lt;-&gt; LIR</code>),
+and native instruction selection emitting <code>AsmModule</code>, <code>ObjectModule</code> (ELF / Mach-O / PE /
+Wasm), freestanding executables, and bare-metal emulator flat images.</p>
+<h3>Assembly and instruction encoding</h3>
+<pre style="background-color:#263238;"><span style="color:#eeffff;">flowchart LR
+</span><span style="color:#eeffff;">    Canonical["Stratum assembly"] &lt;--&gt; ASM["AsmModule"]
+</span><span style="color:#eeffff;">    GAS["GAS source"] --&gt; ASM
+</span><span style="color:#eeffff;">    ASM &lt;--&gt; Bridge["ObjectLowering"]
+</span><span style="color:#eeffff;">    Bridge &lt;--&gt; Backend["TargetBackend"]
+</span><span style="color:#eeffff;">    Bridge &lt;--&gt; OIR["ObjectModule"]
+</span><span style="color:#eeffff;">    ASM --&gt; Emit["GAS object writer"]
+</span></pre>
+
+<p>Both frontends build an <a href="ir/asm/README.md" rel="noopener noreferrer"><code>AsmModule</code></a> containing sections, labels,
+instructions, and fixups. The canonical assembler uses <code>ObjectLowering</code> and a
+<a href="be/asm/README.md" rel="noopener noreferrer">per-architecture backend</a> to encode instructions and turn unresolved
+fixups into relocations. Disassembly reverses that process for supported ELF objects.</p>
+<p>The <a href="fe/gas/pipeline/README.md" rel="noopener noreferrer">GAS pipeline</a> expands macros, evaluates conditionals,
+and computes section layout. Its <a href="fe/gas/emit/README.md" rel="noopener noreferrer">object writer</a> uses the module
+and layout to produce ELF, Mach-O, COFF, <code>a.out</code>, or WebAssembly objects, depending
+on the target.</p>
+<h3>Object files and debug information</h3>
+<pre style="background-color:#263238;"><span style="color:#eeffff;">flowchart TD
+</span><span style="color:#eeffff;">    OIR["ObjectModule"] &lt;--&gt; ELF["ELF"]
+</span><span style="color:#eeffff;">    OIR &lt;--&gt; MachO["Mach-O"]
+</span><span style="color:#eeffff;">    OIR &lt;--&gt; PE["PE/COFF"]
+</span><span style="color:#eeffff;">    OIR &lt;--&gt; Wasm["WebAssembly"]
+</span><span style="color:#eeffff;">    OIR --- Debug["DebugInfo"]
+</span><span style="color:#eeffff;">    Debug &lt;--&gt; DWARF["DWARF"]
+</span><span style="color:#eeffff;">    Debug &lt;--&gt; CV["CodeView"]
+</span><span style="color:#eeffff;">    Debug &lt;--&gt; PDB["PDB/MSF"]
+</span></pre>
+
+<p>The <a href="ir/oir/README.md" rel="noopener noreferrer">object IR (OIR)</a> stores sections, symbols, relocations, and
+format-specific metadata in an <code>ObjectModule</code>. The <a href="be/object/driver/README.md" rel="noopener noreferrer">object driver</a>
+selects an <code>OirBridge</code> codec using the file's magic bytes when reading and the module's
+format when writing. A linker handles relocation resolution.</p>
+<p>The <a href="be/debug/dwarf/README.md" rel="noopener noreferrer">DWARF</a>, <a href="be/debug/codeview/README.md" rel="noopener noreferrer">CodeView</a>, and
+<a href="be/debug/pdb/README.md" rel="noopener noreferrer">PDB</a> adapters work with the module's <code>DebugInfo</code>, which maps
+code addresses back to functions and source locations.</p>
+<h2>Target support</h2>
+<p>The <a href="targets/isa-support.toml" rel="noopener noreferrer">target registry</a> lists 83 instruction set architecture
+(ISA) families, their aliases, byte orders, object formats, and execution options.</p>
+<ul>
+<li><strong>Instruction coverage</strong> varies by backend. Some preserve unrecognized instructions
+as raw bytes or words so they survive disassembly and reassembly.</li>
+<li><strong>GNU <code>as</code> compatibility</strong> covers 74 families with varying instruction and relocation
+support. The <a href="docs/gas-compatibility.md" rel="noopener noreferrer">compatibility report</a> lists the inputs
+checked for byte-identical output against <a href="fixtures/gas/README.md" rel="noopener noreferrer">offline fixtures</a>.</li>
+<li><strong>Execution checks</strong> use <a href="emu/core/README.md" rel="noopener noreferrer">native Rust emulators</a> for 16 families
+and <a href="emu/external/README.md" rel="noopener noreferrer">external runners</a> for 37. The remaining 30 rely on
+encoding, disassembly, and fixture comparisons. See the <a href="docs/emulator-policy.md" rel="noopener noreferrer">emulator policy</a>.</li>
+</ul>
+<h2>Workspace layout</h2>
+<p>All 218 crates are publishable and listed in <a href="release-plz.toml" rel="noopener noreferrer"><code>release-plz.toml</code></a>.
+The libraries use <code>#![no_std]</code> with <code>alloc</code>. The command-line tools enable the <code>std</code>
+feature by default for filesystem access and terminal I/O.</p>
+<table>
+<thead>
+<tr>
+<th>Path</th>
+<th align="right">Crates</th>
+<th>Contents</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><a href="arena/README.md" rel="noopener noreferrer"><code>arena/</code></a>, <a href="diagnostics/README.md" rel="noopener noreferrer"><code>diagnostics/</code></a>, <a href="utils/README.md" rel="noopener noreferrer"><code>utils/</code></a></td>
+<td align="right">3</td>
+<td>Typed arenas, string interning, source maps, diagnostics, and collections</td>
+</tr>
+<tr>
+<td><a href="ir/" rel="noopener noreferrer"><code>ir/</code></a></td>
+<td align="right">5</td>
+<td><a href="ir/hir/README.md" rel="noopener noreferrer">HIR</a>, <a href="ir/mir/README.md" rel="noopener noreferrer">MIR</a>, <a href="ir/lir/README.md" rel="noopener noreferrer">LIR</a>, <a href="ir/asm/README.md" rel="noopener noreferrer">ASM</a>, and <a href="ir/oir/README.md" rel="noopener noreferrer">OIR</a></td>
+</tr>
+<tr>
+<td><a href="fe/c/" rel="noopener noreferrer"><code>fe/c/</code></a></td>
+<td align="right">7</td>
+<td>C lexer, preprocessor, syntax tree, parser, semantic checks, HIR bridge, and <a href="fe/c/driver/README.md" rel="noopener noreferrer"><code>stratum_c_driver</code></a></td>
+</tr>
+<tr>
+<td><a href="mir/driver/" rel="noopener noreferrer"><code>mir/driver/</code></a></td>
+<td align="right">1</td>
+<td><a href="mir/driver/README.md" rel="noopener noreferrer"><code>stratum_mir_driver</code></a> for textual MIR</td>
+</tr>
+<tr>
+<td><a href="lir/driver/" rel="noopener noreferrer"><code>lir/driver/</code></a></td>
+<td align="right">1</td>
+<td><a href="lir/driver/README.md" rel="noopener noreferrer"><code>stratum_lir_driver</code></a> for textual LIR and codegen</td>
+</tr>
+<tr>
+<td><a href="fe/asm/" rel="noopener noreferrer"><code>fe/asm/</code></a></td>
+<td align="right">3</td>
+<td><a href="fe/asm/parser/README.md" rel="noopener noreferrer">Parser and printer</a>, <a href="fe/asm/sema/README.md" rel="noopener noreferrer">semantic checks</a>, and <a href="fe/asm/driver/README.md" rel="noopener noreferrer"><code>stratum_asm_driver</code></a></td>
+</tr>
+<tr>
+<td><a href="fe/gas/" rel="noopener noreferrer"><code>fe/gas/</code></a></td>
+<td align="right">88</td>
+<td><a href="fe/gas/pipeline/README.md" rel="noopener noreferrer">GAS pipeline</a>, per-ISA adapters, conformance tests, and <a href="fe/gas/as/README.md" rel="noopener noreferrer"><code>stratum_gas_as</code></a></td>
+</tr>
+<tr>
+<td><a href="be/asm/README.md" rel="noopener noreferrer"><code>be/asm/</code></a></td>
+<td align="right">84</td>
+<td>Instruction backends and the <a href="be/asm/targets/README.md" rel="noopener noreferrer">target registry</a></td>
+</tr>
+<tr>
+<td><a href="be/object/" rel="noopener noreferrer"><code>be/object/</code></a></td>
+<td align="right">5</td>
+<td><a href="be/object/elf/README.md" rel="noopener noreferrer">ELF</a>, <a href="be/object/macho/README.md" rel="noopener noreferrer">Mach-O</a>, <a href="be/object/pe/README.md" rel="noopener noreferrer">PE/COFF</a>, <a href="be/object/wasm/README.md" rel="noopener noreferrer">WebAssembly</a>, and <a href="be/object/driver/README.md" rel="noopener noreferrer">format detection</a></td>
+</tr>
+<tr>
+<td><a href="be/debug/" rel="noopener noreferrer"><code>be/debug/</code></a></td>
+<td align="right">3</td>
+<td>DWARF, CodeView, and PDB/MSF adapters</td>
+</tr>
+<tr>
+<td><a href="emu/" rel="noopener noreferrer"><code>emu/</code></a></td>
+<td align="right">18</td>
+<td>Emulator interface, native emulators, and external runners</td>
+</tr>
+</tbody>
+</table>
+<h2>Development</h2>
+<p>Run these checks from the workspace root. The last command treats rustdoc warnings
+as errors.</p>
+<pre style="background-color:#263238;"><span style="color:#82aaff;">cargo check</span><span style="color:#89ddff;"> --</span><span style="color:#f78c6c;">workspace</span><span style="color:#89ddff;"> --</span><span style="color:#f78c6c;">all-targets</span><span style="color:#89ddff;"> --</span><span style="color:#f78c6c;">all-features
+</span><span style="color:#82aaff;">cargo test</span><span style="color:#89ddff;"> --</span><span style="color:#f78c6c;">workspace</span><span style="color:#89ddff;"> --</span><span style="color:#f78c6c;">all-features
+</span><span style="color:#eeffff;">RUSTDOCFLAGS</span><span style="color:#89ddff;">="</span><span style="color:#c3e88d;">-D warnings</span><span style="color:#89ddff;">" </span><span style="color:#82aaff;">cargo doc</span><span style="color:#89ddff;"> --</span><span style="color:#f78c6c;">workspace</span><span style="color:#89ddff;"> --</span><span style="color:#f78c6c;">no-deps</span><span style="color:#89ddff;"> --</span><span style="color:#f78c6c;">document-private-items</span><span style="color:#89ddff;"> --</span><span style="color:#f78c6c;">all-features
+</span></pre>
+
+<ul>
+<li><a href="docs/architecture.md" rel="noopener noreferrer">Architecture</a> explains the IR boundaries, crate dependencies,
+and how to add a language frontend.</li>
+<li><a href="docs/gas-isa-rollout.md" rel="noopener noreferrer">GAS ISA rollout</a> describes how to add target support.
+<a href="docs/provenance/README.md" rel="noopener noreferrer">Provenance records</a> document the 28 backends based on
+public specifications and the 55 developed through two-team clean-room testing.</li>
+<li><a href="oracle/README.md" rel="noopener noreferrer">Assembler fixtures</a> and <a href="oracle/emulator/README.md" rel="noopener noreferrer">emulator tooling</a>
+describe how to compare Stratum with external tools offline.</li>
+</ul>
+<h2>License</h2>
+<p>Stratum is available under the <a href="LICENSE-APACHE" rel="noopener noreferrer">Apache License, Version 2.0</a> or the
+<a href="LICENSE-MIT" rel="noopener noreferrer">MIT License</a>, at your option (<code>Apache-2.0 OR MIT</code>).</p>
+<p>See <a href="THIRD_PARTY_NOTICES.md" rel="noopener noreferrer">THIRD_PARTY_NOTICES.md</a> for dependency attributions,
+copyright notices, and architecture specification sources. Third-party product and
+architecture names are trademarks of their respective owners and are used for
+identification and interoperability.</p>
+
+
+
+        </main>
+      </div>
+
+      <footer>
+        
+        <span>
+          My Oranda Project
+        </span>
+      </footer>
+    </div>
+
+    
+    
+
+    
+
+
+  </body>
+</html>
