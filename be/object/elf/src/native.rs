@@ -5334,7 +5334,7 @@ pub(crate) const fn project_relocation_width(
         | (Architecture::Ia64, 0x56 | 0x57 | 0x5e | 0x5f) => Some(8),
         // R_X86_64_32S and the instruction relocations projected by GAS adapters.
         (Architecture::X86_64, 11 | 19..=23 | 26 | 32 | 34 | 35 | 41 | 42)
-        | (Architecture::X86, 4 | 10 | 16..=18 | 32 | 43)
+        | (Architecture::X86, 4 | 10 | 14 | 16..=18 | 32 | 43)
         | (Architecture::Arm, 0 | 28 | 29 | 42..=44 | 96 | 104 | 106..=108)
         | (Architecture::Aarch64, 273..=299 | 309..=312 | 512..=569)
         | (

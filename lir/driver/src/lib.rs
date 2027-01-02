@@ -18,8 +18,9 @@ use std::path::{Path, PathBuf};
 use std::{eprintln, print, println};
 
 use stratum_lir::{
-    LirBridge, LirInterpConfig, LirInterpResult, LirTarget, LirVal, MirLirBridge,
-    NoopLirExternHandler, compile_lir, emit_native_object_bytes, interpret_with_handler,
+    ExternImport, LinkOptions, LirBridge, LirInterpConfig, LirInterpResult, LirTarget, LirVal,
+    MirLirBridge, NoopLirExternHandler, compile_lir, emit_linked_executable_bytes,
+    emit_native_object_bytes, emit_object, interpret_with_handler, link_objects_to_executable,
     lower_to_asm, parse_module, verify_module,
 };
 
@@ -104,6 +105,20 @@ pub enum Command {
         /// Output object file path.
         output: PathBuf,
     },
+    /// Link one or more `.lir` modules or relocatable object files (`.o`/`.obj`) into an
+    /// executable binary.
+    Link {
+        /// Input `.lir` or relocatable object file paths.
+        inputs: Vec<PathBuf>,
+        /// Output executable file path.
+        output: PathBuf,
+        /// Entry function symbol name (defaults to `"main"`).
+        entry: String,
+        /// Dynamic library imports (`library:symbol`) for Mach-O/PE executables.
+        extern_libs: Vec<(String, String)>,
+        /// Explicit external symbol addresses (`symbol=addr`).
+        extern_addrs: Vec<(String, u64)>,
+    },
 }
 
 /// Parses command-line arguments (excluding the program name).
@@ -143,6 +158,7 @@ pub fn parse_args_os(args: &[OsString]) -> Result<Options, String> {
         "raise" => parse_single_input_cmd(rest, "raise", |input| Command::Raise { input }),
         "emit-asm" => parse_emit_asm_args(rest),
         "emit-obj" => parse_emit_obj_args(rest),
+        "link" => parse_link_args(rest),
         "--help" | "-h" => ensure_no_extra_args(cmd_str, rest, Command::Help),
         "--version" | "-V" => ensure_no_extra_args(cmd_str, rest, Command::Version),
         "--license" | "--third-party-notices" => {
@@ -496,6 +512,118 @@ fn parse_emit_obj_args(args: &[OsString]) -> Result<Options, String> {
     })
 }
 
+#[cfg(feature = "std")]
+fn parse_extern_lib_arg(val: &str) -> Result<(String, String), String> {
+    let Some((lib, sym)) = val.rsplit_once(':') else {
+        return Err(format!(
+            "invalid --extern-lib `{val}` (expected `<library>:<symbol>`)"
+        ));
+    };
+    if lib.is_empty() || sym.is_empty() {
+        return Err(format!(
+            "invalid --extern-lib `{val}` (library and symbol must be non-empty)"
+        ));
+    }
+    Ok((lib.to_string(), sym.to_string()))
+}
+
+#[cfg(feature = "std")]
+fn parse_extern_addr_arg(val: &str) -> Result<(String, u64), String> {
+    let Some((sym, raw_addr)) = val.split_once('=') else {
+        return Err(format!(
+            "invalid --extern-addr `{val}` (expected `<symbol>=<address>`)"
+        ));
+    };
+    if sym.is_empty() || raw_addr.is_empty() {
+        return Err(format!(
+            "invalid --extern-addr `{val}` (symbol and address must be non-empty)"
+        ));
+    }
+    let addr = if let Some(hex) = raw_addr
+        .strip_prefix("0x")
+        .or_else(|| raw_addr.strip_prefix("0X"))
+    {
+        u64::from_str_radix(hex, 16)
+    } else {
+        raw_addr.parse::<u64>()
+    }
+    .map_err(|_| format!("invalid address `{raw_addr}` in --extern-addr"))?;
+    Ok((sym.to_string(), addr))
+}
+
+#[cfg(feature = "std")]
+fn parse_link_args(args: &[OsString]) -> Result<Options, String> {
+    let mut inputs: Vec<PathBuf> = Vec::new();
+    let mut output: Option<PathBuf> = None;
+    let mut entry = "main".to_string();
+    let mut extern_libs: Vec<(String, String)> = Vec::new();
+    let mut extern_addrs: Vec<(String, u64)> = Vec::new();
+    let mut iter = args.iter();
+    while let Some(arg) = iter.next() {
+        match arg.to_str() {
+            Some("--help" | "-h") => {
+                return Ok(Options {
+                    command: Command::Help,
+                });
+            }
+            Some("--entry") => {
+                entry = next_utf8(&mut iter, "--entry requires a function name")?.to_string();
+            }
+            Some(s) if let Some(val) = s.strip_prefix("--entry=") => {
+                entry = val.to_string();
+            }
+            Some("--extern-lib") => {
+                let val = next_utf8(&mut iter, "--extern-lib requires `<library>:<symbol>`")?;
+                extern_libs.push(parse_extern_lib_arg(val)?);
+            }
+            Some(s) if let Some(val) = s.strip_prefix("--extern-lib=") => {
+                extern_libs.push(parse_extern_lib_arg(val)?);
+            }
+            Some("--extern-addr") => {
+                let val = next_utf8(&mut iter, "--extern-addr requires `<symbol>=<address>`")?;
+                extern_addrs.push(parse_extern_addr_arg(val)?);
+            }
+            Some(s) if let Some(val) = s.strip_prefix("--extern-addr=") => {
+                extern_addrs.push(parse_extern_addr_arg(val)?);
+            }
+            Some("-o" | "--output") => {
+                let path = iter
+                    .next()
+                    .ok_or_else(|| "-o requires an output file path".to_string())?;
+                output = Some(PathBuf::from(path));
+            }
+            Some("--") => {
+                for a in iter {
+                    inputs.push(PathBuf::from(a));
+                }
+                break;
+            }
+            _ if os_starts_with_dash(arg) => {
+                return Err(format!("unknown option `{}`", arg.to_string_lossy()));
+            }
+            _ => inputs.push(PathBuf::from(arg)),
+        }
+    }
+    if inputs.is_empty() {
+        return Err(format!(
+            "link requires at least one input file\n\n{}",
+            usage()
+        ));
+    }
+    let Some(output) = output else {
+        return Err(format!("link requires `-o <out>`\n\n{}", usage()));
+    };
+    Ok(Options {
+        command: Command::Link {
+            inputs,
+            output,
+            entry,
+            extern_libs,
+            extern_addrs,
+        },
+    })
+}
+
 /// Returns the CLI usage help text.
 #[must_use]
 #[cfg(feature = "std")]
@@ -510,6 +638,7 @@ pub fn usage() -> String {
         "  stratum-lir raise <file.lir>\n",
         "  stratum-lir emit-asm <file.lir> [-o <out.asm>]\n",
         "  stratum-lir emit-obj <file.lir> -o <out.o>\n",
+        "  stratum-lir link [--entry <fn>] [--extern-lib <lib>:<sym>] [--extern-addr <sym>=<addr>] <input>... -o <out>\n",
         "  stratum-lir --help | --version | --license | --third-party-notices",
     )
     .to_string()
@@ -653,6 +782,22 @@ pub fn emit_obj_source(source: &str) -> stratum_lir::Result<Vec<u8>> {
     let mut lir = parse_module(source)?;
     compile_lir(&mut lir)?;
     emit_native_object_bytes(&lir)
+}
+
+/// Links one or more textual LIR modules into an executable binary using `options`.
+///
+/// # Errors
+///
+/// Returns an error if parsing, allocation, or multi-module linking fails.
+pub fn link_lir_sources(sources: &[&str], options: &LinkOptions) -> stratum_lir::Result<Vec<u8>> {
+    let mut modules = Vec::with_capacity(sources.len());
+    for src in sources {
+        let mut lir = parse_module(src)?;
+        compile_lir(&mut lir)?;
+        modules.push(lir);
+    }
+    let refs: Vec<&stratum_lir::LirModule> = modules.iter().collect();
+    emit_linked_executable_bytes(&refs, options)
 }
 
 fn format_interp_result(res: &LirInterpResult) -> String {
@@ -860,6 +1005,101 @@ pub fn run(options: &Options) -> i32 {
                 }
             }
         }
+        Command::Link {
+            inputs,
+            output,
+            entry,
+            extern_libs,
+            extern_addrs,
+        } => {
+            let mut opts = LinkOptions::with_entry(entry.clone());
+            for (library, symbol) in extern_libs {
+                opts.dynamic_imports.push(ExternImport {
+                    library: library.clone(),
+                    symbol: symbol.clone(),
+                });
+            }
+            for (symbol, addr) in extern_addrs {
+                opts.extern_addrs.insert(symbol.clone(), *addr);
+            }
+            let mut raw_inputs: Vec<(&Path, Vec<u8>)> = Vec::with_capacity(inputs.len());
+            for path in inputs {
+                match std::fs::read(path) {
+                    Ok(bytes) => raw_inputs.push((path.as_path(), bytes)),
+                    Err(err) => {
+                        eprintln!("error: cannot read {}: {err}", path.display());
+                        return 2;
+                    }
+                }
+            }
+            let mut objects: Vec<stratum_oir::ObjectModule> = Vec::new();
+            let mut wasm_modules: Vec<stratum_lir::LirModule> = Vec::new();
+            for (path, bytes) in raw_inputs {
+                if stratum_object_driver::sniff(&bytes).is_some() {
+                    match stratum_object_driver::read(&bytes) {
+                        Ok(obj) => objects.push(obj),
+                        Err(err) => {
+                            eprintln!("error: {}: {err}", path.display());
+                            return 1;
+                        }
+                    }
+                } else {
+                    let Ok(text) = String::from_utf8(bytes) else {
+                        eprintln!(
+                            "error: {} is neither a recognized object file nor UTF-8 LIR",
+                            path.display()
+                        );
+                        return 1;
+                    };
+                    let mut lir = match parse_module(&text) {
+                        Ok(m) => m,
+                        Err(err) => {
+                            eprintln!("error: {}: {err}", path.display());
+                            return 1;
+                        }
+                    };
+                    if let Err(err) = compile_lir(&mut lir) {
+                        eprintln!("error: {}: {err}", path.display());
+                        return 1;
+                    }
+                    if matches!(lir.target(), LirTarget::Wasm32 | LirTarget::Wasm64) {
+                        wasm_modules.push(lir);
+                    } else {
+                        let fmt = lir.target().default_format();
+                        match emit_object(&lir, fmt) {
+                            Ok(obj) => objects.push(obj),
+                            Err(err) => {
+                                eprintln!("error: {}: {err}", path.display());
+                                return 1;
+                            }
+                        }
+                    }
+                }
+            }
+            let linked = if !wasm_modules.is_empty() && objects.is_empty() {
+                let refs: Vec<&stratum_lir::LirModule> = wasm_modules.iter().collect();
+                emit_linked_executable_bytes(&refs, &opts)
+            } else if !wasm_modules.is_empty() {
+                eprintln!("error: cannot mix WebAssembly LIR modules with native objects");
+                return 1;
+            } else {
+                let refs: Vec<&stratum_oir::ObjectModule> = objects.iter().collect();
+                link_objects_to_executable(&refs, &opts)
+            };
+            match linked {
+                Ok(bytes) => {
+                    if let Err(err) = std::fs::write(output, bytes) {
+                        eprintln!("error: cannot write {}: {err}", output.display());
+                        return 2;
+                    }
+                    0
+                }
+                Err(err) => {
+                    eprintln!("error: {err}");
+                    1
+                }
+            }
+        }
     }
 }
 
@@ -1002,6 +1242,46 @@ mod tests {
         assert!(parse_args(&s(&["emit-obj", "--bad"])).is_err());
         assert!(parse_args(&s(&["emit-obj"])).is_err());
         assert!(parse_args(&s(&["emit-obj", "a.lir"])).is_err());
+
+        // link
+        assert_eq!(
+            parse_args(&s(&["link", "-h"])).unwrap().command,
+            Command::Help
+        );
+        let lnk = parse_args(&s(&[
+            "link",
+            "--entry",
+            "main",
+            "--extern-lib",
+            "kernel32.dll:ExitProcess",
+            "--extern-addr",
+            "rt_hook=0x401000",
+            "-o",
+            "a.out",
+            "--",
+            "a.o",
+            "b.lir",
+        ]))
+        .unwrap();
+        assert!(matches!(lnk.command, Command::Link { .. }));
+        assert!(
+            parse_args(&s(&[
+                "link",
+                "--entry=start",
+                "--extern-lib=/usr/lib/libSystem.B.dylib:puts",
+                "--extern-addr=hook=1234",
+                "-o",
+                "a.out",
+                "a.o"
+            ]))
+            .is_ok()
+        );
+        assert!(parse_args(&s(&["link", "--extern-lib", "bad", "-o", "a", "x.o"])).is_err());
+        assert!(parse_args(&s(&["link", "--extern-addr", "bad", "-o", "a", "x.o"])).is_err());
+        assert!(parse_args(&s(&["link", "--extern-addr", "s=zz", "-o", "a", "x.o"])).is_err());
+        assert!(parse_args(&s(&["link", "-o", "a"])).is_err());
+        assert!(parse_args(&s(&["link", "a.o"])).is_err());
+        assert!(parse_args(&s(&["link", "--bad", "-o", "a", "x.o"])).is_err());
 
         // Non-UTF-8 OS args
         #[cfg(unix)]
@@ -1197,6 +1477,44 @@ mod tests {
             }),
             0
         );
+
+        // Multi-file `link` linking a `.o` object file + a `.lir` source file into an ELF executable.
+        let tu1_mir = "layout little ptr=8/8 int=8 f128=16\ndeclare external @helper() -> i32\nfunc external @main() -> i32 {\n  bb0:\n    %r = call @helper()\n    ret %r\n}\n";
+        let tu2_mir = "layout little ptr=8/8 int=8 f128=16\nfunc external @helper() -> i32 {\n  bb0:\n    %c = const i32 42\n    ret %c\n}\n";
+        let lir1 = lower_mir_source(tu1_mir, LirTarget::X86_64SysV, true, false).unwrap();
+        let lir2 = lower_mir_source(tu2_mir, LirTarget::X86_64SysV, true, false).unwrap();
+        let obj1 = emit_obj_source(&lir1).unwrap();
+        let f_obj1 = std::env::temp_dir().join(format!("stratum-lir-tu1-{pid}.o"));
+        let f_lir2 = std::env::temp_dir().join(format!("stratum-lir-tu2-{pid}.lir"));
+        let f_exe = std::env::temp_dir().join(format!("stratum-lir-linked-{pid}.elf"));
+        fs::write(&f_obj1, &obj1).unwrap();
+        fs::write(&f_lir2, &lir2).unwrap();
+        assert_eq!(
+            run(&Options {
+                command: Command::Link {
+                    inputs: vec![f_obj1.clone(), f_lir2.clone()],
+                    output: f_exe.clone(),
+                    entry: "main".to_string(),
+                    extern_libs: Vec::new(),
+                    extern_addrs: Vec::new(),
+                }
+            }),
+            0
+        );
+        let linked_bytes = fs::read(&f_exe).unwrap();
+        assert!(linked_bytes.starts_with(b"\x7fELF"));
+        let parsed_exe = stratum_object_driver::read(&linked_bytes).unwrap();
+        assert_eq!(parsed_exe.kind(), stratum_oir::ObjectKind::Executable);
+        assert!(
+            super::link_lir_sources(
+                &[&lir1, &lir2],
+                &stratum_lir::LinkOptions::with_entry("main")
+            )
+            .is_ok()
+        );
+        fs::remove_file(f_obj1).unwrap();
+        fs::remove_file(f_lir2).unwrap();
+        fs::remove_file(f_exe).unwrap();
 
         fs::remove_file(bad_file).unwrap();
         fs::remove_file(ok_file).unwrap();

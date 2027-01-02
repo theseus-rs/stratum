@@ -1446,7 +1446,7 @@ fn neutral_implicit_addend(
         (
             BinaryFormat::Elf,
             Architecture::X86,
-            RelocKind::Other(4 | 10 | 16 | 17 | 18 | 32 | 43),
+            RelocKind::Other(4 | 10 | 14 | 16 | 17 | 18 | 32 | 43),
         )
         | (BinaryFormat::Elf, Architecture::Arm, RelocKind::Other(96 | 104 | 106 | 107 | 108))
         | (BinaryFormat::Elf, Architecture::Mips, RelocKind::Other(39))
@@ -1651,7 +1651,7 @@ fn encoded_implicit_addend(
         (
             BinaryFormat::Elf,
             Architecture::X86,
-            RelocKind::Other(4 | 10 | 16 | 17 | 18 | 32 | 43),
+            RelocKind::Other(4 | 10 | 14 | 16 | 17 | 18 | 32 | 43),
         )
         | (BinaryFormat::Elf, Architecture::Arm, RelocKind::Other(96 | 104 | 106 | 107 | 108))
         | (BinaryFormat::Elf, Architecture::Mips, RelocKind::Other(39))

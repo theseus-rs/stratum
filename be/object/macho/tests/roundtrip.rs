@@ -878,15 +878,184 @@ fn writer_rejects_section_alignment_and_layout_overflow() {
 
 #[test]
 fn non_executable_object_kinds_are_rejected() {
-    for kind in [
-        ObjectKind::Relocatable,
-        ObjectKind::Shared,
-        ObjectKind::Core,
-    ] {
+    for kind in [ObjectKind::Shared, ObjectKind::Core] {
         let mut module = ObjectModule::new(BinaryFormat::MachO, TargetSpec::x86_64());
         module.set_kind(kind);
         assert!(write(&module).is_err());
     }
+}
+
+#[test]
+#[expect(
+    clippy::too_many_lines,
+    reason = "verifies relocatable MH_OBJECT and TLS Mach-O executable round-trips"
+)]
+fn relocatable_mh_object_and_tls_roundtrip_byte_identically() {
+    // 1. Relocatable MH_OBJECT with code, data, TLS (__thread_data + __thread_bss),
+    //    defined + undefined symbols, and relocations.
+    for target in [TargetSpec::aarch64(), TargetSpec::x86_64()] {
+        let mut obj = ObjectModule::new(BinaryFormat::MachO, target);
+        obj.set_kind(ObjectKind::Relocatable);
+        let text_n = obj.intern("__text").unwrap();
+        let text_sec = obj
+            .add_section(Section {
+                name: text_n,
+                kind: SectionKind::Text,
+                address: 0,
+                align: 4,
+                flags: SectionFlags::code(),
+                data: vec![0x00, 0x00, 0x00, 0x94, 0xC0, 0x03, 0x5F, 0xD6],
+                size: 8,
+            })
+            .unwrap();
+        let tdata_n = obj.intern("__thread_data").unwrap();
+        let tdata_sec = obj
+            .add_section(Section {
+                name: tdata_n,
+                kind: SectionKind::Data,
+                address: 0,
+                align: 8,
+                flags: SectionFlags::data().with_tls(),
+                data: 42_u64.to_le_bytes().to_vec(),
+                size: 8,
+            })
+            .unwrap();
+        let tbss_n = obj.intern("__thread_bss").unwrap();
+        let tbss_sec = obj
+            .add_section(Section {
+                name: tbss_n,
+                kind: SectionKind::Bss,
+                address: 0,
+                align: 8,
+                flags: SectionFlags::data().with_tls(),
+                data: Vec::new(),
+                size: 16,
+            })
+            .unwrap();
+
+        let fn_n = obj.intern("_caller").unwrap();
+        let _fn_sym = obj
+            .add_symbol(SymbolEntry {
+                name: fn_n,
+                value: 0,
+                size: 0,
+                section: Some(text_sec),
+                kind: SymbolKind::None,
+                binding: SymbolBinding::Global,
+                flags: SymbolFlags::none(),
+            })
+            .unwrap();
+        let ext_n = obj.intern("_callee").unwrap();
+        let ext_sym = obj
+            .add_symbol(SymbolEntry {
+                name: ext_n,
+                value: 0,
+                size: 0,
+                section: None,
+                kind: SymbolKind::None,
+                binding: SymbolBinding::Global,
+                flags: SymbolFlags::undefined(),
+            })
+            .unwrap();
+        let tv_n = obj.intern("_tls_init").unwrap();
+        let _tv_sym = obj
+            .add_symbol(SymbolEntry {
+                name: tv_n,
+                value: 0,
+                size: 0,
+                section: Some(tdata_sec),
+                kind: SymbolKind::Tls,
+                binding: SymbolBinding::Global,
+                flags: SymbolFlags::none(),
+            })
+            .unwrap();
+        let tls_zero_n = obj.intern("_tls_zero").unwrap();
+        let _tls_zero_sym = obj
+            .add_symbol(SymbolEntry {
+                name: tls_zero_n,
+                value: 0,
+                size: 0,
+                section: Some(tbss_sec),
+                kind: SymbolKind::Tls,
+                binding: SymbolBinding::Local,
+                flags: SymbolFlags::none(),
+            })
+            .unwrap();
+        obj.add_relocation_with_width(
+            Relocation {
+                section: text_sec,
+                offset: 0,
+                symbol: ext_sym,
+                kind: RelocKind::PltRelative,
+                addend: if target.arch == stratum_oir::Architecture::X86_64 {
+                    -4
+                } else {
+                    0
+                },
+            },
+            4,
+        )
+        .unwrap();
+
+        let bytes1 = write(&obj).unwrap();
+        let parsed = read(&bytes1).unwrap();
+        assert_eq!(parsed.kind(), ObjectKind::Relocatable);
+        assert_eq!(parsed.section_count(), 3);
+        assert_eq!(parsed.symbol_count(), 4);
+        assert_eq!(parsed.relocation_count(), 1);
+        let bytes2 = write(&parsed).unwrap();
+        assert_eq!(bytes1, bytes2, "MH_OBJECT must round-trip byte-identically");
+    }
+
+    // 2. Mach-O executable with __thread_data and __thread_bss TLS sections.
+    let mut exe = ObjectModule::new(BinaryFormat::MachO, TargetSpec::aarch64());
+    exe.set_kind(ObjectKind::Executable);
+    let tn = exe.intern("__text").unwrap();
+    let _tsec = exe
+        .add_section(Section {
+            name: tn,
+            kind: SectionKind::Text,
+            address: 0,
+            align: 4,
+            flags: SectionFlags::code(),
+            data: vec![0xC0, 0x03, 0x5F, 0xD6],
+            size: 4,
+        })
+        .unwrap();
+    let tdn = exe.intern("__thread_data").unwrap();
+    let _tdsec = exe
+        .add_section(Section {
+            name: tdn,
+            kind: SectionKind::Data,
+            address: 0,
+            align: 8,
+            flags: SectionFlags::data().with_tls(),
+            data: 99_u64.to_le_bytes().to_vec(),
+            size: 8,
+        })
+        .unwrap();
+    let tbn = exe.intern("__thread_bss").unwrap();
+    let _tbsec = exe
+        .add_section(Section {
+            name: tbn,
+            kind: SectionKind::Bss,
+            address: 0,
+            align: 8,
+            flags: SectionFlags::data().with_tls(),
+            data: Vec::new(),
+            size: 16,
+        })
+        .unwrap();
+    let bytes1 = write(&exe).unwrap();
+    let parsed = read(&bytes1).unwrap();
+    let tpl = parsed.tls_template().unwrap();
+    assert_eq!(tpl.file_size, 8);
+    assert_eq!(tpl.memory_size, 24);
+    let bytes2 = write(&parsed).unwrap();
+    assert_eq!(
+        bytes1, bytes2,
+        "Mach-O TLS executable must round-trip byte-identically"
+    );
 }
 
 #[test]

@@ -8,6 +8,10 @@ use crate::error::{Error, Result};
 use crate::inst::{LirDataItem, LirSymbolRef};
 use crate::model::{LirFuncId, LirGlobalId, LirModule, LirSection, LirStage};
 use crate::target::LirTarget;
+use crate::unwind_emit::{
+    EmittedCallSite, EmittedFrameInfo, RelocatableMetaSection, build_eh_frame_linked,
+    build_eh_frame_relocatable, build_stackmap_linked, build_stackmap_relocatable,
+};
 use stratum_asm::{
     AsmBridge as _, AsmItem, AsmModule, AsmSection, AsmSectionId, AsmSymbol, AsmSymbolId, Data,
     DataValue, Expr, Fixup, Instruction, ObjectLowering, TargetBackend as _,
@@ -16,17 +20,14 @@ use stratum_asm_targets::{AnyTargetBackend, backend_for_family};
 use stratum_diagnostics::Span;
 use stratum_mir::Linkage;
 use stratum_oir::{
-    BinaryFormat, Export, FunctionRecord, LineRecord, ObjectKind, ObjectModule, RelocKind, Section,
-    SectionFlags, SectionKind, Segment, SymbolBinding, SymbolEntry, SymbolFlags, SymbolKind,
-    TargetSpec,
+    BinaryFormat, FunctionRecord, LineRecord, ObjectKind, ObjectModule, RelocKind, Relocation,
+    Section, SectionFlags, SectionId, SectionKind, Segment, SymbolBinding, SymbolEntry,
+    SymbolFlags, SymbolId, SymbolKind, TargetSpec, TlsTemplate,
 };
 use stratum_utils::HashMap;
 
 const ELF_LOAD_BASE: u64 = 0x40_0000;
 const ELF_PAGE_SIZE: u64 = 0x1000;
-const PE_SECTION_ALIGN: u64 = 0x1000;
-const PE_IMAGE_BASE32: u64 = 0x0040_0000;
-const PE_IMAGE_BASE64: u64 = 0x1_4000_0000;
 
 /// One emitted machine instruction (or inline constant-pool data item), its source span,
 /// optional local labels, and fixups.
@@ -80,6 +81,7 @@ pub(crate) struct LocalLabelFixup {
 pub(crate) struct EmittedFunc {
     pub(crate) insts: Vec<EmittedInst>,
     pub(crate) total_bytes: u64,
+    pub(crate) call_sites: Vec<EmittedCallSite>,
 }
 
 /// Helper for encoding a machine instruction stream in [`EmittedFunc`].
@@ -87,6 +89,7 @@ pub(crate) struct EmittedFunc {
 pub(crate) struct CodeEmitter {
     pub(crate) insts: Vec<EmittedInst>,
     pub(crate) byte_offset: u64,
+    pub(crate) call_sites: Vec<EmittedCallSite>,
     next_local_label: u32,
     first_error: Option<Error>,
 }
@@ -94,6 +97,14 @@ pub(crate) struct CodeEmitter {
 impl CodeEmitter {
     pub(crate) fn new() -> Self {
         Self::default()
+    }
+
+    pub(crate) fn record_call_site(&mut self) {
+        let id = u64::try_from(self.call_sites.len()).unwrap_or(0);
+        self.call_sites.push(EmittedCallSite {
+            offset: self.byte_offset,
+            patchpoint_id: id,
+        });
     }
 
     pub(crate) fn record_error(&mut self, err: Error) {
@@ -235,6 +246,7 @@ impl CodeEmitter {
         EmittedFunc {
             insts: self.insts,
             total_bytes: self.byte_offset,
+            call_sites: self.call_sites,
         }
     }
 
@@ -260,22 +272,7 @@ pub struct FlatImage {
     pub global_addrs: HashMap<LirGlobalId, u64>,
 }
 
-/// Rejects modules containing thread-local globals (`LirSection::TData` / `LirSection::TBss`)
-/// during native code/object emission instead of silently degrading them to shared `.data`/`.bss`.
-pub(crate) fn reject_tls_globals(module: &LirModule) -> Result<()> {
-    if module
-        .globals()
-        .any(|(_, g)| matches!(g.section, LirSection::TData | LirSection::TBss))
-    {
-        return Err(Error::Unsupported(
-            "thread-local globals in native code emission",
-        ));
-    }
-    Ok(())
-}
-
-/// Ensures `module` is compiled to [`LirStage::Framed`], passes strict verification, and contains
-/// no unsupported thread-local globals for native code/object emission.
+/// Ensures `module` is compiled to [`LirStage::Framed`] and passes strict verification.
 fn require_framed(module: &LirModule) -> Result<()> {
     if module.stage() != LirStage::Framed {
         return Err(Error::Codegen(format!(
@@ -283,8 +280,7 @@ fn require_framed(module: &LirModule) -> Result<()> {
             module.stage().name()
         )));
     }
-    crate::verify::verify_module(module)?;
-    reject_tls_globals(module)
+    crate::verify::verify_module(module)
 }
 
 fn emit_function_for_target(
@@ -425,6 +421,8 @@ pub fn lower_to_asm(module: &LirModule) -> Result<AsmModule> {
     let mut rodata_sec: Option<AsmSectionId> = None;
     let mut data_sec: Option<AsmSectionId> = None;
     let mut bss_sec: Option<AsmSectionId> = None;
+    let mut tdata_sec: Option<AsmSectionId> = None;
+    let mut tbss_sec: Option<AsmSectionId> = None;
 
     let mut func_syms: HashMap<LirFuncId, AsmSymbolId> = HashMap::default();
     let mut global_syms: HashMap<LirGlobalId, AsmSymbolId> = HashMap::default();
@@ -465,53 +463,89 @@ pub fn lower_to_asm(module: &LirModule) -> Result<AsmModule> {
         let full_name = format!("{prefix}{raw_name}");
         let name = asm.intern(&full_name)?;
         let (binding, mut flags) = map_linkage(global.linkage);
+        let is_tls = matches!(global.section, LirSection::TData | LirSection::TBss);
         let (section, sym_offset) = if global.is_declaration() {
             flags.undefined = true;
             (None, 0)
         } else if global.linkage == Linkage::Common {
             (None, u64::from(global.align.max(min_global_align)))
         } else {
-            // `require_framed` already rejected `LirSection::TData` / `LirSection::TBss`.
-            let sec = if global.section == LirSection::RoData {
-                if let Some(s) = rodata_sec {
-                    s
-                } else {
-                    let sname = asm.intern(".rodata")?;
-                    let s = asm.add_section(AsmSection::new(
-                        sname,
-                        SectionKind::ReadOnlyData,
-                        u64::from(target.ptr_bytes()),
-                        SectionFlags::read_only(),
-                    ))?;
-                    rodata_sec = Some(s);
-                    s
+            let sec = match global.section {
+                LirSection::RoData => {
+                    if let Some(s) = rodata_sec {
+                        s
+                    } else {
+                        let sname = asm.intern(".rodata")?;
+                        let s = asm.add_section(AsmSection::new(
+                            sname,
+                            SectionKind::ReadOnlyData,
+                            u64::from(target.ptr_bytes()),
+                            SectionFlags::read_only(),
+                        ))?;
+                        rodata_sec = Some(s);
+                        s
+                    }
                 }
-            } else if global.section == LirSection::Bss {
-                if let Some(s) = bss_sec {
-                    s
-                } else {
-                    let sname = asm.intern(".bss")?;
-                    let s = asm.add_section(AsmSection::new(
-                        sname,
-                        SectionKind::Bss,
-                        u64::from(target.ptr_bytes()),
-                        SectionFlags::data(),
-                    ))?;
-                    bss_sec = Some(s);
-                    s
+                LirSection::Bss => {
+                    if let Some(s) = bss_sec {
+                        s
+                    } else {
+                        let sname = asm.intern(".bss")?;
+                        let s = asm.add_section(AsmSection::new(
+                            sname,
+                            SectionKind::Bss,
+                            u64::from(target.ptr_bytes()),
+                            SectionFlags::data(),
+                        ))?;
+                        bss_sec = Some(s);
+                        s
+                    }
                 }
-            } else if let Some(s) = data_sec {
-                s
-            } else {
-                let sname = asm.intern(".data")?;
-                let s = asm.add_section(AsmSection::new(
-                    sname,
-                    SectionKind::Data,
-                    u64::from(target.ptr_bytes()),
-                    SectionFlags::data(),
-                ))?;
-                data_sec = Some(s);
-                s
+                LirSection::TData => {
+                    if let Some(s) = tdata_sec {
+                        s
+                    } else {
+                        let sname = asm.intern(".tdata")?;
+                        let s = asm.add_section(AsmSection::new(
+                            sname,
+                            SectionKind::Data,
+                            u64::from(target.ptr_bytes()),
+                            SectionFlags::data().with_tls(),
+                        ))?;
+                        tdata_sec = Some(s);
+                        s
+                    }
+                }
+                LirSection::TBss => {
+                    if let Some(s) = tbss_sec {
+                        s
+                    } else {
+                        let sname = asm.intern(".tbss")?;
+                        let s = asm.add_section(AsmSection::new(
+                            sname,
+                            SectionKind::Bss,
+                            u64::from(target.ptr_bytes()),
+                            SectionFlags::data().with_tls(),
+                        ))?;
+                        tbss_sec = Some(s);
+                        s
+                    }
+                }
+                LirSection::Data => {
+                    if let Some(s) = data_sec {
+                        s
+                    } else {
+                        let sname = asm.intern(".data")?;
+                        let s = asm.add_section(AsmSection::new(
+                            sname,
+                            SectionKind::Data,
+                            u64::from(target.ptr_bytes()),
+                            SectionFlags::data(),
+                        ))?;
+                        data_sec = Some(s);
+                        s
+                    }
+                }
             };
             (Some(sec), 0)
         };
@@ -520,7 +554,11 @@ pub fn lower_to_asm(module: &LirModule) -> Result<AsmModule> {
             section,
             offset: sym_offset,
             size: global.size,
-            kind: SymbolKind::Object,
+            kind: if is_tls {
+                SymbolKind::Tls
+            } else {
+                SymbolKind::Object
+            },
             binding,
             flags,
         })?;
@@ -530,6 +568,7 @@ pub fn lower_to_asm(module: &LirModule) -> Result<AsmModule> {
     let func_align = function_text_align(target);
     let mut text_cursor = 0_u64;
     let mut decode_cache: HashMap<Vec<u8>, Instruction> = HashMap::default();
+    let mut emitted_frames: Vec<EmittedFrameInfo> = Vec::new();
     for (fid, func) in module.funcs() {
         if func.is_declaration() {
             continue;
@@ -549,6 +588,13 @@ pub fn lower_to_asm(module: &LirModule) -> Result<AsmModule> {
         let emitted = emit_function_for_target(module, fid, text_cursor)?;
         let f_sym = func_syms[&fid];
         let fn_start = text_cursor;
+        emitted_frames.push(EmittedFrameInfo::from_func(
+            fid,
+            func,
+            fn_start,
+            emitted.total_bytes,
+            emitted.call_sites,
+        ));
 
         asm.symbol_mut(f_sym).size = emitted.total_bytes;
         let _ = asm.add_item(text_sec, AsmItem::Label(f_sym), func.span)?;
@@ -679,7 +725,7 @@ pub fn lower_to_asm(module: &LirModule) -> Result<AsmModule> {
         }
         let _ = asm.add_item(sec, AsmItem::Label(g_sym), global.span)?;
 
-        if global.section == LirSection::Bss {
+        if matches!(global.section, LirSection::Bss | LirSection::TBss) {
             if global.size > 0 {
                 let _ = asm.add_item(
                     sec,
@@ -748,16 +794,117 @@ pub fn lower_to_asm(module: &LirModule) -> Result<AsmModule> {
         }
     }
 
+    if !emitted_frames.is_empty() {
+        let meta_span = crate::model::synthetic_span();
+        let meta_align = u64::from(target.ptr_bytes()).max(4);
+        let eh = build_eh_frame_relocatable(target, &emitted_frames);
+        append_asm_meta_section(
+            &mut asm,
+            target,
+            ".eh_frame",
+            meta_align,
+            &eh,
+            &func_syms,
+            meta_span,
+        )?;
+        let stk = build_stackmap_relocatable(target, &emitted_frames);
+        append_asm_meta_section(
+            &mut asm,
+            target,
+            ".llvm_stackmaps",
+            8,
+            &stk,
+            &func_syms,
+            meta_span,
+        )?;
+    }
+
     Ok(asm)
+}
+
+#[expect(
+    clippy::indexing_slicing,
+    reason = "reloc offsets are produced inside bytes bounds and func_syms covers all defined functions"
+)]
+fn append_asm_meta_section(
+    asm: &mut AsmModule,
+    target: LirTarget,
+    sec_name: &str,
+    align: u64,
+    meta: &RelocatableMetaSection,
+    func_syms: &HashMap<LirFuncId, AsmSymbolId>,
+    span: Span,
+) -> Result<()> {
+    let sname = asm.intern(sec_name)?;
+    let sec = asm.add_section(AsmSection::new(
+        sname,
+        SectionKind::ReadOnlyData,
+        align,
+        SectionFlags::read_only(),
+    ))?;
+    let mut relocs = meta.relocs.clone();
+    relocs.sort_by_key(|&(off, _, _)| off);
+    let mut cursor = 0_usize;
+    for (rel_off, width, fid) in relocs {
+        let off = usize::try_from(rel_off).unwrap_or(0);
+        if off > cursor {
+            let _ = asm.add_item(
+                sec,
+                AsmItem::Data(Data::bytes(meta.bytes[cursor..off].to_vec())),
+                span,
+            )?;
+        }
+        let w = usize::from(width);
+        let sym_id = func_syms[&fid];
+        let sym_name = asm.symbol(sym_id).name;
+        let item_id = asm.add_item(
+            sec,
+            AsmItem::Data(Data::bytes(meta.bytes[off..off + w].to_vec())),
+            span,
+        )?;
+        let rkind = match (width, target.abs_reloc_kind()) {
+            (4, RelocKind::Absolute64) => RelocKind::Absolute32,
+            (_, kind) => kind,
+        };
+        let fx_id = asm.add_fixup_for_symbol(
+            Fixup {
+                section: sec,
+                item: item_id,
+                offset: 0,
+                width,
+                target: Expr::Symbol(sym_name),
+                kind: rkind,
+                addend: 0,
+            },
+            sym_id,
+        )?;
+        if matches!(rkind, RelocKind::Other(_))
+            && matches!(target, LirTarget::D10vElf | LirTarget::M68hc11Elf)
+        {
+            asm.set_fixup_explicit_addend(fx_id, true)?;
+        }
+        cursor = off + w;
+    }
+    if cursor < meta.bytes.len() {
+        let _ = asm.add_item(
+            sec,
+            AsmItem::Data(Data::bytes(meta.bytes[cursor..].to_vec())),
+            span,
+        )?;
+    }
+    Ok(())
 }
 
 /// Lowers a framed [`LirModule`] into an [`ObjectModule`] (`stratum_oir`) in `format`.
 ///
-/// - [`BinaryFormat::Wasm`] emits a complete binary WebAssembly module (`type`, `function`,
-///   `table`, `memory`, `global`, `export`, `element`, `code`, `data` sections).
-/// - [`BinaryFormat::Elf`] lowers through `ASM` to a relocatable ELF `.o` for all 83 ISA families.
-/// - [`BinaryFormat::MachO`] and [`BinaryFormat::Pe`] produce loadable Mach-O / PE images with
-///   target sections and symbols ready for `stratum_macho` / `stratum_pe`.
+/// - [`BinaryFormat::Wasm`] emits a complete binary WebAssembly module (`type`, `import`,
+///   `function`, `table`, `memory`, `global`, `export`, `element`, `code`, `data` sections).
+/// - [`BinaryFormat::Elf`] lowers through `ASM` to a relocatable ELF `.o` for all 83 ISA families,
+///   including TLS (`.tdata`/`.tbss`), `.eh_frame`, and `.llvm_stackmaps`.
+/// - [`BinaryFormat::MachO`] emits a relocatable `MH_OBJECT` with `__text`, data/TLS sections,
+///   `__eh_frame`, `__llvm_stackmaps`, symbols (defined & external), and Mach-O relocations.
+/// - [`BinaryFormat::Pe`] emits a relocatable COFF `.obj` with `.text`, data/TLS sections,
+///   `.eh_frame`, `.llvm_stackmaps`, COFF symbols (defined & external), and COFF relocations.
 ///
 /// # Errors
 ///
@@ -771,8 +918,8 @@ pub fn emit_object(module: &LirModule, format: BinaryFormat) -> Result<ObjectMod
             let bridge = ObjectLowering::new(backend_for_family(module.target().isa_family()));
             Ok(bridge.lower_to_oir(&asm, BinaryFormat::Elf)?)
         }
-        BinaryFormat::MachO => build_native_container_object(module, BinaryFormat::MachO),
-        BinaryFormat::Pe => build_native_container_object(module, BinaryFormat::Pe),
+        BinaryFormat::MachO => build_relocatable_native_object(module, BinaryFormat::MachO),
+        BinaryFormat::Pe => build_relocatable_native_object(module, BinaryFormat::Pe),
     }
 }
 
@@ -863,7 +1010,7 @@ fn clone_without_unaudited_reloc_widths(src: &ObjectModule) -> Result<ObjectModu
     }
     let arch = src.target().arch;
     for (rid, rel) in src.relocations() {
-        let mapped = stratum_oir::Relocation {
+        let mapped = Relocation {
             section: sec_map[&rel.section],
             offset: rel.offset,
             symbol: sym_map[&rel.symbol],
@@ -895,335 +1042,624 @@ const fn is_mixed_audited_other(arch: stratum_oir::Architecture, raw: u32) -> bo
     )
 }
 
-/// Builds a standalone linked Mach-O or PE [`ObjectModule`] containing `.text`, optional `.data`,
-/// patched intra-module code fixups & data relocations, and all defined function/global symbols
-/// ready for `stratum_macho::write` / `stratum_pe::write`.
+/// Builds a relocatable Mach-O (`MH_OBJECT`) or COFF (`.obj`) [`ObjectModule`] containing code,
+/// data, read-only data, BSS, thread-local storage (`TData`/`TBss`), `.eh_frame`,
+/// `.llvm_stackmaps`, defined/external/common symbols, and format-native relocations ready for
+/// `stratum_macho::write` / `stratum_pe::write` and multi-object linking.
 #[expect(
     clippy::too_many_lines,
     clippy::indexing_slicing,
-    reason = "links intra-module code/data relocations and populates Mach-O/PE section & symbol tables"
+    clippy::cast_sign_loss,
+    reason = "emits relocatable Mach-O/COFF sections, symbols, and format-native relocations with implicit addend materialization"
 )]
-fn build_native_container_object(module: &LirModule, format: BinaryFormat) -> Result<ObjectModule> {
-    let target = module.target();
+fn build_relocatable_native_object(
+    module: &LirModule,
+    format: BinaryFormat,
+) -> Result<ObjectModule> {
+    #[derive(Clone, Copy, PartialEq, Eq, Hash)]
+    enum DataBucket {
+        RoData,
+        Data,
+        Bss,
+        TData,
+        TBss,
+    }
 
-    // 1. Emit all defined functions and record their `.text` offsets.
-    let mut emitted_funcs: Vec<(LirFuncId, u64, EmittedFunc)> = Vec::new();
+    struct PendingReloc {
+        offset: u64,
+        target: LirSymbolRef,
+        kind: RelocKind,
+        addend: i64,
+        width: u8,
+        explicit_addend: Option<bool>,
+        pc_relative: Option<bool>,
+    }
+
+    struct BucketBuf {
+        align: u64,
+        size: u64,
+        bytes: Vec<u8>,
+        relocs: Vec<PendingReloc>,
+    }
+
+    let target = module.target();
+    let is_pe = format == BinaryFormat::Pe;
+    let func_align = function_text_align(target);
+
+    // 1. Emit all defined functions into `.text` / `__text` and collect pending code relocations.
+    let mut text = Vec::new();
+    let mut text_relocs: Vec<PendingReloc> = Vec::new();
     let mut func_offs: HashMap<LirFuncId, u64> = HashMap::default();
-    let mut text_len = 0_u64;
+    let mut emitted_frames: Vec<EmittedFrameInfo> = Vec::new();
+    let mut text_cursor = 0_u64;
     for (fid, f) in module.funcs() {
         if f.is_declaration() {
             continue;
         }
-        let ef = emit_function_for_target(module, fid, 0)?;
-        func_offs.insert(fid, text_len);
-        let len = ef.total_bytes;
-        emitted_funcs.push((fid, text_len, ef));
-        text_len += len;
-    }
-    let empty_nop: &[u8] = if text_len == 0 {
-        if target.isa_family() == stratum_asm::IsaFamily::Aarch64 {
-            &[0x1F, 0x20, 0x03, 0xD5] // AArch64 nop
-        } else {
-            &[0x90] // x86 / x86_64 nop
+        let rem = text_cursor % func_align;
+        if rem != 0 {
+            let pad = func_align - rem;
+            text.resize(text.len() + usize::try_from(pad).unwrap_or(0), 0);
+            text_cursor += pad;
         }
-    } else {
-        &[]
-    };
-    let final_text_len = text_len + u64::try_from(empty_nop.len()).unwrap_or(0);
-
-    // 2. Lay out all defined globals into `.data` and record their offsets.
-    let mut global_offs: HashMap<LirGlobalId, u64> = HashMap::default();
-    let mut data_len = 0_u64;
-    for (gid, g) in module.globals() {
-        if let Some(items) = &g.items {
-            let align = u64::from(g.align.max(1));
-            let rem = data_len % align;
-            if rem != 0 {
-                data_len += align - rem;
-            }
-            global_offs.insert(gid, data_len);
-            let mut items_len = 0_u64;
-            for item in items {
-                items_len += match item {
-                    LirDataItem::Bytes(b) => u64::try_from(b.len()).unwrap_or(0),
-                    LirDataItem::Zero(n) => *n,
-                    LirDataItem::Reloc { width, .. } => u64::from(*width),
-                };
-            }
-            data_len += items_len.max(g.size);
-        }
-    }
-
-    // 3. Determine exact section addresses and runtime virtual addresses.
-    let (text_name_str, data_name_str, text_sec_addr, data_sec_addr, text_vaddr, data_vaddr) =
-        if format == BinaryFormat::MachO {
-            let (t_addr, d_addr) = probe_macho_section_addrs(target, final_text_len, data_len)?;
-            ("__text", "__data", t_addr, d_addr, t_addr, d_addr)
-        } else {
-            let image_base = if target.ptr_bytes() == 8 {
-                PE_IMAGE_BASE64
-            } else {
-                PE_IMAGE_BASE32
-            };
-            let t_rva = PE_SECTION_ALIGN;
-            let d_rva = PE_SECTION_ALIGN + stratum_mir::align_up(final_text_len, PE_SECTION_ALIGN);
-            (
-                ".text",
-                ".data",
-                t_rva,
-                d_rva,
-                image_base + t_rva,
-                image_base + d_rva,
-            )
-        };
-
-    let resolve_sym_vaddr =
-        |sym: LirSymbolRef| -> Result<u64> {
-            match sym {
-                LirSymbolRef::Func(fid) => func_offs
-                    .get(&fid)
-                    .map(|&off| text_vaddr + off)
-                    .ok_or_else(|| {
-                        let name = module.resolve(module.func(fid).name).unwrap_or("?");
-                        Error::Codegen(format!(
-                            "unresolved external function `@{name}` in {format:?} image"
-                        ))
-                    }),
-                LirSymbolRef::Global(gid) => global_offs
-                    .get(&gid)
-                    .map(|&off| data_vaddr + off)
-                    .ok_or_else(|| {
-                        let name = module.resolve(module.global(gid).name).unwrap_or("?");
-                        Error::Codegen(format!(
-                            "unresolved external global `@{name}` in {format:?} image"
-                        ))
-                    }),
-            }
-        };
-
-    // 4. Patch all intra-module code fixups and assemble `.text`.
-    let mut text = Vec::with_capacity(usize::try_from(final_text_len).unwrap_or(0));
-    text.extend_from_slice(empty_nop);
-    for (_, fn_off, ef) in &emitted_funcs {
-        let mut cursor = *fn_off;
-        for einst in &ef.insts {
-            let mut bytes = einst.bytes.clone();
-            let inst_vaddr = text_vaddr + cursor;
-            for &fx in &einst.fixups {
-                #[expect(
-                    clippy::cast_sign_loss,
-                    reason = "relocation addend applied with wrapping arithmetic"
-                )]
-                let sym_vaddr = resolve_sym_vaddr(fx.target)?.wrapping_add(fx.addend as u64);
+        let ef = emit_function_for_target(module, fid, text_cursor)?;
+        func_offs.insert(fid, text_cursor);
+        let fn_start = text_cursor;
+        emitted_frames.push(EmittedFrameInfo::from_func(
+            fid,
+            f,
+            fn_start,
+            ef.total_bytes,
+            ef.call_sites,
+        ));
+        for mut einst in ef.insts {
+            let inst_off = text_cursor;
+            for fx in einst.fixups {
                 let patch_off = usize::try_from(fx.offset).unwrap_or(0);
-                let patch_vaddr = inst_vaddr + fx.offset;
-                patch_exec_fixup(
+                let rel_off = inst_off + fx.offset;
+                let mapped = map_native_code_reloc(
+                    format,
                     target,
-                    &mut bytes,
+                    &mut einst.bytes,
                     patch_off,
-                    patch_vaddr,
-                    sym_vaddr,
                     fx.kind,
+                    fx.addend,
+                    fx.width,
                 )?;
+                text_relocs.push(PendingReloc {
+                    offset: rel_off,
+                    target: fx.target,
+                    kind: mapped.kind,
+                    addend: mapped.addend,
+                    width: mapped.width,
+                    explicit_addend: mapped.explicit_addend,
+                    pc_relative: mapped.pc_relative,
+                });
             }
-            cursor += u64::try_from(bytes.len()).unwrap_or(0);
-            text.extend_from_slice(&bytes);
+            text_cursor += u64::try_from(einst.bytes.len()).unwrap_or(0);
+            text.extend_from_slice(&einst.bytes);
         }
     }
 
-    // 5. Materialize `.data` and patch all static data relocations.
-    let mut data = vec![0_u8; usize::try_from(data_len).unwrap_or(0)];
+    // 2. Lay out defined non-common globals into per-section buckets (`RoData`, `Data`, `Bss`,
+    //    `TData`, `TBss`).
+    let bucket_order = [
+        DataBucket::RoData,
+        DataBucket::Data,
+        DataBucket::Bss,
+        DataBucket::TData,
+        DataBucket::TBss,
+    ];
+    let mut buckets: HashMap<DataBucket, BucketBuf> = HashMap::default();
+    let mut global_locs: HashMap<LirGlobalId, (DataBucket, u64)> = HashMap::default();
     for (gid, g) in module.globals() {
         let Some(items) = &g.items else {
             continue;
         };
-        let mut off = usize::try_from(global_offs[&gid]).unwrap_or(0);
+        if g.linkage == Linkage::Common {
+            continue;
+        }
+        let bkind = match g.section {
+            LirSection::RoData => DataBucket::RoData,
+            LirSection::Data => DataBucket::Data,
+            LirSection::Bss => DataBucket::Bss,
+            LirSection::TData => DataBucket::TData,
+            LirSection::TBss => DataBucket::TBss,
+        };
+        let is_bss = matches!(bkind, DataBucket::Bss | DataBucket::TBss);
+        let align = u64::from(g.align.max(1)).next_power_of_two().min(4096);
+        let entry = buckets.entry(bkind).or_insert_with(|| BucketBuf {
+            align: 1,
+            size: 0,
+            bytes: Vec::new(),
+            relocs: Vec::new(),
+        });
+        entry.align = entry.align.max(align);
+        let rem = entry.size % align;
+        if rem != 0 {
+            let pad = align - rem;
+            entry.size += pad;
+            if !is_bss {
+                entry
+                    .bytes
+                    .resize(usize::try_from(entry.size).unwrap_or(0), 0);
+            }
+        }
+        let g_off = entry.size;
+        global_locs.insert(gid, (bkind, g_off));
+        if is_bss {
+            entry.size += g.size.max(1);
+            continue;
+        }
+        let mut cursor = g_off;
         for item in items {
             match item {
                 LirDataItem::Bytes(b) => {
-                    data[off..off + b.len()].copy_from_slice(b);
-                    off += b.len();
+                    entry.bytes.extend_from_slice(b);
+                    cursor += u64::try_from(b.len()).unwrap_or(0);
                 }
                 LirDataItem::Zero(n) => {
-                    off += usize::try_from(*n).unwrap_or(0);
+                    entry
+                        .bytes
+                        .resize(entry.bytes.len() + usize::try_from(*n).unwrap_or(0), 0);
+                    cursor += *n;
                 }
                 LirDataItem::Reloc {
                     target: sym_ref,
                     addend,
                     width,
                 } => {
-                    #[expect(
-                        clippy::cast_sign_loss,
-                        reason = "static pointer addend applied with wrapping arithmetic"
-                    )]
-                    let addr = resolve_sym_vaddr(*sym_ref)?.wrapping_add(*addend as u64);
                     let w = usize::from(*width);
-                    let raw = addr.to_le_bytes();
-                    data[off..off + w].copy_from_slice(&raw[..w]);
-                    off += w;
+                    let rkind = if *width == 8 {
+                        RelocKind::Absolute64
+                    } else {
+                        RelocKind::Absolute32
+                    };
+                    if is_pe {
+                        let raw = (*addend as u64).to_le_bytes();
+                        entry.bytes.extend_from_slice(&raw[..w]);
+                        entry.relocs.push(PendingReloc {
+                            offset: cursor,
+                            target: *sym_ref,
+                            kind: rkind,
+                            addend: 0,
+                            width: *width,
+                            explicit_addend: Some(false),
+                            pc_relative: None,
+                        });
+                    } else {
+                        entry.bytes.resize(entry.bytes.len() + w, 0);
+                        entry.relocs.push(PendingReloc {
+                            offset: cursor,
+                            target: *sym_ref,
+                            kind: rkind,
+                            addend: *addend,
+                            width: *width,
+                            explicit_addend: None,
+                            pc_relative: None,
+                        });
+                    }
+                    cursor += u64::from(*width);
+                }
+            }
+        }
+        let min_end = g_off + g.size.max(1);
+        if cursor < min_end {
+            entry.bytes.resize(usize::try_from(min_end).unwrap_or(0), 0);
+            cursor = min_end;
+        }
+        entry.size = cursor;
+    }
+
+    // 3. Build relocatable unwind (`.eh_frame`) and stackmap (`.llvm_stackmaps`) sections.
+    let eh_meta =
+        (!emitted_frames.is_empty()).then(|| build_eh_frame_relocatable(target, &emitted_frames));
+    let stk_meta =
+        (!emitted_frames.is_empty()).then(|| build_stackmap_relocatable(target, &emitted_frames));
+
+    // 4. Populate ObjectModule sections (`ObjectKind::Relocatable`).
+    let mut obj = ObjectModule::new(format, target.oir_target());
+    obj.set_kind(ObjectKind::Relocatable);
+
+    let text_sec = if text.is_empty() {
+        None
+    } else {
+        let name = obj.intern(if is_pe { ".text" } else { "__text" })?;
+        let sz = u64::try_from(text.len()).unwrap_or(0);
+        Some(obj.add_section(Section {
+            name,
+            kind: SectionKind::Text,
+            address: 0,
+            align: 16,
+            flags: SectionFlags::code(),
+            data: text,
+            size: sz,
+        })?)
+    };
+
+    let mut bucket_secs: HashMap<DataBucket, SectionId> = HashMap::default();
+    let mut bucket_relocs: Vec<(SectionId, Vec<PendingReloc>)> = Vec::new();
+    for bkind in bucket_order {
+        let Some(buf) = buckets.remove(&bkind) else {
+            continue;
+        };
+        let (sname, skind, sflags) = match (is_pe, bkind) {
+            (true, DataBucket::RoData) => (
+                ".rdata",
+                SectionKind::ReadOnlyData,
+                SectionFlags::read_only(),
+            ),
+            (false, DataBucket::RoData) => (
+                "__const",
+                SectionKind::ReadOnlyData,
+                SectionFlags::read_only(),
+            ),
+            (true, DataBucket::Data) => (".data", SectionKind::Data, SectionFlags::data()),
+            (false, DataBucket::Data) => ("__data", SectionKind::Data, SectionFlags::data()),
+            (true, DataBucket::Bss) => (".bss", SectionKind::Bss, SectionFlags::data()),
+            (false, DataBucket::Bss) => ("__bss", SectionKind::Bss, SectionFlags::data()),
+            (true, DataBucket::TData) => {
+                (".tls", SectionKind::Data, SectionFlags::data().with_tls())
+            }
+            (false, DataBucket::TData) => (
+                "__thread_data",
+                SectionKind::Data,
+                SectionFlags::data().with_tls(),
+            ),
+            (true, DataBucket::TBss) => {
+                (".tls$z", SectionKind::Bss, SectionFlags::data().with_tls())
+            }
+            (false, DataBucket::TBss) => (
+                "__thread_bss",
+                SectionKind::Bss,
+                SectionFlags::data().with_tls(),
+            ),
+        };
+        let name = obj.intern(sname)?;
+        let sid = obj.add_section(Section {
+            name,
+            kind: skind,
+            address: 0,
+            align: buf.align.clamp(1, 4096),
+            flags: sflags,
+            data: buf.bytes,
+            size: buf.size,
+        })?;
+        bucket_secs.insert(bkind, sid);
+        if !buf.relocs.is_empty() {
+            bucket_relocs.push((sid, buf.relocs));
+        }
+    }
+
+    let eh_sec = if let Some(meta) = &eh_meta {
+        let name = obj.intern(if is_pe { ".eh_frame" } else { "__eh_frame" })?;
+        let sz = u64::try_from(meta.bytes.len()).unwrap_or(0);
+        Some(obj.add_section(Section {
+            name,
+            kind: SectionKind::Other,
+            address: 0,
+            align: u64::from(target.ptr_bytes()).max(4),
+            flags: SectionFlags::read_only(),
+            data: meta.bytes.clone(),
+            size: sz,
+        })?)
+    } else {
+        None
+    };
+
+    let stk_sec = if let Some(meta) = &stk_meta {
+        let name = obj.intern(if is_pe {
+            ".llvm_stackmaps"
+        } else {
+            "__llvm_stackmaps"
+        })?;
+        let sz = u64::try_from(meta.bytes.len()).unwrap_or(0);
+        Some(obj.add_section(Section {
+            name,
+            kind: SectionKind::Other,
+            address: 0,
+            align: 8,
+            flags: SectionFlags::read_only(),
+            data: meta.bytes.clone(),
+            size: sz,
+        })?)
+    } else {
+        None
+    };
+
+    // 5. Add all function and global symbols (defined, common, and external/undefined).
+    let prefix = target.symbol_prefix();
+    let mut func_syms: HashMap<LirFuncId, SymbolId> = HashMap::default();
+    let mut global_syms: HashMap<LirGlobalId, SymbolId> = HashMap::default();
+
+    for (fid, f) in module.funcs() {
+        let raw = module.resolve(f.name)?;
+        let sym_name = obj.intern(&format!("{prefix}{raw}"))?;
+        let binding = match (is_pe, f.linkage) {
+            (_, Linkage::Internal) => SymbolBinding::Local,
+            (false, Linkage::Weak) => SymbolBinding::Weak,
+            _ => SymbolBinding::Global,
+        };
+        let entry = if let Some(&off) = func_offs.get(&fid) {
+            SymbolEntry {
+                name: sym_name,
+                value: off,
+                size: 0,
+                section: text_sec,
+                kind: if is_pe {
+                    SymbolKind::Function
+                } else {
+                    SymbolKind::None
+                },
+                binding,
+                flags: SymbolFlags::none(),
+            }
+        } else {
+            SymbolEntry {
+                name: sym_name,
+                value: 0,
+                size: 0,
+                section: None,
+                kind: if is_pe {
+                    SymbolKind::Function
+                } else {
+                    SymbolKind::None
+                },
+                binding: if binding == SymbolBinding::Local {
+                    SymbolBinding::Global
+                } else {
+                    binding
+                },
+                flags: SymbolFlags::undefined(),
+            }
+        };
+        let sid = obj.add_symbol(entry)?;
+        func_syms.insert(fid, sid);
+    }
+
+    for (gid, g) in module.globals() {
+        let raw = module.resolve(g.name)?;
+        let sym_name = obj.intern(&format!("{prefix}{raw}"))?;
+        let binding = match (is_pe, g.linkage) {
+            (_, Linkage::Internal) => SymbolBinding::Local,
+            (false, Linkage::Weak) => SymbolBinding::Weak,
+            _ => SymbolBinding::Global,
+        };
+        let entry = if g.is_declaration() {
+            SymbolEntry {
+                name: sym_name,
+                value: 0,
+                size: 0,
+                section: None,
+                kind: SymbolKind::None,
+                binding: if binding == SymbolBinding::Local {
+                    SymbolBinding::Global
+                } else {
+                    binding
+                },
+                flags: SymbolFlags::undefined(),
+            }
+        } else if g.linkage == Linkage::Common {
+            if is_pe {
+                SymbolEntry {
+                    name: sym_name,
+                    value: 1,
+                    size: g.size.max(1),
+                    section: None,
+                    kind: SymbolKind::Object,
+                    binding: SymbolBinding::Global,
+                    flags: SymbolFlags::common(),
+                }
+            } else {
+                SymbolEntry {
+                    name: sym_name,
+                    value: g.size.max(1),
+                    size: 0,
+                    section: None,
+                    kind: SymbolKind::None,
+                    binding: SymbolBinding::Global,
+                    flags: SymbolFlags::common(),
+                }
+            }
+        } else {
+            let (bkind, off) = global_locs[&gid];
+            let sec_id = bucket_secs[&bkind];
+            let is_tls = matches!(bkind, DataBucket::TData | DataBucket::TBss);
+            let kind = if is_tls {
+                SymbolKind::Tls
+            } else if is_pe {
+                SymbolKind::Object
+            } else {
+                SymbolKind::None
+            };
+            SymbolEntry {
+                name: sym_name,
+                value: off,
+                size: 0,
+                section: Some(sec_id),
+                kind,
+                binding,
+                flags: SymbolFlags::none(),
+            }
+        };
+        let sid = obj.add_symbol(entry)?;
+        global_syms.insert(gid, sid);
+    }
+
+    // 6. Emit code, data, unwind, and stackmap relocations.
+    let resolve_sym_id = |sym: LirSymbolRef| -> SymbolId {
+        match sym {
+            LirSymbolRef::Func(fid) => func_syms[&fid],
+            LirSymbolRef::Global(gid) => global_syms[&gid],
+        }
+    };
+
+    if let Some(tsec) = text_sec {
+        for r in text_relocs {
+            let reloc = Relocation {
+                section: tsec,
+                offset: r.offset,
+                symbol: resolve_sym_id(r.target),
+                kind: r.kind,
+                addend: r.addend,
+            };
+            let rid = if let Some(pcrel) = r.pc_relative {
+                obj.add_format_relocation(reloc, r.width, pcrel)?
+            } else {
+                obj.add_relocation_with_width(reloc, r.width)?
+            };
+            if let Some(exp) = r.explicit_addend {
+                obj.set_relocation_explicit_addend(rid, exp)?;
+            }
+        }
+    }
+
+    for (sec_id, rels) in bucket_relocs {
+        for r in rels {
+            let reloc = Relocation {
+                section: sec_id,
+                offset: r.offset,
+                symbol: resolve_sym_id(r.target),
+                kind: r.kind,
+                addend: r.addend,
+            };
+            let rid = if let Some(pcrel) = r.pc_relative {
+                obj.add_format_relocation(reloc, r.width, pcrel)?
+            } else {
+                obj.add_relocation_with_width(reloc, r.width)?
+            };
+            if let Some(exp) = r.explicit_addend {
+                obj.set_relocation_explicit_addend(rid, exp)?;
+            }
+        }
+    }
+
+    for (sec_opt, meta_opt) in [(eh_sec, eh_meta), (stk_sec, stk_meta)] {
+        if let (Some(sec_id), Some(meta)) = (sec_opt, meta_opt) {
+            for (rel_off, width, fid) in meta.relocs {
+                let kind = if width == 8 {
+                    RelocKind::Absolute64
+                } else {
+                    RelocKind::Absolute32
+                };
+                let rid = obj.add_relocation_with_width(
+                    Relocation {
+                        section: sec_id,
+                        offset: rel_off,
+                        symbol: func_syms[&fid],
+                        kind,
+                        addend: 0,
+                    },
+                    width,
+                )?;
+                if is_pe {
+                    obj.set_relocation_explicit_addend(rid, false)?;
                 }
             }
         }
     }
 
-    // 6. Populate sections, function symbols, and global symbols in the container ObjectModule.
-    let mut obj = ObjectModule::new(format, target.oir_target());
-    obj.set_kind(ObjectKind::Executable);
-    let text_name = obj.intern(text_name_str)?;
-    let text_sz = u64::try_from(text.len()).unwrap_or(0);
-    let text_sec = obj.add_section(Section {
-        name: text_name,
-        kind: SectionKind::Text,
-        address: text_sec_addr,
-        align: 16,
-        flags: SectionFlags::code(),
-        data: text,
-        size: text_sz,
-    })?;
-    let data_sec = if data.is_empty() {
-        None
-    } else {
-        let data_name = obj.intern(data_name_str)?;
-        let data_sz = u64::try_from(data.len()).unwrap_or(0);
-        Some(obj.add_section(Section {
-            name: data_name,
-            kind: SectionKind::Data,
-            address: data_sec_addr,
-            align: 16,
-            flags: SectionFlags::data(),
-            data,
-            size: data_sz,
-        })?)
-    };
-
-    let prefix = target.symbol_prefix();
-    for &(fid, off, _) in &emitted_funcs {
-        let f = module.func(fid);
-        let raw = module.resolve(f.name)?;
-        let sym_name = obj.intern(&format!("{prefix}{raw}"))?;
-        let binding = if f.linkage == Linkage::Internal {
-            SymbolBinding::Local
-        } else {
-            SymbolBinding::Global
-        };
-        let value = if format == BinaryFormat::Pe {
-            off
-        } else {
-            text_sec_addr + off
-        };
-        let (kind, mut flags) = if format == BinaryFormat::MachO {
-            (SymbolKind::None, SymbolFlags::none())
-        } else {
-            (SymbolKind::Function, SymbolFlags::none())
-        };
-        if format == BinaryFormat::MachO && binding != SymbolBinding::Local {
-            flags.exported = true;
-            obj.add_export(Export {
-                name: sym_name,
-                address: value,
-                ordinal: None,
-            });
-        }
-        let _ = obj.add_symbol(SymbolEntry {
-            name: sym_name,
-            value,
-            size: 0,
-            section: Some(text_sec),
-            kind,
-            binding,
-            flags,
-        })?;
-    }
-
-    if let Some(dsec) = data_sec {
-        for (gid, g) in module.globals() {
-            let Some(&off) = global_offs.get(&gid) else {
-                continue;
-            };
-            let raw = module.resolve(g.name)?;
-            let sym_name = obj.intern(&format!("{prefix}{raw}"))?;
-            let binding = if g.linkage == Linkage::Internal {
-                SymbolBinding::Local
-            } else {
-                SymbolBinding::Global
-            };
-            let value = if format == BinaryFormat::Pe {
-                off
-            } else {
-                data_sec_addr + off
-            };
-            let (kind, mut flags) = if format == BinaryFormat::MachO {
-                (SymbolKind::None, SymbolFlags::none())
-            } else {
-                (SymbolKind::Object, SymbolFlags::none())
-            };
-            if format == BinaryFormat::MachO && binding != SymbolBinding::Local {
-                flags.exported = true;
-                obj.add_export(Export {
-                    name: sym_name,
-                    address: value,
-                    ordinal: None,
-                });
-            }
-            let _ = obj.add_symbol(SymbolEntry {
-                name: sym_name,
-                value,
-                size: 0,
-                section: Some(dsec),
-                kind,
-                binding,
-                flags,
-            })?;
-        }
-    }
-
-    obj.set_entry(text_sec_addr);
     Ok(obj)
 }
 
-/// Probes `stratum_macho` with placeholder section buffers of the exact final sizes to obtain the
-/// exact `__text` and `__data` virtual addresses that `stratum_macho::write` assigns.
-fn probe_macho_section_addrs(
+/// Mapped Mach-O or COFF relocation parameters returned by [`map_native_code_reloc`].
+struct MappedCodeReloc {
+    kind: RelocKind,
+    width: u8,
+    addend: i64,
+    explicit_addend: Option<bool>,
+    pc_relative: Option<bool>,
+}
+
+/// Maps an internal LIR code fixup into a Mach-O or COFF relocation entry, writing any COFF
+/// implicit addend directly into `inst_bytes`.
+#[expect(
+    clippy::cast_possible_truncation,
+    clippy::cast_sign_loss,
+    reason = "implicit relocation addends intentionally write fixed-width two's-complement fields"
+)]
+fn map_native_code_reloc(
+    format: BinaryFormat,
     target: LirTarget,
-    text_len: u64,
-    data_len: u64,
-) -> Result<(u64, u64)> {
-    let mut probe = ObjectModule::new(BinaryFormat::MachO, target.oir_target());
-    probe.set_kind(ObjectKind::Executable);
-    let tn = probe.intern("__text")?;
-    probe.add_section(Section {
-        name: tn,
-        kind: SectionKind::Text,
-        address: 0,
-        align: 16,
-        flags: SectionFlags::code(),
-        data: vec![0_u8; usize::try_from(text_len).unwrap_or(0)],
-        size: text_len,
-    })?;
-    if data_len > 0 {
-        let dn = probe.intern("__data")?;
-        probe.add_section(Section {
-            name: dn,
-            kind: SectionKind::Data,
-            address: 0,
-            align: 16,
-            flags: SectionFlags::data(),
-            data: vec![0_u8; usize::try_from(data_len).unwrap_or(0)],
-            size: data_len,
-        })?;
-    }
-    let raw = stratum_macho::write(&probe)?;
-    let parsed = stratum_macho::read(&raw)?;
-    let mut t_addr = 0_u64;
-    let mut d_addr = 0_u64;
-    for (_, sec) in parsed.sections() {
-        if sec.kind == SectionKind::Text {
-            t_addr = sec.address;
-        } else {
-            d_addr = sec.address;
+    inst_bytes: &mut [u8],
+    patch_off: usize,
+    kind: RelocKind,
+    addend: i64,
+    width: u8,
+) -> Result<MappedCodeReloc> {
+    let mk = |kind, width, addend, explicit_addend, pc_relative| {
+        Ok(MappedCodeReloc {
+            kind,
+            width,
+            addend,
+            explicit_addend,
+            pc_relative,
+        })
+    };
+    match (format, target, kind) {
+        // Mach-O AArch64 relocations
+        (BinaryFormat::MachO, LirTarget::Aarch64Darwin, RelocKind::Other(282 | 283)) => {
+            mk(RelocKind::PltRelative, 4, 0, None, None)
         }
+        (BinaryFormat::MachO, LirTarget::Aarch64Darwin, RelocKind::Other(275)) => {
+            mk(RelocKind::Other(3), 4, 0, None, Some(true))
+        }
+        (BinaryFormat::MachO, LirTarget::Aarch64Darwin, RelocKind::Other(277)) => {
+            mk(RelocKind::Other(4), 4, 0, None, Some(false))
+        }
+        // Mach-O x86_64 and i386 relocations
+        (BinaryFormat::MachO, LirTarget::X86_64Darwin, RelocKind::PltRelative) => {
+            mk(RelocKind::PltRelative, 4, addend, None, None)
+        }
+        (BinaryFormat::MachO, LirTarget::X86_64Darwin, RelocKind::Relative32)
+        | (
+            BinaryFormat::MachO,
+            LirTarget::X86Darwin,
+            RelocKind::PltRelative | RelocKind::Relative32,
+        ) => mk(RelocKind::Relative32, 4, addend, None, None),
+        (BinaryFormat::MachO, _, RelocKind::Absolute32) => {
+            mk(RelocKind::Absolute32, 4, addend, None, None)
+        }
+        (BinaryFormat::MachO, _, RelocKind::Absolute64) => {
+            mk(RelocKind::Absolute64, 8, addend, None, None)
+        }
+        // COFF AArch64 relocations
+        (BinaryFormat::Pe, LirTarget::Aarch64Windows, RelocKind::Other(282 | 283)) => {
+            mk(RelocKind::Other(3), 4, 0, Some(false), Some(true))
+        }
+        (BinaryFormat::Pe, LirTarget::Aarch64Windows, RelocKind::Other(275)) => {
+            mk(RelocKind::Other(4), 4, 0, Some(false), Some(true))
+        }
+        (BinaryFormat::Pe, LirTarget::Aarch64Windows, RelocKind::Other(277)) => {
+            mk(RelocKind::Other(6), 4, 0, Some(false), Some(false))
+        }
+        // COFF x86_64 & i386 PC-relative relocations (end-relative: addend + 4 in section bytes)
+        (
+            BinaryFormat::Pe,
+            LirTarget::X86_64Win64 | LirTarget::X86Windows,
+            RelocKind::PltRelative | RelocKind::Relative32,
+        ) => {
+            let implicit = addend.wrapping_add(4) as u32;
+            write_u32_le(inst_bytes, patch_off, implicit)?;
+            mk(RelocKind::Relative32, 4, 0, Some(false), None)
+        }
+        (BinaryFormat::Pe, _, RelocKind::Absolute32) => {
+            write_u32_le(inst_bytes, patch_off, addend as u32)?;
+            mk(RelocKind::Absolute32, 4, 0, Some(false), None)
+        }
+        (BinaryFormat::Pe, _, RelocKind::Absolute64) => {
+            let Some(dst) = inst_bytes.get_mut(patch_off..patch_off + 8) else {
+                return Err(Error::Codegen(
+                    "COFF Absolute64 addend out of bounds".to_string(),
+                ));
+            };
+            dst.copy_from_slice(&(addend as u64).to_le_bytes());
+            mk(RelocKind::Absolute64, 8, 0, Some(false), None)
+        }
+        _ => Err(Error::Codegen(format!(
+            "unsupported {format:?} code relocation {kind:?} (width {width}) for {target}"
+        ))),
     }
-    Ok((t_addr, d_addr))
 }
 
 /// Links a framed [`LirModule`] into a flat freestanding code+data image placed at
@@ -1585,6 +2021,12 @@ pub fn emit_executable_bytes(module: &LirModule, entry_fn: &str) -> Result<Vec<u
         Aarch64Linux,
         X86_64SysV,
     }
+    #[derive(Clone, Copy)]
+    enum ExecDataKind {
+        Data,
+        TData,
+        TBss,
+    }
 
     require_framed(module)?;
     let target = module.target();
@@ -1625,92 +2067,192 @@ pub fn emit_executable_bytes(module: &LirModule, entry_fn: &str) -> Result<Vec<u
         }
     }
 
-    // 1. Lay out all globals into one contiguous RW data buffer and collect static pointer
-    //    relocation offsets (used by the Darwin PIE startup self-relocation trampoline).
-    let mut global_data_offs: HashMap<LirGlobalId, u64> = HashMap::default();
-    let mut data_reloc_offs: Vec<u64> = Vec::new();
+    // 1. Lay out regular globals into `.data`, initialized TLS globals into `.tdata`/`__thread_data`,
+    //    and zero-initialized TLS globals into `.tbss`/`__thread_bss`.
+    let mut global_locs: HashMap<LirGlobalId, (ExecDataKind, u64)> = HashMap::default();
+    let mut data_reloc_locs: Vec<(ExecDataKind, u64)> = Vec::new();
     let mut data_len = 0_u64;
+    let mut tdata_len = 0_u64;
+    let mut tbss_len = 0_u64;
+    let mut tdata_align = 1_u64;
+    let mut tbss_align = 1_u64;
+    let mut tls_align = 16_u64;
     for (gid, g) in module.globals() {
-        let align = u64::from(g.align.max(1));
-        let rem = data_len % align;
+        let align = u64::from(g.align.max(1)).next_power_of_two().min(4096);
+        let (kind, cursor_ref) = match g.section {
+            LirSection::TData => {
+                tdata_align = tdata_align.max(align);
+                tls_align = tls_align.max(align);
+                (ExecDataKind::TData, &mut tdata_len)
+            }
+            LirSection::TBss => {
+                tbss_align = tbss_align.max(align);
+                tls_align = tls_align.max(align);
+                (ExecDataKind::TBss, &mut tbss_len)
+            }
+            LirSection::RoData | LirSection::Data | LirSection::Bss => {
+                (ExecDataKind::Data, &mut data_len)
+            }
+        };
+        let rem = *cursor_ref % align;
         if rem != 0 {
-            data_len += align - rem;
+            *cursor_ref += align - rem;
         }
-        global_data_offs.insert(gid, data_len);
-        for items in g.items.as_slice() {
-            let mut cursor = data_len;
-            for item in items {
-                match item {
-                    LirDataItem::Bytes(b) => cursor += u64::try_from(b.len()).unwrap_or(0),
-                    LirDataItem::Zero(n) => cursor += *n,
-                    LirDataItem::Reloc { width, .. } => {
-                        if *width == 8 {
-                            data_reloc_offs.push(cursor);
+        let g_off = *cursor_ref;
+        global_locs.insert(gid, (kind, g_off));
+        if !matches!(kind, ExecDataKind::TBss) {
+            for items in g.items.as_slice() {
+                let mut cursor = g_off;
+                for item in items {
+                    match item {
+                        LirDataItem::Bytes(b) => cursor += u64::try_from(b.len()).unwrap_or(0),
+                        LirDataItem::Zero(n) => cursor += *n,
+                        LirDataItem::Reloc { width, .. } => {
+                            if *width == 8 {
+                                data_reloc_locs.push((kind, cursor));
+                            }
+                            cursor += u64::from(*width);
                         }
-                        cursor += u64::from(*width);
                     }
                 }
             }
         }
-        data_len += g.size.max(1);
+        *cursor_ref += g.size.max(1);
     }
+    let has_tls = tdata_len > 0 || tbss_len > 0;
+    let tbss_rel_off = if tbss_len > 0 {
+        stratum_mir::align_up(tdata_len, tbss_align)
+    } else {
+        tdata_len
+    };
+    let tls_memsz = if has_tls {
+        stratum_mir::align_up(tbss_rel_off + tbss_len, tls_align)
+    } else {
+        0
+    };
 
     // 2. Emit trampoline placeholder + all defined functions, tracking each function's text offset.
     let trampoline_len: u64 = match exec_target {
-        ExecTarget::Aarch64Darwin if !data_reloc_offs.is_empty() => {
-            4 * (9 + 5 * u64::try_from(data_reloc_offs.len()).unwrap_or(0))
+        ExecTarget::Aarch64Darwin if !data_reloc_locs.is_empty() => {
+            4 * (9 + 5 * u64::try_from(data_reloc_locs.len()).unwrap_or(0))
         }
+        ExecTarget::Aarch64Linux if has_tls => 32,
         ExecTarget::Aarch64Darwin | ExecTarget::Aarch64Linux => 12,
+        ExecTarget::X86_64SysV if has_tls => 39,
         ExecTarget::X86_64SysV => 14,
     };
 
     let mut emitted_funcs: Vec<(LirFuncId, u64, EmittedFunc)> = Vec::new();
+    let mut emitted_frames: Vec<EmittedFrameInfo> = Vec::new();
     let mut func_text_offs: HashMap<LirFuncId, u64> = HashMap::default();
     let mut text_len = trampoline_len;
-    for (fid, _) in module.funcs() {
+    for (fid, func) in module.funcs() {
         let ef = emit_function_for_target(module, fid, 0)?;
         func_text_offs.insert(fid, text_len);
         let len = ef.total_bytes;
+        emitted_frames.push(EmittedFrameInfo::from_func(
+            fid,
+            func,
+            text_len,
+            len,
+            ef.call_sites.clone(),
+        ));
         emitted_funcs.push((fid, text_len, ef));
         text_len += len;
     }
 
-    // 3. Determine exact runtime virtual addresses of text and data segments.
-    let (text_base, data_base) = match exec_target {
+    let probe_eh_len = if emitted_frames.is_empty() {
+        0
+    } else {
+        build_eh_frame_linked(target, 0, 0, &emitted_frames).len()
+    };
+    let probe_stk_len = if emitted_frames.is_empty() {
+        0
+    } else {
+        build_stackmap_linked(target, 0, &emitted_frames).len()
+    };
+
+    // 3. Determine exact runtime virtual addresses of text, unwind/stackmap, data, and TLS segments.
+    let (text_base, eh_base, data_base, tdata_base, tbss_base, tcb_vaddr) = match exec_target {
         ExecTarget::Aarch64Darwin => {
             let probe_text = vec![0_u8; usize::try_from(text_len).unwrap_or(0)];
-            let probe_data = if data_len > 0 {
-                Some(vec![0_u8; usize::try_from(data_len).unwrap_or(0)])
-            } else {
-                None
-            };
-            let probe = build_macho_exec(probe_text, probe_data, 0)?;
+            let probe_eh = (probe_eh_len > 0).then(|| vec![0_u8; probe_eh_len]);
+            let probe_stk = (probe_stk_len > 0).then(|| vec![0_u8; probe_stk_len]);
+            let probe_data =
+                (data_len > 0).then(|| vec![0_u8; usize::try_from(data_len).unwrap_or(0)]);
+            let probe_tls_data =
+                (tdata_len > 0).then(|| vec![0_u8; usize::try_from(tdata_len).unwrap_or(0)]);
+            let probe = build_macho_exec(
+                probe_text,
+                probe_eh,
+                probe_stk,
+                probe_data,
+                probe_tls_data,
+                tbss_len,
+                tls_align,
+                0,
+            )?;
             let raw = stratum_macho::write(&probe)?;
             let parsed = stratum_macho::read(&raw)?;
-            let mut t_addr = 0_u64;
-            let mut d_addr = 0_u64;
+            let mut text_addr = 0_u64;
+            let mut eh_addr = 0_u64;
+            let mut data_addr = 0_u64;
+            let mut tls_data_addr = 0_u64;
+            let mut tls_bss_addr = 0_u64;
             for (_, sec) in parsed.sections() {
-                if sec.kind == SectionKind::Text {
-                    t_addr = sec.address;
-                } else {
-                    d_addr = sec.address;
+                let sname = parsed.resolve(sec.name)?;
+                match sname {
+                    "__text" => text_addr = sec.address,
+                    "__eh_frame" => eh_addr = sec.address,
+                    "__data" => data_addr = sec.address,
+                    "__thread_data" => tls_data_addr = sec.address,
+                    "__thread_bss" => tls_bss_addr = sec.address,
+                    _ => {}
                 }
             }
-            (t_addr, d_addr)
+            (
+                text_addr,
+                eh_addr,
+                data_addr,
+                tls_data_addr,
+                tls_bss_addr,
+                0,
+            )
         }
         ExecTarget::Aarch64Linux | ExecTarget::X86_64SysV => {
             let page = ELF_PAGE_SIZE;
-            let t_addr = ELF_LOAD_BASE + page;
-            let t_aligned = stratum_mir::align_up(text_len.max(1), page);
-            let d_addr = t_addr + t_aligned;
-            (t_addr, d_addr)
+            let text_addr = ELF_LOAD_BASE + page;
+            let text_aligned = stratum_mir::align_up(text_len.max(1), page);
+            let ro_addr = text_addr + text_aligned;
+            let ro_total = u64::try_from(probe_eh_len + probe_stk_len).unwrap_or(0);
+            let data_addr = if ro_total > 0 {
+                ro_addr + stratum_mir::align_up(ro_total, page)
+            } else {
+                ro_addr
+            };
+            let tls_addr = if data_len > 0 {
+                data_addr + stratum_mir::align_up(data_len, page)
+            } else {
+                data_addr
+            };
+            let tls_bss_addr = tls_addr + tbss_rel_off;
+            let tcb = match exec_target {
+                ExecTarget::X86_64SysV => tls_addr + tls_memsz,
+                ExecTarget::Aarch64Linux => tls_addr.wrapping_sub(16),
+                ExecTarget::Aarch64Darwin => 0,
+            };
+            (text_addr, ro_addr, data_addr, tls_addr, tls_bss_addr, tcb)
         }
     };
 
     let resolve_sym_vaddr = |sym: LirSymbolRef| -> u64 {
         match sym {
             LirSymbolRef::Func(fid) => text_base + func_text_offs[&fid],
-            LirSymbolRef::Global(gid) => data_base + global_data_offs[&gid],
+            LirSymbolRef::Global(gid) => match global_locs[&gid] {
+                (ExecDataKind::Data, off) => data_base + off,
+                (ExecDataKind::TData, off) => tdata_base + off,
+                (ExecDataKind::TBss, off) => tbss_base + off,
+            },
         }
     };
 
@@ -1719,7 +2261,7 @@ pub fn emit_executable_bytes(module: &LirModule, entry_fn: &str) -> Result<Vec<u
     let entry_vaddr = text_base + func_text_offs[&entry_fid];
     match exec_target {
         ExecTarget::Aarch64Darwin => {
-            if !data_reloc_offs.is_empty() {
+            if !data_reloc_locs.is_empty() {
                 text_bytes.extend_from_slice(&0x1000_0010_u32.to_le_bytes());
                 let hw0 = (text_base & 0xffff) as u32;
                 let hw1 = ((text_base >> 16) & 0xffff) as u32;
@@ -1730,8 +2272,12 @@ pub fn emit_executable_bytes(module: &LirModule, entry_fn: &str) -> Result<Vec<u
                 text_bytes.extend_from_slice(&(0xF2C0_0011_u32 | (hw2 << 5)).to_le_bytes());
                 text_bytes.extend_from_slice(&(0xF2E0_0011_u32 | (hw3 << 5)).to_le_bytes());
                 text_bytes.extend_from_slice(&0xCB11_0211_u32.to_le_bytes());
-                for &rel_off in &data_reloc_offs {
-                    let slot_vaddr = data_base + rel_off;
+                for &(dkind, rel_off) in &data_reloc_locs {
+                    let slot_vaddr = match dkind {
+                        ExecDataKind::Data => data_base + rel_off,
+                        ExecDataKind::TData => tdata_base + rel_off,
+                        ExecDataKind::TBss => tbss_base + rel_off,
+                    };
                     let adrp_pc = text_base + u64::try_from(text_bytes.len()).unwrap_or(0);
                     let page_delta = ((slot_vaddr & !0xfff).wrapping_sub(adrp_pc & !0xfff)) >> 12;
                     let immlo = (page_delta as u32) & 0x3;
@@ -1753,7 +2299,20 @@ pub fn emit_executable_bytes(module: &LirModule, entry_fn: &str) -> Result<Vec<u
             text_bytes.extend_from_slice(&0xD400_1001_u32.to_le_bytes());
         }
         ExecTarget::Aarch64Linux => {
-            let bl_delta = entry_vaddr.wrapping_sub(text_base);
+            if has_tls {
+                let hw0 = (tcb_vaddr & 0xffff) as u32;
+                let hw1 = ((tcb_vaddr >> 16) & 0xffff) as u32;
+                let hw2 = ((tcb_vaddr >> 32) & 0xffff) as u32;
+                let hw3 = ((tcb_vaddr >> 48) & 0xffff) as u32;
+                text_bytes.extend_from_slice(&(0xD280_0010_u32 | (hw0 << 5)).to_le_bytes());
+                text_bytes.extend_from_slice(&(0xF2A0_0010_u32 | (hw1 << 5)).to_le_bytes());
+                text_bytes.extend_from_slice(&(0xF2C0_0010_u32 | (hw2 << 5)).to_le_bytes());
+                text_bytes.extend_from_slice(&(0xF2E0_0010_u32 | (hw3 << 5)).to_le_bytes());
+                // msr tpidr_el0, x16
+                text_bytes.extend_from_slice(&0xD51B_D050_u32.to_le_bytes());
+            }
+            let bl_pc = text_base + u64::try_from(text_bytes.len()).unwrap_or(0);
+            let bl_delta = entry_vaddr.wrapping_sub(bl_pc);
             let bl_word = 0x9400_0000_u32 | (((bl_delta >> 2) as u32) & 0x03ff_ffff);
             text_bytes.extend_from_slice(&bl_word.to_le_bytes());
             let movz_x8_93 = 0xD280_0008_u32 | (93 << 5);
@@ -1761,7 +2320,21 @@ pub fn emit_executable_bytes(module: &LirModule, entry_fn: &str) -> Result<Vec<u
             text_bytes.extend_from_slice(&0xD400_0001_u32.to_le_bytes());
         }
         ExecTarget::X86_64SysV => {
-            let rel = entry_vaddr.wrapping_sub(text_base + 5);
+            if has_tls {
+                // movabs $tcb_vaddr, %rsi
+                text_bytes.extend_from_slice(&[0x48, 0xBE]);
+                text_bytes.extend_from_slice(&tcb_vaddr.to_le_bytes());
+                // movq %rsi, (%rsi)   (self-pointer at %fs:0)
+                text_bytes.extend_from_slice(&[0x48, 0x89, 0x36]);
+                // movl $0x1002, %edi  (ARCH_SET_FS)
+                text_bytes.extend_from_slice(&[0xBF, 0x02, 0x10, 0x00, 0x00]);
+                // movl $158, %eax     (SYS_arch_prctl)
+                text_bytes.extend_from_slice(&[0xB8, 0x9E, 0x00, 0x00, 0x00]);
+                // syscall
+                text_bytes.extend_from_slice(&[0x0F, 0x05]);
+            }
+            let call_next_pc = text_base + u64::try_from(text_bytes.len()).unwrap_or(0) + 5;
+            let rel = entry_vaddr.wrapping_sub(call_next_pc);
             let rel32 = rel as u32;
             text_bytes.push(0xE8);
             text_bytes.extend_from_slice(&rel32.to_le_bytes());
@@ -1789,6 +2362,7 @@ pub fn emit_executable_bytes(module: &LirModule, entry_fn: &str) -> Result<Vec<u
                     patch_off,
                     patch_vaddr,
                     sym_vaddr,
+                    tcb_vaddr,
                     fx.kind,
                 )?;
             }
@@ -1797,53 +2371,95 @@ pub fn emit_executable_bytes(module: &LirModule, entry_fn: &str) -> Result<Vec<u
         }
     }
 
-    // 5. Materialize `.data` bytes and patch static data relocations.
-    let data_bytes = if data_len > 0 {
-        let mut buf = vec![0_u8; usize::try_from(data_len).unwrap_or(0)];
-        for (gid, g) in module.globals() {
-            for items in g.items.as_slice() {
-                let mut off = usize::try_from(global_data_offs[&gid]).unwrap_or(0);
-                for item in items {
-                    match item {
-                        LirDataItem::Bytes(b) => {
-                            buf[off..off + b.len()].copy_from_slice(b);
-                            off += b.len();
-                        }
-                        LirDataItem::Zero(n) => {
-                            off += usize::try_from(*n).unwrap_or(0);
-                        }
-                        LirDataItem::Reloc {
-                            target: sym_ref,
-                            addend,
-                            width,
-                        } => {
-                            #[expect(
-                                clippy::cast_sign_loss,
-                                reason = "static pointer addend applied with wrapping arithmetic"
-                            )]
-                            let addr = resolve_sym_vaddr(*sym_ref).wrapping_add(*addend as u64);
-                            let w = usize::from(*width);
-                            let raw = addr.to_le_bytes();
-                            buf[off..off + w].copy_from_slice(&raw[..w]);
-                            off += w;
-                        }
+    // 5. Materialize `.data` and `.tdata` bytes and patch static data relocations.
+    let mut data_buf = (data_len > 0).then(|| vec![0_u8; usize::try_from(data_len).unwrap_or(0)]);
+    let mut tdata_buf =
+        (tdata_len > 0).then(|| vec![0_u8; usize::try_from(tdata_len).unwrap_or(0)]);
+    for (gid, g) in module.globals() {
+        let (dkind, base_off) = global_locs[&gid];
+        let target_buf = match dkind {
+            ExecDataKind::Data => data_buf.as_mut(),
+            ExecDataKind::TData => tdata_buf.as_mut(),
+            ExecDataKind::TBss => None,
+        };
+        let Some(buf) = target_buf else {
+            continue;
+        };
+        for items in g.items.as_slice() {
+            let mut off = usize::try_from(base_off).unwrap_or(0);
+            for item in items {
+                match item {
+                    LirDataItem::Bytes(b) => {
+                        buf[off..off + b.len()].copy_from_slice(b);
+                        off += b.len();
+                    }
+                    LirDataItem::Zero(n) => {
+                        off += usize::try_from(*n).unwrap_or(0);
+                    }
+                    LirDataItem::Reloc {
+                        target: sym_ref,
+                        addend,
+                        width,
+                    } => {
+                        #[expect(
+                            clippy::cast_sign_loss,
+                            reason = "static pointer addend applied with wrapping arithmetic"
+                        )]
+                        let addr = resolve_sym_vaddr(*sym_ref).wrapping_add(*addend as u64);
+                        let w = usize::from(*width);
+                        let raw = addr.to_le_bytes();
+                        buf[off..off + w].copy_from_slice(&raw[..w]);
+                        off += w;
                     }
                 }
             }
         }
-        Some(buf)
-    } else {
+    }
+
+    let eh_bytes = if emitted_frames.is_empty() {
         None
+    } else {
+        Some(build_eh_frame_linked(
+            target,
+            eh_base,
+            text_base,
+            &emitted_frames,
+        ))
+    };
+    let stk_bytes = if emitted_frames.is_empty() {
+        None
+    } else {
+        Some(build_stackmap_linked(target, text_base, &emitted_frames))
     };
 
     // 6. Serialize final executable container.
     match exec_target {
         ExecTarget::Aarch64Darwin => {
-            let obj = build_macho_exec(text_bytes, data_bytes, text_base)?;
+            let obj = build_macho_exec(
+                text_bytes, eh_bytes, stk_bytes, data_buf, tdata_buf, tbss_len, tls_align,
+                text_base,
+            )?;
             Ok(stratum_macho::write(&obj)?)
         }
         ExecTarget::Aarch64Linux | ExecTarget::X86_64SysV => {
-            let obj = build_elf_exec(target, text_base, text_bytes, data_base, data_bytes)?;
+            let obj = build_elf_exec(
+                target,
+                text_base,
+                text_bytes,
+                eh_base,
+                eh_bytes,
+                stk_bytes,
+                data_base,
+                data_buf,
+                tdata_base,
+                tdata_buf,
+                tdata_align,
+                tbss_base,
+                tbss_len,
+                tbss_align,
+                tls_memsz,
+                tls_align,
+            )?;
             Ok(stratum_elf::write(&obj)?)
         }
     }
@@ -1859,6 +2475,7 @@ fn patch_exec_fixup(
     patch_off: usize,
     patch_vaddr: u64,
     sym_vaddr: u64,
+    tcb_vaddr: u64,
     kind: RelocKind,
 ) -> Result<()> {
     match (target, kind) {
@@ -1872,6 +2489,11 @@ fn patch_exec_fixup(
         ) => {
             let disp = sym_vaddr.wrapping_sub(patch_vaddr) as u32;
             write_u32_le(bytes, patch_off, disp)?;
+        }
+        (LirTarget::X86_64SysV, RelocKind::Other(23)) => {
+            // R_X86_64_TPOFF32: signed offset from `%fs:0` TCB (`sym_vaddr - tcb_vaddr`)
+            let tpoff = sym_vaddr.wrapping_sub(tcb_vaddr) as u32;
+            write_u32_le(bytes, patch_off, tpoff)?;
         }
         (LirTarget::X86Darwin | LirTarget::X86Windows, RelocKind::Absolute32) => {
             write_u32_le(bytes, patch_off, sym_vaddr as u32)?;
@@ -1907,6 +2529,22 @@ fn patch_exec_fixup(
             word = (word & 0xffc0_03ff) | (lo12 << 10);
             write_u32_le(bytes, patch_off, word)?;
         }
+        (LirTarget::Aarch64Linux, RelocKind::Other(549)) => {
+            // R_AARCH64_TLSLE_ADD_TPREL_HI12
+            let mut word = read_u32_le(bytes, patch_off)?;
+            let tprel = sym_vaddr.wrapping_sub(tcb_vaddr);
+            let hi12 = ((tprel >> 12) as u32) & 0xfff;
+            word = (word & 0xffc0_03ff) | (hi12 << 10);
+            write_u32_le(bytes, patch_off, word)?;
+        }
+        (LirTarget::Aarch64Linux, RelocKind::Other(551)) => {
+            // R_AARCH64_TLSLE_ADD_TPREL_LO12_NC
+            let mut word = read_u32_le(bytes, patch_off)?;
+            let tprel = sym_vaddr.wrapping_sub(tcb_vaddr);
+            let lo12 = (tprel as u32) & 0xfff;
+            word = (word & 0xffc0_03ff) | (lo12 << 10);
+            write_u32_le(bytes, patch_off, word)?;
+        }
         _ => {
             return Err(Error::Codegen(format!(
                 "unsupported freestanding relocation {kind:?} for {target}"
@@ -1935,7 +2573,20 @@ fn write_u32_le(bytes: &mut [u8], off: usize, word: u32) -> Result<()> {
     Ok(())
 }
 
-fn build_macho_exec(text: Vec<u8>, data: Option<Vec<u8>>, entry: u64) -> Result<ObjectModule> {
+#[expect(
+    clippy::too_many_arguments,
+    reason = "constructs a Mach-O executable with text, unwind/stackmap, data, and TLS sections"
+)]
+fn build_macho_exec(
+    text: Vec<u8>,
+    eh_frame: Option<Vec<u8>>,
+    stackmap: Option<Vec<u8>>,
+    data: Option<Vec<u8>>,
+    tdata: Option<Vec<u8>>,
+    tbss_len: u64,
+    tls_align: u64,
+    entry: u64,
+) -> Result<ObjectModule> {
     let mut obj = ObjectModule::new(BinaryFormat::MachO, LirTarget::Aarch64Darwin.oir_target());
     let text_name = obj.intern("__text")?;
     let text_sz = u64::try_from(text.len()).unwrap_or(0);
@@ -1948,6 +2599,32 @@ fn build_macho_exec(text: Vec<u8>, data: Option<Vec<u8>>, entry: u64) -> Result<
         data: text,
         size: text_sz,
     })?;
+    if let Some(eh) = eh_frame {
+        let eh_name = obj.intern("__eh_frame")?;
+        let eh_sz = u64::try_from(eh.len()).unwrap_or(0);
+        obj.add_section(Section {
+            name: eh_name,
+            kind: SectionKind::Other,
+            address: 0,
+            align: 8,
+            flags: SectionFlags::read_only(),
+            data: eh,
+            size: eh_sz,
+        })?;
+    }
+    if let Some(stk) = stackmap {
+        let stk_name = obj.intern("__llvm_stackmaps")?;
+        let stk_sz = u64::try_from(stk.len()).unwrap_or(0);
+        obj.add_section(Section {
+            name: stk_name,
+            kind: SectionKind::Other,
+            address: 0,
+            align: 8,
+            flags: SectionFlags::read_only(),
+            data: stk,
+            size: stk_sz,
+        })?;
+    }
     if let Some(db) = data {
         let data_name = obj.intern("__data")?;
         let data_sz = u64::try_from(db.len()).unwrap_or(0);
@@ -1961,18 +2638,59 @@ fn build_macho_exec(text: Vec<u8>, data: Option<Vec<u8>>, entry: u64) -> Result<
             size: data_sz,
         })?;
     }
+    if let Some(td) = tdata {
+        let td_name = obj.intern("__thread_data")?;
+        let td_sz = u64::try_from(td.len()).unwrap_or(0);
+        obj.add_section(Section {
+            name: td_name,
+            kind: SectionKind::Data,
+            address: 0,
+            align: tls_align.max(16),
+            flags: SectionFlags::data().with_tls(),
+            data: td,
+            size: td_sz,
+        })?;
+    }
+    if tbss_len > 0 {
+        let tb_name = obj.intern("__thread_bss")?;
+        obj.add_section(Section {
+            name: tb_name,
+            kind: SectionKind::Bss,
+            address: 0,
+            align: tls_align.max(16),
+            flags: SectionFlags::data().with_tls(),
+            data: Vec::new(),
+            size: tbss_len,
+        })?;
+    }
     if entry != 0 {
         obj.set_entry(entry);
     }
     Ok(obj)
 }
 
+#[expect(
+    clippy::too_many_arguments,
+    clippy::too_many_lines,
+    reason = "constructs an ELF executable with text, unwind/stackmap, data, and PT_TLS segments"
+)]
 fn build_elf_exec(
     target: LirTarget,
     text_base: u64,
     text: Vec<u8>,
+    ro_base: u64,
+    eh_frame: Option<Vec<u8>>,
+    stackmap: Option<Vec<u8>>,
     data_base: u64,
     data: Option<Vec<u8>>,
+    tls_base: u64,
+    tdata: Option<Vec<u8>>,
+    tdata_align: u64,
+    tbss_base: u64,
+    tbss_len: u64,
+    tbss_align: u64,
+    tls_memsz: u64,
+    tls_align: u64,
 ) -> Result<ObjectModule> {
     let page = ELF_PAGE_SIZE;
     let mut obj = ObjectModule::new(BinaryFormat::Elf, target.oir_target());
@@ -1995,6 +2713,48 @@ fn build_elf_exec(
         flags: SectionFlags::code(),
         sections: vec![text_sec],
     });
+    if eh_frame.is_some() || stackmap.is_some() {
+        let mut ro_secs = Vec::new();
+        let mut ro_cursor = ro_base;
+        if let Some(eh) = eh_frame {
+            let eh_name = obj.intern(".eh_frame")?;
+            let eh_sz = u64::try_from(eh.len()).unwrap_or(0);
+            let eh_sec = obj.add_section(Section {
+                name: eh_name,
+                kind: SectionKind::ReadOnlyData,
+                address: ro_cursor,
+                align: page,
+                flags: SectionFlags::read_only(),
+                data: eh,
+                size: eh_sz,
+            })?;
+            ro_secs.push(eh_sec);
+            ro_cursor += eh_sz;
+        }
+        if let Some(stk) = stackmap {
+            let stk_name = obj.intern(".llvm_stackmaps")?;
+            let stk_sz = u64::try_from(stk.len()).unwrap_or(0);
+            let stk_align = if ro_secs.is_empty() { page } else { 8 };
+            let stk_sec = obj.add_section(Section {
+                name: stk_name,
+                kind: SectionKind::ReadOnlyData,
+                address: ro_cursor,
+                align: stk_align,
+                flags: SectionFlags::read_only(),
+                data: stk,
+                size: stk_sz,
+            })?;
+            ro_secs.push(stk_sec);
+            ro_cursor += stk_sz;
+        }
+        obj.add_segment(Segment {
+            name: seg_name,
+            address: ro_base,
+            vm_size: ro_cursor - ro_base,
+            flags: SectionFlags::read_only(),
+            sections: ro_secs,
+        });
+    }
     if let Some(db) = data {
         let data_name = obj.intern(".data")?;
         let data_sz = u64::try_from(db.len()).unwrap_or(0);
@@ -2013,6 +2773,67 @@ fn build_elf_exec(
             vm_size: data_sz,
             flags: SectionFlags::data(),
             sections: vec![data_sec],
+        });
+    }
+    if tls_memsz > 0 {
+        let mut tls_secs = Vec::new();
+        let tdata_len = tdata
+            .as_ref()
+            .map_or(0_u64, |b| u64::try_from(b.len()).unwrap_or(0));
+        if let Some(td) = tdata {
+            let td_name = obj.intern(".tdata")?;
+            let td_sec = obj.add_section(Section {
+                name: td_name,
+                kind: SectionKind::Data,
+                address: tls_base,
+                align: tdata_align.max(1),
+                flags: SectionFlags::data().with_tls(),
+                data: td,
+                size: tdata_len,
+            })?;
+            tls_secs.push(td_sec);
+        }
+        if tbss_len > 0 {
+            let tb_name = obj.intern(".tbss")?;
+            let tb_sec = obj.add_section(Section {
+                name: tb_name,
+                kind: SectionKind::Bss,
+                address: tbss_base,
+                align: tbss_align.max(1),
+                flags: SectionFlags::data().with_tls(),
+                data: Vec::new(),
+                size: tbss_len,
+            })?;
+            tls_secs.push(tb_sec);
+        }
+        let mut seg_vm_size = tls_memsz;
+        if target == LirTarget::X86_64SysV {
+            // Reserve the 16-byte Variant-II TCB slot immediately after the TLS block.
+            let bss_name = obj.intern(".bss")?;
+            let bss_sec = obj.add_section(Section {
+                name: bss_name,
+                kind: SectionKind::Bss,
+                address: tls_base + tls_memsz,
+                align: 16,
+                flags: SectionFlags::data(),
+                data: Vec::new(),
+                size: 16,
+            })?;
+            tls_secs.push(bss_sec);
+            seg_vm_size += 16;
+        }
+        obj.set_tls_template(TlsTemplate {
+            address: tls_base,
+            file_size: tdata_len,
+            memory_size: tls_memsz,
+            align: tls_align.max(16),
+        });
+        obj.add_segment(Segment {
+            name: seg_name,
+            address: tls_base,
+            vm_size: seg_vm_size,
+            flags: SectionFlags::data(),
+            sections: tls_secs,
         });
     }
     let start_name = obj.intern("_start")?;
@@ -2091,6 +2912,7 @@ mod tests {
                 0,
                 0,
                 0,
+                0,
                 RelocKind::Absolute64,
             )
             .is_err()
@@ -2156,6 +2978,7 @@ mod tests {
             0,
             0x1000,
             0x1010,
+            0,
             RelocKind::Other(282),
         )
         .unwrap();
@@ -2250,10 +3073,17 @@ mod tests {
         f.set_terminator(bb, crate::inst::LirTerm::Return(vec![]));
         let _ = m.add_func(f).unwrap();
         crate::compile_lir(&mut m).unwrap();
-        // Unreferenced external global declaration is skipped cleanly alongside defined data.
-        assert!(emit_object(&m, BinaryFormat::MachO).is_ok());
+        // Relocatable Mach-O preserves both defined and undefined external globals.
+        let obj1 = emit_object(&m, BinaryFormat::MachO).unwrap();
+        assert_eq!(obj1.kind(), ObjectKind::Relocatable);
+        let bytes1 = stratum_macho::write(&obj1).unwrap();
+        assert_eq!(
+            stratum_macho::read(&bytes1).unwrap().kind(),
+            ObjectKind::Relocatable
+        );
 
-        // Referencing an external global in code must fail cleanly instead of writing zeroes.
+        // Referencing an external global in code succeeds in relocatable MH_OBJECT with
+        // Mach-O PAGE21/PAGEOFF12 relocations, while freestanding executable emission rejects it.
         let mut m2 = LirModule::new(LirTarget::Aarch64Darwin);
         let missing_n = m2.intern("missing_g").unwrap();
         let missing_gid = m2
@@ -2294,11 +3124,23 @@ mod tests {
         );
         let _ = m2.add_func(f2).unwrap();
         crate::compile_lir(&mut m2).unwrap();
-        assert!(emit_object(&m2, BinaryFormat::MachO).is_err());
+        let obj2 = emit_object(&m2, BinaryFormat::MachO).unwrap();
+        assert_eq!(obj2.kind(), ObjectKind::Relocatable);
+        assert!(obj2.relocation_count() >= 2);
+        let bytes2 = stratum_macho::write(&obj2).unwrap();
+        assert_eq!(
+            stratum_macho::read(&bytes2).unwrap().relocation_count(),
+            obj2.relocation_count()
+        );
+        assert!(emit_executable_bytes(&m2, "g").is_err());
     }
 
     #[test]
-    fn native_code_emission_rejects_thread_local_globals() {
+    #[expect(
+        clippy::too_many_lines,
+        reason = "verifies TLS emission across ELF, Mach-O, PE, and Wasm for TData, TBss, and declarations"
+    )]
+    fn native_code_emission_supports_thread_local_globals() {
         let sp = Span::new(stratum_diagnostics::FileId::from_raw(0), 0, 0);
         for (section, items) in [
             (
@@ -2316,7 +3158,7 @@ mod tests {
             ] {
                 let mut m = LirModule::new(target);
                 let gname = m.intern("tls_var").unwrap();
-                let _ = m
+                let gid = m
                     .add_global(crate::model::LirGlobal {
                         name: gname,
                         linkage: Linkage::External,
@@ -2329,32 +3171,75 @@ mod tests {
                     .unwrap();
                 let fname = m.intern("main").unwrap();
                 let mut f = crate::model::LirFunction::new(fname, Linkage::External, sp);
+                let ptr_v = f
+                    .add_vreg(crate::inst::LirType::Ptr, crate::target::RegRole::General)
+                    .unwrap();
+                let val_v = f
+                    .add_vreg(crate::inst::LirType::I32, crate::target::RegRole::General)
+                    .unwrap();
+                let rloc = target.assign_ret_location(crate::target::RegClass::Gpr);
+                f.returns = vec![crate::model::FuncRetSpec {
+                    ty: crate::inst::LirType::I32,
+                    loc: rloc,
+                }];
                 let bb = f.add_block(None, sp).unwrap();
                 f.entry = Some(bb);
-                f.set_terminator(bb, crate::inst::LirTerm::Return(vec![]));
+                f.append_inst(
+                    bb,
+                    crate::inst::LirInstKind::GlobalAddr {
+                        dst: ptr_v,
+                        global: gid,
+                    },
+                    sp,
+                )
+                .unwrap();
+                f.append_inst(
+                    bb,
+                    crate::inst::LirInstKind::Load {
+                        dst: val_v,
+                        addr: crate::inst::AddrMode::BaseOffset {
+                            base: ptr_v,
+                            offset: 0,
+                        },
+                        size: crate::inst::MemSize::B4,
+                        volatile: false,
+                    },
+                    sp,
+                )
+                .unwrap();
+                f.set_terminator(
+                    bb,
+                    crate::inst::LirTerm::Return(vec![crate::inst::CallRet {
+                        vreg: val_v,
+                        loc: rloc,
+                    }]),
+                );
                 let _ = m.add_func(f).unwrap();
                 crate::compile_lir(&mut m).unwrap();
 
-                assert!(matches!(lower_to_asm(&m), Err(Error::Unsupported(_))));
-                assert!(matches!(emit_object(&m, fmt), Err(Error::Unsupported(_))));
-                assert!(matches!(emit_elf_bytes(&m), Err(Error::Unsupported(_))));
-                assert!(matches!(
-                    emit_native_object_bytes(&m),
-                    Err(Error::Unsupported(_))
-                ));
-                assert!(matches!(
-                    emit_flat_image(&m, 0x1000, 0x2000),
-                    Err(Error::Unsupported(_))
-                ));
-                assert!(matches!(
-                    emit_executable_bytes(&m, "main"),
-                    Err(Error::Unsupported(_))
-                ));
-                if target == LirTarget::Wasm32 {
-                    assert!(matches!(
-                        crate::isel::wasm::emit_wasm_object(&m),
-                        Err(Error::Unsupported(_))
-                    ));
+                let obj = emit_object(&m, fmt).unwrap();
+                let native = emit_native_object_bytes(&m).unwrap();
+                assert_ne!(native, [] as [u8; 0]);
+                if fmt != BinaryFormat::Wasm {
+                    assert!(lower_to_asm(&m).is_ok());
+                    assert!(emit_elf_bytes(&m).is_ok());
+                    if items.is_some() {
+                        assert!(
+                            obj.sections().any(|(_, s)| s.flags.tls),
+                            "{target}: expected TLS section in {fmt:?} object"
+                        );
+                    }
+                }
+                if items.is_some() && fmt != BinaryFormat::Pe {
+                    let exe = emit_executable_bytes(&m, "main").unwrap();
+                    assert_ne!(exe, [] as [u8; 0]);
+                    if fmt == BinaryFormat::Elf {
+                        let parsed = stratum_elf::read(&exe).unwrap();
+                        assert!(parsed.tls_template().is_some());
+                    } else if fmt == BinaryFormat::MachO {
+                        let parsed = stratum_macho::read(&exe).unwrap();
+                        assert!(parsed.tls_template().is_some());
+                    }
                 }
             }
         }

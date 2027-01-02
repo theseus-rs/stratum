@@ -469,7 +469,7 @@ fn binary_emits_lir_asm_and_elf_object_files() {
     // Multi-format native object emission: Wasm32, PE (Win64), Mach-O (Darwin), and ELF (AVR/MIPS64).
     for (triple, magic) in [
         ("wasm32", &b"\0asm"[..]),
-        ("x86_64-windows-msvc", &b"MZ"[..]),
+        ("x86_64-windows-msvc", &[0x64_u8, 0x86_u8][..]),
         ("aarch64-apple-darwin", &b"\xCF\xFA\xED\xFE"[..]),
         ("avr", &b"\x7fELF"[..]),
         ("mips64", &b"\x7fELF"[..]),

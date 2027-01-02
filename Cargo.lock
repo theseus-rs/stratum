@@ -1892,6 +1892,8 @@ version = "0.1.0"
 dependencies = [
  "stratum_lir",
  "stratum_mir",
+ "stratum_object_driver",
+ "stratum_oir",
 ]
 
 [[package]]

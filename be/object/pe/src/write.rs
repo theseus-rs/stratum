@@ -2,27 +2,31 @@
 
 use crate::consts::{
     COFF_HEADER_SIZE, DIRECTORY_BASERELOC, DIRECTORY_DEBUG, DIRECTORY_EXPORT, DIRECTORY_IMPORT,
-    DOS_MAGIC, E_LFANEW_OFFSET, FILE_ALIGNMENT, IMAGE_BASE32, IMAGE_BASE64,
+    DIRECTORY_TLS, DOS_MAGIC, E_LFANEW_OFFSET, FILE_ALIGNMENT, IMAGE_BASE32, IMAGE_BASE64,
     IMAGE_DEBUG_TYPE_CODEVIEW, IMAGE_FILE_32BIT_MACHINE, IMAGE_FILE_EXECUTABLE_IMAGE,
     IMAGE_FILE_LARGE_ADDRESS_AWARE, IMAGE_FILE_MACHINE_AMD64, IMAGE_FILE_MACHINE_ARM64,
     IMAGE_FILE_MACHINE_ARMNT, IMAGE_FILE_MACHINE_I386, NUMBER_OF_DIRECTORIES,
     OPTIONAL_HEADER_SIZE_PE32, OPTIONAL_HEADER_SIZE_PE32PLUS, OPTIONAL_MAGIC_PE32,
     OPTIONAL_MAGIC_PE32PLUS, PE_RELOC_AMD64_ADDR32, PE_RELOC_AMD64_ADDR64, PE_RELOC_AMD64_REL32,
-    PE_RELOC_AMD64_REL32_1, PE_RELOC_AMD64_REL32_5, PE_RELOC_ARM_ADDR32, PE_RELOC_ARM_REL32,
-    PE_RELOC_ARM64_ADDR32, PE_RELOC_ARM64_ADDR64, PE_RELOC_ARM64_REL32, PE_RELOC_I386_DIR32,
-    PE_RELOC_I386_REL32, PE_SIGNATURE, SCN_CNT_CODE, SCN_CNT_INITIALIZED_DATA,
+    PE_RELOC_AMD64_REL32_1, PE_RELOC_AMD64_REL32_5, PE_RELOC_AMD64_SECREL, PE_RELOC_ARM_ADDR32,
+    PE_RELOC_ARM_REL32, PE_RELOC_ARM64_ADDR32, PE_RELOC_ARM64_ADDR64, PE_RELOC_ARM64_BRANCH26,
+    PE_RELOC_ARM64_PAGEBASE_REL21, PE_RELOC_ARM64_PAGEOFFSET_12A, PE_RELOC_ARM64_REL32,
+    PE_RELOC_ARM64_SECREL, PE_RELOC_I386_DIR32, PE_RELOC_I386_REL32, PE_RELOC_I386_SECREL,
+    PE_SIGNATURE, RELOCATION_ENTRY_SIZE, SCN_CNT_CODE, SCN_CNT_INITIALIZED_DATA,
     SCN_CNT_UNINITIALIZED_DATA, SCN_MEM_EXECUTE, SCN_MEM_READ, SCN_MEM_WRITE, SECTION_ALIGNMENT,
     SECTION_HEADER_SIZE, SUBSYSTEM_WINDOWS_CUI, SYM_CLASS_EXTERNAL, SYM_CLASS_STATIC,
-    SYM_DTYPE_FUNCTION, SYM_SECTION_ABSOLUTE, SYM_SECTION_UNDEFINED, coff_reloc_pc_relative,
-    coff_reloc_width,
+    SYM_DTYPE_FUNCTION, SYM_SECTION_ABSOLUTE, SYM_SECTION_UNDEFINED, TLS_DIRECTORY_SIZE_PE32,
+    TLS_DIRECTORY_SIZE_PE32PLUS, coff_reloc_pc_relative, coff_reloc_width,
 };
 use stratum_oir::{
     Architecture, ByteWriter, DebugFileFormat, Endianness, Error, ExternalDebugFile, Import,
     ObjectKind, ObjectModule, PtrWidth, RelocKind, Relocation, Result, Section, SectionFlags,
     SectionId, SectionKind, SymbolBinding, SymbolEntry, SymbolFlags, SymbolKind, SymbolVisibility,
+    TlsTemplate,
 };
 
 extern crate alloc;
+use alloc::format;
 use alloc::string::{String, ToString};
 use alloc::vec::Vec;
 
@@ -243,7 +247,106 @@ fn output_sections(module: &ObjectModule, is_pe32_plus: bool) -> Result<Vec<Outp
         )?;
     }
 
+    if let Some(tpl) = compute_pe_tls_template(module) {
+        let existing = unique_section_index(&sections, ".tlsdir")?;
+        let address = projection_rva(&sections, existing)?;
+        let data = build_tls_dir_section(tpl, address, is_pe32_plus)?;
+        install_projection_section(
+            &mut sections,
+            existing,
+            ".tlsdir",
+            SectionKind::Other,
+            address,
+            SectionFlags::read_only(),
+            data,
+        )?;
+    }
+
     Ok(sections)
+}
+
+fn is_tls_section_name(name: &str) -> bool {
+    name == ".tls" || name.starts_with(".tls$")
+}
+
+fn compute_pe_tls_template(module: &ObjectModule) -> Option<TlsTemplate> {
+    let mut min_addr: Option<u64> = None;
+    let mut max_file_end = 0_u64;
+    let mut max_mem_end = 0_u64;
+    let mut max_align = 1_u64;
+    for (_, sec) in module.sections() {
+        if !sec.flags.tls {
+            continue;
+        }
+        min_addr = Some(min_addr.map_or(sec.address, |cur| cur.min(sec.address)));
+        if sec.kind != SectionKind::Bss {
+            max_file_end = max_file_end.max(sec.address.saturating_add(sec.file_size()));
+        }
+        max_mem_end = max_mem_end.max(sec.address.saturating_add(sec.vm_size()));
+        max_align = max_align.max(sec.align.max(1));
+    }
+    let address = min_addr?;
+    Some(TlsTemplate {
+        address,
+        file_size: max_file_end.saturating_sub(address),
+        memory_size: max_mem_end.saturating_sub(address),
+        align: max_align,
+    })
+}
+
+fn build_tls_dir_section(tpl: TlsTemplate, dir_rva: u32, is_pe32_plus: bool) -> Result<Vec<u8>> {
+    let mut w = ByteWriter::new(Endianness::Little);
+    let zero_fill = u32::try_from(tpl.memory_size.saturating_sub(tpl.file_size))
+        .ok()
+        .ok_or(Error::ValueOutOfRange("PE TLS zero fill"))?;
+    let align_code = if tpl.align.is_power_of_two() && tpl.align <= 8192 {
+        (tpl.align.trailing_zeros().saturating_add(1)) << 20
+    } else {
+        0
+    };
+    if is_pe32_plus {
+        let start = IMAGE_BASE64
+            .checked_add(tpl.address)
+            .ok_or(Error::ValueOutOfRange("PE TLS start address"))?;
+        let end = start
+            .checked_add(tpl.file_size)
+            .ok_or(Error::ValueOutOfRange("PE TLS end address"))?;
+        let idx_va = IMAGE_BASE64
+            .checked_add(u64::from(dir_rva))
+            .and_then(|v| v.checked_add(u64::from(TLS_DIRECTORY_SIZE_PE32PLUS)))
+            .ok_or(Error::ValueOutOfRange("PE TLS index address"))?;
+        w.write_u64(start);
+        w.write_u64(end);
+        w.write_u64(idx_va);
+        w.write_u64(0); // AddressOfCallBacks
+    } else {
+        let start = IMAGE_BASE32
+            .checked_add(
+                u32::try_from(tpl.address)
+                    .ok()
+                    .ok_or(Error::ValueOutOfRange("PE TLS start RVA"))?,
+            )
+            .ok_or(Error::ValueOutOfRange("PE TLS start address"))?;
+        let end = start
+            .checked_add(
+                u32::try_from(tpl.file_size)
+                    .ok()
+                    .ok_or(Error::ValueOutOfRange("PE TLS file size"))?,
+            )
+            .ok_or(Error::ValueOutOfRange("PE TLS end address"))?;
+        let idx_va = IMAGE_BASE32
+            .checked_add(dir_rva)
+            .and_then(|v| v.checked_add(TLS_DIRECTORY_SIZE_PE32))
+            .ok_or(Error::ValueOutOfRange("PE TLS index address"))?;
+        w.write_u32(start);
+        w.write_u32(end);
+        w.write_u32(idx_va);
+        w.write_u32(0); // AddressOfCallBacks
+    }
+    w.write_u32(zero_fill);
+    w.write_u32(align_code);
+    w.write_u32(0); // 4-byte TLS index slot referenced by AddressOfIndex
+    w.finish()
 }
 
 fn unique_section_index(sections: &[OutputSection], name: &str) -> Result<Option<usize>> {
@@ -784,42 +887,56 @@ fn ensure_section_size(actual: usize, expected: u32, what: &'static str) -> Resu
     Ok(())
 }
 
-/// Serializes `module` to canonical, deterministic PE32 or PE32+ executable bytes.
+/// Serializes `module` to canonical, deterministic PE32/PE32+ executable bytes or COFF
+/// relocatable `.obj` bytes (`ObjectKind::Relocatable`).
 ///
-/// Emits a DOS stub, `PE\0\0` signature, COFF header, optional header with data directories
-/// (imports, exports, base relocations, and `CodeView` debug metadata), section table, aligned
-/// section bodies, and an optional COFF symbol/string table. Pair with [`crate::read()`] or
-/// [`crate::Pe`] for round-trips.
+/// Executable images emit a DOS stub, `PE\0\0` signature, COFF header, optional header with data
+/// directories (imports, exports, base relocations, `CodeView` debug metadata, and TLS directory),
+/// section table, aligned section bodies, and an optional COFF symbol/string table. Relocatable
+/// objects emit a 20-byte COFF header (`SizeOfOptionalHeader = 0`), section headers (with
+/// `/offset` long section name support), raw section data, 10-byte `IMAGE_RELOCATION` tables, and
+/// a COFF symbol/string table. Pair with [`crate::read()`] or [`crate::Pe`] for round-trips.
 ///
 /// # Errors
 ///
-/// Returns an error if the module is not an executable, the architecture is unsupported, a section
-/// name exceeds eight bytes, or any computed offset or size exceeds the 32-bit fields PE provides.
+/// Returns an error if the module is neither an executable nor a relocatable object, the
+/// architecture is unsupported, a PE executable section name exceeds eight bytes, or any computed
+/// offset or size exceeds the 32-bit fields PE/COFF provides.
+#[expect(
+    clippy::too_many_lines,
+    reason = "validates PE/COFF invariants, dispatches relocatable COFF vs PE executable layout, and serializes"
+)]
 pub fn write(module: &ObjectModule) -> Result<Vec<u8>> {
-    if module.kind() != ObjectKind::Executable {
+    if !matches!(
+        module.kind(),
+        ObjectKind::Executable | ObjectKind::Relocatable
+    ) {
         return Err(Error::Unsupported(
-            "PE writer supports executable images only",
+            "PE writer supports executable and relocatable COFF images only",
         ));
     }
-    reject_unrepresentable_metadata(module)?;
-    if module.entry() == Some(0) {
-        return Err(Error::Malformed(
-            "PE entry point zero must be represented as absent",
-        ));
-    }
-    validate_entry_point(module)?;
     let target = module.target();
     if target.endian != Endianness::Little {
         return Err(Error::Unsupported(
             "PE writer supports little-endian targets",
         ));
     }
+    reject_unrepresentable_metadata(module)?;
     reject_initialized_bss(module)?;
     reject_initialized_section_size_mismatch(module)?;
     validate_target_shape(target.arch, target.ptr_width)?;
     let machine = machine(target.arch)?;
-    validate_opaque_base_relocations(module, machine)?;
     validate_relocations(module, machine)?;
+    if module.kind() == ObjectKind::Relocatable {
+        return write_coff_object(module, machine);
+    }
+    if module.entry() == Some(0) {
+        return Err(Error::Malformed(
+            "PE entry point zero must be represented as absent",
+        ));
+    }
+    validate_entry_point(module)?;
+    validate_opaque_base_relocations(module, machine)?;
     if module.relocation_count() != 0 {
         return Err(Error::Unsupported(
             "PE executable writer cannot emit unresolved relocations",
@@ -879,7 +996,7 @@ pub fn write(module: &ObjectModule) -> Result<Vec<u8>> {
             size_of_image.max(checked_align_up(end, SECTION_ALIGNMENT, "PE image size")?);
     }
 
-    let directories = data_directories(&sections, &placements)?;
+    let directories = data_directories(&sections, &placements, is_pe32_plus)?;
     let symbols = CoffSymbols::new(module, &sections, file_cursor)?;
 
     let layout = Layout {
@@ -900,6 +1017,241 @@ pub fn write(module: &ObjectModule) -> Result<Vec<u8>> {
     emit(module, &sections, &placements, &layout)
 }
 
+fn coff_align_characteristic(align: u64) -> Result<u32> {
+    if align <= 1 {
+        return Ok(1_u32 << 20); // IMAGE_SCN_ALIGN_1BYTES
+    }
+    if !align.is_power_of_two() || align > 8192 {
+        return Err(Error::Malformed(
+            "COFF section alignment is not representable",
+        ));
+    }
+    Ok((align.trailing_zeros().saturating_add(1)) << 20)
+}
+
+struct ObjSecLayout {
+    raw_ptr: u32,
+    raw_size: u32,
+    reloc_ptr: u32,
+    reloc_count: u16,
+    chars: u32,
+    relocs: Vec<(u32, u32, u16)>,
+}
+
+#[expect(
+    clippy::too_many_lines,
+    reason = "emits canonical relocatable COFF .obj with header, sections, relocations, and symbol/string tables"
+)]
+fn write_coff_object(module: &ObjectModule, machine: u16) -> Result<Vec<u8>> {
+    if module.entry().is_some()
+        || !module.imports().is_empty()
+        || !module.exports().is_empty()
+        || module.tls_template().is_some()
+        || !module.debug().is_empty()
+    {
+        return Err(Error::Unsupported(
+            "COFF relocatable object does not model entry points, imports, exports, TLS directories, or debug metadata",
+        ));
+    }
+
+    let is_32bit = module.target().ptr_width == PtrWidth::W32;
+    let sections: Vec<OutputSection> = module
+        .sections()
+        .map(|(id, sec)| OutputSection::from_module(module, id, sec))
+        .collect::<Result<Vec<_>>>()?;
+    let section_count = u16::try_from(sections.len())
+        .ok()
+        .ok_or(Error::ValueOutOfRange("COFF section count"))?;
+
+    // Pre-build COFF string table so `/offset` long section names and long symbol names share it.
+    let mut strings = ByteWriter::new(Endianness::Little);
+    strings.write_u32(4);
+    let mut encoded_sec_names: Vec<[u8; 8]> = Vec::with_capacity(sections.len());
+    for sec in &sections {
+        let raw = sec.name.as_bytes();
+        if raw.len() <= 8 {
+            let mut buf = [0_u8; 8];
+            for (slot, &b) in buf.iter_mut().zip(raw) {
+                *slot = b;
+            }
+            encoded_sec_names.push(buf);
+        } else {
+            let str_off = u32_of(strings.position(), "COFF string offset")?;
+            strings.write_bytes(raw);
+            strings.write_u8(0);
+            let slash = format!("/{str_off}");
+            if slash.len() > 8 {
+                return Err(Error::ValueOutOfRange("COFF long section name offset"));
+            }
+            let mut buf = [0_u8; 8];
+            for (slot, &b) in buf.iter_mut().zip(slash.as_bytes()) {
+                *slot = b;
+            }
+            encoded_sec_names.push(buf);
+        }
+    }
+
+    // Build symbol entries appending long symbol names to `strings`.
+    let mut sym_entries = ByteWriter::new(Endianness::Little);
+    let mut sym_count = 0_u32;
+    for (_, symbol) in module.symbols() {
+        let name = module.resolve(symbol.name)?;
+        write_symbol_name(&mut sym_entries, &mut strings, name)?;
+        let fields = coff_symbol_fields(&sections, symbol)?;
+        sym_entries.write_u32(fields.value);
+        sym_entries.write_u16(fields.section_number);
+        let ty = if symbol.kind == SymbolKind::Function {
+            SYM_DTYPE_FUNCTION
+        } else {
+            0
+        };
+        sym_entries.write_u16(ty);
+        sym_entries.write_u8(fields.storage_class);
+        sym_entries.write_u8(0);
+        sym_count = sym_count
+            .checked_add(1)
+            .ok_or(Error::ValueOutOfRange("COFF symbol count"))?;
+    }
+    let string_len = u32_of(strings.position(), "COFF string table")?;
+    strings.patch_u32(0, string_len)?;
+    let string_bytes = strings.finish()?;
+    let sym_bytes = sym_entries.finish()?;
+
+    // Plan file layout: 20-byte header + N*40-byte section headers + [raw data + relocs]* + symtab + strtab.
+    let header_end = COFF_HEADER_SIZE
+        .checked_add(SECTION_HEADER_SIZE.saturating_mul(u32::from(section_count)))
+        .ok_or(Error::ValueOutOfRange("COFF header size"))?;
+    let mut cursor = header_end;
+
+    let mut sec_layouts: Vec<ObjSecLayout> = Vec::with_capacity(sections.len());
+    for (sec, (_, mod_sec)) in sections.iter().zip(module.sections()) {
+        let align_char = coff_align_characteristic(mod_sec.align)?;
+        let chars = characteristics(sec) | align_char;
+        let (raw_ptr, raw_size) = if sec.kind == SectionKind::Bss {
+            (0, virtual_size(sec)?)
+        } else if sec.data.is_empty() {
+            (0, 0)
+        } else {
+            cursor = checked_align_up(cursor, 4, "COFF section raw pointer")?;
+            let ptr = cursor;
+            let sz = u32_of(sec.data.len(), "COFF section raw size")?;
+            cursor = cursor
+                .checked_add(sz)
+                .ok_or(Error::ValueOutOfRange("COFF file size"))?;
+            (ptr, sz)
+        };
+        let mut relocs = Vec::new();
+        for (_, reloc) in module.relocations() {
+            if Some(reloc.section) == sec.origin {
+                if reloc.addend != 0 {
+                    return Err(Error::Unsupported(
+                        "COFF object relocation must encode addend implicitly in section bytes",
+                    ));
+                }
+                let rva = u32::try_from(reloc.offset)
+                    .ok()
+                    .ok_or(Error::ValueOutOfRange("COFF relocation offset"))?;
+                let rtype = coff_reloc_type(machine, reloc.kind)?;
+                relocs.push((rva, reloc.symbol.raw(), rtype));
+            }
+        }
+        let reloc_count = u16::try_from(relocs.len())
+            .ok()
+            .ok_or(Error::ValueOutOfRange("COFF relocation count"))?;
+        let reloc_ptr = if reloc_count == 0 {
+            0
+        } else {
+            cursor = checked_align_up(cursor, 4, "COFF relocation table")?;
+            let ptr = cursor;
+            let rel_bytes = u32::from(reloc_count)
+                .checked_mul(RELOCATION_ENTRY_SIZE)
+                .ok_or(Error::ValueOutOfRange("COFF relocation table"))?;
+            cursor = cursor
+                .checked_add(rel_bytes)
+                .ok_or(Error::ValueOutOfRange("COFF file size"))?;
+            ptr
+        };
+        sec_layouts.push(ObjSecLayout {
+            raw_ptr,
+            raw_size,
+            reloc_ptr,
+            reloc_count,
+            chars,
+            relocs,
+        });
+    }
+
+    let has_sym_or_str = sym_count != 0 || string_bytes.len() > 4;
+    let sym_ptr = if has_sym_or_str {
+        checked_align_up(cursor, 4, "COFF symbol table")?
+    } else {
+        0
+    };
+    let total_size = if has_sym_or_str {
+        u64::from(sym_ptr)
+            .checked_add(u64::try_from(sym_bytes.len()).unwrap_or(0))
+            .and_then(|v| v.checked_add(u64::try_from(string_bytes.len()).unwrap_or(0)))
+            .ok_or(Error::ValueOutOfRange("COFF object size"))?
+    } else {
+        u64::from(cursor)
+    };
+    if total_size > MAX_MATERIALIZED_PE_BYTES {
+        return Err(Error::ValueOutOfRange("COFF object size"));
+    }
+
+    let mut w = ByteWriter::new(Endianness::Little);
+    w.try_reserve_exact(usize::try_from(total_size).unwrap_or(0))?;
+    // 20-byte COFF header
+    w.write_u16(machine);
+    w.write_u16(section_count);
+    w.write_u32(0); // TimeDateStamp
+    w.write_u32(sym_ptr);
+    w.write_u32(sym_count);
+    w.write_u16(0); // SizeOfOptionalHeader = 0
+    w.write_u16(if is_32bit {
+        IMAGE_FILE_32BIT_MACHINE
+    } else {
+        0
+    });
+
+    // 40-byte section headers
+    for (name_buf, sl) in encoded_sec_names.iter().zip(&sec_layouts) {
+        w.write_bytes(name_buf);
+        w.write_u32(0); // VirtualSize = 0 in COFF .obj
+        w.write_u32(0); // VirtualAddress = 0 in COFF .obj
+        w.write_u32(sl.raw_size);
+        w.write_u32(sl.raw_ptr);
+        w.write_u32(sl.reloc_ptr);
+        w.write_u32(0); // PointerToLinenumbers
+        w.write_u16(sl.reloc_count);
+        w.write_u16(0); // NumberOfLinenumbers
+        w.write_u32(sl.chars);
+    }
+
+    // Section raw bytes + per-section relocation records
+    for (sec, sl) in sections.iter().zip(&sec_layouts) {
+        if sl.raw_ptr != 0 {
+            pad_to(&mut w, sl.raw_ptr)?;
+            w.write_bytes(&sec.data);
+        }
+        if sl.reloc_ptr != 0 {
+            pad_to(&mut w, sl.reloc_ptr)?;
+            for &(rva, sym_idx, rtype) in &sl.relocs {
+                w.write_u32(rva);
+                w.write_u32(sym_idx);
+                w.write_u16(rtype);
+            }
+        }
+    }
+
+    if has_sym_or_str {
+        pad_to(&mut w, sym_ptr)?;
+        w.write_bytes(&sym_bytes);
+        w.write_bytes(&string_bytes);
+    }
+    w.finish()
+}
+
 fn reject_unrepresentable_metadata(module: &ObjectModule) -> Result<()> {
     if module.symbols().any(|(_, symbol)| {
         matches!(
@@ -909,11 +1261,9 @@ fn reject_unrepresentable_metadata(module: &ObjectModule) -> Result<()> {
     }) {
         return Err(Error::Unsupported("PE ELF-specific symbol semantics"));
     }
-    if module.tls_template().is_some()
-        || module.sections().any(|(_, section)| section.flags.tls)
-        || module
-            .symbols()
-            .any(|(_, symbol)| symbol.kind == SymbolKind::Tls)
+    let computed_tls = compute_pe_tls_template(module);
+    if let Some(tpl) = module.tls_template()
+        && computed_tls != Some(tpl)
     {
         return Err(Error::Unsupported("PE TLS metadata"));
     }
@@ -932,14 +1282,22 @@ fn reject_unrepresentable_metadata(module: &ObjectModule) -> Result<()> {
         .external_files()
         .iter()
         .any(|file| file.format() == DebugFileFormat::Pdb);
+    let has_tls_projection = computed_tls.is_some();
     for (_, section) in module.sections() {
         let name = module.resolve(section.name)?;
         reject_nul(name, "PE section name contains NUL")?;
         if matches!(name, ".idata") && module.imports().is_empty()
             || matches!(name, ".edata") && module.exports().is_empty()
             || matches!(name, ".cvdbg") && !has_pdb_projection
+            || matches!(name, ".tlsdir") && !has_tls_projection
         {
             return Err(Error::Unsupported("orphan PE projection section"));
+        }
+        let is_tls_name = is_tls_section_name(name);
+        if section.flags.tls != is_tls_name
+            || (section.flags.tls && !matches!(section.kind, SectionKind::Data | SectionKind::Bss))
+        {
+            return Err(Error::Unsupported("PE TLS metadata"));
         }
         if section.align > 1
             && (!section.align.is_power_of_two()
@@ -1041,7 +1399,7 @@ fn projected_pe_section_kind(name: &str, section: &Section) -> SectionKind {
         SectionKind::ReadOnlyData
     } else if name.starts_with(".debug") || name == ".cvdbg" {
         SectionKind::Debug
-    } else if name.starts_with(".data") || name.starts_with(".idata") {
+    } else if name.starts_with(".data") || name.starts_with(".idata") || is_tls_section_name(name) {
         SectionKind::Data
     } else {
         SectionKind::Other
@@ -1114,6 +1472,9 @@ fn validate_pe_symbol_projection(module: &ObjectModule, symbol: &SymbolEntry) ->
         return Err(Error::Unsupported("defined COFF symbol size"));
     }
     let name = module.resolve(symbol.name)?;
+    let in_tls_section = symbol
+        .section
+        .is_some_and(|sid| module.section(sid).flags.tls);
     let projected_kind = if symbol.section.is_none() {
         if symbol.kind == SymbolKind::Function {
             SymbolKind::Function
@@ -1122,6 +1483,8 @@ fn validate_pe_symbol_projection(module: &ObjectModule, symbol: &SymbolEntry) ->
         }
     } else if symbol.kind == SymbolKind::Function {
         SymbolKind::Function
+    } else if in_tls_section {
+        SymbolKind::Tls
     } else if symbol.value == 0 && name.starts_with('.') {
         SymbolKind::Section
     } else {
@@ -1277,20 +1640,31 @@ struct DataDir {
     size: u32,
 }
 
-fn data_directories(sections: &[OutputSection], placements: &[Placement]) -> Result<[DataDir; 16]> {
+fn data_directories(
+    sections: &[OutputSection],
+    placements: &[Placement],
+    is_pe32_plus: bool,
+) -> Result<[DataDir; 16]> {
     let mut dirs = [DataDir { rva: 0, size: 0 }; 16];
     for (section, placement) in sections.iter().zip(placements) {
-        let (slot, is_debug) = match section.name.as_str() {
-            ".edata" => (&mut dirs[DIRECTORY_EXPORT], false),
-            ".idata" => (&mut dirs[DIRECTORY_IMPORT], false),
-            ".reloc" => (&mut dirs[DIRECTORY_BASERELOC], false),
-            ".cvdbg" => (&mut dirs[DIRECTORY_DEBUG], true),
+        let (slot, fixed_size) = match section.name.as_str() {
+            ".edata" => (&mut dirs[DIRECTORY_EXPORT], None),
+            ".idata" => (&mut dirs[DIRECTORY_IMPORT], None),
+            ".reloc" => (&mut dirs[DIRECTORY_BASERELOC], None),
+            ".cvdbg" => (&mut dirs[DIRECTORY_DEBUG], Some(DEBUG_DIRECTORY_SIZE)),
+            ".tlsdir" => (
+                &mut dirs[DIRECTORY_TLS],
+                Some(if is_pe32_plus {
+                    TLS_DIRECTORY_SIZE_PE32PLUS
+                } else {
+                    TLS_DIRECTORY_SIZE_PE32
+                }),
+            ),
             _ => continue,
         };
-        let size = if is_debug {
-            DEBUG_DIRECTORY_SIZE
-        } else {
-            u32_of(section.data.len(), "data directory size")?
+        let size = match fixed_size {
+            Some(sz) => sz,
+            None => u32_of(section.data.len(), "data directory size")?,
         };
         *slot = DataDir {
             rva: placement.rva,
@@ -1340,9 +1714,22 @@ fn coff_reloc_type(machine: u16, kind: RelocKind) -> Result<u16> {
         let raw = u16::try_from(raw)
             .ok()
             .ok_or(Error::ValueOutOfRange("COFF relocation type"))?;
-        if machine != IMAGE_FILE_MACHINE_AMD64
-            || !(PE_RELOC_AMD64_REL32_1..=PE_RELOC_AMD64_REL32_5).contains(&raw)
-        {
+        let allowed = match machine {
+            IMAGE_FILE_MACHINE_AMD64 => {
+                (PE_RELOC_AMD64_REL32_1..=PE_RELOC_AMD64_REL32_5).contains(&raw)
+                    || raw == PE_RELOC_AMD64_SECREL
+            }
+            IMAGE_FILE_MACHINE_I386 => raw == PE_RELOC_I386_SECREL,
+            IMAGE_FILE_MACHINE_ARM64 => matches!(
+                raw,
+                PE_RELOC_ARM64_BRANCH26
+                    | PE_RELOC_ARM64_PAGEBASE_REL21
+                    | PE_RELOC_ARM64_PAGEOFFSET_12A
+                    | PE_RELOC_ARM64_SECREL
+            ),
+            _ => false,
+        };
+        if !allowed {
             return Err(Error::Unsupported("COFF relocation type"));
         }
         return Ok(raw);
@@ -1948,7 +2335,7 @@ mod coverage_tests {
     #[test]
     fn writer_and_symbol_validation_errors_are_covered() {
         let mut non_executable = module(TargetSpec::x86_64());
-        non_executable.set_kind(ObjectKind::Relocatable);
+        non_executable.set_kind(ObjectKind::Shared);
         assert!(write(&non_executable).is_err());
 
         let mut explicit_zero = module(TargetSpec::x86_64());
@@ -2378,7 +2765,7 @@ mod coverage_tests {
         }];
 
         patch_debug_sections(&mut sections, &placements).unwrap();
-        let dirs = data_directories(&sections, &placements).unwrap();
+        let dirs = data_directories(&sections, &placements, true).unwrap();
 
         assert_eq!(dirs[DIRECTORY_DEBUG].rva, SECTION_ALIGNMENT);
         assert_eq!(dirs[DIRECTORY_DEBUG].size, DEBUG_DIRECTORY_SIZE);

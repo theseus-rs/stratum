@@ -11,7 +11,7 @@ use crate::inst::{
 };
 use crate::isel::common::emit_parallel_reg_moves;
 use crate::isel::common::word::checked_branch_disp;
-use crate::model::{LirBlockId, LirFunction, LirModule};
+use crate::model::{LirBlockId, LirFunction, LirGlobalId, LirModule, LirSection};
 use crate::target::{AbiLocation, LirTarget, PhysReg, RegClass};
 use stratum_diagnostics::Span;
 use stratum_mir::AtomicRmwOp;
@@ -43,6 +43,7 @@ pub(crate) fn emit_function(module: &LirModule, func: &LirFunction) -> Result<Em
 }
 
 struct X64Isel<'a> {
+    module: &'a LirModule,
     target: LirTarget,
     func: &'a LirFunction,
     code: CodeEmitter,
@@ -78,6 +79,7 @@ impl<'a> X64Isel<'a> {
             .saturating_add(func.frame.outgoing_arg_size);
         let alloc_size = align_up_u32(raw, 16).unwrap_or(raw);
         Self {
+            module,
             target,
             func,
             code: CodeEmitter::new(),
@@ -522,17 +524,44 @@ impl<'a> X64Isel<'a> {
         self.code.push(b, span);
     }
 
+    fn emit_global_addr(&mut self, dst: u8, global: LirGlobalId, addend: i64, span: Span) {
+        let is_tls = matches!(
+            self.module.global(global).section,
+            LirSection::TData | LirSection::TBss
+        );
+        if is_tls && self.target == LirTarget::X86_64SysV {
+            // ELF Local-Exec TLS:
+            //   movq %fs:0, dst             (64 REX.W 8B modrm(0, dst, 4) 25 00 00 00 00)
+            //   addq $sym@tpoff + addend, dst (REX.W 81 modrm(3, 0, dst) imm32 [R_X86_64_TPOFF32=23])
+            let rex_ld = rex_byte(true, dst, 0, 0);
+            let modrm_ld = ((dst & 7) << 3) | 4;
+            self.code
+                .push(vec![0x64, rex_ld, 0x8B, modrm_ld, 0x25, 0, 0, 0, 0], span);
+            let rex_add = rex_byte(true, 0, 0, dst);
+            let modrm_add = 0xC0 | (dst & 7);
+            self.code.push_with_fixup(
+                vec![rex_add, 0x81, modrm_add, 0, 0, 0, 0],
+                span,
+                EmittedFixup {
+                    offset: 3,
+                    width: 4,
+                    target: LirSymbolRef::Global(global),
+                    kind: RelocKind::Other(23), // R_X86_64_TPOFF32
+                    addend,
+                    pc_relative: Some(false),
+                },
+            );
+        } else {
+            self.emit_lea_rip(dst, LirSymbolRef::Global(global), addend, span);
+        }
+    }
+
     fn resolve_addr(&mut self, addr: AddrMode, scratch: u8, span: Span) -> (u8, i32) {
         match addr {
             AddrMode::BaseOffset { base, offset } => (self.load_vreg(base, scratch, span), offset),
             AddrMode::FrameOffset { slot, offset } => (RBP, self.slot_fp_off(slot) + offset),
             AddrMode::GlobalOffset { global, offset } => {
-                self.emit_lea_rip(
-                    scratch,
-                    LirSymbolRef::Global(global),
-                    i64::from(offset),
-                    span,
-                );
+                self.emit_global_addr(scratch, global, i64::from(offset), span);
                 (scratch, 0)
             }
         }
@@ -625,7 +654,7 @@ impl<'a> X64Isel<'a> {
             }
             LirInstKind::GlobalAddr { dst, global } => {
                 let d = self.dst_reg(*dst, R10);
-                self.emit_lea_rip(d, LirSymbolRef::Global(*global), 0, span);
+                self.emit_global_addr(d, *global, 0, span);
                 self.commit_dst(*dst, d, span);
             }
             LirInstKind::FuncAddr { dst, func } => {
@@ -1674,6 +1703,7 @@ impl<'a> X64Isel<'a> {
                         self.code.push(vec![0x41, 0xFF, 0xD3], span); // call r11
                     }
                 }
+                self.code.record_call_site();
                 let ret_items: Vec<(VReg, AbiLocation)> =
                     rets.iter().map(|r| (r.vreg, r.loc)).collect();
                 self.materialize_abi_reg_inputs(&ret_items, span);
