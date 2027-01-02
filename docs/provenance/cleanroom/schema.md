@@ -92,6 +92,18 @@ The schema is intentionally simple and reviewable. Family-specific extensions
 are allowed only when documented in the same file and consumed by clean-room
 generator/runtime code.
 
+For numeric ranges, `bit_numbering = "lsb0"` numbers from the low end of the
+instruction word and `"msb0"` from the high end. Ranges are inclusive; commas
+separate discontiguous fields. Neither setting determines byte order. The
+MN10200 and MN10300 records separately specify
+`opcode_order = "most-significant-byte-first"` for the one- or two-byte
+opcode prefix only. Trailing operands are not part of the prefix. See the
+individual records for the disambiguation rule.
+
+For baseline public manuals, include `url` and `sha256` (or the existing
+`artifact_sha256` spelling) in each neutral source table, matching the reviewed
+PDF pin in `spec-sources/<family>.toml`.
+
 `approved` files must use structured `[[sources]]` and `[[forms]]` tables;
 families with `cleanroom_policy = "two-team-black-box"` must also provide
 `be/asm/<family>/AUDIT.md` and `be/asm/<family>/THIRD_PARTY_NOTICES.md`. A

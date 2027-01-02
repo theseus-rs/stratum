@@ -28,4 +28,5 @@ pub use pipeline::{
 pub use stratum_asm::{AsmModule, AsmTarget};
 pub use stratum_diagnostics::Diagnostic;
 pub use stratum_gas_conditionals::Environment;
+pub use stratum_gas_directives::RiscvProfile;
 pub use stratum_gas_layout::Layout;

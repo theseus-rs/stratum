@@ -200,8 +200,16 @@ pub struct AssembleOptions {
     pub size: Option<OutputSize>,
     /// `-march=` value, if any.
     pub march: Option<String>,
+    /// RISC-V ABI selected by `-mabi=`.
+    pub mabi: Option<String>,
     /// `-mcpu=` value, if any.
     pub mcpu: Option<String>,
+    /// AVR machine selected by `-mmcu=`.
+    pub mmcu: Option<String>,
+    /// C-SKY hardware floating-point profile.
+    pub hard_float: bool,
+    /// Start ARM assembly in Thumb mode (`-mthumb`).
+    pub thumb: bool,
     /// `-mtune=` value, if any.
     pub mtune: Option<String>,
     /// Whether debug-info generation was requested (`-g`, `--gdwarf-*`, `--gstabs*`).
@@ -262,7 +270,11 @@ impl Default for AssembleOptions {
             endian: None,
             size: None,
             march: None,
+            mabi: None,
             mcpu: None,
+            mmcu: None,
+            hard_float: false,
+            thumb: false,
             mtune: None,
             debug: false,
             warnings: true,
@@ -649,6 +661,8 @@ fn parse_one<'a>(
         }
         "-EL" => options.endian = Some(Endianness::Little),
         "-EB" => options.endian = Some(Endianness::Big),
+        "-mhard-float" => options.hard_float = true,
+        "-mthumb" => options.thumb = true,
         "--32" => options.size = Some(OutputSize::Bits32),
         "--64" => options.size = Some(OutputSize::Bits64),
         "--x32" => options.size = Some(OutputSize::X32),
@@ -729,8 +743,12 @@ fn parse_prefixed(arg: &str, options: &mut AssembleOptions) -> Result<Flow, Stri
         options.defsyms.push(parsed);
     } else if let Some(value) = arg.strip_prefix("-march=") {
         options.march = Some(parse_non_empty_option("-march", value)?);
+    } else if let Some(value) = arg.strip_prefix("-mabi=") {
+        options.mabi = Some(parse_non_empty_option("-mabi", value)?);
     } else if let Some(value) = arg.strip_prefix("-mcpu=") {
         options.mcpu = Some(parse_non_empty_option("-mcpu", value)?);
+    } else if let Some(value) = arg.strip_prefix("-mmcu=") {
+        options.mmcu = Some(parse_non_empty_option("-mmcu", value)?);
     } else if let Some(value) = arg.strip_prefix("-mtune=") {
         options.mtune = Some(parse_non_empty_option("-mtune", value)?);
     } else if let Some(value) = arg.strip_prefix("--compress-debug-sections=") {
@@ -965,6 +983,10 @@ pub fn usage() -> String {
     text.push_str("  --compress-debug-sections[=M] select debug section compression mode\n");
     text.push_str("  --nocompress-debug-sections   disable debug section compression\n");
     text.push_str("  -march=<A>, -mcpu=<C>, -mtune=<T>  record target architecture/CPU tuning\n");
+    text.push_str("  -mmcu=<M>                     select AVR architecture (avr2, avr3, avr5)\n");
+    text.push_str("  -mthumb                       start ARM assembly in Thumb mode\n");
+    text.push_str("  -mcpu=ck860f -mhard-float     select C-SKY CK860F with floating point\n");
+    text.push_str("  -march=rv... -mabi=<ABI>      select RISC-V ISA and ABI\n");
     text.push_str("  -a[cdghlms]*[=<file>]         emit an assembly listing to stdout or <file>\n");
     text.push_str("  --listing-lhs-width=<N>       set listing hex column width\n");
     text.push_str("  --listing-rhs-width=<N>       set listing source column width\n");
@@ -1091,7 +1113,11 @@ fn detect_binary_format(triple: &str) -> Option<BinaryFormat> {
     {
         Some(BinaryFormat::Pe)
     } else if triple.starts_with("wasm32") || triple.starts_with("wasm64") {
-        Some(BinaryFormat::Wasm)
+        Some(if triple.ends_with("-elf") {
+            BinaryFormat::Elf
+        } else {
+            BinaryFormat::Wasm
+        })
     } else {
         None
     }
@@ -1172,10 +1198,46 @@ fn resolve_target(options: &AssembleOptions) -> Result<(TargetSpec, Option<Binar
     if let Some(size) = options.size {
         spec = apply_output_size(spec, size)?;
     }
+    if matches!(spec.arch, Architecture::Riscv32 | Architecture::Riscv64)
+        && let Some(march) = options.march.as_deref()
+    {
+        let size = if march.starts_with("rv32") {
+            OutputSize::Bits32
+        } else {
+            OutputSize::Bits64
+        };
+        if options.size.is_some_and(|requested| requested != size) {
+            return Err(String::from(
+                "error: RISC-V -march conflicts with output size",
+            ));
+        }
+        spec = apply_output_size(spec, size)?;
+    }
     if let Some(endian) = options.endian {
         spec.endian = endian;
     }
     Ok((spec, format))
+}
+
+#[cfg(feature = "std")]
+fn riscv_profile(
+    options: &AssembleOptions,
+    arch: Architecture,
+) -> Result<Option<stratum_gas::RiscvProfile>, String> {
+    let default = match arch {
+        Architecture::Riscv32 => "rv32g",
+        Architecture::Riscv64 => "rv64imafd",
+        _ if options.mabi.is_some() => {
+            return Err(String::from("error: -mabi requires a RISC-V target"));
+        }
+        _ => return Ok(None),
+    };
+    let march = options.march.as_deref().unwrap_or(default);
+    stratum_gas::RiscvProfile::new(march, options.mabi.as_deref())
+        .map(Some)
+        .ok_or_else(|| {
+            format!("error: unsupported RISC-V architecture or incompatible ABI for `{march}`")
+        })
 }
 
 fn render_diagnostics_gas(
@@ -1604,10 +1666,73 @@ fn fold_data_into_text_source(source: &str) -> String {
 }
 
 #[cfg(feature = "std")]
-fn prepend_altmacro(inputs: &mut InputSources) -> usize {
-    let shift = ALTMACRO_PREFIX.len();
+fn target_preamble(options: &AssembleOptions, arch: Architecture) -> Result<String, String> {
+    if options.thumb && arch != Architecture::Arm {
+        return Err(String::from("error: -mthumb requires an ARM target"));
+    }
+    if options.hard_float && arch != Architecture::Csky {
+        return Err(String::from("error: -mhard-float requires a C-SKY target"));
+    }
+    if let Some(mcu) = options.mmcu.as_deref() {
+        if arch != Architecture::Avr {
+            return Err(String::from("error: -mmcu requires an AVR target"));
+        }
+        return match mcu {
+            "avr2" | "avr3" | "avr5" => Ok(format!(".arch {mcu}\n")),
+            _ => Err(format!("error: unknown AVR MCU `{mcu}`")),
+        };
+    }
+    if arch == Architecture::Csky {
+        return match options.mcpu.as_deref() {
+            Some("ck860f") => Ok(String::from(".cpu ck860f\n")),
+            Some("ck800") if !options.hard_float => Ok(String::from(".cpu ck800\n")),
+            None if !options.hard_float => Ok(String::new()),
+            Some("ck800") | None => Err(String::from("error: -mhard-float requires -mcpu=ck860f")),
+            Some(cpu) => Err(format!("error: unknown C-SKY CPU `{cpu}`")),
+        };
+    }
+    let mut prefix = String::new();
+    // Restrict command-line values to one identifier. The directive parser
+    // validates supported architectures and CPU names in one place.
+    let mut select = |directive: &str, value: &str| {
+        if !value
+            .bytes()
+            .all(|byte| byte.is_ascii_alphanumeric() || byte == b'-')
+        {
+            return Err(format!("error: invalid target name `{value}`"));
+        }
+        prefix.push_str(directive);
+        prefix.push_str(value);
+        prefix.push('\n');
+        Ok(())
+    };
+    match arch {
+        Architecture::Arm => {
+            if let Some(architecture) = &options.march {
+                select(".arch ", architecture)?;
+            }
+            if let Some(cpu) = &options.mcpu {
+                select(".cpu ", cpu)?;
+            }
+            if options.thumb {
+                prefix.push_str(".thumb\n");
+            }
+        }
+        Architecture::Mips => {
+            if let Some(architecture) = &options.march {
+                select(".module arch=", architecture)?;
+            }
+        }
+        _ => {}
+    }
+    Ok(prefix)
+}
+
+#[cfg(feature = "std")]
+fn prepend_directives(inputs: &mut InputSources, prefix: &str) -> usize {
+    let shift = prefix.len();
     let mut prefixed = String::with_capacity(shift + inputs.source.len());
-    prefixed.push_str(ALTMACRO_PREFIX);
+    prefixed.push_str(prefix);
     prefixed.push_str(&inputs.source);
     inputs.source = prefixed;
     for origin in &mut inputs.origins {
@@ -1890,6 +2015,14 @@ fn run_assemble_with_hooks_and_stdin(
             return 1;
         }
     };
+    let preamble = match target_preamble(options, target_spec.arch) {
+        Ok(prefix) => prefix,
+        Err(message) => {
+            eprintln!("{message}");
+            remove_failed_output(&options.output, &options.inputs);
+            return 1;
+        }
+    };
     let mut inputs = match read_inputs_with_limits_and_stdin(
         &options.inputs,
         options.keep_going,
@@ -1912,13 +2045,23 @@ fn run_assemble_with_hooks_and_stdin(
     if options.fold_data_into_text {
         inputs.source = fold_data_into_text_source(&inputs.source);
     }
-    let prefix_len = if options.alternate {
-        prepend_altmacro(&mut inputs)
-    } else {
-        0
-    };
+    let mut prefix_len = 0;
+    if options.alternate {
+        prefix_len += prepend_directives(&mut inputs, ALTMACRO_PREFIX);
+    }
+    if !preamble.is_empty() {
+        prefix_len += prepend_directives(&mut inputs, &preamble);
+    }
     let target = AsmTarget::from_spec(target_spec);
     let mut pipeline_options = build_pipeline_options(&options.defsyms);
+    pipeline_options.riscv_profile = match riscv_profile(options, target_spec.arch) {
+        Ok(profile) => profile,
+        Err(message) => {
+            eprintln!("{message}");
+            remove_failed_output(&options.output, &options.inputs);
+            return 1;
+        }
+    };
     if options.elf_stt_common == Some(ElfSttCommon::Yes) {
         pipeline_options = pipeline_options.with_elf_stt_common();
     }
@@ -5232,6 +5375,56 @@ mod tests {
     }
 
     #[test]
+    fn avr_and_csky_cli_profiles_reject_incompatible_or_untrusted_values() {
+        let dir = temp_dir("target-profiles");
+        let output = dir.join("out.o");
+        let input = dir.join("in.s");
+        std::fs::write(&input, ".text\nnop\n").unwrap();
+        for (triple, flag, expected) in [
+            ("avr-elf", "-mmcu=avr2", Some(2)),
+            ("avr-elf", "-mmcu=avr3", Some(3)),
+            ("avr-elf", "-mmcu=avr5", Some(5)),
+            ("csky-elf", "-mcpu=ck800", Some(0x2100_001f)),
+            ("csky-elf", "-mcpu=ck860f", Some(0x2100_200b)),
+            ("avr-elf", "-mmcu=avr5\n.byte 0", None),
+            ("avr-elf", "-mhard-float", None),
+            ("csky-elf", "-mmcu=avr5", None),
+            ("csky-elf", "-mhard-float", None),
+            ("csky-elf", "-mcpu=unknown", None),
+        ] {
+            let code = run_args(&args(&[
+                &format!("--target={triple}"),
+                flag,
+                "--alternate",
+                "-o",
+                output.to_str().unwrap(),
+                input.to_str().unwrap(),
+            ]));
+            if let Some(flags) = expected {
+                assert_eq!(code, 0, "{triple} {flag}");
+                let bytes = std::fs::read(&output).unwrap();
+                assert_eq!(
+                    stratum_elf::ElfFile::parse(&bytes).unwrap().header.flags,
+                    flags
+                );
+            } else {
+                assert_eq!(code, 1, "{triple} {flag}");
+                assert!(!output.exists());
+            }
+        }
+        assert!(parse_args(&args(&["-mmcu="])).is_err());
+        let mut options = AssembleOptions::default();
+        assert_eq!(
+            super::target_preamble(&options, Architecture::Csky),
+            Ok(String::new())
+        );
+        options.mcpu = Some(String::from("ck800"));
+        options.hard_float = true;
+        assert!(super::target_preamble(&options, Architecture::Csky).is_err());
+        std::fs::remove_dir_all(dir).unwrap();
+    }
+
+    #[test]
     fn resolve_target_handles_triples_sizes_endianness_and_formats() {
         assert_eq!(
             detect_binary_format("x86_64-apple-darwin"),
@@ -5262,7 +5455,7 @@ mod tests {
             detect_binary_format("wasm32-unknown-unknown"),
             Some(BinaryFormat::Wasm)
         );
-        assert_eq!(detect_binary_format("wasm64-elf"), Some(BinaryFormat::Wasm));
+        assert_eq!(detect_binary_format("wasm64-elf"), Some(BinaryFormat::Elf));
         assert_eq!(detect_binary_format("aarch64-linux-gnu"), None);
 
         let default = resolve_target(&AssembleOptions::default()).unwrap();

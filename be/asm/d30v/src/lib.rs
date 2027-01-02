@@ -810,6 +810,43 @@ mod tests {
     }
 
     #[test]
+    fn branch_targets_round_trip_without_saved_encoding() {
+        let backend = backend();
+        let mut module = AsmModule::new(AsmTarget::new(IsaFamily::D30v));
+        let imm = |v| Operand::Immediate(Expr::Integer(v));
+        for (name, target, canonical) in [
+            ("bra.s", 8, "bra"),
+            ("bra", -0x10_0000, "bra"),
+            ("bra", 0xF_FFF8, "bra"),
+            ("bra", -0x10_0001, "bra.l"),
+            ("bra.l", 9, "bra.l"),
+            ("repeati", -0x4000, "repeati"),
+            ("repeati", 0x3FF8, "repeati"),
+            ("repeati", 0x4001, "repeati.l"),
+            ("repeati.l/tx", -9, "repeati.l/tx"),
+        ] {
+            let mut insn = Instruction::new(0, module.intern(name).unwrap());
+            if name.starts_with("repeati") {
+                insn.operands.push(imm(6));
+            }
+            insn.operands.push(imm(target));
+            let bytes = backend.encode_instruction(&module, &insn).unwrap();
+            let (mut decoded, consumed) = backend
+                .decode_instruction(&mut module, &bytes)
+                .unwrap()
+                .unwrap();
+            assert_eq!(consumed, 8);
+            decoded.encoding = None;
+            assert_eq!(module.resolve(decoded.mnemonic).unwrap(), canonical);
+            assert_eq!(decoded.operands, insn.operands);
+            assert_eq!(
+                backend.encode_instruction(&module, &decoded).unwrap(),
+                bytes
+            );
+        }
+    }
+
+    #[test]
     fn encodes_short_vs_long_branches() {
         let backend = backend();
         let mut module = AsmModule::new(AsmTarget::new(IsaFamily::D30v));

@@ -71,12 +71,12 @@ fn split_t32_imm12(imm12: u32) -> (u16, u16) {
 pub(crate) fn encode_thumb(mnemonic: &str, operands: &str) -> Result<Encoded> {
     let ops = parse_rich(operands)?;
     let lower = mnemonic.to_ascii_lowercase();
-    let (base, force_wide) = if let Some(stripped) = lower.strip_suffix(".w") {
-        (stripped, true)
+    let (base, force_wide, force_narrow) = if let Some(stripped) = lower.strip_suffix(".w") {
+        (stripped, true, false)
     } else if let Some(stripped) = lower.strip_suffix(".n") {
-        (stripped, false)
+        (stripped, false, true)
     } else {
-        (lower.as_str(), false)
+        (lower.as_str(), false, false)
     };
 
     if base.starts_with("it")
@@ -168,7 +168,7 @@ pub(crate) fn encode_thumb(mnemonic: &str, operands: &str) -> Result<Encoded> {
         "pop" => encode_thumb_push_pop(true, force_wide, &ops),
         "ldm" | "ldmia" => encode_thumb_ldm_stm(true, &ops),
         "stm" | "stmia" => encode_thumb_ldm_stm(false, &ops),
-        "b" => encode_thumb_b(None, force_wide, &ops),
+        "b" => encode_thumb_b(None, force_wide, force_narrow, &ops),
         "bl" => encode_thumb_bl(&ops),
         "cbz" => encode_thumb_cbz(false, &ops),
         "cbnz" => encode_thumb_cbz(true, &ops),
@@ -180,7 +180,7 @@ pub(crate) fn encode_thumb(mnemonic: &str, operands: &str) -> Result<Encoded> {
                 && let Some(cond) = parse_cond_code(cond_str)
                 && cond < 14
             {
-                return encode_thumb_b(Some(cond), force_wide, &ops);
+                return encode_thumb_b(Some(cond), force_wide, force_narrow, &ops);
             }
             Err(Error::new(ErrorKind::UnknownMnemonic))
         }
@@ -861,7 +861,12 @@ fn encode_thumb_ldm_stm(is_load: bool, ops: &[RichOperand]) -> Result<Encoded> {
     t32(hw1, mask)
 }
 
-fn encode_thumb_b(cond: Option<u8>, force_wide: bool, ops: &[RichOperand]) -> Result<Encoded> {
+fn encode_thumb_b(
+    cond: Option<u8>,
+    force_wide: bool,
+    force_narrow: bool,
+    ops: &[RichOperand],
+) -> Result<Encoded> {
     let RichOperand::Target(expr) = expect_one(ops)? else {
         return Err(Error::new(ErrorKind::UnsupportedForm));
     };
@@ -871,13 +876,18 @@ fn encode_thumb_b(cond: Option<u8>, force_wide: bool, ops: &[RichOperand]) -> Re
     if disp % 2 != 0 {
         return Err(Error::new(ErrorKind::ImmediateOutOfRange));
     }
+    let wide = force_wide || (cond.is_none() && !(-2048..=2046).contains(&disp));
+    if force_narrow && wide {
+        return Err(Error::new(ErrorKind::ImmediateOutOfRange));
+    }
     let relocs = if is_sym {
         let (symbol, sym_addend) =
             symbol_ref(expr).ok_or(Error::new(ErrorKind::UnsupportedForm))?;
-        let kind = match (cond, force_wide) {
+        let kind = match (cond, wide) {
             (None, true) => RelocKind::ThmJump24,
             (None, false) => RelocKind::ThmJump11,
-            (Some(_), _) => RelocKind::ThmJump8,
+            (Some(_), true) => RelocKind::ThmJump19,
+            (Some(_), false) => RelocKind::ThmJump8,
         };
         vec![RelocReq {
             offset: 0,
@@ -890,6 +900,24 @@ fn encode_thumb_b(cond: Option<u8>, force_wide: bool, ops: &[RichOperand]) -> Re
     };
 
     if let Some(c) = cond {
+        if wide {
+            if !(-1_048_576..=1_048_574).contains(&disp) {
+                return Err(Error::new(ErrorKind::ImmediateOutOfRange));
+            }
+            // T3 B<cond> uses S:J2:J1:imm6:imm11:0, unlike T4 B's inverted J bits.
+            let raw = i32::try_from(disp).unwrap_or(0).cast_unsigned();
+            let first = 0xf000
+                | (((raw >> 20) & 1) as u16) << 10
+                | (u16::from(c) << 6)
+                | ((raw >> 12) as u16 & 0x3f);
+            let second = 0x8000
+                | (((raw >> 18) & 1) as u16) << 13
+                | (((raw >> 19) & 1) as u16) << 11
+                | ((raw >> 1) as u16 & 0x7ff);
+            let mut encoded = t32(first, second)?;
+            encoded.relocations = relocs;
+            return Ok(encoded);
+        }
         let halfs = disp / 2;
         if !(-128..=127).contains(&halfs) {
             return Err(Error::new(ErrorKind::ImmediateOutOfRange));
@@ -902,16 +930,14 @@ fn encode_thumb_b(cond: Option<u8>, force_wide: bool, ops: &[RichOperand]) -> Re
         });
     }
 
-    if !force_wide {
+    if !wide {
         let halfs = disp / 2;
-        if (-1024..=1023).contains(&halfs) {
-            let imm11 = i16::try_from(halfs).unwrap_or(0).cast_unsigned() & 0x7ff;
-            let hw = 0xe000 | imm11;
-            return Ok(Encoded {
-                bytes: hw.to_le_bytes().to_vec(),
-                relocations: relocs,
-            });
-        }
+        let imm11 = i16::try_from(halfs).unwrap_or(0).cast_unsigned() & 0x7ff;
+        let hw = 0xe000 | imm11;
+        return Ok(Encoded {
+            bytes: hw.to_le_bytes().to_vec(),
+            relocations: relocs,
+        });
     }
 
     let (hw1, hw2) = encode_t32_branch_offset(disp, false)?;

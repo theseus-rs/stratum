@@ -517,12 +517,24 @@ fn piped_stdin_assembles_explicit_dash_and_default_stdin() {
 }
 
 fn assemble_cli_target(dir: &std::path::Path, stem: &str, target: &str, source: &str) -> Vec<u8> {
+    assemble_cli_profile(dir, stem, target, source, &[])
+}
+
+fn assemble_cli_profile(
+    dir: &std::path::Path,
+    stem: &str,
+    target: &str,
+    source: &str,
+    flags: &[&str],
+) -> Vec<u8> {
     let input = dir.join(format!("{stem}.s"));
     let output = dir.join(format!("{stem}.o"));
     must(std::fs::write(&input, source));
     let result = must(
         Command::new(env!("CARGO_BIN_EXE_stratum-gas-as"))
-            .args([&format!("--target={target}"), "-o"])
+            .arg(format!("--target={target}"))
+            .args(flags)
+            .arg("-o")
             .arg(&output)
             .arg(&input)
             .output(),
@@ -562,9 +574,135 @@ fn multi_arch_targets_emit_expected_elf_macho_coff_aout_and_wasm_objects() {
     let pdp_bytes = assemble_cli_target(&dir, "pdp11", "pdp11-aout", ".text\n.word 0\n");
     assert_eq!(pdp_bytes.get(..2), Some([0x07, 0x01].as_slice()));
 
-    let wasm_bytes = assemble_cli_target(&dir, "wasm32", "wasm32-elf", ".data\n.byte 1, 2, 3\n");
+    let wasm_bytes = assemble_cli_target(
+        &dir,
+        "wasm32",
+        "wasm32-unknown-unknown",
+        ".data\n.byte 1, 2, 3\n",
+    );
     assert!(wasm_bytes.starts_with(b"\0asm"));
+    let wasm_elf = assemble_cli_target(&dir, "wasm32-elf", "wasm32-elf", ".text\nnop\n");
+    assert!(wasm_elf.starts_with(b"\x7fELF"));
 
+    must(std::fs::remove_dir_all(dir));
+}
+
+#[test]
+fn executable_replays_every_gnu_as_object_fixture() {
+    let dir = temp_dir("object-goldens");
+    let fixtures = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../../fixtures/gas");
+    let mut count = 0;
+    for family in stratum_gas_golden::GAS_ISA_FAMILIES {
+        let emit = fixtures.join(family.fixture_root).join("emit");
+        if !emit.is_dir() {
+            continue;
+        }
+        let triple = must_some(stratum_gas_golden::target_triple(family.name));
+        for entry in must(std::fs::read_dir(emit)) {
+            let path = must(entry).path();
+            if path.extension().and_then(|ext| ext.to_str()) != Some("o") {
+                continue;
+            }
+            let source = must(std::fs::read_to_string(path.with_extension("s")));
+            let triple = match (family.name, path.file_stem().and_then(|stem| stem.to_str())) {
+                ("mips", Some("split_le")) => "mipsel-linux-gnu",
+                ("riscv", Some("compressed32" | "branches32" | "pic32")) => "riscv32-elf",
+                _ => triple,
+            };
+            let flags: &[&str] = match path.file_stem().and_then(|stem| stem.to_str()) {
+                Some("rv64gc") => &["-march=rv64gc", "-mabi=lp64d"],
+                Some("rv32imac") => &["-march=rv32imac", "-mabi=ilp32"],
+                _ => &[],
+            };
+            let produced = assemble_cli_profile(&dir, "case", triple, &source, flags);
+            let reference = must(std::fs::read(&path));
+            assert_eq!(produced, reference, "{triple}: {}", path.display());
+            count += 1;
+        }
+    }
+    assert!(count >= 53, "expected all checked-in object fixtures");
+    must(std::fs::remove_dir_all(dir));
+}
+
+#[test]
+fn cli_profiles_select_source_modes_without_changing_diagnostic_lines() {
+    let dir = temp_dir("cli-profiles");
+    let input = dir.join("program.s");
+    let output = dir.join("program.o");
+    let run = |args: &[&str], source: &str| {
+        must(std::fs::write(&input, source));
+        must(
+            Command::new(env!("CARGO_BIN_EXE_stratum-gas-as"))
+                .args(args)
+                .arg("-o")
+                .arg(&output)
+                .arg(&input)
+                .output(),
+        )
+    };
+    let thumb = include_str!("../../../../fixtures/gas/arm/emit/thumb_relax.s")
+        .replace("\r\n", "\n")
+        .replace("\t.arch armv7-a\n\t.thumb\n", "");
+    let result = run(
+        &["--target=arm-none-eabi", "-mthumb", "-march=armv7-a"],
+        &thumb,
+    );
+    assert!(
+        result.status.success(),
+        "{}",
+        String::from_utf8_lossy(&result.stderr)
+    );
+    assert_eq!(
+        must(std::fs::read(&output)),
+        include_bytes!("../../../../fixtures/gas/arm/emit/thumb_relax.o")
+    );
+    let mips = include_str!("../../../../fixtures/gas/mips/emit/smoke.s")
+        .replace("\r\n", "\n")
+        .replace("\t.module arch=mips32r2\n", "");
+    let result = run(&["--target=mips-linux-gnu", "-march=mips32r2"], &mips);
+    assert!(
+        result.status.success(),
+        "{}",
+        String::from_utf8_lossy(&result.stderr)
+    );
+    assert_eq!(
+        must(std::fs::read(&output)),
+        include_bytes!("../../../../fixtures/gas/mips/emit/smoke.o")
+    );
+    let result = run(
+        &[
+            "--target=arm-none-eabi",
+            "-mthumb",
+            "-mcpu=cortex-a9",
+            "--alternate",
+        ],
+        ".text\n.error \"bad instruction\"\n",
+    );
+    assert!(!result.status.success());
+    let stderr = String::from_utf8_lossy(&result.stderr);
+    assert!(
+        stderr.contains(&format!("{}:2:", input.display())),
+        "{stderr}"
+    );
+    for args in [
+        ["--target=x86_64-linux-gnu", "-mabi=lp64"],
+        ["--target=riscv64-elf", "-mabi=ilp32d"],
+        ["--target=riscv64-elf", "-march=rv64invalid"],
+        ["--target=mips-linux-gnu", "-mthumb"],
+        ["--target=arm-none-eabi", "-march=armv7-a\n.byte 1"],
+        ["--target=arm-none-eabi", "-mcpu=unknown"],
+    ] {
+        assert!(!run(&args, ".text\nnop\n").status.success());
+        assert!(!output.exists());
+    }
+    for args in [
+        ["--target=riscv64-elf", "-march=rv32imac", "--64"],
+        ["--target=riscv64-elf", "-march=rv32imac", "-mabi=ilp32d"],
+        ["--target=riscv64-elf", "-march=rv64i", "-mabi=lp64f"],
+    ] {
+        assert!(!run(&args, "nop\n").status.success());
+        assert!(!output.exists());
+    }
     must(std::fs::remove_dir_all(dir));
 }
 

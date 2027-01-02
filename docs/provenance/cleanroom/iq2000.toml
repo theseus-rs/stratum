@@ -3,6 +3,8 @@ status = "approved"
 source_basis = "public-spec-plus-approved-black-box"
 implementation = "handwritten"
 cleanroom_policy = "two-team-black-box"
+# Partial field locations for syntax placeholders only; no operand semantics implied.
+bit_numbering = "lsb0"
 notes = "Approved under Stratum two-team clean-room black-box specification policy (adopted 2026-12-02; see docs/provenance/cleanroom/process-log.md). be/asm/iq2000 and its companion frontend encoder crate are publishable with AUDIT.md and THIRD_PARTY_NOTICES.md."
 
 [[sources]]
@@ -238,6 +240,11 @@ value = "0x00000008"
 feature = "iq2000"
 syntax = "jr <rs>"
 
+[[forms.operands]]
+name = "rs"
+kind = "register"
+bits = "25:21"
+
 [[forms]]
 mnemonic = "jalr"
 size = 4
@@ -255,6 +262,11 @@ mask = "0xfc1fffff"
 value = "0x0000000a"
 feature = "iq2000"
 syntax = "jcr <rs>"
+
+[[forms.operands]]
+name = "rs"
+kind = "register"
+bits = "25:21"
 
 [[forms]]
 mnemonic = "syscall"
@@ -751,6 +763,11 @@ value = "0x41000000"
 feature = "iq2000"
 syntax = "bc0f <disp16>"
 
+[[forms.operands]]
+name = "disp16"
+kind = "branch"
+bits = "15:0"
+
 [[forms]]
 mnemonic = "bc0t"
 size = 4
@@ -759,6 +776,11 @@ mask = "0xffff0000"
 value = "0x41010000"
 feature = "iq2000"
 syntax = "bc0t <disp16>"
+
+[[forms.operands]]
+name = "disp16"
+kind = "branch"
+bits = "15:0"
 
 [[forms]]
 mnemonic = "bc0fl"
@@ -769,6 +791,11 @@ value = "0x41020000"
 feature = "iq2000"
 syntax = "bc0fl <disp16>"
 
+[[forms.operands]]
+name = "disp16"
+kind = "branch"
+bits = "15:0"
+
 [[forms]]
 mnemonic = "bc0tl"
 size = 4
@@ -777,6 +804,11 @@ mask = "0xffff0000"
 value = "0x41030000"
 feature = "iq2000"
 syntax = "bc0tl <disp16>"
+
+[[forms.operands]]
+name = "disp16"
+kind = "branch"
+bits = "15:0"
 
 [[forms]]
 mnemonic = "bc3f"
@@ -787,6 +819,11 @@ value = "0x4d000000"
 feature = "iq2000"
 syntax = "bc3f <disp16>"
 
+[[forms.operands]]
+name = "disp16"
+kind = "branch"
+bits = "15:0"
+
 [[forms]]
 mnemonic = "bc3t"
 size = 4
@@ -795,6 +832,11 @@ mask = "0xffff0000"
 value = "0x4d010000"
 feature = "iq2000"
 syntax = "bc3t <disp16>"
+
+[[forms.operands]]
+name = "disp16"
+kind = "branch"
+bits = "15:0"
 
 [[forms]]
 mnemonic = "bc3fl"
@@ -805,6 +847,11 @@ value = "0x4d020000"
 feature = "iq2000"
 syntax = "bc3fl <disp16>"
 
+[[forms.operands]]
+name = "disp16"
+kind = "branch"
+bits = "15:0"
+
 [[forms]]
 mnemonic = "bc3tl"
 size = 4
@@ -813,6 +860,11 @@ mask = "0xffff0000"
 value = "0x4d030000"
 feature = "iq2000"
 syntax = "bc3tl <disp16>"
+
+[[forms.operands]]
+name = "disp16"
+kind = "branch"
+bits = "15:0"
 
 [[forms]]
 mnemonic = "j"
@@ -823,6 +875,11 @@ value = "0x08000000"
 feature = "iq2000"
 syntax = "j <target16>"
 
+[[forms.operands]]
+name = "target16"
+kind = "branch"
+bits = "15:0"
+
 [[forms]]
 mnemonic = "jal"
 size = 4
@@ -831,6 +888,11 @@ mask = "0xffff0000"
 value = "0x0c000000"
 feature = "iq2000"
 syntax = "jal <target16>"
+
+[[forms.operands]]
+name = "target16"
+kind = "branch"
+bits = "15:0"
 
 [[forms]]
 mnemonic = "mfc0"
@@ -994,6 +1056,11 @@ value = "0x48200000"
 feature = "iq2000"
 syntax = "luulck <rt>"
 
+[[forms.operands]]
+name = "rt"
+kind = "register"
+bits = "20:16"
+
 [[forms]]
 mnemonic = "lur"
 size = 4
@@ -1029,6 +1096,11 @@ mask = "0xffe0ffff"
 value = "0x48200004"
 feature = "iq2000"
 syntax = "lulck <rt>"
+
+[[forms.operands]]
+name = "rt"
+kind = "register"
+bits = "20:16"
 
 [[forms]]
 mnemonic = "lurl"
@@ -1111,6 +1183,11 @@ value = "0x48200010"
 feature = "iq2000"
 syntax = "srrd <rt>"
 
+[[forms.operands]]
+name = "rt"
+kind = "register"
+bits = "20:16"
+
 [[forms]]
 mnemonic = "srwr"
 size = 4
@@ -1129,6 +1206,11 @@ value = "0x48200014"
 feature = "iq2000"
 syntax = "srrdl <rt>"
 
+[[forms.operands]]
+name = "rt"
+kind = "register"
+bits = "20:16"
+
 [[forms]]
 mnemonic = "srwru"
 size = 4
@@ -1146,6 +1228,11 @@ mask = "0xffe0ffff"
 value = "0x48200016"
 feature = "iq2000"
 syntax = "srulck <rt>"
+
+[[forms.operands]]
+name = "rt"
+kind = "register"
+bits = "20:16"
 
 [[forms]]
 mnemonic = "wb"
@@ -1236,6 +1323,11 @@ mask = "0xffe0ffff"
 value = "0x4c20000a"
 feature = "iq2000"
 syntax = "traprel <rt>"
+
+[[forms.operands]]
+name = "rt"
+kind = "register"
+bits = "20:16"
 
 [[forms]]
 mnemonic = "chkhdr"

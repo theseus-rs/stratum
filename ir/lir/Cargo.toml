@@ -1,0 +1,53 @@
+[package]
+name = "stratum_lir"
+description = "Target-committed low-level intermediate representation, register allocator, and native code generator for Stratum"
+authors.workspace = true
+categories = ["compilers", "no-std"]
+edition.workspace = true
+keywords = ["lir", "codegen", "regalloc", "compiler", "stratum"]
+license.workspace = true
+repository.workspace = true
+rust-version.workspace = true
+version.workspace = true
+readme = "README.md"
+documentation = "https://docs.rs/stratum_lir"
+
+[dependencies]
+stratum_arena.workspace = true
+stratum_asm.workspace = true
+stratum_asm_targets.workspace = true
+stratum_diagnostics.workspace = true
+stratum_elf.workspace = true
+stratum_macho.workspace = true
+stratum_mir.workspace = true
+stratum_object_driver.workspace = true
+stratum_oir.workspace = true
+stratum_pe.workspace = true
+stratum_utils.workspace = true
+stratum_wasm.workspace = true
+
+[dev-dependencies]
+stratum_c_bridge.workspace = true
+stratum_c_lexer.workspace = true
+stratum_c_parser.workspace = true
+stratum_emu.workspace = true
+stratum_emu_avr.workspace = true
+stratum_emu_bpf.workspace = true
+stratum_emu_dlx.workspace = true
+stratum_emu_i8085.workspace = true
+stratum_emu_lm32.workspace = true
+stratum_emu_m6800.workspace = true
+stratum_emu_m6805.workspace = true
+stratum_emu_m6809.workspace = true
+stratum_emu_mcs48.workspace = true
+stratum_emu_mcs51.workspace = true
+stratum_emu_mos6502.workspace = true
+stratum_emu_moxie.workspace = true
+stratum_emu_msp430.workspace = true
+stratum_emu_pdp11.workspace = true
+stratum_emu_wdc65816.workspace = true
+stratum_emu_z80.workspace = true
+stratum_hir.workspace = true
+
+[lints]
+workspace = true

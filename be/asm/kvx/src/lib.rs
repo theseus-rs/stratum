@@ -296,6 +296,118 @@ mod tests {
         }
     }
 
+    fn decode(m: &mut AsmModule, bytes: &[u8]) -> (Instruction, usize) {
+        backend()
+            .decode_instruction(m, bytes)
+            .expect("decode")
+            .expect("known instruction")
+    }
+
+    #[test]
+    fn immx_takes_precedence_over_short_alu_aliases() {
+        let b = backend();
+        for rev in [Revision::Kv3V1, Revision::Kv3V2] {
+            let mut m = test_module(rev);
+            let rd = reg(&mut m, "$r5", "gpr", 5);
+            let rs = reg(&mut m, "$r17", "gpr", 17);
+            for (mnemonic, alias, low) in [
+                ("iorw", "copyw", 0),
+                ("iord", "copyd", 0),
+                ("sbfw", "negw", 0),
+                ("sbfd", "negd", 0),
+                ("eorw", "notw", 1023),
+                ("eord", "notd", 1023),
+                ("andw", "zxbd", 255),
+                ("andw", "zxwd", 1023),
+            ] {
+                let mut short = Instruction::new(0, m.intern(alias).expect("alias"));
+                short.operands = vec![rd.clone(), rs.clone()];
+                let bytes = b.encode_instruction(&m, &short).expect("encode alias");
+                let (decoded, used) = decode(&mut m, &bytes);
+                assert_eq!(used, 4);
+                assert_eq!(decoded.mnemonic, short.mnemonic);
+                assert_eq!(decoded.operands, short.operands);
+
+                for (high, len) in [(65536_i128, 8), (-(1_i128 << 45) + 65536, 12)] {
+                    let mut insn = Instruction::new(0, m.intern(mnemonic).expect("mnemonic"));
+                    let imm = Operand::Immediate(Expr::Integer(high + low));
+                    insn.operands = vec![rd.clone(), rs.clone(), imm];
+                    let bytes = b.encode_instruction(&m, &insn).expect("encode IMMX");
+                    assert_eq!(bytes.len(), len);
+                    let (mut decoded, used) = decode(&mut m, &bytes);
+                    assert_eq!(used, len, "{rev:?} {mnemonic} vs {alias}");
+                    assert_eq!(decoded.operands, insn.operands);
+                    decoded.encoding = None;
+                    let encoded = b.encode_instruction(&m, &decoded).expect("re-encode");
+                    assert_eq!(encoded, bytes);
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn immx_respects_bundle_boundaries() {
+        for rev in [Revision::Kv3V1, Revision::Kv3V2] {
+            let mut m = test_module(rev);
+            let copyw = 0x7a14_0011; // $r5 = $r17
+            let nop = 0x7f03_f000;
+            for words in [
+                [copyw, 64],
+                [copyw | PARALLEL_BIT, nop],
+                [copyw | PARALLEL_BIT, 0x1800_0040], // LSU tag
+            ] {
+                let bytes = codec::emit_words(&words);
+                let (decoded, used) = decode(&mut m, &bytes);
+                assert_eq!(used, 4);
+                assert_eq!(m.resolve(decoded.mnemonic).expect("alias"), "copyw");
+            }
+            // A new packet starts after the first extension, even with a matching tag.
+            let bytes = codec::emit_words(&[copyw | PARALLEL_BIT, 64, 64]);
+            let (decoded, used) = decode(&mut m, &bytes);
+            assert_eq!(used, 8);
+            let imm = Operand::Immediate(Expr::Integer(65536));
+            assert_eq!(decoded.operands.last(), Some(&imm));
+        }
+    }
+
+    #[test]
+    fn six_bit_shifts_decode_signed_but_bit_indices_stay_unsigned() {
+        let b = backend();
+        let imm = |value| Operand::Immediate(Expr::Integer(value));
+        for rev in [Revision::Kv3V1, Revision::Kv3V2] {
+            let mut m = test_module(rev);
+            let rd = reg(&mut m, "$r1", "gpr", 1);
+            let rs = reg(&mut m, "$r2", "gpr", 2);
+            for name in [
+                "sllw", "srlw", "sraw", "slld", "srld", "srad", "rorw", "rolw", "sllhqs", "srlhqs",
+                "srahqs", "sllwps", "srlwps", "srawps", "floatuw", "floatud", "floatw", "floatd",
+                "fixeduw", "fixedud", "fixedw", "fixedd",
+            ] {
+                let mut insn = Instruction::new(0, m.intern(name).expect("mnemonic"));
+                for (source, signed) in [(31, 31), (32, -32), (63, -1)] {
+                    insn.operands = vec![rd.clone(), rs.clone(), imm(source)];
+                    let bytes = b.encode_instruction(&m, &insn).expect("encode shift");
+                    let (mut decoded, used) = decode(&mut m, &bytes);
+                    assert_eq!(used, 4);
+                    assert_eq!(decoded.mnemonic, insn.mnemonic);
+                    let expected = imm(signed);
+                    assert_eq!(decoded.operands.last(), Some(&expected), "{name} {source}");
+                    decoded.encoding = None;
+                    let encoded = b.encode_instruction(&m, &decoded).expect("re-encode");
+                    assert_eq!(encoded, bytes);
+                }
+            }
+
+            let bytes = 0x6707_f802_u32.to_le_bytes(); // extfz $r1 = $r2, 63, 32
+            let (mut decoded, used) = decode(&mut m, &bytes);
+            assert_eq!(used, 4);
+            assert_eq!(decoded.operands, [rd, rs, imm(63), imm(32)]);
+            decoded.encoding = None;
+            let encoded = b.encode_instruction(&m, &decoded).expect("re-encode");
+            assert_eq!(encoded, bytes);
+        }
+    }
+
     #[test]
     fn unit_encode_and_decode_pipeline() {
         let b = backend();

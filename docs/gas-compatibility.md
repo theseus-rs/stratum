@@ -3,8 +3,8 @@
 Stratum ships a **GAS-compatible assembly frontend** that lives *alongside* the canonical
 Stratum assembly surface (`fe/asm/*`). Its goal is **byte-identical** output versus GNU `as`
 (**GNU Binutils 2.47**). Full object-file byte identity is verified for supported x86-64 ELF
-inputs (`object_identity: Complete`), multi-architecture ELF object parity is verified against GNU
-`as` 2.47 smoke objects for `aarch64`, `arm`, and `riscv64` (`object_identity: Partial`), 11
+inputs (`object_identity: Complete`). Five other families have byte-identical ELF smoke
+objects (`object_identity: Partial`): AArch64, ARM, M68K, MIPS and RISC-V. Eleven
 families ship relocation emitters (`relocations: Partial`), and all 74 GNU `as` CPU families in
 `stratum_gas_golden` are `SeededCore` (`instructions: Partial`; 73 active Binutils 2.47 oracle
 targets verified via `oracle/verify-fixtures.sh --strict`, plus `nios2`, which upstream binutils
@@ -143,14 +143,15 @@ CLI are publishable (all 88 `fe/gas/*` crates).
 
 `stratum-gas-as` implements `-o`, `-I`, source-order `.include`, `--defsym SYM=VAL`, `--64`, ordered
 `-W`/`--warn`/`--no-warn`/`--fatal-warnings`, `-Z`, `--elf-stt-common=no`, `@file` response
-files, multiple inputs, and stdin (`-`). It runs the pipeline and writes a GAS-faithful ELF
-object.
-
-Options whose semantics are not implemented—including target tuning, debug and compression
-controls, listing controls, alternate macro startup, section-name substitution,
-multibyte policies, and size-check policies—are rejected explicitly rather than accepted as
-silent no-ops. `--32`, `--x32`, `-R`, and `--elf-stt-common=yes` are likewise rejected before
-emission.
+files, multiple inputs, and stdin (`-`). `--target` selects the architecture and container.
+The GNU `wasm32-elf` target emits ELF; `wasm32-unknown-unknown` emits native WebAssembly.
+ARM accepts `-mthumb`, `-march=armv7-a`, and supported Cortex-A CPUs. MIPS accepts
+the architecture names recognized by `.module arch=`. RISC-V accepts compact
+`-march` profiles such as `rv32imac` and `rv64gc` and the corresponding `-mabi`
+values, including `ilp32` and `lp64d`. The AVR driver accepts
+`-mmcu=avr2`, `-mmcu=avr3`, and `-mmcu=avr5`. C-SKY defaults
+to CK800 and accepts `-mcpu=ck860f -mhard-float`. See `stratum-gas-as --help` for the
+other recognized options. Parsing a tuning option does not imply full target-specific behavior.
 
 ## What is byte-identical today
 
@@ -161,12 +162,17 @@ emission.
   location counter), symbols (`.globl` / `.local` / `.weak` / `.set` / `.size` / `.type`/…), and
   alignment. Section ordering, the symbol table ordering (locals before globals, `sh_info`), string
   tables, `.note.GNU-stack`, `.note.gnu.property`, padding, and the ELF/section headers all match
-  GNU `as` 2.47 byte-for-byte across all 30 committed `fixtures/gas/x86_64-linux-gnu/emit/*.o`
-  fixtures and `sample.manifest`.
-- **Multi-architecture ELF smoke parity**: `aarch64`, `arm`, and `riscv64` end-to-end pipeline
-  objects are verified against GNU `as` 2.47 `.o` fixtures (`fixtures/gas/{aarch64,arm,riscv}/emit/smoke.o`)
-  for ELF class/endian/machine/`e_flags`, byte-identical `.text`/`.data` sections, `.bss` sizing,
-  global/external symbol tables, and ELF relocations (`R_AARCH64_ABS64`, `R_ARM_ABS32`, `R_RISCV_64`).
+  GNU `as` 2.47 byte-for-byte across 30 original `fixtures/gas/x86_64-linux-gnu/emit/*.o`
+  fixtures and `sample.manifest`. A GNU `as` 2.45 object also checks sharing of string-table
+  suffixes across symbols.
+- **Multi-architecture ELF smoke parity**: the pipeline compares entire objects, including
+  padding, section and symbol tables, attributes and relocations. The AArch64, ARM and
+  RISC-V smoke objects use GNU `as` 2.47. Additional [2.46.1 references](provenance/object-fixtures.md)
+  cover M68000, MIPS32r2, Thumb local branches, external calls and branch widening,
+  and RV32/RV64 compressed instruction selection, local and external branch
+  relocation, long-branch expansion, scoped architecture changes, PIC address
+  loads, TLS references, paired PC-relative relocations and relaxable alignment.
+  These examples do not establish whole-family parity.
 - **x86-64 instructions**: a core instruction set (`mov`, `add`/`sub`/`and`/`or`/`xor`/`cmp`,
   `push`/`pop`, `lea`, `inc`/`dec`, `test`, `xchg`, `call`/`jmp` rel32, `nop`/`ret`/`leave`,
   `movabs`, …) in AT&T syntax with exact REX/ModRM/SIB/displacement/immediate selection.
@@ -174,7 +180,8 @@ emission.
   object.
 - **Seeded core instruction encoders (74 / 74 families)**: all 74 GNU `as` CPU families in
   `stratum_gas_golden` are `SeededCore` with committed first-party fixtures (6,214 instructions
-  total) replayed instruction-by-instruction against production adapters. Every active Binutils
+  total) replayed instruction-by-instruction against production adapters and through the CLI
+  driver. Every active Binutils
   2.47 target (73 families, 6,164 instructions) is verified byte-for-byte against the
   source-stripped `stratum-gas-oracle:2.47` Docker oracle via `oracle/verify-fixtures.sh --strict`;
   `nios2` (removed upstream prior to Binutils 2.47, 50 instructions) retains full Stratum backend,
@@ -182,17 +189,19 @@ emission.
 - **ISA-family registry**: `stratum_gas_golden` tracks all 74 GNU `as` CPU families: 74
   `SeededCore`, 0 `OracleCaptured`, and 0 `Pending`, with rubric axes honestly reflecting verified
   parity (`instructions`: 74 `Partial`; `relocations`: 11 `Partial`, 63 `NotStarted`;
-  `object_identity`: 1 `Complete`, 3 `Partial`, 70 `NotStarted`; `fully_compliant_count()`: 0).
+  `object_identity`: 1 `Complete`, 5 `Partial`, 68 `NotStarted`; `fully_compliant_count()`: 0).
 
 ## Testing & CI
 
 - **Golden fixtures** are generated offline by real GNU `as` and checked in under
   `fixtures/gas/`. The byte-identity tests live **in-crate** and compare Stratum's output to
   the checked-in reference bytes — **CI runs no assembler**.
-- **ISA golden integration tests** walk the all-family registry and compare every `SeededCore`
-  instruction against the relevant Stratum encoder. Any encode error is a test failure.
-  `OracleCaptured` fixtures are checked for structural integrity without claiming production
-  compatibility, and pending families are asserted as explicit roadmap entries.
+- **ISA golden integration tests**: `cargo test -p stratum_gas -p stratum_gas_as --test isa_golden`
+  exercises both the direct encoders and each registry triple through the driver. The latter
+  reads each emitted ELF, COFF, or a.out object and compares its text bytes, including MIPS
+  section padding. C-SKY raw instruction words use the oracle's fetch-order halfword notation.
+  A separate executable test in `fe/gas/as/tests/cli.rs` compares the entire file for
+  every checked-in `emit/*.o` reference.
 - All `fe/gas/*` crates are workspace members, so the existing CI steps (`cargo test --workspace`
   and the workspace coverage gate) cover and gate them automatically. No CI workflow change is
   required.
@@ -201,19 +210,14 @@ emission.
 
 ## Deferred / roadmap
 
-- **Relocations** for symbolic operands (`call sym`, RIP-relative symbol references) and broader
-  per-architecture `.rela.*` emission.
+- **Relocations**: extend symbolic operands, local fixups and per-architecture REL/RELA emission.
 - **Full x86 instruction set** (memory ALU forms, conditional/indirect jumps, shifts, mul,
   string ops, SSE/AVX, 32-bit address size, segment overrides).
 - **Full per-ISA rubric expansion**: expanding seeded instruction subsets into complete target
   relocation models, target-specific directives, driver option parity, and end-to-end object
   byte identity across all 74 families.
-- **Interleaved read-loop**: macros and conditionals currently run as pre-passes, so symbols
-  defined later in the source are not visible to `.if`/`.ifdef`. A unified read-loop will make
-  this fully GAS-faithful.
-- **Debug info**: the CFI/line models are built but not yet emitted into ELF (`.eh_frame`,
-  `.debug_line`).
-- **Other object formats** (ELF32, Mach-O, COFF/PE, a.out, SOM, ECOFF/EVAX) per each family's
+- **Debug info**: expand cross-target byte comparisons for `.eh_frame` and `.debug_line`.
+- **Other object formats**: extend whole-object comparisons beyond ELF to each family's
   default format.
 
 ## Relationship to the canonical surface

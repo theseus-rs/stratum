@@ -23,8 +23,8 @@ use stratum_gas_conditionals::{
 use stratum_gas_directives::{
     AssembleResult, BinaryIncludeLoader, EncodedInstruction, InstructionContext,
     InstructionEncoder, InstructionFixup,
-    assemble_with_defines_and_incbin as assemble_directives_with_defines_and_incbin,
-    syntax_for_target,
+    assemble_configured as assemble_directives_with_defines_and_incbin, syntax_for_target,
+    target_instruction_head,
 };
 use stratum_gas_expr::{
     ErrorKind as ExprErrorKind, Expr as GasExpr, FoldValue, parse_one, try_eval_with_location,
@@ -37,6 +37,7 @@ use stratum_gas_macros::{
     BlockCompleteness, Error as MacroError, ExpandedSource, InjectedSource, MacroBlockTracker,
     MacroWarning, Macros,
 };
+use stratum_gas_riscv::BranchForm;
 use stratum_oir::{Endianness, RelocKind, SectionKind, SymbolBinding, TargetSpec};
 
 /// An [`InstructionEncoder`] that delegates to the byte-identical GAS ISA encoder for `family`.
@@ -48,37 +49,27 @@ struct GasEncoder {
     target: AsmTarget,
 }
 
-/// Replays a fixed-point x86 branch-relaxation decision while the directive engine recomputes
+/// Replays x86 shortening or Thumb/RISC-V widening while the directive engine recomputes
 /// every location-counter-dependent expression from the selected instruction widths.
-struct RelaxedX86Encoder<'a> {
+struct RelaxedBranchEncoder<'a> {
     delegate: &'a GasEncoder,
-    short_branches: &'a [bool],
+    relaxed_branches: &'a [bool],
+    riscv_forms: &'a [BranchForm],
     next_instruction: Cell<usize>,
 }
 
-impl RelaxedX86Encoder<'_> {
+impl RelaxedBranchEncoder<'_> {
     fn next_encoding(
         &self,
         mnemonic: &str,
         operands: &str,
         context: InstructionContext<'_>,
     ) -> Option<EncodedInstruction> {
-        let index = self.next_instruction.get();
-        self.next_instruction.set(index.saturating_add(1));
-        let EncodingAttempt::Encoded(mut encoded) = self
-            .delegate
-            .attempt_with_context(mnemonic, operands, context)
-        else {
-            return None;
-        };
-        if self.short_branches.get(index).copied().unwrap_or(false) {
-            shorten_x86_encoding(&mut encoded.bytes);
-        }
-        Some(encoded)
+        self.encode_with_symbols(mnemonic, operands, context, &|_| None)
     }
 }
 
-impl InstructionEncoder for RelaxedX86Encoder<'_> {
+impl InstructionEncoder for RelaxedBranchEncoder<'_> {
     fn encode(&self, mnemonic: &str, operands: &str) -> Option<Vec<u8>> {
         self.next_encoding(mnemonic, operands, InstructionContext::default())
             .map(|encoded| encoded.bytes)
@@ -106,10 +97,28 @@ impl InstructionEncoder for RelaxedX86Encoder<'_> {
     ) -> Option<EncodedInstruction> {
         let index = self.next_instruction.get();
         self.next_instruction.set(index.saturating_add(1));
+        let relaxed = self.relaxed_branches.get(index).copied().unwrap_or(false);
+        if relaxed && self.delegate.target.family == IsaFamily::Arm {
+            return self.delegate.encode_with_symbols(
+                &format!("{mnemonic}.w"),
+                operands,
+                context,
+                resolve,
+            );
+        }
         let mut encoded = self
             .delegate
             .encode_with_symbols(mnemonic, operands, context, resolve)?;
-        if self.short_branches.get(index).copied().unwrap_or(false) {
+        if let Some(&form) = self.riscv_forms.get(index)
+            && form != BranchForm::Original
+        {
+            let fixup = encoded.fixups.first_mut()?;
+            let (kind, offset) =
+                stratum_gas_riscv::promote_branch(&mut encoded.bytes, form).ok()?;
+            fixup.offset = offset;
+            fixup.width = 4;
+            fixup.kind = RelocKind::Other(kind.elf_type());
+        } else if relaxed {
             shorten_x86_encoding(&mut encoded.bytes);
         }
         Some(encoded)
@@ -144,8 +153,6 @@ enum EncodingAttempt {
     Unavailable,
 }
 
-const RISCV_RVC_UNSUPPORTED_MESSAGE: &str =
-    "RISC-V GAS adapter cannot encode instructions while `.option rvc` is active";
 const MIPS_REORDER_UNSUPPORTED_MESSAGE: &str =
     "MIPS GAS adapter cannot encode control-transfer instructions while `.set reorder` is active";
 const MIPS_ROTR_REQUIRES_R2_MESSAGE: &str =
@@ -237,6 +244,7 @@ impl GasEncoder {
                         stratum_gas_arm::RelocKind::ThmJump11
                         | stratum_gas_arm::RelocKind::ThmJump8 => 2,
                         stratum_gas_arm::RelocKind::ThmCall
+                        | stratum_gas_arm::RelocKind::ThmJump19
                         | stratum_gas_arm::RelocKind::Call
                         | stratum_gas_arm::RelocKind::Jump24
                         | stratum_gas_arm::RelocKind::ThmJump24 => 4,
@@ -249,13 +257,36 @@ impl GasEncoder {
                 |kind| 4,
                 true
             ),
-            IsaFamily::Avr => attempt!(stratum_gas_avr::encode_for_arch(
-                context.architecture.unwrap_or("avr2"),
-                mnemonic,
-                operands,
-            )),
+            IsaFamily::Avr => relocation_attempt!(
+                stratum_gas_avr::encode_for_arch_with_relocs(
+                    context.architecture.unwrap_or("avr2"),
+                    mnemonic,
+                    operands,
+                ),
+                |kind| if kind == stratum_gas_avr::RelocKind::Call {
+                    4
+                } else {
+                    2
+                },
+                true
+            ),
             IsaFamily::Bpf => attempt!(stratum_gas_bpf::encode(mnemonic, operands)),
-            IsaFamily::Csky => attempt!(stratum_gas_csky::encode(mnemonic, operands)),
+            IsaFamily::Csky => {
+                let mut encoded = if context.architecture == Some("ck860f") {
+                    stratum_gas_csky::encode_ck860f_union(mnemonic, operands)
+                } else {
+                    stratum_gas_csky::encode(mnemonic, operands)
+                };
+                if self.target.spec == Some(TargetSpec::csky_be())
+                    && let Ok(bytes) = &mut encoded
+                {
+                    // C-SKY fetch order is fixed; byte order changes within each halfword.
+                    for halfword in bytes.as_chunks_mut::<2>().0 {
+                        halfword.reverse();
+                    }
+                }
+                attempt!(encoded)
+            }
             IsaFamily::Arc => attempt!(stratum_gas_arc::encode(mnemonic, operands)),
             IsaFamily::Bfin => attempt!(stratum_gas_bfin::encode(mnemonic, operands)),
             IsaFamily::Cr16 => attempt!(stratum_gas_cr16::encode(mnemonic, operands)),
@@ -302,7 +333,7 @@ impl GasEncoder {
             IsaFamily::Pdp11 => attempt!(stratum_gas_pdp11::encode(mnemonic, operands)),
             IsaFamily::Pj => attempt!(stratum_gas_pj::encode(mnemonic, operands)),
             IsaFamily::PowerPc => powerpc_attempt(&self.target, mnemonic, operands),
-            IsaFamily::SystemZ => attempt!(stratum_gas_s390::encode(mnemonic, operands)),
+            IsaFamily::SystemZ => systemz_attempt(mnemonic, operands),
             IsaFamily::SuperH => {
                 let mut encoded = stratum_gas_sh::encode(mnemonic, operands);
                 if self.target.spec == Some(TargetSpec::superheb())
@@ -312,7 +343,11 @@ impl GasEncoder {
                 }
                 attempt!(encoded)
             }
-            IsaFamily::Sparc => attempt!(stratum_gas_sparc::encode(mnemonic, operands)),
+            IsaFamily::Sparc => relocation_attempt!(
+                stratum_gas_sparc::encode_with_relocs(mnemonic, operands),
+                |kind| 4,
+                true
+            ),
             IsaFamily::Wasm => attempt!(stratum_gas_wasm::encode(mnemonic, operands)),
             IsaFamily::Xtensa => attempt!(stratum_gas_xtensa::encode(mnemonic, operands)),
             IsaFamily::Z80 => attempt!(stratum_gas_z80::encode(mnemonic, operands)),
@@ -361,11 +396,9 @@ fn validate_instruction_context(
             {
                 return Err("ARM GAS adapter does not support the selected architecture");
             }
-            if context
-                .extensions
-                .iter()
-                .any(|extension| !matches!(extension.as_str(), "fpu=vfpv3-d16" | "fpu=neon"))
-            {
+            if context.extensions.iter().any(|extension| {
+                !matches!(extension.as_str(), "fpu=vfpv3-d16" | "fpu=neon" | "unified")
+            }) {
                 return Err("ARM GAS adapter does not support the selected architecture feature");
             }
         }
@@ -459,13 +492,6 @@ fn validate_riscv_instruction_context(context: InstructionContext<'_>) -> Result
     {
         return Err("RISC-V GAS adapter does not support the selected option state");
     }
-    if context
-        .extensions
-        .iter()
-        .any(|extension| extension == "rvc")
-    {
-        return Err(RISCV_RVC_UNSUPPORTED_MESSAGE);
-    }
     Ok(())
 }
 
@@ -538,6 +564,12 @@ fn validate_adapter_target(target: &AsmTarget) -> Result<(), &'static str> {
     let Some(actual) = target.spec else {
         return Ok(());
     };
+    if target.family == IsaFamily::Csky && actual == TargetSpec::csky_be() {
+        return Ok(());
+    }
+    if target.family == IsaFamily::Riscv && actual == TargetSpec::riscv32() {
+        return Ok(());
+    }
     if target.family == IsaFamily::Mips {
         return if actual == TargetSpec::mips() || actual == TargetSpec::mipsel() {
             Ok(())
@@ -588,6 +620,10 @@ fn canonical_adapter_spec(family: IsaFamily) -> Option<TargetSpec> {
         IsaFamily::Avr => TargetSpec::avr(),
         IsaFamily::Bpf => TargetSpec::bpf(),
         IsaFamily::Csky => TargetSpec::csky(),
+        IsaFamily::Arc => TargetSpec::arc(),
+        IsaFamily::Bfin => TargetSpec::bfin(),
+        IsaFamily::Cr16 => TargetSpec::cr16(),
+        IsaFamily::Cris => TargetSpec::cris(),
         IsaFamily::Crx => TargetSpec::crx(),
         IsaFamily::D10v => TargetSpec::d10v(),
         IsaFamily::D30v => TargetSpec::d30v(),
@@ -651,10 +687,6 @@ fn canonical_adapter_spec(family: IsaFamily) -> Option<TargetSpec> {
         IsaFamily::Xstormy16 => TargetSpec::xstormy16(),
         IsaFamily::Z8k => TargetSpec::z8k(),
         IsaFamily::Mips
-        | IsaFamily::Arc
-        | IsaFamily::Bfin
-        | IsaFamily::Cr16
-        | IsaFamily::Cris
         | IsaFamily::Hexagon
         | IsaFamily::M6800
         | IsaFamily::M6805
@@ -812,13 +844,53 @@ fn byte_attempt<E: fmt::Display>(result: Result<Vec<u8>, E>) -> EncodingAttempt 
 }
 
 fn powerpc_attempt(target: &AsmTarget, mnemonic: &str, operands: &str) -> EncodingAttempt {
-    let mut attempt = byte_attempt(stratum_gas_ppc::encode(mnemonic, operands));
-    if target
+    use stratum_gas_ppc::RelocKind as Ppc;
+    let mut attempt = relocation_attempt!(
+        stratum_gas_ppc::encode_with_relocs(mnemonic, operands),
+        |kind| if matches!(kind, Ppc::Rel24 | Ppc::Rel14 | Ppc::PltRel24) {
+            4
+        } else {
+            2
+        },
+        true
+    );
+    let little = target
         .spec
-        .is_some_and(|spec| spec.endian == Endianness::Little)
-        && let EncodingAttempt::Encoded(encoded) = &mut attempt
-    {
-        encoded.bytes.reverse();
+        .is_some_and(|spec| spec.endian == Endianness::Little);
+    if let EncodingAttempt::Encoded(encoded) = &mut attempt {
+        if little {
+            encoded.bytes.reverse();
+        } else {
+            // The adapter reports the instruction address. The 16-bit
+            // immediate field occupies its second halfword in big-endian ELF.
+            for fixup in &mut encoded.fixups {
+                if fixup.width == 2 {
+                    fixup.offset += 2;
+                }
+            }
+        }
+    }
+    attempt
+}
+
+fn systemz_attempt(mnemonic: &str, operands: &str) -> EncodingAttempt {
+    use stratum_gas_s390::RelocKind as Z;
+    let mut attempt = relocation_attempt!(
+        stratum_gas_s390::encode_with_relocs(mnemonic, operands),
+        |kind| match kind {
+            Z::Disp12 | Z::Got12 | Z::Pc16Dbl | Z::Plt16Dbl => 2,
+            _ => 4,
+        },
+        true
+    );
+    if let EncodingAttempt::Encoded(encoded) = &mut attempt {
+        for fixup in &mut encoded.fixups {
+            // DBL displacements are relative to byte zero, while the ELF
+            // relocation is placed on the field starting at byte two.
+            if matches!(fixup.kind, RelocKind::Other(17..=21 | 26)) {
+                fixup.addend = fixup.addend.wrapping_add(2);
+            }
+        }
     }
     attempt
 }
@@ -828,8 +900,25 @@ fn riscv_attempt(
     operands: &str,
     context: InstructionContext<'_>,
 ) -> EncodingAttempt {
+    let rv32 = context
+        .architecture
+        .is_some_and(|arch| arch.starts_with("rv32"));
+    let rvc = context
+        .extensions
+        .iter()
+        .any(|extension| extension == "rvc");
+    let mnemonic = if mnemonic.eq_ignore_ascii_case("la")
+        && context
+            .extensions
+            .iter()
+            .any(|extension| extension == "pic")
+    {
+        "lga"
+    } else {
+        mnemonic
+    };
     let mut attempt = relocation_attempt!(
-        stratum_gas_riscv::encode_full(mnemonic, operands),
+        stratum_gas_riscv::encode_for_target(mnemonic, operands, rv32, rvc),
         |kind| u8::try_from(kind.width()).unwrap_or(4),
         true
     );
@@ -839,20 +928,24 @@ fn riscv_attempt(
         .any(|extension| extension == "relax")
         && let EncodingAttempt::Encoded(encoded) = &mut attempt
     {
-        let relaxations = encoded
-            .fixups
-            .iter()
-            .filter(|fixup| fixup.kind == RelocKind::Other(19))
-            .map(|fixup| InstructionFixup {
-                offset: fixup.offset,
-                width: 4,
-                symbol: String::new(),
-                kind: RelocKind::Other(51),
-                addend: 0,
-                explicit_addend: Some(true),
-            })
-            .collect::<Vec<_>>();
-        encoded.fixups.extend(relaxations);
+        let paired = encoded.fixups.len() == 2;
+        for fixup in core::mem::take(&mut encoded.fixups) {
+            let relax = matches!(fixup.kind, RelocKind::Other(19 | 23..=32))
+                || (paired && fixup.kind == RelocKind::Other(20));
+            let offset = fixup.offset;
+            let addend = fixup.addend;
+            encoded.fixups.push(fixup);
+            if relax {
+                encoded.fixups.push(InstructionFixup {
+                    offset,
+                    width: 4,
+                    symbol: String::new(),
+                    kind: RelocKind::Other(51),
+                    addend,
+                    explicit_addend: Some(true),
+                });
+            }
+        }
     }
     attempt
 }
@@ -1217,12 +1310,16 @@ fn assemble_impl_with_layout(
         binary_loader
             .as_mut()
             .map(|loader| loader as &mut dyn BinaryIncludeLoader),
+        options.riscv_profile.as_ref(),
     );
-    let relaxation_error = if encoder.target.family == IsaFamily::X86 {
-        converge_x86_directive_layout(
+    let relaxation_error = if matches!(
+        encoder.target.family,
+        IsaFamily::X86 | IsaFamily::Arm | IsaFamily::Riscv
+    ) {
+        converge_branch_layout(
             &resolved.text,
             &encoder,
-            &options.defines,
+            options,
             binary_loader
                 .as_mut()
                 .map(|loader| loader as &mut dyn BinaryIncludeLoader),
@@ -1410,18 +1507,18 @@ fn update_x86_relaxation_cycle(
     None
 }
 
-fn converge_x86_directive_layout(
+fn converge_branch_layout(
     source: &str,
     encoder: &GasEncoder,
-    defines: &[(String, i128)],
+    options: &Options,
     incbin_loader: Option<&mut (dyn BinaryIncludeLoader + '_)>,
     assembled: &mut AssembleResult,
 ) -> Result<(), LayoutError> {
     let instruction_count = source_order_instruction_ids(&assembled.module).len();
-    converge_x86_directive_layout_with_incbin_and_limit(
+    converge_branch_layout_with_incbin_and_limit(
         source,
         encoder,
-        defines,
+        options,
         incbin_loader,
         assembled,
         x86_directive_relaxation_pass_limit(instruction_count),
@@ -1429,22 +1526,30 @@ fn converge_x86_directive_layout(
 }
 
 #[cfg(test)]
-fn converge_x86_directive_layout_with_limit(
+fn converge_branch_layout_with_limit(
     source: &str,
     encoder: &GasEncoder,
     defines: &[(String, i128)],
     assembled: &mut AssembleResult,
     max_passes: usize,
 ) -> Result<(), LayoutError> {
-    converge_x86_directive_layout_with_incbin_and_limit(
-        source, encoder, defines, None, assembled, max_passes,
+    converge_branch_layout_with_incbin_and_limit(
+        source,
+        encoder,
+        &Options {
+            defines: defines.to_vec(),
+            ..Options::new()
+        },
+        None,
+        assembled,
+        max_passes,
     )
 }
 
-fn converge_x86_directive_layout_with_incbin_and_limit(
+fn converge_branch_layout_with_incbin_and_limit(
     source: &str,
     encoder: &GasEncoder,
-    defines: &[(String, i128)],
+    options: &Options,
     mut incbin_loader: Option<&mut (dyn BinaryIncludeLoader + '_)>,
     assembled: &mut AssembleResult,
     max_passes: usize,
@@ -1453,42 +1558,103 @@ fn converge_x86_directive_layout_with_incbin_and_limit(
     let mut plan = vec![false; instruction_count];
     let mut previous_plan = None;
     let mut pinned_long = vec![false; instruction_count];
+    let mut riscv_forms = Vec::new();
+    if encoder.target.family == IsaFamily::Riscv {
+        riscv_forms.resize(instruction_count, BranchForm::Original);
+    }
 
     for _ in 0..max_passes {
-        let mut next_plan = x86_relaxation_plan(&assembled.module)?;
-        if next_plan.len() != plan.len() {
-            return Err(LayoutError::NonConvergent);
-        }
-        apply_x86_relaxation_pins(&mut next_plan, &pinned_long);
-        if next_plan == plan {
-            return Ok(());
+        if encoder.target.family == IsaFamily::Riscv {
+            if !promote_riscv_branches(&assembled.module, &mut riscv_forms)? {
+                return Ok(());
+            }
+        } else {
+            let mut next_plan = if encoder.target.family == IsaFamily::Arm {
+                thumb_relaxation_plan(&assembled.module, &plan)?
+            } else {
+                x86_relaxation_plan(&assembled.module)?
+            };
+            if next_plan.len() != plan.len() {
+                return Err(LayoutError::NonConvergent);
+            }
+            apply_x86_relaxation_pins(&mut next_plan, &pinned_long);
+            if next_plan == plan {
+                return Ok(());
+            }
+
+            // Alignment can make a branch alternate between its near and short forms.
+            previous_plan = update_x86_relaxation_cycle(
+                previous_plan.as_deref(),
+                plan,
+                &mut next_plan,
+                &mut pinned_long,
+            );
+            plan = next_plan;
         }
 
-        // Alignment can make a branch alternate between its near and short forms. Conservatively
-        // retain only those oscillating branches in near form, while unrelated stable branches
-        // remain relaxed.
-        previous_plan = update_x86_relaxation_cycle(
-            previous_plan.as_deref(),
-            plan,
-            &mut next_plan,
-            &mut pinned_long,
-        );
-
-        let replay = RelaxedX86Encoder {
+        let replay = RelaxedBranchEncoder {
             delegate: encoder,
-            short_branches: &next_plan,
+            relaxed_branches: &plan,
+            riscv_forms: &riscv_forms,
             next_instruction: Cell::new(0),
         };
         *assembled = assemble_directives_with_defines_and_incbin(
             source,
             encoder.target.clone(),
             &replay,
-            defines,
+            &options.defines,
             incbin_loader.as_deref_mut(),
+            options.riscv_profile.as_ref(),
         );
-        plan = next_plan;
     }
     Err(LayoutError::NonConvergent)
+}
+
+// RISC-V can grow twice: C.BEQZ -> BEQ -> inverted condition over JAL.
+// Expansion is necessary even under norelax, which controls linker relaxation.
+fn promote_riscv_branches(
+    module: &AsmModule,
+    forms: &mut [BranchForm],
+) -> Result<bool, LayoutError> {
+    let layout = lay_out(module, &DefaultSizer)?;
+    let symbols = local_symbol_index(module);
+    let mut promotions = BTreeMap::new();
+    for (_, fixup) in module.fixups() {
+        if !matches!(fixup.kind, RelocKind::Other(16 | 44 | 45))
+            || !matches!(module.get_item(fixup.item), Some(AsmItem::Instruction(_)))
+        {
+            continue;
+        }
+        let place = *layout
+            .item_offsets
+            .get(&fixup.item)
+            .ok_or(LayoutError::UnknownItem)?;
+        let delta = local_target(module, &layout, &symbols, fixup)
+            .map(|target| local_displacement(target.offset, fixup.addend, place));
+        let form = match (fixup.kind, delta) {
+            (RelocKind::Other(45), Some(-2048..=2046))
+            | (RelocKind::Other(44), Some(-256..=254))
+            | (RelocKind::Other(16), Some(-4096..=4094)) => continue,
+            (RelocKind::Other(45), _) | (RelocKind::Other(44), Some(-4096..=4094)) => {
+                BranchForm::Wide
+            }
+            (RelocKind::Other(44), Some(_)) => BranchForm::FarCompressed,
+            _ => BranchForm::Far,
+        };
+        promotions.insert(fixup.item, form);
+    }
+    for (item, previous) in source_order_instruction_ids(module).iter().zip(forms) {
+        if let Some(&next) = promotions.get(item) {
+            // Only a previously local C.BEQZ/C.BNEZ can reach this second
+            // promotion. Unresolved branches go straight to the long form.
+            *previous = if *previous == BranchForm::Wide {
+                BranchForm::FarCompressed
+            } else {
+                next
+            };
+        }
+    }
+    Ok(!promotions.is_empty())
 }
 
 fn source_order_instruction_ids(module: &AsmModule) -> Vec<AsmItemId> {
@@ -1501,6 +1667,47 @@ fn source_order_instruction_ids(module: &AsmModule) -> Vec<AsmItemId> {
         (span.start(), span.end())
     });
     instructions
+}
+
+// Start with narrow branches and only promote. Each promotion can push
+// another branch out of range, but an already promoted branch never shrinks.
+fn thumb_relaxation_plan(module: &AsmModule, previous: &[bool]) -> Result<Vec<bool>, LayoutError> {
+    let layout = lay_out(module, &DefaultSizer)?;
+    let local_symbols = local_symbol_index(module);
+    let mut wide = BTreeSet::new();
+    for (_, fixup) in module.fixups() {
+        let range = match fixup.kind {
+            RelocKind::Other(102) => -2048..=2046,
+            RelocKind::Other(103) => -256..=254,
+            _ => continue,
+        };
+        let Some(AsmItem::Instruction(instruction)) = module.get_item(fixup.item) else {
+            continue;
+        };
+        if !instruction
+            .features
+            .iter()
+            .any(|feature| module.resolve(*feature).ok() == Some("relax"))
+        {
+            continue;
+        }
+        let place = *layout
+            .item_offsets
+            .get(&fixup.item)
+            .ok_or(LayoutError::UnknownItem)?;
+        let target = local_target(module, &layout, &local_symbols, fixup);
+        if target.is_none_or(|target| {
+            let disp = i128::from(target.offset) + i128::from(fixup.addend) - i128::from(place) - 4;
+            target.section != fixup.section || !range.contains(&disp)
+        }) {
+            wide.insert(fixup.item);
+        }
+    }
+    Ok(source_order_instruction_ids(module)
+        .iter()
+        .enumerate()
+        .map(|(index, item)| previous.get(index).copied().unwrap_or(false) || wide.contains(item))
+        .collect())
 }
 
 fn x86_relaxation_plan(module: &AsmModule) -> Result<Vec<bool>, LayoutError> {
@@ -1578,15 +1785,35 @@ fn resolve_local_control_flow_without_relaxation(
 ) -> Result<(), LayoutError> {
     let layout = lay_out(module, &DefaultSizer)?;
     let local_symbols = local_symbol_index(module);
+    let mut riscv_targets = BTreeMap::new();
+    if module.target().family == IsaFamily::Riscv {
+        for (id, symbol) in module.symbols() {
+            if let Some(value) = layout.symbol_values.get(&id) {
+                riscv_targets.insert(symbol.name, *value);
+            }
+        }
+    }
     let local_fixups = module
         .fixups()
         .filter_map(|(id, fixup)| {
-            local_target(module, &layout, &local_symbols, fixup).map(|target| {
-                LocalInstructionFixup {
-                    id,
-                    fixup: fixup.clone(),
-                    target,
-                }
+            // Even a weak or cross-section JAL has a tentative displacement;
+            // only unresolved symbols have S=0. The linker keeps the relocation.
+            let target = if module.target().family == IsaFamily::Riscv
+                && fixup.kind == RelocKind::Other(17)
+                && matches!(module.get_item(fixup.item), Some(AsmItem::Instruction(_)))
+                && let stratum_asm::Expr::Symbol(name) = fixup.target
+            {
+                Some(riscv_targets.get(&name).copied().unwrap_or(SymbolValue {
+                    section: fixup.section,
+                    offset: 0,
+                }))
+            } else {
+                local_target(module, &layout, &local_symbols, fixup)
+            };
+            target.map(|target| LocalInstructionFixup {
+                id,
+                fixup: fixup.clone(),
+                target,
             })
         })
         .collect::<Vec<_>>();
@@ -1596,7 +1823,13 @@ fn resolve_local_control_flow_without_relaxation(
     );
     let mut removed = BTreeSet::new();
     for local in local_fixups {
-        let action = patch_local_instruction(module, &layout, &local, endian);
+        let action = if is_thumb_branch(module, &local.fixup) {
+            resolve_thumb_branch(module, &layout, &local)?
+        } else if resolve_scaled_branch(module, &layout, &local, endian)? {
+            LocalFixupAction::Remove
+        } else {
+            patch_local_instruction(module, &layout, &local, endian)
+        };
         match action {
             LocalFixupAction::Leave => {}
             LocalFixupAction::Remove => {
@@ -1619,7 +1852,14 @@ fn resolve_local_control_flow_without_relaxation(
 }
 
 fn default_target_endian(family: IsaFamily) -> Endianness {
-    if matches!(family, IsaFamily::M68k | IsaFamily::Mips) {
+    if matches!(
+        family,
+        IsaFamily::M68k
+            | IsaFamily::Mips
+            | IsaFamily::PowerPc
+            | IsaFamily::Sparc
+            | IsaFamily::SystemZ
+    ) {
         Endianness::Big
     } else {
         Endianness::Little
@@ -1632,7 +1872,11 @@ fn local_symbol_index(module: &AsmModule) -> BTreeMap<(Symbol, AsmSectionId), As
         let Some(section) = symbol.section else {
             continue;
         };
-        if symbol.binding == SymbolBinding::Local && !symbol.flags.undefined && !symbol.flags.common
+        if (symbol.binding == SymbolBinding::Local
+            || (module.target().family == IsaFamily::Riscv
+                && symbol.binding == SymbolBinding::Global))
+            && !symbol.flags.undefined
+            && !symbol.flags.common
         {
             symbols.entry((symbol.name, section)).or_insert(id);
         }
@@ -1654,9 +1898,72 @@ fn local_target(
     };
     let symbol = local_symbols
         .get(&(name, fixup.section))
+        .or_else(|| {
+            if !is_thumb_branch(module, fixup) {
+                return None;
+            }
+            // Cross-section Thumb branches need split immediate fields encoded
+            // before projecting their local target onto a section symbol.
+            local_symbols
+                .range((name, AsmSectionId::from_raw(0))..)
+                .next()
+                .and_then(|((key, _), id)| (*key == name).then_some(id))
+        })
         .copied()
         .or_else(|| x86_global_branch_target(module, name, fixup))?;
     layout.symbol_values.get(&symbol).copied()
+}
+
+fn is_thumb_branch(module: &AsmModule, fixup: &Fixup) -> bool {
+    module.target().family == IsaFamily::Arm
+        && matches!(fixup.kind, RelocKind::Other(10 | 30 | 51 | 102 | 103))
+}
+
+fn resolve_thumb_branch(
+    module: &mut AsmModule,
+    layout: &Layout,
+    local: &LocalInstructionFixup,
+) -> Result<LocalFixupAction, LayoutError> {
+    let item = local.fixup.item;
+    let Some(AsmItem::Instruction(instruction)) = module.get_item(item) else {
+        return Err(LayoutError::UnknownItem);
+    };
+    let mnemonic = module
+        .resolve(instruction.mnemonic)
+        .map_err(LayoutError::from)?;
+    let wide;
+    let mnemonic =
+        if matches!(local.fixup.kind, RelocKind::Other(30 | 51)) && !mnemonic.contains('.') {
+            wide = format!("{mnemonic}.w");
+            &wide
+        } else {
+            mnemonic
+        };
+    let same_section = local.target.section == local.fixup.section;
+    let place = if same_section {
+        *layout
+            .item_offsets
+            .get(&item)
+            .ok_or(LayoutError::UnknownItem)?
+    } else {
+        0
+    };
+    // The encoder applies the Thumb PC bias and splits the displacement into
+    // the right halfwords. A width change would invalidate this layout.
+    let delta =
+        i128::from(local.target.offset) + i128::from(local.fixup.addend) - i128::from(place);
+    let encoded = stratum_gas_arm::encode_thumb_with_relocs(mnemonic, &delta.to_string())
+        .map_err(|_| LayoutError::FixupRejected)?;
+    let bytes = instruction_bytes_mut(module, item).ok_or(LayoutError::UnknownItem)?;
+    if encoded.bytes.len() != bytes.len() {
+        return Err(LayoutError::FixupRejected);
+    }
+    *bytes = encoded.bytes;
+    Ok(if same_section {
+        LocalFixupAction::Remove
+    } else {
+        LocalFixupAction::ProjectToSection
+    })
 }
 
 fn x86_global_branch_target(
@@ -1857,24 +2164,8 @@ fn patch_local_instruction(
                 LocalFixupAction::Leave
             }
         }
-        (IsaFamily::Riscv, RelocKind::Other(16)) => {
-            let _patched = patch_riscv_branch(
-                bytes,
-                local.target.offset,
-                local.fixup.addend,
-                place,
-                endian,
-            );
-            LocalFixupAction::Leave
-        }
-        (IsaFamily::Riscv, RelocKind::Other(17)) => {
-            let _patched = patch_riscv_jal(
-                bytes,
-                local.target.offset,
-                local.fixup.addend,
-                place,
-                endian,
-            );
+        (IsaFamily::Riscv, RelocKind::Other(16 | 17 | 44 | 45)) => {
+            let _patched = patch_riscv_transfer(bytes, local, place, endian);
             LocalFixupAction::Leave
         }
         _ => LocalFixupAction::Leave,
@@ -2042,6 +2333,69 @@ fn patch_arm_branch(
     write_word(bytes, word, endian)
 }
 
+/// Apply a scaled PC-relative field only to same-section local targets. PLT
+/// and GOT references keep their relocations regardless of target binding.
+fn resolve_scaled_branch(
+    module: &mut AsmModule,
+    layout: &Layout,
+    local: &LocalInstructionFixup,
+    endian: Endianness,
+) -> Result<bool, LayoutError> {
+    let fixup = &local.fixup;
+    let family = module.target().family;
+    let (bits, scale, pc_adjustment) = match (family, fixup.kind) {
+        (IsaFamily::Mips, RelocKind::Other(10)) => (16, 4, 4),
+        (IsaFamily::PowerPc, RelocKind::Other(10)) => (24, 4, 0),
+        (IsaFamily::PowerPc, RelocKind::Other(11)) => (14, 4, 0),
+        (IsaFamily::Sparc, RelocKind::Other(7)) => (30, 4, 0),
+        (IsaFamily::Sparc, RelocKind::Other(8)) => (22, 4, 0),
+        (IsaFamily::Sparc, RelocKind::Other(40)) => (16, 4, 0),
+        (IsaFamily::Sparc, RelocKind::Other(41)) => (19, 4, 0),
+        // The ELF addend already compensates for the field's +2 offset.
+        (IsaFamily::SystemZ, RelocKind::Other(17)) => (16, 2, 0),
+        (IsaFamily::SystemZ, RelocKind::Other(19)) => (32, 2, 0),
+        _ => return Ok(false),
+    };
+    let start = *layout
+        .item_offsets
+        .get(&fixup.item)
+        .ok_or(LayoutError::UnknownItem)?;
+    let displacement = i128::from(local.target.offset) + i128::from(fixup.addend)
+        - i128::from(start)
+        - i128::from(fixup.offset)
+        - pc_adjustment;
+    let value = displacement / scale;
+    let limit = 1_i128 << (bits - 1);
+    if displacement % scale != 0 || !(-limit..limit).contains(&value) {
+        return Err(LayoutError::FixupRejected);
+    }
+    let offset = usize::try_from(fixup.offset).map_err(|_| LayoutError::OffsetOverflow)?;
+    let bytes = instruction_bytes_mut(module, fixup.item)
+        .and_then(|bytes| bytes.get_mut(offset..))
+        .ok_or(LayoutError::UnknownItem)?;
+    let mask = u32::MAX >> (32 - bits);
+    let field = u32::try_from(value & i128::from(mask)).map_err(|_| LayoutError::FixupRejected)?;
+    if family == IsaFamily::SystemZ && bits == 16 {
+        let short = u16::try_from(field).map_err(|_| LayoutError::FixupRejected)?;
+        bytes
+            .get_mut(..2)
+            .ok_or(LayoutError::FixupRejected)?
+            .copy_from_slice(&short.to_be_bytes());
+    } else {
+        let word = read_word(bytes, endian).ok_or(LayoutError::FixupRejected)?;
+        let patched = match family {
+            IsaFamily::PowerPc => (word & !(mask << 2)) | (field << 2),
+            // BPr stores d16[15:14] above the prediction and rs1 fields.
+            IsaFamily::Sparc if bits == 16 => {
+                (word & !0x0030_3fff) | ((field & 0xc000) << 6) | (field & 0x3fff)
+            }
+            _ => (word & !mask) | field,
+        };
+        write_word(bytes, patched, endian);
+    }
+    Ok(true)
+}
+
 fn patch_mips_jump(bytes: &mut [u8], target: u64, addend: i64, endian: Endianness) -> bool {
     let address = i128::from(target) + i128::from(addend);
     if address < 0 || address % 4 != 0 {
@@ -2053,6 +2407,30 @@ fn patch_mips_jump(bytes: &mut [u8], target: u64, addend: i64, endian: Endiannes
     let immediate = u32::try_from((address / 4) & 0x03ff_ffff).unwrap_or(0);
     word = (word & 0xfc00_0000) | immediate;
     write_word(bytes, word, endian)
+}
+
+fn patch_riscv_transfer(
+    bytes: &mut [u8],
+    local: &LocalInstructionFixup,
+    place: u64,
+    endian: Endianness,
+) -> bool {
+    let fixup = &local.fixup;
+    let target = local.target.offset;
+    let offset = usize::try_from(fixup.offset).unwrap_or(usize::MAX);
+    let Some(field) = bytes.get_mut(offset..) else {
+        return false;
+    };
+    let pc = place.saturating_add(fixup.offset);
+    match fixup.kind {
+        RelocKind::Other(16) => patch_riscv_branch(field, target, fixup.addend, pc, endian),
+        RelocKind::Other(17) => patch_riscv_jal(field, target, fixup.addend, pc, endian),
+        _ => stratum_gas_riscv::patch_compressed_branch(
+            field,
+            local_displacement(target, fixup.addend, pc),
+        )
+        .is_ok(),
+    }
 }
 
 fn patch_riscv_jal(
@@ -3833,6 +4211,11 @@ struct PrepassEnvironment {
     local_labels: BTreeMap<u32, PrepassSymbol>,
     target: AsmTarget,
     arm_thumb: bool,
+    instruction_architecture: Option<String>,
+    riscv_compressed: bool,
+    riscv_relax: bool,
+    riscv_stack: Vec<(Option<String>, bool, bool)>,
+    riscv_code_sections: BTreeSet<String>,
 }
 
 enum ConditionalEval {
@@ -3844,6 +4227,11 @@ enum ConditionalEval {
 impl PrepassEnvironment {
     fn from_options(options: &Options, target: AsmTarget) -> Self {
         let mut prepass = Self::from_environment(options.environment(), target);
+        if let Some(profile) = &options.riscv_profile {
+            prepass.riscv_compressed =
+                stratum_gas_directives::riscv_arch_uses_compressed(profile.architecture());
+            prepass.instruction_architecture = Some(String::from(profile.architecture()));
+        }
         for name in &options.defined {
             prepass.symbols.insert(name.clone(), PrepassSymbol::Defined);
         }
@@ -3874,8 +4262,24 @@ impl PrepassEnvironment {
             section_offsets: BTreeMap::new(),
             symbols: BTreeMap::new(),
             local_labels: BTreeMap::new(),
-            target,
             arm_thumb: false,
+            instruction_architecture: (target.family == IsaFamily::Riscv).then(|| {
+                String::from(
+                    if target
+                        .spec
+                        .is_some_and(|spec| spec.arch == stratum_oir::Architecture::Riscv32)
+                    {
+                        "rv32"
+                    } else {
+                        "rv64"
+                    },
+                )
+            }),
+            target,
+            riscv_compressed: false,
+            riscv_relax: true,
+            riscv_stack: Vec::new(),
+            riscv_code_sections: BTreeSet::new(),
         };
         let _ = prepass.current_section_coords();
         prepass
@@ -4239,6 +4643,12 @@ impl PrepassEnvironment {
             .copied()
             .collect::<Vec<_>>();
         let rest = self.define_leading_labels(&statement, segment);
+        if let Some((head, args)) = target_instruction_head(&self.target, segment, rest) {
+            if self.absolute.is_none() {
+                self.advance_instruction(&head, args, segment);
+            }
+            return;
+        }
         let Some((first, args)) = rest.split_first() else {
             return;
         };
@@ -4252,6 +4662,17 @@ impl PrepassEnvironment {
             return;
         }
         let directive = first.lexeme(segment);
+        if self.target.family == IsaFamily::Riscv
+            && matches!(directive, ".section" | ".pushsection")
+            && let Some(name) = parse_section_name_token(args.first(), segment)
+            && args
+                .iter()
+                .skip(1)
+                .find(|token| token.kind == TokenKind::String)
+                .is_some_and(|flags| flags.lexeme(segment).contains('x'))
+        {
+            self.riscv_code_sections.insert(name);
+        }
         match directive {
             ".text" | ".data" | ".bss" | ".rodata" | ".tdata" | ".tbss" | ".sdata" | ".sbss" => {
                 let subsection = if args.is_empty() {
@@ -4311,6 +4732,53 @@ impl PrepassEnvironment {
                     self.symbols
                         .insert(String::from(name), PrepassSymbol::Defined);
                     self.environment.define(String::from(name));
+                }
+            }
+            ".cpu" | ".arch" => {
+                if self.target.family == IsaFamily::Csky
+                    || (directive == ".arch" && self.target.family == IsaFamily::Avr)
+                {
+                    self.instruction_architecture = args
+                        .first()
+                        .map(|arg| arg.lexeme(segment).to_ascii_lowercase());
+                }
+            }
+            ".option" | ".attribute" => {
+                if self.target.family == IsaFamily::Riscv {
+                    let option = args
+                        .iter()
+                        .map(|t| t.lexeme(segment))
+                        .collect::<String>()
+                        .to_ascii_lowercase();
+                    match option.as_str() {
+                        "push" => self.riscv_stack.push((
+                            self.instruction_architecture.clone(),
+                            self.riscv_compressed,
+                            self.riscv_relax,
+                        )),
+                        "pop" => {
+                            if let Some((arch, compressed, relax)) = self.riscv_stack.pop() {
+                                self.instruction_architecture = arch;
+                                self.riscv_compressed = compressed;
+                                self.riscv_relax = relax;
+                            }
+                        }
+                        "relax" => self.riscv_relax = true,
+                        "norelax" => self.riscv_relax = false,
+                        "rvc" | "arch,+c" => self.riscv_compressed = true,
+                        "norvc" => self.riscv_compressed = false,
+                        _ => {
+                            if let Some(arch) = option
+                                .strip_prefix("arch,")
+                                .or_else(|| option.strip_prefix("5,"))
+                            {
+                                let arch = arch.trim_matches('"');
+                                self.riscv_compressed =
+                                    stratum_gas_directives::riscv_arch_uses_compressed(arch);
+                                self.instruction_architecture = Some(String::from(arch));
+                            }
+                        }
+                    }
                 }
             }
             ".thumb" | ".thumb_func" => {
@@ -4393,15 +4861,32 @@ impl PrepassEnvironment {
     fn define_leading_labels<'a>(&mut self, statement: &'a [Token], segment: &str) -> &'a [Token] {
         let mut rest = statement;
         loop {
+            // MMIX allows ':' inside symbol names, so a trailing colon is
+            // part of the label token rather than a separate delimiter.
+            if self.target.family == IsaFamily::Mmix
+                && let Some((token, tail)) = rest.split_first()
+                && token.kind == TokenKind::Symbol
+                && let Some(name) = token.lexeme(segment).strip_suffix(':')
+                && !name.is_empty()
+            {
+                self.define_label_symbol(String::from(name.strip_prefix(':').unwrap_or(name)));
+                rest = tail;
+                continue;
+            }
             match (rest.first(), rest.get(1)) {
                 (Some(name), Some(colon))
-                    if name.kind == TokenKind::Symbol && colon.kind == TokenKind::Colon =>
+                    if name.kind == TokenKind::Symbol
+                        && colon.kind == TokenKind::Colon
+                        && target_instruction_head(&self.target, segment, rest).is_none() =>
                 {
                     self.define_label_symbol(String::from(name.lexeme(segment)));
                     rest = rest.get(2..).unwrap_or(&[]);
                 }
                 (Some(number), Some(colon))
-                    if number.kind == TokenKind::Integer && colon.kind == TokenKind::Colon =>
+                    if number.kind == TokenKind::Integer
+                        && (colon.kind == TokenKind::Colon
+                            || (self.target.family == IsaFamily::Mmix
+                                && colon.lexeme(segment) == ":")) =>
                 {
                     if let Ok(local_num) = number.lexeme(segment).parse::<u32>() {
                         self.define_local_label(local_num);
@@ -4530,6 +5015,18 @@ impl PrepassEnvironment {
         if boundary <= 1 || !boundary.is_power_of_two() {
             return;
         }
+        if self.target.family == IsaFamily::Riscv
+            && self.riscv_relax
+            && self.absolute.is_none()
+            && (self.current.name == ".text"
+                || self.riscv_code_sections.contains(&self.current.name))
+            && fields.get(1).is_none_or(|fill| fill.is_empty())
+            && let Some(size) =
+                stratum_gas_directives::riscv_relax_padding(boundary, self.riscv_compressed)
+        {
+            self.advance_offset(size);
+            return;
+        }
         let max_skip = if let Some(field) = fields.get(2).filter(|f| !f.is_empty()) {
             let Some(v) = self.eval_u64_tokens(field, segment) else {
                 self.bump_epoch();
@@ -4652,8 +5149,12 @@ impl PrepassEnvironment {
         };
         let context = InstructionContext {
             mode: (self.target.family == IsaFamily::Arm && self.arm_thumb).then_some("thumb"),
-            architecture: None,
-            extensions: &[],
+            architecture: self.instruction_architecture.as_deref(),
+            extensions: if self.riscv_compressed {
+                &[String::from("rvc")]
+            } else {
+                &[]
+            },
         };
         let resolve = |name: &str| self.resolve_absolute(name);
         if let Some(encoded) = encoder.encode_with_symbols(mnemonic, operands, context, &resolve) {
@@ -5361,15 +5862,15 @@ mod tests {
         InterleaveError, InterleaveLimits, LocalFixupAction, LocalInstructionFixup,
         MAX_ENCODER_DIAGNOSTICS, MAX_PREPROCESSING_ERRORS, MIPS_REORDER_UNSUPPORTED_MESSAGE,
         MIPS_ROTR_REQUIRES_R2_MESSAGE, OriginMap, OriginSearchBudget, PreprocessingErrors,
-        RISCV_RVC_UNSUPPORTED_MESSAGE, RelaxedX86Encoder, Syntax, append_pending,
-        apply_mips_endianness, apply_target_relocation_conventions, assemble,
-        assemble_impl_with_layout, assemble_with_includes, bound_partial_items,
-        bound_partial_materialization, bounded_macro_warning_span, canonical_adapter_spec,
-        classify_macro_observation, collect_encoder_diagnostics,
-        collect_encoder_diagnostics_with_limit, collect_macro_warnings,
-        collect_macro_warnings_with_reserve, converge_x86_directive_layout_with_limit,
-        find_source_fragment, finish_mips_attempt, include_error_source, instruction_bytes_mut,
-        instruction_uses_explicit_plt, interleave_diagnostic, interleaved_source_with_limits,
+        RelaxedBranchEncoder, Syntax, append_pending, apply_mips_endianness,
+        apply_target_relocation_conventions, assemble, assemble_impl_with_layout,
+        assemble_with_includes, bound_partial_items, bound_partial_materialization,
+        bounded_macro_warning_span, canonical_adapter_spec, classify_macro_observation,
+        collect_encoder_diagnostics, collect_encoder_diagnostics_with_limit,
+        collect_macro_warnings, collect_macro_warnings_with_reserve,
+        converge_branch_layout_with_limit, find_source_fragment, finish_mips_attempt,
+        include_error_source, instruction_bytes_mut, instruction_uses_explicit_plt,
+        interleave_diagnostic, interleaved_source_with_limits,
         interleaved_source_with_loader_and_limits, limited_expanded_origins, local_symbol_index,
         local_target, logical_segments, make_partial_writer_compatible,
         make_partial_writer_items_compatible, make_rejected_instructions_emittable,
@@ -6290,6 +6791,23 @@ mod tests {
     }
 
     #[test]
+    fn thumb_relaxation_ignores_non_instruction_fixups() {
+        let (mut module, layout, local) = local_fixup_fixture(
+            IsaFamily::Arm,
+            Some(vec![0xfe, 0xe7]),
+            RelocKind::Other(102),
+            2,
+            0,
+        );
+        *module.get_item_mut(local.fixup.item).unwrap() = AsmItem::Data(Data::bytes(vec![0; 4]));
+        assert_eq!(super::thumb_relaxation_plan(&module, &[]), Ok(Vec::new()));
+        assert_eq!(
+            super::resolve_thumb_branch(&mut module, &layout, &local),
+            Err(LayoutError::UnknownItem)
+        );
+    }
+
+    #[test]
     fn relaxed_x86_encoder_entrypoints_and_convergence_failures_are_bounded() {
         use stratum_gas_directives::{
             InstructionContext, InstructionEncoder, assemble_with_defines,
@@ -6299,9 +6817,10 @@ mod tests {
             target: AsmTarget::from_spec(TargetSpec::x86_64()),
         };
         let decisions = [true, true, false];
-        let replay = RelaxedX86Encoder {
+        let replay = RelaxedBranchEncoder {
             delegate: &encoder,
-            short_branches: &decisions,
+            relaxed_branches: &decisions,
+            riscv_forms: &[],
             next_instruction: Cell::new(0),
         };
         assert_eq!(replay.encode("jmp", "target"), Some(vec![0xeb, 0]));
@@ -6330,7 +6849,7 @@ mod tests {
         let source = ".text\njmp target\ntarget:\nret\n";
         let mut assembled = assemble_with_defines(source, encoder.target.clone(), &encoder, &[]);
         assert_eq!(
-            converge_x86_directive_layout_with_limit(source, &encoder, &[], &mut assembled, 0,),
+            converge_branch_layout_with_limit(source, &encoder, &[], &mut assembled, 0,),
             Err(LayoutError::NonConvergent)
         );
         assert_eq!(x86_directive_relaxation_pass_limit(0), 1);
@@ -6367,16 +6886,16 @@ mod tests {
         let cascading = ".text\njmp L0\njmp L1\n.space 124\nL0:\nL1:\nret\n";
         let mut limited = assemble_with_defines(cascading, encoder.target.clone(), &encoder, &[]);
         assert_eq!(
-            converge_x86_directive_layout_with_limit(cascading, &encoder, &[], &mut limited, 2,),
+            converge_branch_layout_with_limit(cascading, &encoder, &[], &mut limited, 2,),
             Err(LayoutError::NonConvergent)
         );
         let mut converged = assemble_with_defines(cascading, encoder.target.clone(), &encoder, &[]);
         assert_eq!(
-            converge_x86_directive_layout_with_limit(cascading, &encoder, &[], &mut converged, 3,),
+            converge_branch_layout_with_limit(cascading, &encoder, &[], &mut converged, 3,),
             Ok(())
         );
         assert_eq!(
-            converge_x86_directive_layout_with_limit(
+            converge_branch_layout_with_limit(
                 "",
                 &encoder,
                 &[],
@@ -10130,9 +10649,9 @@ mod tests {
             (
                 TargetSpec::riscv64(),
                 ".text\nbeq a0,a1,ext-8\n",
-                16,
+                17,
                 4,
-                0,
+                4,
                 -8,
                 true,
             ),
@@ -10525,6 +11044,7 @@ mod tests {
     #[test]
     fn adapters_reject_ignored_target_variants_modes_and_features() {
         assert!(validate_adapter_target(&AsmTarget::from_spec(TargetSpec::arc())).is_ok());
+        assert!(validate_adapter_target(&AsmTarget::from_spec(TargetSpec::hexagon())).is_ok());
         for (source, target) in [
             (
                 ".text\nnop\n",
@@ -10798,7 +11318,7 @@ mod tests {
                     ..InstructionContext::default()
                 },
             ),
-            Err(RISCV_RVC_UNSUPPORTED_MESSAGE)
+            Ok(())
         );
         assert!(
             validate_instruction_context(
@@ -10976,7 +11496,146 @@ mod tests {
     }
 
     #[test]
-    fn unsupported_rvc_and_mips_reorder_encoding_states_are_exact_diagnostics() {
+    fn riscv_branch_promotion_rechecks_expanded_layout() {
+        let (mut module, _, fixup) = local_fixup_fixture(
+            IsaFamily::Riscv,
+            Some(vec![0; 4]),
+            RelocKind::Other(16),
+            2,
+            0,
+        );
+        *module.get_item_mut(fixup.fixup.item).unwrap() = AsmItem::Data(Data::bytes(vec![0; 4]));
+        assert_eq!(super::promote_riscv_branches(&module, &mut []), Ok(false));
+        let weak = assemble(
+            ".weak dest\n.text\nbeqz a0,dest\ndest:\nret\n",
+            AsmTarget::from_spec(TargetSpec::riscv64()),
+            &Options::new(),
+        );
+        assert!(!weak.has_errors(), "{:?}", weak.diagnostics);
+        assert_eq!(
+            instruction_bytes(&weak.module).first(),
+            Some(&vec![0x63, 0x14, 5, 0, 0x6f, 0, 0x40, 0])
+        );
+        let cross = assemble(
+            ".option rvc\n.text\nnop\nj label\nbeq a0,a1,label\n.section .text.foo,\"ax\",@progbits\nnop\nnop\nlabel:\nret\n",
+            AsmTarget::from_spec(TargetSpec::riscv64()),
+            &Options::new(),
+        );
+        assert!(!cross.has_errors(), "{:?}", cross.diagnostics);
+        let instructions = instruction_bytes(&cross.module);
+        assert_eq!(instructions.get(1), Some(&vec![0x6f, 0, 0x20, 0]));
+        assert_eq!(
+            instructions.get(2),
+            Some(&vec![0x63, 0x14, 0xb5, 0, 0x6f, 0xf0, 0xbf, 0xff])
+        );
+        let src = ".option rvc\n.text\nbeqz a0,far\nbeq a0,a1,external\n.space 4088\nfar:\nret\n";
+        let result = assemble(
+            src,
+            AsmTarget::from_spec(TargetSpec::riscv64()),
+            &Options::new(),
+        );
+        assert!(!result.has_errors(), "{:?}", result.diagnostics);
+        let widths: Vec<_> = instruction_bytes(&result.module)
+            .iter()
+            .map(Vec::len)
+            .collect();
+        assert_eq!(widths, [6, 8, 2]);
+        let (mut module, _, mut local) = local_fixup_fixture(
+            IsaFamily::Riscv,
+            Some(vec![0; 4]),
+            RelocKind::Other(17),
+            2,
+            0,
+        );
+        super::resolve_local_control_flow_without_relaxation(&mut module).unwrap();
+        assert_eq!(instruction_bytes(&module), [vec![0; 4]]);
+        local.fixup.offset = 6;
+        assert!(!super::patch_riscv_transfer(
+            &mut [0; 4],
+            &local,
+            0,
+            Endianness::Little
+        ));
+    }
+
+    #[test]
+    fn riscv_alignment_prepass_tracks_code_sections_and_scoped_options() {
+        let source = concat!(
+            ".text\n.option rvc\nbase: .p2align 4\n.option push\n.option norelax\n",
+            ".p2align 4\n.option pop\n.align 2\nfinish: ret\n",
+            ".if finish-base != 18\n.error \"wrong .text alignment\"\n.endif\n",
+            ".pushsection custom,\"ax\"\n.option relax\nbegin: .balign 8\nend: nop\n",
+            ".if end-begin != 6\n.error \"wrong custom alignment\"\n.endif\n.popsection\n",
+            ".section .rodata,\"a\"\ndata: .align 3\nvalue: .byte 1\n",
+            ".if value-data\n.error \"relaxed non-code\"\n.endif\n",
+            ".section custom\n.word 0\n.p2align 3,0\n",
+            ".struct 0\n.align 3\n",
+        );
+        let result = assemble(
+            source,
+            AsmTarget::from_spec(TargetSpec::riscv64()),
+            &Options::new(),
+        );
+        assert!(!result.has_errors(), "{:?}", result.diagnostics);
+        let markers = result
+            .module
+            .fixups()
+            .map(|(_, f)| (f.kind, f.addend))
+            .collect::<Vec<_>>();
+        assert_eq!(
+            markers,
+            [
+                (RelocKind::Other(43), 14),
+                (RelocKind::Other(43), 2),
+                (RelocKind::Other(43), 6)
+            ]
+        );
+    }
+
+    #[test]
+    fn riscv_option_scopes_preserve_prepass_distances_and_check_xlen() {
+        let src = concat!(
+            ".text\n.option push\n.option arch,+c\n",
+            "start:\nnop\n.option push\n.option norvc\nnop\n.option pop\nret\nend:\n",
+            ".if end-start != 8\n.error \"bad compressed length\"\n.endif\n",
+            ".option pop\nret\n",
+            ".attribute 5,\"rv64gc\"\nnop\n.option arch,rv64i\nret\n",
+        );
+        let result = assemble(
+            src,
+            AsmTarget::from_spec(TargetSpec::riscv64()),
+            &Options::new(),
+        );
+        assert!(!result.has_errors(), "{:?}", result.diagnostics);
+        assert_eq!(
+            instruction_bytes(&result.module),
+            [
+                vec![1, 0],
+                vec![0x13, 0, 0, 0],
+                vec![0x82, 0x80],
+                vec![0x67, 0x80, 0, 0],
+                vec![1, 0],
+                vec![0x67, 0x80, 0, 0]
+            ]
+        );
+        for (target, source) in [
+            (TargetSpec::x86_64(), ".option rvc\n"),
+            (TargetSpec::riscv64(), ".option rvc\nc.jal foo\n"),
+            (TargetSpec::riscv32(), ".option rvc\nc.addiw a0,1\n"),
+            (TargetSpec::riscv64(), ".option norvc\nc.nop\n"),
+            (TargetSpec::riscv64(), ".option rvc\nc.flw fa0,0(a0)\n"),
+            (TargetSpec::riscv32(), ".option rvc\nc.ld a0,0(a0)\n"),
+            (TargetSpec::riscv32(), ".option rvc\nslli a0,a0,32\n"),
+            (TargetSpec::riscv32(), ".option rvc\nc.slli a0,63\n"),
+            (TargetSpec::riscv32(), ".option pop\n"),
+        ] {
+            let result = assemble(source, AsmTarget::from_spec(target), &Options::new());
+            assert!(result.has_errors(), "{source}");
+        }
+    }
+
+    #[test]
+    fn rvc_encodes_and_mips_reorder_has_exact_diagnostics() {
         use stratum_gas_directives::InstructionContext;
 
         let rvc = assemble(
@@ -10984,12 +11643,10 @@ mod tests {
             AsmTarget::from_spec(TargetSpec::riscv64()),
             &Options::new(),
         );
+        assert!(!rvc.has_errors(), "{:?}", rvc.diagnostics);
         assert_eq!(
-            rvc.diagnostics
-                .iter()
-                .map(Diagnostic::message)
-                .collect::<Vec<_>>(),
-            [RISCV_RVC_UNSUPPORTED_MESSAGE, RISCV_RVC_UNSUPPORTED_MESSAGE,]
+            instruction_bytes(&rvc.module),
+            [vec![1, 0], vec![0x82, 0x80]]
         );
 
         let reorder = assemble(
@@ -11695,32 +12352,52 @@ mod tests {
     }
 
     #[test]
-    fn multi_arch_smoke_objects_match_gnu_as_2_47() {
+    fn multi_arch_smoke_objects_match_gnu_as() {
         use stratum_oir::TargetSpec;
 
+        macro_rules! object {
+            ($target:ident, $stem:literal) => {
+                (
+                    $stem,
+                    TargetSpec::$target(),
+                    include_str!(concat!("../../../../fixtures/gas/", $stem, ".s")),
+                    include_bytes!(concat!("../../../../fixtures/gas/", $stem, ".o")),
+                )
+            };
+        }
         let cases: &[(&str, TargetSpec, &str, &[u8])] = &[
-            (
-                "aarch64",
-                TargetSpec::aarch64(),
-                include_str!("../../../../fixtures/gas/aarch64/emit/smoke.s"),
-                include_bytes!("../../../../fixtures/gas/aarch64/emit/smoke.o"),
-            ),
-            (
-                "arm",
-                TargetSpec::arm(),
-                include_str!("../../../../fixtures/gas/arm/emit/smoke.s"),
-                include_bytes!("../../../../fixtures/gas/arm/emit/smoke.o"),
-            ),
-            (
-                "riscv64",
-                TargetSpec::riscv64(),
-                include_str!("../../../../fixtures/gas/riscv/emit/smoke.s"),
-                include_bytes!("../../../../fixtures/gas/riscv/emit/smoke.o"),
-            ),
+            object!(aarch64, "aarch64/emit/smoke"),
+            object!(arm, "arm/emit/smoke"),
+            object!(arm, "arm/emit/thumb_branches"),
+            object!(arm, "arm/emit/thumb_relax"),
+            object!(m68k, "m68k/emit/smoke"),
+            object!(mips, "mips/emit/smoke"),
+            object!(mips, "mips/emit/split"),
+            object!(mipsel, "mips/emit/split_le"),
+            object!(mips, "mips/emit/branches"),
+            object!(riscv64, "riscv/emit/smoke"),
+            object!(riscv64, "riscv/emit/compressed"),
+            object!(riscv32, "riscv/emit/compressed32"),
+            object!(riscv64, "riscv/emit/branches"),
+            object!(riscv32, "riscv/emit/branches32"),
+            object!(riscv64, "riscv/emit/far"),
+            object!(riscv64, "riscv/emit/rv64gc"),
+            object!(riscv32, "riscv/emit/rv32imac"),
+            object!(riscv64, "riscv/emit/addresses"),
+            object!(riscv64, "riscv/emit/alignment"),
+            object!(riscv64, "riscv/emit/alignment_fill"),
+            object!(riscv64, "riscv/emit/modifiers"),
+            object!(riscv32, "riscv/emit/pic32"),
         ];
 
         for (label, spec, source, reference_bytes) in cases {
-            let result = assemble(source, AsmTarget::from_spec(*spec), &Options::new());
+            let mut options = Options::new();
+            options.riscv_profile = match *label {
+                "riscv/emit/rv64gc" => crate::RiscvProfile::new("rv64gc", Some("lp64d")),
+                "riscv/emit/rv32imac" => crate::RiscvProfile::new("rv32imac", Some("ilp32")),
+                _ => None,
+            };
+            let result = assemble(source, AsmTarget::from_spec(*spec), &options);
             assert!(
                 !result.has_errors(),
                 "{label}: diagnostics: {:?}",
@@ -11729,6 +12406,10 @@ mod tests {
             let produced_bytes =
                 stratum_gas_emit::write_elf(&result.module, &result.layout).unwrap();
             assert_elf_matches_gnu_as_reference(label, &produced_bytes, reference_bytes);
+            assert_eq!(
+                &produced_bytes, reference_bytes,
+                "{label}: ELF object bytes"
+            );
         }
     }
 
@@ -12065,7 +12746,7 @@ mod tests {
         );
         assert!(!riscv.has_errors(), "{:?}", riscv.diagnostics);
         let kinds: Vec<RelocKind> = riscv.module.fixups().map(|(_, fixup)| fixup.kind).collect();
-        assert_eq!(kinds, vec![RelocKind::Other(26), RelocKind::Other(27)]);
+        assert_eq!(kinds, [26, 51, 27, 51].map(RelocKind::Other));
 
         let relax_src = ".text\n.option relax\ncall foo\n";
         let relaxed = assemble(
@@ -12445,9 +13126,16 @@ mod tests {
             ".org data_lbl\n",
             ".sleb128 0, 64, -1, -65, 1000\n",
             ".struct 0\n",
+            ".cpu generic\n",
+            ".attribute 5, 1\n",
         ] {
             env.update_segment(line, syntax, &mut none);
         }
+        let mut rv_env = super::PrepassEnvironment::from_environment(
+            stratum_gas_conditionals::Environment::new(),
+            AsmTarget::from_spec(TargetSpec::from_triple("riscv64-linux-gnu").unwrap()),
+        );
+        rv_env.update_segment(".section\n", syntax, &mut none);
         let bad_str = Token::new(TokenKind::String, Span::new(FileId::from_raw(0), 0, 3));
         env.advance_strings(&[bad_str], "abc", false, 1);
         assert_eq!(super::parse_local_backward_ref("b"), None);

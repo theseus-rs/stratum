@@ -189,6 +189,91 @@ fn avr_arch_directives_gate_instructions_and_native_elf_profiles() {
 }
 
 #[test]
+fn target_instruction_heads_preserve_labels_assignments_and_prepass_sizes() {
+    for (spec, source, bytes) in [
+        (
+            TargetSpec::bfin(),
+            concat!(
+                "count = 2\nfp.value = 2\n",
+                "start: r0 = r1\n",
+                ".if .-start != count\n.error \"wrong assignment size\"\n.endif\n",
+                ".if fp.value != 2\n.error \"wrong symbol\"\n.endif\n",
+            ),
+            &[0x01, 0x30][..],
+        ),
+        (
+            TargetSpec::fr30(),
+            concat!(
+                "start:ldi:8 #0x2a, r1\n",
+                "ldi: ldi:20 #0x12345, r2\n",
+                ".if .-start != 6\n.error \"wrong ldi size\"\n.endif\n",
+            ),
+            &[0xc2, 0xa1, 0x9b, 0x12, 0x23, 0x45],
+        ),
+        (
+            TargetSpec::mmix(),
+            concat!(
+                "start: 2: 2addu $1,$2,$3\n",
+                ".if .-start-4\n.error \"wrong addu size\"\n.endif\n",
+            ),
+            &[0x28, 1, 2, 3],
+        ),
+    ] {
+        let result = assemble(source, AsmTarget::from_spec(spec), &Options::new());
+        assert!(!result.has_errors(), "{spec:?}: {:?}", result.diagnostics);
+        assert_eq!(instruction_bytes(&result.module), bytes);
+    }
+    for (spec, source) in [
+        (TargetSpec::mmix(), "2 addu $1,$2,$3\n"),
+        (TargetSpec::mmix(), "2subu $1,$2,$3\n"),
+        (TargetSpec::mmix(), ":\n"),
+        (TargetSpec::csky_be(), ".cpu ck800\nfmovd vr2,vr4\n"),
+        (TargetSpec::bfin(), ".struct 0\nr0 = r1\n"),
+    ] {
+        let result = assemble(source, AsmTarget::from_spec(spec), &Options::new());
+        assert!(result.has_errors(), "{source}");
+    }
+}
+
+#[test]
+fn csky_profiles_gate_floating_point_and_preserve_fetch_order() {
+    for (spec, expected) in [
+        (TargetSpec::csky(), [0x04, 0xf4, 0x82, 0x08]),
+        (TargetSpec::csky_be(), [0xf4, 0x04, 0x08, 0x82]),
+    ] {
+        let result = assemble(
+            concat!(
+                ".cpu ck860f\n.arch ck860f\n.text\nstart: fmovd vr2,vr4\n",
+                ".if .-start != 4\n.error \"wrong FPU size\"\n.endif\n",
+            ),
+            AsmTarget::from_spec(spec),
+            &Options::new(),
+        );
+        assert!(!result.has_errors(), "{:?}", result.diagnostics);
+        assert_eq!(instruction_bytes(&result.module), expected);
+        let bytes = stratum_gas_emit::write_elf(&result.module, &result.layout).unwrap();
+        assert_eq!(ElfFile::parse(&bytes).unwrap().header.flags, 0x2100_200b);
+    }
+    for source in [
+        ".cpu ck800\nfmovd vr2,vr4\n",
+        ".cpu ck800\n.arch ck860f\n",
+        ".cpu ck860f\n.cpu ck800\n",
+        ".cpu unknown\n",
+        ".cpu\n",
+    ] {
+        assert!(
+            assemble(
+                source,
+                AsmTarget::from_spec(TargetSpec::csky()),
+                &Options::new()
+            )
+            .has_errors(),
+            "{source}"
+        );
+    }
+}
+
+#[test]
 fn csky_mapping_symbols_follow_code_and_inline_data_into_native_elf() {
     let result = assemble(
         ".text\nnop\n.word 0x11223344\nnop\n",
@@ -593,7 +678,7 @@ fn mips_target_selection_emits_default_abi_sections_and_canonical_data_alignment
             (
                 ".MIPS.abiflags",
                 vec![
-                    0, 0, 1, 0, 1, 1, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0,
+                    0, 0, 1, 0, 1, 1, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
                 ],
             ),
             (".pdr", Vec::new()),

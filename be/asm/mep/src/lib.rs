@@ -609,6 +609,94 @@ mod tests {
     }
 
     #[test]
+    fn preserves_decoded_immediate_and_bcp_branches_across_disp17_edits() {
+        let backend = backend();
+        let imm = |v| Operand::Immediate(Expr::Integer(v));
+        let invalid = [
+            i128::MIN,
+            -65_538,
+            -65_535,
+            1,
+            65_535,
+            65_536,
+            65_538,
+            i128::MAX - 1,
+        ];
+        for endian in [Endianness::Little, Endianness::Big] {
+            let mut module = AsmModule::from_target_spec(TargetSpec::new(
+                Architecture::Mep,
+                endian,
+                PtrWidth::W32,
+            ));
+            let r3 = reg(&mut module, "$3");
+            let word = |first, second| {
+                [first, second].map(|hw: u16| match endian {
+                    Endianness::Little => hw.to_le_bytes(),
+                    Endianness::Big => hw.to_be_bytes(),
+                })
+            };
+            for (hw0, edited_hw0, name) in [
+                (0xE120, 0xE390, "beqi"),
+                (0xE124, 0xE394, "bnei"),
+                (0xE128, 0xE398, "bgei"),
+                (0xE12C, 0xE39C, "blti"),
+                (0xD854, 0xD894, "bcpeq"),
+                (0xD855, 0xD895, "bcpne"),
+                (0xD856, 0xD896, "bcpat"),
+                (0xD857, 0xD897, "bcpaf"),
+            ] {
+                let bytes = word(hw0, 0x8000);
+                let bytes = bytes.as_flattened();
+                for (hw1, disp) in [(0x8001, -65_534), (0x7FFF, 65_534)] {
+                    let mut insn = rt(backend, &mut module, word(hw0, hw1).as_flattened());
+                    assert_eq!(insn.operands.last(), Some(&imm(disp)));
+
+                    // The opcode still contains the old operands, not a new assembly request.
+                    *insn.operands.last_mut().unwrap() = imm(-65_536);
+                    assert_eq!(backend.encode_instruction(&module, &insn).unwrap(), bytes);
+                    insn.operands = if name.starts_with("bcp") {
+                        vec![imm(9), imm(-65_536)]
+                    } else {
+                        vec![Operand::Register(r3), imm(9), imm(-65_536)]
+                    };
+                    assert_eq!(
+                        backend.encode_instruction(&module, &insn).unwrap(),
+                        word(edited_hw0, 0x8000).as_flattened()
+                    );
+                }
+
+                let (mut insn, consumed) = backend
+                    .decode_instruction(&mut module, bytes)
+                    .unwrap()
+                    .unwrap();
+                assert_eq!(consumed, 4);
+                assert_eq!(module.resolve(insn.mnemonic).unwrap(), name);
+                assert_eq!(insn.operands.last(), Some(&imm(-65_536)));
+                assert!(insn.encoding.take().unwrap().canonical);
+                assert_eq!(backend.encode_instruction(&module, &insn).unwrap(), bytes);
+
+                for disp in invalid {
+                    *insn.operands.last_mut().unwrap() = imm(disp);
+                    assert!(
+                        matches!(
+                            backend.encode_instruction(&module, &insn),
+                            Err(stratum_asm::Error::ValueOutOfRange(_))
+                        ),
+                        "{name} {disp}"
+                    );
+                }
+
+                // Zero and a different opcode selector do not select this decoded form.
+                *insn.operands.last_mut().unwrap() = imm(-65_536);
+                for op in [0, insn.opcode ^ (1 << 16)] {
+                    insn.opcode = op;
+                    assert_eq!(backend.encode_instruction(&module, &insn).unwrap().len(), 8);
+                }
+            }
+        }
+    }
+
+    #[test]
     fn encodes_branch_relaxations() {
         let backend = backend();
         let mut m = AsmModule::new(AsmTarget::new(IsaFamily::Mep));

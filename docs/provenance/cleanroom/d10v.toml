@@ -3,6 +3,8 @@ status = "approved"
 source_basis = "approved-black-box"
 implementation = "handwritten"
 cleanroom_policy = "two-team-black-box"
+# Partial field locations for syntax placeholders only; no operand semantics implied.
+bit_numbering = "lsb0"
 notes = "Approved under Stratum two-team clean-room black-box specification policy (adopted 2026-12-02; see docs/provenance/cleanroom/process-log.md). be/asm/d10v and its companion frontend encoder crate are publishable with AUDIT.md and THIRD_PARTY_NOTICES.md."
 
 [[sources]]
@@ -659,6 +661,11 @@ value = "0xe4000000"
 feature = "d10v-long"
 syntax = "bra.l <disp18>"
 
+[[forms.operands]]
+name = "disp18"
+kind = "branch"
+bits = "17:0"
+
 [[forms]]
 mnemonic = "bl.l"
 size = 4
@@ -667,6 +674,11 @@ mask = "0xfffc0000"
 value = "0xe4800000"
 feature = "d10v-long"
 syntax = "bl.l <disp18>"
+
+[[forms.operands]]
+name = "disp18"
+kind = "branch"
+bits = "17:0"
 
 [[forms]]
 mnemonic = "brf0f.l"
@@ -677,6 +689,11 @@ value = "0xe5000000"
 feature = "d10v-long"
 syntax = "brf0f.l <disp18>"
 
+[[forms.operands]]
+name = "disp18"
+kind = "branch"
+bits = "17:0"
+
 [[forms]]
 mnemonic = "brf0t.l"
 size = 4
@@ -685,6 +702,11 @@ mask = "0xfffc0000"
 value = "0xe5800000"
 feature = "d10v-long"
 syntax = "brf0t.l <disp18>"
+
+[[forms.operands]]
+name = "disp18"
+kind = "branch"
+bits = "17:0"
 
 [[forms]]
 mnemonic = "subac3"

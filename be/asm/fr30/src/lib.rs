@@ -142,18 +142,64 @@ pub const fn backend() -> Backend {
 #[cfg(test)]
 mod tests {
     use super::{Backend, INSTRUCTION_FORMS, INSTRUCTIONS, METADATA, backend};
+    use alloc::string::ToString;
     use alloc::{vec, vec::Vec};
     use stratum_asm::{
-        AsmModule, AsmTarget, Expr, Instruction, IsaFamily, MemoryOperand, Operand, Register,
-        TargetBackend,
+        AsmModule, AsmTarget, Error, Expr, Instruction, IsaFamily, MemoryOperand, Operand,
+        Register, TargetBackend,
     };
 
-    fn rt(backend: Backend, module: &mut AsmModule, bytes: &[u8]) -> Instruction {
+    fn rt(backend: Backend, module: &mut AsmModule, bytes: &[u8], len: usize) -> Instruction {
         let (mut insn, consumed) = backend.decode_instruction(module, bytes).unwrap().unwrap();
-        assert_eq!(consumed, bytes.len());
+        assert_eq!(consumed, len, "{bytes:02x?}");
         insn.encoding = None;
-        assert_eq!(backend.encode_instruction(module, &insn).unwrap(), bytes);
+        let expected = bytes.get(..len).unwrap();
+        assert_eq!(backend.encode_instruction(module, &insn).unwrap(), expected);
         insn
+    }
+
+    #[test]
+    fn short_instructions_leave_the_next_word_in_the_stream() {
+        let backend = backend();
+        let mut module = AsmModule::new(AsmTarget::new(IsaFamily::Fr30));
+        for (bytes, first, second) in [
+            ([0xA6, 0x34, 0x9F, 0xA0], "add", "nop"),
+            ([0xA0, 0x00, 0xB6, 0x34], "addn", "lsl"),
+            ([0xFF, 0xFF, 0xA6, 0x34], "bhi:d", "add"),
+        ] {
+            let insn = rt(backend, &mut module, &bytes, 2);
+            assert_eq!(module.resolve(insn.mnemonic).unwrap(), first);
+            let insn = rt(backend, &mut module, &bytes[2..], 2);
+            assert_eq!(module.resolve(insn.mnemonic).unwrap(), second);
+        }
+    }
+
+    #[test]
+    fn rejects_extreme_branch_and_call_targets() {
+        let backend = backend();
+        let mut module = AsmModule::new(AsmTarget::new(IsaFamily::Fr30));
+        let bra = rt(backend, &mut module, &[0xE0, 0x80], 2);
+        let beq_d = rt(backend, &mut module, &[0xF2, 0x7F], 2);
+        let call = Instruction::new(0, module.intern("call").unwrap());
+        let call_d = Instruction::new(0, module.intern("call:d").unwrap());
+        for (mut insn, expected) in [
+            (bra, "fr30 branch target"),
+            (beq_d, "fr30 branch target"),
+            (call, "fr30 call target"),
+            (call_d, "fr30 call target"),
+        ] {
+            assert!(insn.encoding.is_none());
+            for target in [i128::MIN, i128::MIN + 1, i128::MAX] {
+                insn.operands = vec![Operand::Immediate(Expr::Integer(target))];
+                assert_eq!(
+                    backend
+                        .encode_instruction(&module, &insn)
+                        .unwrap_err()
+                        .to_string(),
+                    Error::ValueOutOfRange(expected).to_string()
+                );
+            }
+        }
     }
 
     #[test]
@@ -178,39 +224,32 @@ mod tests {
         // Exhaustively verify all 65,536 2-byte patterns (including truncated wide prefixes -> insn16)
         for word in 0_u16..=u16::MAX {
             let bytes = word.to_be_bytes();
-            let _ = rt(backend, &mut module, &bytes);
+            let _ = rt(backend, &mut module, &bytes, 2);
         }
 
         // Trailing single byte -> insn8
-        let insn8 = rt(backend, &mut module, &[0x5A]);
+        let insn8 = rt(backend, &mut module, &[0x5A], 1);
         assert_eq!(module.resolve(insn8.mnemonic).unwrap(), "insn8");
 
-        // 32-bit ldi:20 and coprocessor instructions
-        let insn = rt(backend, &mut module, &[0x9B, 0xA3, 0x12, 0x34]);
-        assert_eq!(module.resolve(insn.mnemonic).unwrap(), "ldi:20");
-        let insn = rt(backend, &mut module, &[0x9F, 0xC5, 0xAB, 0x23]);
-        assert_eq!(module.resolve(insn.mnemonic).unwrap(), "copop");
-        let insn = rt(backend, &mut module, &[0x9F, 0xD2, 0x11, 0x45]);
-        assert_eq!(module.resolve(insn.mnemonic).unwrap(), "copld");
-        let insn = rt(backend, &mut module, &[0x9F, 0xE7, 0x22, 0x67]);
-        assert_eq!(module.resolve(insn.mnemonic).unwrap(), "copst");
-        let insn = rt(backend, &mut module, &[0x9F, 0xF9, 0x33, 0x89]);
-        assert_eq!(module.resolve(insn.mnemonic).unwrap(), "copsv");
-
-        // 48-bit ldi:32 (and truncated 4-byte ldi:32 falls back to insn16)
-        let insn = rt(backend, &mut module, &[0x9F, 0x84, 0xDE, 0xAD, 0xBE, 0xEF]);
-        assert_eq!(module.resolve(insn.mnemonic).unwrap(), "ldi:32");
-        let (mut trunc, consumed) = backend
-            .decode_instruction(&mut module, &[0x9F, 0x84, 0x12, 0x34])
-            .unwrap()
-            .unwrap();
-        assert_eq!(consumed, 2);
-        assert_eq!(module.resolve(trunc.mnemonic).unwrap(), "insn16");
-        trunc.encoding = None;
-        assert_eq!(
-            backend.encode_instruction(&module, &trunc).unwrap(),
-            [0x9F, 0x84]
-        );
+        let wide: &[(&str, &[u8])] = &[
+            ("ldi:20", &[0x9B, 0xA3, 0x12, 0x34]),
+            ("copop", &[0x9F, 0xC5, 0xAB, 0x23]),
+            ("copld", &[0x9F, 0xD2, 0x11, 0x45]),
+            ("copst", &[0x9F, 0xE7, 0x22, 0x67]),
+            ("copsv", &[0x9F, 0xF9, 0x33, 0x89]),
+            ("copsv", &[0x9F, 0xFF, 0x9F, 0xA0]),
+            ("ldi:32", &[0x9F, 0x84, 0xDE, 0xAD, 0xBE, 0xEF]),
+        ];
+        for &(name, bytes) in wide {
+            let insn = rt(backend, &mut module, bytes, bytes.len());
+            assert_eq!(module.resolve(insn.mnemonic).unwrap(), name);
+            for end in 1..bytes.len() {
+                let prefix = bytes.get(..end).unwrap();
+                let trunc = rt(backend, &mut module, prefix, end.min(2));
+                let fallback = if end == 1 { "insn8" } else { "insn16" };
+                assert_eq!(module.resolve(trunc.mnemonic).unwrap(), fallback);
+            }
+        }
     }
 
     fn reg(module: &mut AsmModule, name: &str) -> Register {

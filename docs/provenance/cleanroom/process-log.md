@@ -156,3 +156,40 @@ Formal provenance & license remediation pass:
 - **Updated workspace inventory and unlocked all 214 crates**: `28` Tier 1
   `public-specification` families + `55` Tier 2 `cleanroom-black-box` families = `83` ISA
   families; **0** crates remain `publish = false` under `Apache-2.0 OR MIT`.
+
+## 2026-12-31: original 21 follow-up
+
+The current inventory supersedes the July quarantine. No manual, mirror,
+dataset or new oracle was approved during this pass. No fixture was used as
+an implementation input. This entry describes the follow-up process, not a
+retrospective certification of the original implementation.
+
+- Specification processes normalized existing neutral facts only. They
+  identified numeric bit numbering, disambiguated the MN opcode prefix order
+  by checking for mask collisions and located 230 single-variable fields in
+  nine families. The existing masks, values and syntax were retained. No
+  register numbering, sign, scale or PC origin was inferred from a mask.
+- Independent validation processes used the approved records as inputs and
+  exercised compiled Stratum APIs. A round trip without preserved bytes
+  tests internal consistency; it is not verification against an independent
+  assembler. Discrepancies were not fed back into the records as ISA facts.
+- Separate implementation processes addressed instruction-boundary loss on
+  FR30 and KVX, signed KVX immediates, MeP decoded-branch relaxation, MCore
+  control-register collisions and odd IP2K branch targets. DLX and D30V
+  received regression tests without changes to their existing normalization
+  policies.
+- The coordinator bound reviewed source metadata to the neutral records
+  and added a strict progress check. The external Team A probes were prepared
+  independently; their live execution requires the approved assembler image.
+  See [status.md](status.md) for unresolved evidence and reproduction steps.
+- A follow-up public API check found a signed subtraction overflow on FR30
+  and concrete MeP branch operands that could be lost on editing. Independent
+  implementation workers added checked branch and call arithmetic and
+  preserved the decoded MeP displacement form when editing operands. The
+  assembler's separate opcode-zero relaxation policy remains unchanged.
+  Replaying 10,863 focused cases per build profile passed in debug and release.
+- A separate specification process reviewed the IQ2000 packet syntax. The
+  neutral record establishes a single immediate placeholder, but does not
+  determine its encoding. No field positions were imported from the codec.
+  Team A register experiments were prepared and tested with synthetic data
+  only. Their hypotheses are not additions to the approved specifications.

@@ -18,7 +18,7 @@ use crate::alloc_prelude::*;
 #[cfg(feature = "std")]
 use std::ffi::{OsStr, OsString};
 #[cfg(feature = "std")]
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 #[cfg(feature = "std")]
 use std::{eprint, eprintln, print, println};
 
@@ -30,12 +30,16 @@ use stratum_c_parser::{finalize_with_dialect, parse_with_dialect};
 use stratum_c_preprocessor::FsIncludeResolver;
 use stratum_c_preprocessor::{IncludeResolver, preprocess};
 use stratum_diagnostics::{Diagnostic, Severity, SourceMap};
+use stratum_lir::{
+    LirBridge as _, MirLirBridge, compile_lir, emit_native_object_bytes, lower_to_asm,
+};
 use stratum_mir::{DataLayout, HirMirBridge, LowerOptions, OptLevel, optimize, verify_module};
 
 mod error;
 mod render;
 
 pub use error::{Error, Result};
+pub use stratum_lir::LirTarget;
 
 /// The pipeline stage to print.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -50,6 +54,13 @@ pub enum Emit {
     Hir,
     /// The lowered and optionally optimized MIR.
     Mir,
+    /// The target-committed, register-allocated, and framed LIR.
+    Lir,
+    /// The lowered target assembly (`stratum_asm` textual dump).
+    Asm,
+    /// The compiled native object bytes (ELF, Mach-O, PE/COFF, or WebAssembly according to
+    /// target).
+    Obj,
 }
 
 impl Emit {
@@ -61,14 +72,17 @@ impl Emit {
             "ast" => Ok(Self::Ast),
             "hir" => Ok(Self::Hir),
             "mir" => Ok(Self::Mir),
+            "lir" => Ok(Self::Lir),
+            "asm" => Ok(Self::Asm),
+            "obj" => Ok(Self::Obj),
             other => Err(format!(
-                "unknown --emit stage `{other}` (expected pptokens, tokens, ast, hir, or mir)"
+                "unknown --emit stage `{other}` (expected pptokens, tokens, ast, hir, mir, lir, asm, or obj)"
             )),
         }
     }
 }
 
-/// MIR lowering and optimization options used when [`Emit::Mir`] is requested.
+/// MIR and LIR lowering/optimization options used for `--emit mir|lir|asm|obj`.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub struct MirOptions {
     /// Optimization tier applied to lowered MIR (`O0`, `O1`, or `O2`).
@@ -77,28 +91,44 @@ pub struct MirOptions {
     pub layout: Option<DataLayout>,
     /// Optional C integer data model override applied when lowering C types into HIR.
     ///
-    /// When `None`, the data model is derived from [`Self::layout`] (8-bit-pointer `avr16` for
-    /// 1-byte pointers, `avr16` for 2-byte pointers, `ilp32` for 4-byte pointers, and `lp64`
-    /// otherwise) so MIR layout and C type widths stay consistent.
+    /// When `None`, the data model is derived from [`Self::layout`] (or [`Self::target`] when
+    /// no explicit layout is set) so MIR layout and C type widths stay consistent.
     pub data_model: Option<CDataModel>,
+    /// Optional LIR target profile for `--emit lir|asm|obj` (defaults to
+    /// [`LirTarget::X86_64SysV`] when `None`).
+    pub target: Option<LirTarget>,
 }
 
 impl MirOptions {
     /// Returns the effective [`CDataModel`] for lowering C types, deriving it from [`Self::layout`]
-    /// when [`Self::data_model`] is not explicitly specified.
+    /// or [`Self::target`] when [`Self::data_model`] is not explicitly specified.
     #[must_use]
     pub fn effective_data_model(self) -> CDataModel {
         if let Some(dm) = self.data_model {
             return dm;
         }
-        match self.layout {
-            Some(dl) if dl.pointer_bytes == 1 => CDataModel {
+        let ptr_bytes = match (self.layout, self.target) {
+            (Some(dl), _) => dl.pointer_bytes,
+            (None, Some(target)) => target.ptr_bytes(),
+            (None, None) => return CDataModel::lp64(),
+        };
+        match ptr_bytes {
+            1 => CDataModel {
                 ptr_width: stratum_hir::IntWidth::W8,
                 ..CDataModel::avr16()
             },
-            Some(dl) if dl.pointer_bytes == 2 => CDataModel::avr16(),
-            Some(dl) if dl.pointer_bytes == 4 => CDataModel::ilp32(),
-            _ => CDataModel::lp64(),
+            2 => CDataModel::avr16(),
+            4 => CDataModel::ilp32(),
+            _ => {
+                if matches!(
+                    self.target,
+                    Some(LirTarget::X86_64Win64 | LirTarget::Aarch64Windows)
+                ) {
+                    CDataModel::llp64()
+                } else {
+                    CDataModel::lp64()
+                }
+            }
         }
     }
 }
@@ -109,13 +139,15 @@ impl MirOptions {
 pub struct Options {
     /// The input C source file.
     pub input: PathBuf,
-    /// The stage to print.
+    /// Optional output path (from `-o` / `--output`; required for `--emit obj`).
+    pub output: Option<PathBuf>,
+    /// The stage to print or emit.
     pub emit: Emit,
     /// Additional `#include` search directories (from `-I`).
     pub include_dirs: Vec<PathBuf>,
     /// The ISO C dialect to enforce.
     pub dialect: Dialect,
-    /// MIR optimization and target layout options (for `--emit mir`).
+    /// MIR/LIR optimization, target, and layout options.
     pub mir: MirOptions,
 }
 
@@ -155,18 +187,27 @@ pub fn parse_action(args: &[String]) -> core::result::Result<Action, String> {
 ///
 /// Returns a human-readable message if the arguments are malformed or no input file is supplied.
 #[cfg(feature = "std")]
+#[expect(
+    clippy::too_many_lines,
+    reason = "parses all CLI flags including --emit, --std, --opt, --layout, --target, -I, and -o"
+)]
 pub fn parse_action_os(args: &[OsString]) -> core::result::Result<Action, String> {
     let mut emit = Emit::Hir;
     let mut include_dirs = Vec::new();
     let mut dialect = Dialect::DEFAULT;
     let mut mir = MirOptions::default();
     let mut input: Option<PathBuf> = None;
+    let mut output: Option<PathBuf> = None;
     let mut iter = args.iter();
     while let Some(arg) = iter.next() {
         if let Some(value) = os_strip_ascii_prefix(arg, b"-I")
             && !value.is_empty()
         {
             include_dirs.push(PathBuf::from(value));
+            continue;
+        }
+        if let Some(value) = os_strip_ascii_prefix(arg, b"--output=") {
+            output = Some(PathBuf::from(value));
             continue;
         }
         match arg.to_str() {
@@ -191,6 +232,12 @@ pub fn parse_action_os(args: &[OsString]) -> core::result::Result<Action, String
                     .ok_or_else(|| "-I requires a directory argument".to_string())?;
                 include_dirs.push(PathBuf::from(value));
             }
+            Some("-o" | "--output") => {
+                let value = iter
+                    .next()
+                    .ok_or_else(|| "-o requires an output path".to_string())?;
+                output = Some(PathBuf::from(value));
+            }
             Some("--std") => {
                 let value = next_utf8_arg(&mut iter, "--std requires an argument")?;
                 dialect = value.parse().map_err(|()| bad_std(value))?;
@@ -208,6 +255,10 @@ pub fn parse_action_os(args: &[OsString]) -> core::result::Result<Action, String
                 mir.layout = Some(layout);
                 mir.data_model = Some(data_model);
             }
+            Some("--target") => {
+                let value = next_utf8_arg(&mut iter, "--target requires a target triple")?;
+                mir.target = Some(parse_target(value)?);
+            }
             Some(other) if let Some(value) = other.strip_prefix("--emit=") => {
                 emit = Emit::from_str(value)?;
             }
@@ -221,6 +272,9 @@ pub fn parse_action_os(args: &[OsString]) -> core::result::Result<Action, String
                 let (layout, data_model) = parse_layout_profile(value)?;
                 mir.layout = Some(layout);
                 mir.data_model = Some(data_model);
+            }
+            Some(other) if let Some(value) = other.strip_prefix("--target=") => {
+                mir.target = Some(parse_target(value)?);
             }
             Some(other) if other.starts_with('-') => {
                 return Err(format!("unknown option `{other}`"));
@@ -236,8 +290,12 @@ pub fn parse_action_os(args: &[OsString]) -> core::result::Result<Action, String
         }
     }
     let input = input.ok_or_else(|| format!("no input file given\n\n{}", usage()))?;
+    if emit == Emit::Obj && output.is_none() {
+        return Err("--emit obj requires -o <path>".to_string());
+    }
     Ok(Action::Compile(Options {
         input,
+        output,
         emit,
         include_dirs,
         dialect,
@@ -330,11 +388,21 @@ fn parse_layout_profile(value: &str) -> core::result::Result<(DataLayout, CDataM
     Ok((layout, data_model))
 }
 
+#[cfg(feature = "std")]
+fn parse_target(value: &str) -> core::result::Result<LirTarget, String> {
+    LirTarget::from_name(value).ok_or_else(|| {
+        format!(
+            "unknown --target `{value}` (expected one of the {} supported LIR target triples/aliases, e.g. x86_64-linux-gnu, aarch64-apple-darwin, riscv64-linux-gnu, wasm32, avr, msp430)",
+            LirTarget::ALL.len()
+        )
+    })
+}
+
 /// Returns the usage string.
 #[must_use]
 #[cfg(feature = "std")]
 pub fn usage() -> String {
-    "usage: stratum-c [--help | --version | --license | --third-party-notices] [--std c89|c99|c11|c17|c23] [--emit pptokens|tokens|ast|hir|mir] [--opt 0|1|2 | -O0|-O1|-O2] [--layout <name>] [-I <dir>]... <file.c>".to_string()
+    "usage: stratum-c [--help | --version | --license | --third-party-notices] [--std c89|c99|c11|c17|c23] [--emit pptokens|tokens|ast|hir|mir|lir|asm|obj] [--opt 0|1|2 | -O0|-O1|-O2] [--layout <name>] [--target <triple>] [-I <dir>]... [-o <path>] <file.c>".to_string()
 }
 
 /// Returns the `stratum-c` version and license summary line.
@@ -364,8 +432,11 @@ pub const fn license_notice() -> &'static str {
 /// The outcome of compiling a single source string.
 #[derive(Debug)]
 pub struct CompileOutput {
-    /// The rendered stage output.
+    /// The rendered stage output (empty for [`Emit::Obj`]).
     pub output: String,
+    /// Native object bytes (ELF, Mach-O, PE/COFF, or WebAssembly according to target) when
+    /// [`Emit::Obj`] succeeded without errors.
+    pub object_bytes: Option<Vec<u8>>,
     /// All diagnostics collected across stages, already rendered to text.
     pub diagnostics: String,
     /// Whether any error-severity diagnostic was produced.
@@ -480,9 +551,10 @@ pub fn compile_source_with_resolver_and_dialect<R: IncludeResolver>(
 ///
 /// # Errors
 ///
-/// Returns an [`Error`] if `mir.layout` is invalid, if explicit `mir.layout` and `mir.data_model`
-/// disagree on pointer width, or if source registration, parsing, symbol rendering, lowering, or
-/// MIR optimization/verification fails.
+/// Returns an [`Error`] if `mir.layout` is invalid, if the effective [`DataLayout`] (from
+/// `mir.layout`, `mir.target`, or the default LIR target) and `mir.data_model` disagree on
+/// pointer width, or if source registration, parsing, symbol rendering, lowering, or MIR
+/// optimization/verification fails.
 #[expect(
     clippy::too_many_lines,
     reason = "orchestrates full C frontend pipeline stages from preprocessing through HIR/MIR emission"
@@ -495,7 +567,13 @@ pub fn compile_source_with_resolver_and_mir_options<R: IncludeResolver>(
     dialect: Dialect,
     mir: MirOptions,
 ) -> Result<CompileOutput> {
-    if let Some(dl) = mir.layout {
+    let lir_target = mir.target.unwrap_or_default();
+    let needs_target_layout = matches!(emit, Emit::Lir | Emit::Asm | Emit::Obj);
+    let eff_layout = mir
+        .layout
+        .or_else(|| mir.target.map(LirTarget::data_layout))
+        .or_else(|| needs_target_layout.then(|| lir_target.data_layout()));
+    if let Some(dl) = eff_layout {
         if !dl.is_valid() {
             return Err(stratum_mir::Error::Verify("invalid module DataLayout".to_string()).into());
         }
@@ -591,32 +669,45 @@ pub fn compile_source_with_resolver_and_mir_options<R: IncludeResolver>(
     data_model.utf8_string_unsigned = dialect.supports(Dialect::C23);
     let lowered = stratum_c_bridge::lower_with_data_model(&parsed.ast, data_model)?;
     diagnostics.extend(lowered.diagnostics);
-    let output = if has_errors(&diagnostics, preprocessor_had_errors) {
-        String::new()
-    } else if emit == Emit::Mir {
-        let resolve_layout = mir.layout.map(|dl| dl.hir_resolve_layout_for(&lowered.hir));
+    let (output, object_bytes) = if has_errors(&diagnostics, preprocessor_had_errors) {
+        (String::new(), None)
+    } else if emit == Emit::Hir {
+        (lowered.hir.dump_root(), None)
+    } else {
+        let resolve_layout = eff_layout.map(|dl| dl.hir_resolve_layout_for(&lowered.hir));
         let hir_sema = stratum_hir::resolve_with_layout(&lowered.hir, resolve_layout)
             .map_err(stratum_mir::Error::from)?;
         diagnostics.extend(hir_sema.diagnostics().iter().cloned());
         if has_errors(&diagnostics, preprocessor_had_errors) {
-            String::new()
+            (String::new(), None)
         } else {
             let bridge = HirMirBridge {
                 options: LowerOptions {
-                    data_layout: mir.layout,
+                    data_layout: eff_layout,
                 },
             };
             let mut module = bridge.lower_resolved(&lowered.hir, &hir_sema)?;
             verify_module(&module)?;
             let _ = optimize(&mut module, mir.opt_level)?;
             verify_module(&module)?;
-            module.dump()
+            if emit == Emit::Mir {
+                (module.dump(), None)
+            } else {
+                let mut lir = MirLirBridge::new(lir_target).lower_from_mir(&module)?;
+                compile_lir(&mut lir)?;
+                if emit == Emit::Lir {
+                    (lir.dump(), None)
+                } else if emit == Emit::Asm {
+                    (lower_to_asm(&lir)?.dump(), None)
+                } else {
+                    (String::new(), Some(emit_native_object_bytes(&lir)?))
+                }
+            }
         }
-    } else {
-        lowered.hir.dump_root()
     };
-    Ok(finish(
+    Ok(finish_with_bytes(
         output,
+        object_bytes,
         &diagnostics,
         &source_map,
         preprocessor_had_errors,
@@ -636,10 +727,27 @@ fn finish(
     source_map: &SourceMap,
     preprocessor_had_errors: bool,
 ) -> CompileOutput {
+    finish_with_bytes(
+        output,
+        None,
+        diagnostics,
+        source_map,
+        preprocessor_had_errors,
+    )
+}
+
+fn finish_with_bytes(
+    output: String,
+    object_bytes: Option<Vec<u8>>,
+    diagnostics: &[Diagnostic],
+    source_map: &SourceMap,
+    preprocessor_had_errors: bool,
+) -> CompileOutput {
     let diagnostic_had_errors = has_errors(diagnostics, preprocessor_had_errors);
     let rendered: String = diagnostics.iter().map(|d| d.render(source_map)).collect();
     CompileOutput {
         output,
+        object_bytes,
         diagnostics: rendered,
         had_errors: diagnostic_had_errors,
     }
@@ -719,23 +827,26 @@ pub fn run(options: &Options) -> i32 {
         }
     };
     let name = options.input.to_string_lossy().into_owned();
-    emit_run_result(compile_source_with_mir_options(
-        &name,
-        &source,
-        options.emit,
-        &options.include_dirs,
-        options.dialect,
-        options.mir,
-    ))
+    emit_run_result(
+        compile_source_with_mir_options(
+            &name,
+            &source,
+            options.emit,
+            &options.include_dirs,
+            options.dialect,
+            options.mir,
+        ),
+        options.output.as_deref(),
+    )
 }
 
 #[cfg(feature = "std")]
 #[expect(
     clippy::print_stdout,
     clippy::print_stderr,
-    reason = "CLI driver writes output to stdout and diagnostics to stderr"
+    reason = "CLI driver writes output to stdout or file and diagnostics to stderr"
 )]
-fn emit_run_result(result: Result<CompileOutput>) -> i32 {
+fn emit_run_result(result: Result<CompileOutput>, output: Option<&Path>) -> i32 {
     let result = match result {
         Ok(result) => result,
         Err(err) => {
@@ -743,11 +854,30 @@ fn emit_run_result(result: Result<CompileOutput>) -> i32 {
             return 2;
         }
     };
-    print!("{}", result.output);
     if !result.diagnostics.is_empty() {
         eprint!("{}", result.diagnostics);
     }
-    i32::from(result.had_errors)
+    if result.had_errors {
+        return 1;
+    }
+    if let Some(bytes) = &result.object_bytes {
+        let Some(path) = output else {
+            eprintln!("error: --emit obj requires -o <path>");
+            return 2;
+        };
+        if let Err(err) = std::fs::write(path, bytes) {
+            eprintln!("error: cannot write {}: {err}", path.display());
+            return 2;
+        }
+    } else if let Some(path) = output {
+        if let Err(err) = std::fs::write(path, &result.output) {
+            eprintln!("error: cannot write {}: {err}", path.display());
+            return 2;
+        }
+    } else {
+        print!("{}", result.output);
+    }
+    0
 }
 
 #[cfg(all(test, feature = "std"))]
@@ -843,6 +973,7 @@ mod tests {
             dir_named_version,
             Action::Compile(Options {
                 input: PathBuf::from("input.c"),
+                output: None,
                 emit: Emit::Hir,
                 include_dirs: vec![PathBuf::from("--version")],
                 dialect: Dialect::DEFAULT,
@@ -872,6 +1003,12 @@ mod tests {
             &["--layout"],
             &["--layout", "bad"],
             &["--layout=bad"],
+            &["--target"],
+            &["--target", "bad"],
+            &["--target=bad"],
+            &["-o"],
+            &["--output"],
+            &["--emit=obj", "a.c"],
             &["-I"],
             &["--bad"],
             &["a.c", "b.c"],
@@ -891,11 +1028,25 @@ mod tests {
             Emit::Ast,
             Emit::Hir,
             Emit::Mir,
+            Emit::Lir,
+            Emit::Asm,
         ] {
             let output = compile_source("t.c", "int x = 1;\n", emit, &[]).unwrap();
             assert_ne!(output.output, "");
+            assert!(output.object_bytes.is_none());
             assert!(!output.had_errors);
         }
+        let obj = compile_source("t.c", "int x = 1;\n", Emit::Obj, &[]).unwrap();
+        assert!(!obj.had_errors);
+        assert!(obj.object_bytes.as_deref().unwrap().starts_with(b"\x7fELF"));
+        let win_dm = super::MirOptions {
+            target: Some(super::LirTarget::X86_64Win64),
+            ..super::MirOptions::default()
+        };
+        assert_eq!(
+            win_dm.effective_data_model(),
+            stratum_c_bridge::CDataModel::llp64()
+        );
 
         let bad = compile_source("bad.c", "int f(){ return 0 }", Emit::Hir, &[]).unwrap();
         assert!(bad.had_errors);
@@ -1293,6 +1444,7 @@ int quote_ok;
     fn run_reports_missing_input() {
         let options = Options {
             input: PathBuf::from("__definitely_missing__.c"),
+            output: None,
             emit: Emit::Hir,
             include_dirs: Vec::new(),
             dialect: Dialect::DEFAULT,
@@ -1305,13 +1457,39 @@ int quote_ok;
     fn emit_run_result_maps_diagnostics_and_errors_to_exit_codes() {
         let result = CompileOutput {
             output: String::new(),
+            object_bytes: None,
             diagnostics: "diagnostic\n".to_string(),
             had_errors: true,
         };
-        assert_eq!(emit_run_result(Ok(result)), 1);
+        assert_eq!(emit_run_result(Ok(result), None), 1);
 
         let err = Error::from(stratum_arena::Error::ArenaFull);
-        assert_eq!(emit_run_result(Err(err)), 2);
+        assert_eq!(emit_run_result(Err(err), None), 2);
+
+        let obj_no_out = CompileOutput {
+            output: String::new(),
+            object_bytes: Some(vec![0x7f, b'E', b'L', b'F']),
+            diagnostics: String::new(),
+            had_errors: false,
+        };
+        assert_eq!(emit_run_result(Ok(obj_no_out), None), 2);
+
+        let bad_path = std::env::temp_dir().join("stratum-nonexistent-dir-99999/out.o");
+        let obj_bad_out = CompileOutput {
+            output: String::new(),
+            object_bytes: Some(vec![0x7f, b'E', b'L', b'F']),
+            diagnostics: String::new(),
+            had_errors: false,
+        };
+        assert_eq!(emit_run_result(Ok(obj_bad_out), Some(&bad_path)), 2);
+
+        let txt_bad_out = CompileOutput {
+            output: "hello".to_string(),
+            object_bytes: None,
+            diagnostics: String::new(),
+            had_errors: false,
+        };
+        assert_eq!(emit_run_result(Ok(txt_bad_out), Some(&bad_path)), 2);
     }
 
     #[test]
@@ -1376,6 +1554,10 @@ int quote_ok;
     }
 
     #[test]
+    #[expect(
+        clippy::too_many_lines,
+        reason = "exercises all MirOptions layout/data-model derivations and HIR error cases"
+    )]
     fn mir_options_effective_data_model_derives_from_layout_and_emit_mir_reports_hir_errors() {
         use stratum_c_bridge::CDataModel;
         use stratum_mir::{DataLayout, OptLevel};
@@ -1408,6 +1590,21 @@ int quote_ok;
             ..super::MirOptions::default()
         };
         assert_eq!(opt_win64.effective_data_model(), CDataModel::llp64());
+
+        // When both target (Win64/AArch64Windows) and 8-byte layout are populated with
+        // `data_model: None`, effective_data_model must preserve LLP64 (32-bit `long`).
+        for win_target in [
+            super::LirTarget::X86_64Win64,
+            super::LirTarget::Aarch64Windows,
+        ] {
+            let opt_win_both = super::MirOptions {
+                target: Some(win_target),
+                layout: Some(win_target.data_layout()),
+                data_model: None,
+                ..super::MirOptions::default()
+            };
+            assert_eq!(opt_win_both.effective_data_model(), CDataModel::llp64());
+        }
 
         // --emit=mir surfaces HIR semantic errors with had_errors == true and spanned diagnostics.
         let bad_hir_src = "int f(void) { return sizeof(void); }\n";
@@ -1455,6 +1652,7 @@ int quote_ok;
                     opt_level: OptLevel::O0,
                     layout: Some(layout),
                     data_model: Some(dm),
+                    target: None,
                 },
             )
             .unwrap();
@@ -1675,16 +1873,22 @@ int quote_ok;
         let raw_in = OsStr::from_bytes(b"dir/input_\xff.c");
         let raw_inc = OsStr::from_bytes(b"dir/inc_\xfe");
         let raw_inc_inline = OsStr::from_bytes(b"-Idir/inc_\xfd");
+        let raw_out_inline = OsStr::from_bytes(b"--output=dir/out_\xfc.o");
         let raw_bad_flag = OsStr::from_bytes(b"--bad_\xff");
 
         let parsed = super::parse_args_os(&[
             OsString::from("-I"),
             raw_inc.to_os_string(),
             raw_inc_inline.to_os_string(),
+            raw_out_inline.to_os_string(),
             raw_in.to_os_string(),
         ])
         .unwrap();
         assert_eq!(parsed.input, PathBuf::from(raw_in));
+        assert_eq!(
+            parsed.output,
+            Some(PathBuf::from(OsStr::from_bytes(b"dir/out_\xfc.o")))
+        );
         assert_eq!(
             parsed.include_dirs,
             vec![
@@ -2567,6 +2771,7 @@ int quote_ok;
             opt_level: OptLevel::O0,
             layout: Some(dl1),
             data_model: None,
+            target: None,
         };
         assert_eq!(
             mir1.effective_data_model().ptr_width,
@@ -2621,6 +2826,7 @@ int quote_ok;
             opt_level: OptLevel::O0,
             layout: Some(DataLayout::ilp32()),
             data_model: Some(CDataModel::lp64()),
+            target: None,
         };
         let err = super::compile_source_with_resolver_and_mir_options(
             "r7_mismatch.c",
@@ -2635,5 +2841,113 @@ int quote_ok;
             matches!(err, Error::Mir(stratum_mir::Error::Verify(_))),
             "R-7 expected Error::Mir(Verify) for mismatched layout/data_model pointer widths, got {err:?}"
         );
+    }
+
+    #[test]
+    fn target_layout_consistency_across_mir_and_data_model() {
+        use super::LirTarget;
+        use stratum_c_bridge::CDataModel;
+        use stratum_mir::OptLevel;
+
+        let mut resolver = MapIncludeResolver::default();
+
+        // `--emit=mir --target=<T>` (without `--layout`) attaches `T.data_layout()` to HIR/MIR
+        // so CDataModel and MIR DataLayout agree (e.g., AVR 16-bit and i686 32-bit), while
+        // `--emit=mir` with neither `--layout` nor `--target` stays layout-free.
+        let ptr_sz_src = "int main(void) { return (int)sizeof(void *); }";
+        let mir_avr = super::compile_source_with_resolver_and_mir_options(
+            "r7_avr.c",
+            ptr_sz_src,
+            Emit::Mir,
+            &mut resolver,
+            Dialect::C11,
+            super::MirOptions {
+                opt_level: OptLevel::O2,
+                layout: None,
+                data_model: None,
+                target: Some(LirTarget::AvrElf),
+            },
+        )
+        .unwrap();
+        assert!(!mir_avr.had_errors, "AVR mir: {}", mir_avr.diagnostics);
+        assert!(
+            mir_avr.output.contains("layout little ptr=2/"),
+            "expected AVR 16-bit layout in MIR, got:\n{}",
+            mir_avr.output
+        );
+        assert!(
+            mir_avr.output.contains("const i16 2"),
+            "expected sizeof(void *) == 2 (i16) on AVR, got:\n{}",
+            mir_avr.output
+        );
+
+        let mir_i686 = super::compile_source_with_resolver_and_mir_options(
+            "r7_i686.c",
+            ptr_sz_src,
+            Emit::Mir,
+            &mut resolver,
+            Dialect::C11,
+            super::MirOptions {
+                opt_level: OptLevel::O2,
+                layout: None,
+                data_model: None,
+                target: Some(LirTarget::X86Linux),
+            },
+        )
+        .unwrap();
+        assert!(!mir_i686.had_errors, "i686 mir: {}", mir_i686.diagnostics);
+        assert!(
+            mir_i686.output.contains("layout little ptr=4/"),
+            "expected i686 32-bit layout in MIR, got:\n{}",
+            mir_i686.output
+        );
+        assert!(
+            mir_i686.output.contains("const i32 4"),
+            "expected sizeof(void *) == 4 (i32) on i686, got:\n{}",
+            mir_i686.output
+        );
+
+        let mir_free = super::compile_source_with_resolver_and_mir_options(
+            "r7_free.c",
+            "int main(void) { return 7; }",
+            Emit::Mir,
+            &mut resolver,
+            Dialect::C11,
+            super::MirOptions::default(),
+        )
+        .unwrap();
+        assert!(!mir_free.had_errors);
+        assert!(
+            !mir_free.output.contains("layout "),
+            "layout-free Emit::Mir must omit module DataLayout, got:\n{}",
+            mir_free.output
+        );
+
+        // 4. Mismatched explicit `data_model` against a target-derived layout (explicit target
+        // under Emit::Mir / Emit::Lir, or implicit default target under Emit::Lir) must be rejected.
+        for (emit, target) in [
+            (Emit::Mir, Some(LirTarget::X86_64SysV)),
+            (Emit::Lir, Some(LirTarget::X86_64SysV)),
+            (Emit::Lir, None),
+        ] {
+            let err = super::compile_source_with_resolver_and_mir_options(
+                "r7_target_mismatch.c",
+                "int main(void) { return 0; }",
+                emit,
+                &mut resolver,
+                Dialect::C11,
+                super::MirOptions {
+                    opt_level: OptLevel::O0,
+                    layout: None,
+                    data_model: Some(CDataModel::ilp32()),
+                    target,
+                },
+            )
+            .unwrap_err();
+            assert!(
+                matches!(err, Error::Mir(stratum_mir::Error::Verify(_))),
+                "expected Verify error for ({emit:?}, target={target:?}, ilp32), got {err:?}"
+            );
+        }
     }
 }

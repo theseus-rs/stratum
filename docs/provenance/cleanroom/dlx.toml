@@ -6,6 +6,11 @@ cleanroom_policy = "two-team-black-box"
 notes = "Approved under Stratum two-team clean-room black-box specification policy (Tier 2). Neutral DLX 32-bit big-endian instruction encodings, I/R/J formats, and operand bit-positions were verified against the compiled external black-box target assembler (`dlx-elf-as`)."
 remaining_gaps = "None known for the 91 structured DLX instruction forms. Special-register selectors beyond PSR=0, IAR=1, and FSR=8 are outside the declared scope."
 
+# Bit 0 is the instruction word's LSB. Inclusive a:b gives
+# instruction_lsb = b, width = a - b + 1. Unassigned bits remain unspecified.
+# Match <name> by operand name, not table order (loads and stores).
+bit_numbering = "lsb0"
+
 [[sources]]
 name = "Stratum Independent Two-Team Clean-Room DLX Specification"
 version = "2026-12-04"

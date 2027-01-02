@@ -3,6 +3,8 @@ status = "approved"
 source_basis = "public-spec-plus-approved-black-box"
 implementation = "handwritten"
 cleanroom_policy = "two-team-black-box"
+# Partial field locations for syntax placeholders only; no operand semantics implied.
+bit_numbering = "lsb0"
 notes = "Approved under Stratum two-team clean-room black-box specification policy (adopted 2026-12-02; see docs/provenance/cleanroom/process-log.md). be/asm/mep and its companion frontend encoder crate are publishable with AUDIT.md and THIRD_PARTY_NOTICES.md."
 feature_names = ["base-32-bit-core", "configurable", "extensible", "optional-multiply-divide", "custom-instructions"]
 
@@ -133,6 +135,11 @@ value = "0x100d"
 feature = "mep"
 syntax = "extb <rn>"
 
+[[forms.operands]]
+name = "rn"
+kind = "register"
+bits = "11:8"
+
 [[forms]]
 mnemonic = "exth"
 size = 2
@@ -141,6 +148,11 @@ mask = "0xf0ff"
 value = "0x102d"
 feature = "mep"
 syntax = "exth <rn>"
+
+[[forms.operands]]
+name = "rn"
+kind = "register"
+bits = "11:8"
 
 [[forms]]
 mnemonic = "extub"
@@ -151,6 +163,11 @@ value = "0x108d"
 feature = "mep"
 syntax = "extub <rn>"
 
+[[forms.operands]]
+name = "rn"
+kind = "register"
+bits = "11:8"
+
 [[forms]]
 mnemonic = "extuh"
 size = 2
@@ -159,6 +176,11 @@ mask = "0xf0ff"
 value = "0x10ad"
 feature = "mep"
 syntax = "extuh <rn>"
+
+[[forms.operands]]
+name = "rn"
+kind = "register"
+bits = "11:8"
 
 [[forms]]
 mnemonic = "jsr"
@@ -169,6 +191,11 @@ value = "0x100f"
 feature = "mep"
 syntax = "jsr <rm>"
 
+[[forms.operands]]
+name = "rm"
+kind = "register"
+bits = "7:4"
+
 [[forms]]
 mnemonic = "jsrv"
 size = 2
@@ -177,6 +204,11 @@ mask = "0xff0f"
 value = "0x180f"
 feature = "mep"
 syntax = "jsrv <rm>"
+
+[[forms.operands]]
+name = "rm"
+kind = "register"
+bits = "7:4"
 
 [[forms]]
 mnemonic = "neg"

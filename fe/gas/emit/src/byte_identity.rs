@@ -116,6 +116,7 @@ macro_rules! encoded_fixture {
 
 encoded_fixture!(text_program, "text_program");
 encoded_fixture!(call_program, "call_program");
+encoded_fixture!(symbol_suffixes, "symbol_suffixes");
 
 #[test]
 fn x86_encoder_adapter_maps_pc32_and_plain_bytes() {

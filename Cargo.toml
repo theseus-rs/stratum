@@ -5,8 +5,10 @@ default-members = [
     "emu/*",
     "ir/asm",
     "ir/hir",
+    "ir/lir",
     "ir/mir",
     "ir/oir",
+    "lir/driver",
     "mir/driver",
     "fe/asm/*",
     "fe/c/*",
@@ -22,8 +24,10 @@ members = [
     "emu/*",
     "ir/asm",
     "ir/hir",
+    "ir/lir",
     "ir/mir",
     "ir/oir",
+    "lir/driver",
     "mir/driver",
     "fe/asm/*",
     "fe/c/*",
@@ -230,9 +234,27 @@ stratum_asm_visium = { path = "be/asm/visium", version = "0.1.0" }
 stratum_asm_xgate = { path = "be/asm/xgate", version = "0.1.0" }
 stratum_asm_xstormy16 = { path = "be/asm/xstormy16", version = "0.1.0" }
 stratum_asm_z8k = { path = "be/asm/z8k", version = "0.1.0" }
+stratum_emu_avr = { path = "emu/avr", version = "0.1.0" }
+stratum_emu_bpf = { path = "emu/bpf", version = "0.1.0" }
+stratum_emu_dlx = { path = "emu/dlx", version = "0.1.0" }
+stratum_emu_i8085 = { path = "emu/i8085", version = "0.1.0" }
+stratum_emu_lm32 = { path = "emu/lm32", version = "0.1.0" }
+stratum_emu_m6800 = { path = "emu/m6800", version = "0.1.0" }
+stratum_emu_m6805 = { path = "emu/m6805", version = "0.1.0" }
+stratum_emu_m6809 = { path = "emu/m6809", version = "0.1.0" }
+stratum_emu_mcs48 = { path = "emu/mcs48", version = "0.1.0" }
+stratum_emu_mcs51 = { path = "emu/mcs51", version = "0.1.0" }
+stratum_emu_mos6502 = { path = "emu/mos6502", version = "0.1.0" }
+stratum_emu_moxie = { path = "emu/moxie", version = "0.1.0" }
+stratum_emu_msp430 = { path = "emu/msp430", version = "0.1.0" }
+stratum_emu_pdp11 = { path = "emu/pdp11", version = "0.1.0" }
+stratum_emu_wdc65816 = { path = "emu/wdc65816", version = "0.1.0" }
+stratum_emu_z80 = { path = "emu/z80", version = "0.1.0" }
 stratum_hir = { path = "ir/hir", version = "0.1.0" }
+stratum_lir = { path = "ir/lir", version = "0.1.0" }
 stratum_macho = { path = "be/object/macho", version = "0.1.0" }
 stratum_mir = { path = "ir/mir", version = "0.1.0" }
+stratum_object_driver = { path = "be/object/driver", version = "0.1.0" }
 stratum_oir = { path = "ir/oir", version = "0.1.0" }
 stratum_pe = { path = "be/object/pe", version = "0.1.0" }
 stratum_utils = { path = "utils", version = "0.1.0" }
@@ -314,6 +336,7 @@ question_mark_used = "allow" # The `?` operator is fundamental idiomatic Rust er
 redundant_pub_crate = "allow" # Nursery lint with well-known false positives around re-exports
 rest_pattern_accessible_field = "allow" # Using `..` to ignore irrelevant struct fields in patterns is intentional
 return_and_then = "allow" # Returning `Option::and_then` / `Result::and_then` is idiomatic
+self_named_module_files = "allow" # Modern `foo.rs` + `foo/` module layout (conflicts with `mod_module_files`)
 semicolon_outside_block = "allow" # Conflicts with `semicolon_inside_block`
 separated_literal_suffix = "allow" # Conflicts with `unseparated_literal_suffix`
 shadow_reuse = "allow" # Rebinding transformed values with the same name is idiomatic Rust

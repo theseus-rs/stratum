@@ -3,6 +3,8 @@ status = "approved"
 source_basis = "public-spec-plus-approved-black-box"
 implementation = "handwritten"
 cleanroom_policy = "two-team-black-box"
+# Partial field locations for syntax placeholders only; no operand semantics implied.
+bit_numbering = "lsb0"
 notes = "Approved under Stratum two-team clean-room black-box specification policy (adopted 2026-12-02; see docs/provenance/cleanroom/process-log.md). be/asm/metag and its companion frontend encoder crate are publishable with AUDIT.md and THIRD_PARTY_NOTICES.md."
 feature_names = ["regular-32-bit-instruction-set", "minim-16-bit-instruction-set", "optional-floating-point", "dsp-flow", "vliw-like-dsp-template"]
 
@@ -194,6 +196,11 @@ value = "0xa0000000"
 feature = "metag"
 syntax = "b <disp19>"
 
+[[forms.operands]]
+name = "disp19"
+kind = "branch"
+bits = "23:5"
+
 [[forms]]
 mnemonic = "br"
 size = 4
@@ -202,6 +209,11 @@ mask = "0xff00001f"
 value = "0xa0000001"
 feature = "metag"
 syntax = "br <disp19>"
+
+[[forms.operands]]
+name = "disp19"
+kind = "branch"
+bits = "23:5"
 
 [[forms]]
 mnemonic = "callr"

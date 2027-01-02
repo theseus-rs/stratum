@@ -319,6 +319,9 @@ fn encode_structured(module: &AsmModule, mnemonic: &str, ops: &[Operand]) -> Res
 fn encode_branch(base: u16, ops: &[Operand]) -> Result<u16> {
     let addr = single_imm(ops)?;
     let addr_u32 = u32::try_from(addr).map_err(|_| Error::ValueOutOfRange("ip2k branch addr"))?;
+    if addr_u32 & 1 != 0 {
+        return Err(Error::Malformed("ip2k unaligned branch address"));
+    }
     let word_addr = ((addr_u32 >> 1) & 0x1FFF) as u16;
     Ok(base | word_addr)
 }
@@ -708,6 +711,27 @@ mod tests {
         assert_eq!(module.resolve(insn.mnemonic).unwrap(), "jmp");
         let (insn, _) = round_trip_word(backend, &mut module, 0x7500);
         assert_eq!(module.resolve(insn.mnemonic).unwrap(), "insn16");
+    }
+
+    #[test]
+    fn branches_reject_odd_targets_and_preserve_page_extraction() {
+        let backend = backend();
+        let mut module = AsmModule::new(AsmTarget::new(IsaFamily::Ip2k));
+
+        for word in [0xC001, 0xE001] {
+            let (mut insn, bytes) = round_trip_word(backend, &mut module, word);
+            assert_eq!(insn.operands, [Operand::Immediate(Expr::Integer(2))]);
+            for operand in [Operand::Immediate, Operand::Expression] {
+                insn.operands = vec![operand(Expr::Integer(0x1_4002))];
+                assert_eq!(backend.encode_instruction(&module, &insn).unwrap(), bytes);
+                insn.operands = vec![operand(Expr::Integer(3))];
+                assert!(backend.encode_instruction(&module, &insn).is_err());
+            }
+        }
+
+        let (mut page, bytes) = round_trip_word(backend, &mut module, 0x0015);
+        page.operands = vec![Operand::Immediate(Expr::Integer(0x1_4003))];
+        assert_eq!(backend.encode_instruction(&module, &page).unwrap(), bytes);
     }
 
     fn mem_op(

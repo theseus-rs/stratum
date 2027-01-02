@@ -4,9 +4,9 @@ source_basis = "public-spec-plus-approved-black-box"
 implementation = "handwritten"
 cleanroom_policy = "two-team-black-box"
 notes = "Approved under Stratum two-team clean-room black-box specification policy (adopted 2026-12-02; see docs/provenance/cleanroom/process-log.md). be/asm/epiphany and its companion frontend encoder crate are publishable with AUDIT.md and THIRD_PARTY_NOTICES.md."
-source_attempts = "Checked official Adapteva Architecture Reference REV 14.03.11, SDK Reference REV 5.13.09.10, E16G301 datasheet REV 14.03.11, and E64G401 datasheet REV 14.03.11, along with public Adapteva/Parallella documentation and Epiphany-V material. Unspecified Table 66 / TRAP / TESTSET / BITR encoding details in the public Adapteva PDF are resolved under Stratum's two-team clean-room black-box specification policy (cleanroom-black-box)."
-remaining_gaps = "None for the approved two-team clean-room black-box specification; earlier Adapteva PDF ambiguities (Table 66 blank cells, TRAP T5, TESTSET B1:B0, BITR S4:S0) are resolved via black-box oracle verification under cleanroom_policy = \"two-team-black-box\"."
-encoding_notes = "Masks and values in [[forms]] below record literal 0/1 cells from Appendix C Table 66 with operand bit names from Table 65 and Table 66; the handwritten clean-room codec resolves unspecified Table 66 bit behaviors under two-team black-box verification."
+source_attempts = "Checked official Adapteva Architecture Reference REV 14.03.11, SDK Reference REV 5.13.09.10, E16G301 datasheet REV 14.03.11, and E64G401 datasheet REV 14.03.11, along with public Adapteva/Parallella documentation and Epiphany-V material. The cited 2026-12-01 two-team specification reports that black-box verification resolved ambiguities in Table 66 blank cells and the TRAP, TESTSET and BITR encodings."
+remaining_gaps = "Four operand records in this manifest still lack explicit resolutions: TRAP T5 (unresolved_t5), TESTSET B1:B0 (unresolved_size) and BITR S4:S0 (unresolved_imm in both the 16-bit and 32-bit forms)."
+encoding_notes = "Masks and values in [[forms]] below record literal 0/1 cells from Appendix C Table 66 with operand bit names from Table 65 and Table 66. The manifest does not state how to interpret blank Table 66 cells."
 
 [[sources]]
 name = "Epiphany Architecture Reference"

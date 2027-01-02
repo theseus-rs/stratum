@@ -903,10 +903,10 @@ fn decode_form_operands(
             KvxOperandKind::Sfr => {
                 decode_register_operand(module, RegKind::Sfr, RegKind::Sfr.decode_index(raw))?
             }
-            KvxOperandKind::Imm6
-            | KvxOperandKind::Imm27
-            | KvxOperandKind::Stop
-            | KvxOperandKind::Start => Operand::Immediate(Expr::Integer(i128::from(raw))),
+            KvxOperandKind::Imm6 => Operand::Immediate(Expr::Integer(sign_extend_u32(raw, 6))),
+            KvxOperandKind::Imm27 | KvxOperandKind::Stop | KvxOperandKind::Start => {
+                Operand::Immediate(Expr::Integer(i128::from(raw)))
+            }
             KvxOperandKind::Imm10 => Operand::Immediate(Expr::Integer(match imm_override {
                 Some(val) => val,
                 None => sign_extend_u32(raw, 10),
@@ -1061,28 +1061,32 @@ pub fn decode_instruction(
         return Ok(Some(decoded));
     }
 
-    for &form in KVX_FORMS {
-        let Some(expected) = form.value_for(revision) else {
-            continue;
-        };
-        if (base & form.mask) != (expected & form.mask) {
-            continue;
-        }
-        let (imm_override, len) = match try_decode_immx_payload(form, word0, bytes) {
-            Some((val, total_len)) => (Some(val), total_len),
-            None => (None, 4),
-        };
-        let operands = decode_form_operands(module, base, form.fields, imm_override)?;
-        let consumed = bytes.get(..len).unwrap_or(&word0_bytes);
-        return Ok(Some(finish_decoded(
-            module,
-            form.opcode,
-            form.mnemonic,
-            operands,
-            revision,
-            consumed,
-        )?));
-    }
+    let mut matches = KVX_FORMS.iter().copied().filter(|form| {
+        form.value_for(revision)
+            .is_some_and(|expected| (base & form.mask) == (expected & form.mask))
+    });
+    let Some(first) = matches.next() else {
+        return try_decode_fp_rounding_variant(module, base, word0_bytes, revision);
+    };
 
-    try_decode_fp_rounding_variant(module, base, word0_bytes, revision)
+    // Unary aliases fix the low ten bits, but a matching IMMX extends the binary form.
+    let candidate = if first.syntax == KvxSyntaxKind::AluUnary && word0 & PARALLEL_BIT != 0 {
+        matches.find(|form| form.immx_capable).unwrap_or(first)
+    } else {
+        first
+    };
+    let (form, imm_override, len) = match try_decode_immx_payload(candidate, word0, bytes) {
+        Some((val, len)) => (candidate, Some(val), len),
+        None => (first, None, 4),
+    };
+    let operands = decode_form_operands(module, base, form.fields, imm_override)?;
+    let consumed = bytes.get(..len).unwrap_or(&word0_bytes);
+    Ok(Some(finish_decoded(
+        module,
+        form.opcode,
+        form.mnemonic,
+        operands,
+        revision,
+        consumed,
+    )?))
 }

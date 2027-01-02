@@ -192,7 +192,7 @@ const fn gas_isa_families_array() -> [GasIsaFamily; GAS_ISA_FAMILY_COUNT] {
         seeded_family!("m32c", "m32c", "M32C/M16C clean-room instruction core fixture"),
         seeded_family!("m32r", "m32r", "M32R-family clean-room instruction core fixture"),
         seeded_family!("m68hc11", "m68hc11", "M68HC11/HCS12X clean-room instruction core fixture"),
-        seeded_family!("m68k", "m68k", SEEDED_RELOC_RUBRIC, "M68000/68020/68040/68881 instruction, relocation, and qemu-m68k verified fixture"),
+        seeded_family!("m68k", "m68k", SEEDED_SMOKE_OBJ_RUBRIC, "M68000/68020/68040/68881 instruction, relocation, smoke ELF object, and qemu-m68k verified fixture"),
         seeded_family!("mcore", "mcore", "MCore two-team clean-room instruction core fixture"),
         seeded_family!("mep", "mep", "MeP two-team clean-room instruction core fixture"),
         seeded_family!("metag", "metag", "MetaG two-team clean-room instruction core fixture"),
@@ -200,7 +200,7 @@ const fn gas_isa_families_array() -> [GasIsaFamily; GAS_ISA_FAMILY_COUNT] {
         seeded_family!("mn10200", "mn10200", "MN10200 two-team clean-room instruction core fixture"),
         seeded_family!("mn10300", "mn10300", "MN10300/AM33 two-team clean-room instruction core fixture"),
         seeded_family!("mt", "mt", "Morpho MT two-team clean-room instruction core fixture"),
-        seeded_family!("mips", "mips", SEEDED_RELOC_RUBRIC, "MIPS32/64 two-team clean-room instruction, relocation, and qemu-mips verified core fixture"),
+        seeded_family!("mips", "mips", SEEDED_SMOKE_OBJ_RUBRIC, "MIPS32/64 two-team clean-room instruction, relocation, smoke ELF object, and qemu-mips verified core fixture"),
         seeded_family!("mmix", "mmix", "MMIX clean-room instruction core fixture"),
         seeded_family!("moxie", "moxie", "Moxie form-1, form-2, and form-3 instruction fixture"),
         seeded_family!("msp430", "msp430", "MSP430/MSP430X instruction, addressing-mode, emulated, and jump core instruction fixture"),
@@ -478,11 +478,11 @@ mod tests {
         );
         assert_eq!(
             axis_state_count(|rubric| rubric.object_identity, AxisState::Partial),
-            3
+            5
         );
         assert_eq!(
             axis_state_count(|rubric| rubric.object_identity, AxisState::NotStarted),
-            GAS_ISA_FAMILY_COUNT - 4
+            GAS_ISA_FAMILY_COUNT - 6
         );
         assert_eq!(
             axis_state_count(|rubric| rubric.coverage, AxisState::Complete),
@@ -492,12 +492,12 @@ mod tests {
             family("i386").unwrap().rubric.object_identity,
             AxisState::Complete
         );
-        for smoke_obj in ["aarch64", "arm", "riscv"] {
+        for smoke_obj in ["aarch64", "arm", "m68k", "mips", "riscv"] {
             let rubric = family(smoke_obj).unwrap().rubric;
             assert_eq!(rubric.relocations, AxisState::Partial, "{smoke_obj}");
             assert_eq!(rubric.object_identity, AxisState::Partial, "{smoke_obj}");
         }
-        for reloc_only in ["avr", "m68k", "mips", "ppc", "s390", "sparc", "wasm32"] {
+        for reloc_only in ["avr", "ppc", "s390", "sparc", "wasm32"] {
             let rubric = family(reloc_only).unwrap().rubric;
             assert_eq!(rubric.relocations, AxisState::Partial, "{reloc_only}");
             assert_eq!(

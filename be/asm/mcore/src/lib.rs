@@ -776,6 +776,10 @@ fn encode_def(module: &AsmModule, def: &Def, operands: &[Operand]) -> Result<u16
             };
             let rx = gpr_operand(module, o0)?;
             let cr = cr_operand(module, o1)?;
+            // All 16 mfcr words for cr31 (0x11F0..=0x11FF) encode psrclr or psrset.
+            if cr == 31 && def.mnemonic == "mfcr" {
+                return Err(Error::Malformed("mfcr cannot read cr31"));
+            }
             Ok(def.base | (cr << 4) | rx)
         }
         Form::Psr => {
@@ -1145,6 +1149,49 @@ mod tests {
                 assert_eq!(b.encode_instruction(&module, &decoded).unwrap(), bytes);
                 decoded.encoding = None;
                 assert_eq!(b.encode_instruction(&module, &decoded).unwrap(), bytes);
+            }
+        }
+    }
+
+    #[test]
+    fn mfcr_cr31_words_are_exclusively_psr_operations() {
+        let b = backend();
+        for spec in [TargetSpec::mcore(), TargetSpec::mcore_be()] {
+            let mut module = AsmModule::from_target_spec(spec);
+            for rx in 0..16 {
+                let gpr = Operand::Register(make_gpr(&mut module, rx).unwrap());
+                let cr31 = make_cr(&mut module, 31).unwrap();
+                let mut mfcr = Instruction::new(0, module.intern("mfcr").unwrap());
+                for index in [Some(31), None] {
+                    let cr = Register { index, ..cr31 };
+                    mfcr.operands = vec![gpr.clone(), Operand::Register(cr)];
+                    assert!(
+                        b.encode_instruction(&module, &mfcr).is_err(),
+                        "mfcr r{rx},cr31 (index {index:?})"
+                    );
+                }
+
+                let psr = if rx < 8 { "psrclr" } else { "psrset" };
+                let flags = Operand::Immediate(Expr::Integer(i128::from(rx & 7)));
+                let cr30 = Operand::Register(make_cr(&mut module, 30).unwrap());
+                for (word, mnemonic, operands) in [
+                    (0x11F0 | rx, psr, vec![flags]),
+                    (0x11E0 | rx, "mfcr", vec![gpr.clone(), cr30]),
+                    (0x19F0 | rx, "mtcr", vec![gpr, Operand::Register(cr31)]),
+                ] {
+                    let bytes = if spec.endian == Endianness::Big {
+                        word.to_be_bytes()
+                    } else {
+                        word.to_le_bytes()
+                    };
+                    let (mut decoded, consumed) =
+                        b.decode_instruction(&mut module, &bytes).unwrap().unwrap();
+                    assert_eq!(consumed, 2);
+                    assert_eq!(module.resolve(decoded.mnemonic).unwrap(), mnemonic);
+                    assert_eq!(decoded.operands, operands);
+                    decoded.encoding = None;
+                    assert_eq!(b.encode_instruction(&module, &decoded).unwrap(), bytes);
+                }
             }
         }
     }
