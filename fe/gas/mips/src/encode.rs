@@ -25,7 +25,8 @@ pub fn encode(mnemonic: &str, operands: &str) -> Result<Vec<u8>> {
 /// Encodes a single MIPS instruction or pseudo-instruction expansion with ELF relocations.
 ///
 /// Reports relocations required by symbolic operands (`R_MIPS_26`, `R_MIPS_HI16`, `R_MIPS_LO16`,
-/// `R_MIPS_GOT16`, `R_MIPS_CALL16`, `R_MIPS_GPREL16`, `R_MIPS_HIGHER`, `R_MIPS_HIGHEST`).
+/// `R_MIPS_GOT16`, `R_MIPS_CALL16`, `R_MIPS_GPREL16`, `R_MIPS_HIGHER`, `R_MIPS_HIGHEST`,
+/// `R_MIPS_PC16`).
 ///
 /// # Errors
 ///
@@ -839,7 +840,7 @@ impl Mnemonic {
             }
             Self::Branch(op) => {
                 expect_count(ops, 3)?;
-                let imm = branch_expr_target(target_at(ops, 2)?)?;
+                let imm = branch_expr_target(target_at(ops, 2)?, relocs)?;
                 words.push(itype(
                     op,
                     gpr_at(ops, 0)?.number(),
@@ -849,7 +850,7 @@ impl Mnemonic {
             }
             Self::BranchZero { op, rt } => {
                 expect_count(ops, 2)?;
-                let imm = branch_expr_target(target_at(ops, 1)?)?;
+                let imm = branch_expr_target(target_at(ops, 1)?, relocs)?;
                 words.push(itype(op, gpr_at(ops, 0)?.number(), rt, imm));
             }
             Self::BranchUncond => {
@@ -858,7 +859,7 @@ impl Mnemonic {
                     0x04,
                     ZERO,
                     ZERO,
-                    branch_expr_target(target_at(ops, 0)?)?,
+                    branch_expr_target(target_at(ops, 0)?, relocs)?,
                 ));
             }
             Self::Bal => {
@@ -867,12 +868,12 @@ impl Mnemonic {
                     0x01,
                     ZERO,
                     0x11,
-                    branch_expr_target(target_at(ops, 0)?)?,
+                    branch_expr_target(target_at(ops, 0)?, relocs)?,
                 ));
             }
             Self::BranchEqZero(op) => {
                 expect_count(ops, 2)?;
-                let imm = branch_expr_target(target_at(ops, 1)?)?;
+                let imm = branch_expr_target(target_at(ops, 1)?, relocs)?;
                 words.push(itype(op, gpr_at(ops, 0)?.number(), ZERO, imm));
             }
             Self::PseudoCmpBranch {
@@ -885,7 +886,7 @@ impl Mnemonic {
                 let b = gpr_at(ops, 1)?;
                 let (lhs, rhs) = if swap { (b, a) } else { (a, b) };
                 let slt_funct = if unsigned { 0x2b } else { 0x2a };
-                let imm = pseudo_branch_expr_target(target_at(ops, 2)?)?;
+                let imm = pseudo_branch_expr_target(target_at(ops, 2)?, relocs)?;
                 let br_op = if branch_ne { 0x05 } else { 0x04 };
                 words.push(rtype(lhs.number(), rhs.number(), AT, 0, slt_funct));
                 words.push(itype(br_op, AT, ZERO, imm));
@@ -1303,7 +1304,31 @@ fn dot_relative_offset(expr: &Expr) -> Option<i128> {
     eval_dot_relative(expr, &no_symbols)
 }
 
-fn branch_expr_target(expr: &Expr) -> Result<u16> {
+fn symbolic_branch(
+    symbol: String,
+    addend: i64,
+    offset: usize,
+    relocs: &mut Vec<RelocReq>,
+) -> Result<u16> {
+    // PC16 is relative to the instruction after the branch. For a pseudo
+    // compare-and-branch the relocation belongs to its second word.
+    if addend % 4 != 0 {
+        return Err(Error::new(ErrorKind::ImmediateOutOfRange));
+    }
+    let field = imm16_offset(i128::from(addend) / 4 - 1)?;
+    relocs.push(RelocReq {
+        offset,
+        kind: RelocKind::Pc16,
+        symbol,
+        addend,
+    });
+    Ok(field)
+}
+
+fn branch_expr_target(expr: &Expr, relocs: &mut Vec<RelocReq>) -> Result<u16> {
+    if let Some((name, addend)) = symbol_ref(expr) {
+        return symbolic_branch(name, addend, 0, relocs);
+    }
     if !contains_dot(expr) {
         return branch_target(eval_const(expr)?);
     }
@@ -1318,7 +1343,10 @@ fn branch_expr_target(expr: &Expr) -> Result<u16> {
     imm16_offset(displacement / 4)
 }
 
-fn pseudo_branch_expr_target(expr: &Expr) -> Result<u16> {
+fn pseudo_branch_expr_target(expr: &Expr, relocs: &mut Vec<RelocReq>) -> Result<u16> {
+    if let Some((name, addend)) = symbol_ref(expr) {
+        return symbolic_branch(name, addend, 4, relocs);
+    }
     if !contains_dot(expr) {
         let value = eval_const(expr)?;
         if value % 4 != 0 {
@@ -1693,7 +1721,15 @@ mod tests {
         assert_eq!(err("j", "$t0"), ErrorKind::UnsupportedForm);
         assert_eq!(err("j", "target-other"), ErrorKind::UnsupportedForm);
         assert_eq!(err("j", "."), ErrorKind::UnsupportedForm);
-        assert_eq!(err("beq", "$t0,$t1,target"), ErrorKind::UnsupportedForm);
+        assert_eq!(
+            err("beq", "$t0,$t1,target-other"),
+            ErrorKind::UnsupportedForm
+        );
+        assert_eq!(
+            err("beq", "$t0,$t1,target+2"),
+            ErrorKind::ImmediateOutOfRange
+        );
+        assert_eq!(err("b", "target+131076"), ErrorKind::ImmediateOutOfRange);
         assert_eq!(err("li", "$t0,$t1"), ErrorKind::UnsupportedForm);
         assert_eq!(err("sll", "$t0,$t1,32"), ErrorKind::ImmediateOutOfRange);
         assert_eq!(err("sll", "$t0,$t1,-1"), ErrorKind::ImmediateOutOfRange);
@@ -1742,6 +1778,24 @@ mod tests {
                 .unwrap_err()
                 .kind(),
             ErrorKind::UnsupportedForm
+        );
+    }
+
+    #[test]
+    fn symbolic_branches_relocate_the_branch_word() {
+        let branch = super::encode_with_relocs("beq", "$t0,$t1,target").unwrap();
+        assert_eq!(branch.bytes, [0x11, 0x09, 0xff, 0xff]);
+        let relocation = branch.relocations.first().unwrap();
+        assert_eq!(
+            (relocation.kind, relocation.offset, relocation.addend),
+            (RelocKind::Pc16, 0, 0)
+        );
+        let pseudo = super::encode_with_relocs("bge", "$t0,$t1,target-4").unwrap();
+        assert_eq!(pseudo.bytes, [1, 9, 8, 0x2a, 0x10, 0x20, 0xff, 0xfe]);
+        let relocation = pseudo.relocations.first().unwrap();
+        assert_eq!(
+            (relocation.kind, relocation.offset, relocation.addend),
+            (RelocKind::Pc16, 4, -4)
         );
     }
 

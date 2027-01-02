@@ -1,4 +1,11 @@
+# Partial normalization of the approved syntax and masks, not full ISA coverage.
+# Each operand table locates one variable placeholder in the sole contiguous
+# unmasked field (inclusive, lsb0). For <disp9>, the mask exposes only bits
+# 7:0; the name does not establish a scale, signedness or PC base.
+# Register classes and the split and order of multi-operand fields remain unknown.
+
 family = "fr30"
+bit_numbering = "lsb0"
 status = "approved"
 source_basis = "approved-black-box"
 implementation = "handwritten"
@@ -506,6 +513,11 @@ value = "0x9740"
 feature = "fr30"
 syntax = "div0s <rn>"
 
+[[forms.operands]]
+name = "rn"
+kind = "register"
+bits = "3:0"
+
 [[forms]]
 mnemonic = "div0u"
 size = 2
@@ -514,6 +526,11 @@ mask = "0xfff0"
 value = "0x9750"
 feature = "fr30"
 syntax = "div0u <rn>"
+
+[[forms.operands]]
+name = "rn"
+kind = "register"
+bits = "3:0"
 
 [[forms]]
 mnemonic = "div1"
@@ -524,6 +541,11 @@ value = "0x9760"
 feature = "fr30"
 syntax = "div1 <rn>"
 
+[[forms.operands]]
+name = "rn"
+kind = "register"
+bits = "3:0"
+
 [[forms]]
 mnemonic = "div2"
 size = 2
@@ -532,6 +554,11 @@ mask = "0xfff0"
 value = "0x9770"
 feature = "fr30"
 syntax = "div2 <rn>"
+
+[[forms.operands]]
+name = "rn"
+kind = "register"
+bits = "3:0"
 
 [[forms]]
 mnemonic = "extsb"
@@ -542,6 +569,11 @@ value = "0x9780"
 feature = "fr30"
 syntax = "extsb <rn>"
 
+[[forms.operands]]
+name = "rn"
+kind = "register"
+bits = "3:0"
+
 [[forms]]
 mnemonic = "extub"
 size = 2
@@ -550,6 +582,11 @@ mask = "0xfff0"
 value = "0x9790"
 feature = "fr30"
 syntax = "extub <rn>"
+
+[[forms.operands]]
+name = "rn"
+kind = "register"
+bits = "3:0"
 
 [[forms]]
 mnemonic = "extsh"
@@ -560,6 +597,11 @@ value = "0x97a0"
 feature = "fr30"
 syntax = "extsh <rn>"
 
+[[forms.operands]]
+name = "rn"
+kind = "register"
+bits = "3:0"
+
 [[forms]]
 mnemonic = "extuh"
 size = 2
@@ -568,6 +610,11 @@ mask = "0xfff0"
 value = "0x97b0"
 feature = "fr30"
 syntax = "extuh <rn>"
+
+[[forms.operands]]
+name = "rn"
+kind = "register"
+bits = "3:0"
 
 [[forms]]
 mnemonic = "int"
@@ -578,6 +625,11 @@ value = "0x1f00"
 feature = "fr30"
 syntax = "int #<u8>"
 
+[[forms.operands]]
+name = "u8"
+kind = "immediate"
+bits = "7:0"
+
 [[forms]]
 mnemonic = "andccr"
 size = 2
@@ -586,6 +638,11 @@ mask = "0xff00"
 value = "0x8300"
 feature = "fr30"
 syntax = "andccr #<u8>"
+
+[[forms.operands]]
+name = "u8"
+kind = "immediate"
+bits = "7:0"
 
 [[forms]]
 mnemonic = "stilm"
@@ -596,6 +653,11 @@ value = "0x8700"
 feature = "fr30"
 syntax = "stilm #<u8>"
 
+[[forms.operands]]
+name = "u8"
+kind = "immediate"
+bits = "7:0"
+
 [[forms]]
 mnemonic = "orccr"
 size = 2
@@ -604,6 +666,11 @@ mask = "0xff00"
 value = "0x9300"
 feature = "fr30"
 syntax = "orccr #<u8>"
+
+[[forms.operands]]
+name = "u8"
+kind = "immediate"
+bits = "7:0"
 
 [[forms]]
 mnemonic = "ldm0"
@@ -614,6 +681,11 @@ value = "0x8c00"
 feature = "fr30"
 syntax = "ldm0 #<u8>"
 
+[[forms.operands]]
+name = "u8"
+kind = "immediate"
+bits = "7:0"
+
 [[forms]]
 mnemonic = "ldm1"
 size = 2
@@ -622,6 +694,11 @@ mask = "0xff00"
 value = "0x8d00"
 feature = "fr30"
 syntax = "ldm1 #<u8>"
+
+[[forms.operands]]
+name = "u8"
+kind = "immediate"
+bits = "7:0"
 
 [[forms]]
 mnemonic = "stm0"
@@ -632,6 +709,11 @@ value = "0x8e00"
 feature = "fr30"
 syntax = "stm0 #<u8>"
 
+[[forms.operands]]
+name = "u8"
+kind = "immediate"
+bits = "7:0"
+
 [[forms]]
 mnemonic = "stm1"
 size = 2
@@ -640,6 +722,11 @@ mask = "0xff00"
 value = "0x8f00"
 feature = "fr30"
 syntax = "stm1 #<u8>"
+
+[[forms.operands]]
+name = "u8"
+kind = "immediate"
+bits = "7:0"
 
 [[forms]]
 mnemonic = "bra"
@@ -650,6 +737,11 @@ value = "0xe000"
 feature = "fr30"
 syntax = "bra <disp9>"
 
+[[forms.operands]]
+name = "disp9"
+kind = "branch"
+bits = "7:0"
+
 [[forms]]
 mnemonic = "bra:d"
 size = 2
@@ -658,6 +750,11 @@ mask = "0xff00"
 value = "0xf000"
 feature = "fr30"
 syntax = "bra:d <disp9>"
+
+[[forms.operands]]
+name = "disp9"
+kind = "branch"
+bits = "7:0"
 
 [[forms]]
 mnemonic = "bno"
@@ -668,6 +765,11 @@ value = "0xe100"
 feature = "fr30"
 syntax = "bno <disp9>"
 
+[[forms.operands]]
+name = "disp9"
+kind = "branch"
+bits = "7:0"
+
 [[forms]]
 mnemonic = "bno:d"
 size = 2
@@ -676,6 +778,11 @@ mask = "0xff00"
 value = "0xf100"
 feature = "fr30"
 syntax = "bno:d <disp9>"
+
+[[forms.operands]]
+name = "disp9"
+kind = "branch"
+bits = "7:0"
 
 [[forms]]
 mnemonic = "beq"
@@ -686,6 +793,11 @@ value = "0xe200"
 feature = "fr30"
 syntax = "beq <disp9>"
 
+[[forms.operands]]
+name = "disp9"
+kind = "branch"
+bits = "7:0"
+
 [[forms]]
 mnemonic = "beq:d"
 size = 2
@@ -694,6 +806,11 @@ mask = "0xff00"
 value = "0xf200"
 feature = "fr30"
 syntax = "beq:d <disp9>"
+
+[[forms.operands]]
+name = "disp9"
+kind = "branch"
+bits = "7:0"
 
 [[forms]]
 mnemonic = "bne"
@@ -704,6 +821,11 @@ value = "0xe300"
 feature = "fr30"
 syntax = "bne <disp9>"
 
+[[forms.operands]]
+name = "disp9"
+kind = "branch"
+bits = "7:0"
+
 [[forms]]
 mnemonic = "bne:d"
 size = 2
@@ -712,6 +834,11 @@ mask = "0xff00"
 value = "0xf300"
 feature = "fr30"
 syntax = "bne:d <disp9>"
+
+[[forms.operands]]
+name = "disp9"
+kind = "branch"
+bits = "7:0"
 
 [[forms]]
 mnemonic = "bc"
@@ -722,6 +849,11 @@ value = "0xe400"
 feature = "fr30"
 syntax = "bc <disp9>"
 
+[[forms.operands]]
+name = "disp9"
+kind = "branch"
+bits = "7:0"
+
 [[forms]]
 mnemonic = "bc:d"
 size = 2
@@ -730,6 +862,11 @@ mask = "0xff00"
 value = "0xf400"
 feature = "fr30"
 syntax = "bc:d <disp9>"
+
+[[forms.operands]]
+name = "disp9"
+kind = "branch"
+bits = "7:0"
 
 [[forms]]
 mnemonic = "bnc"
@@ -740,6 +877,11 @@ value = "0xe500"
 feature = "fr30"
 syntax = "bnc <disp9>"
 
+[[forms.operands]]
+name = "disp9"
+kind = "branch"
+bits = "7:0"
+
 [[forms]]
 mnemonic = "bnc:d"
 size = 2
@@ -748,6 +890,11 @@ mask = "0xff00"
 value = "0xf500"
 feature = "fr30"
 syntax = "bnc:d <disp9>"
+
+[[forms.operands]]
+name = "disp9"
+kind = "branch"
+bits = "7:0"
 
 [[forms]]
 mnemonic = "bn"
@@ -758,6 +905,11 @@ value = "0xe600"
 feature = "fr30"
 syntax = "bn <disp9>"
 
+[[forms.operands]]
+name = "disp9"
+kind = "branch"
+bits = "7:0"
+
 [[forms]]
 mnemonic = "bn:d"
 size = 2
@@ -766,6 +918,11 @@ mask = "0xff00"
 value = "0xf600"
 feature = "fr30"
 syntax = "bn:d <disp9>"
+
+[[forms.operands]]
+name = "disp9"
+kind = "branch"
+bits = "7:0"
 
 [[forms]]
 mnemonic = "bp"
@@ -776,6 +933,11 @@ value = "0xe700"
 feature = "fr30"
 syntax = "bp <disp9>"
 
+[[forms.operands]]
+name = "disp9"
+kind = "branch"
+bits = "7:0"
+
 [[forms]]
 mnemonic = "bp:d"
 size = 2
@@ -784,6 +946,11 @@ mask = "0xff00"
 value = "0xf700"
 feature = "fr30"
 syntax = "bp:d <disp9>"
+
+[[forms.operands]]
+name = "disp9"
+kind = "branch"
+bits = "7:0"
 
 [[forms]]
 mnemonic = "bv"
@@ -794,6 +961,11 @@ value = "0xe800"
 feature = "fr30"
 syntax = "bv <disp9>"
 
+[[forms.operands]]
+name = "disp9"
+kind = "branch"
+bits = "7:0"
+
 [[forms]]
 mnemonic = "bv:d"
 size = 2
@@ -802,6 +974,11 @@ mask = "0xff00"
 value = "0xf800"
 feature = "fr30"
 syntax = "bv:d <disp9>"
+
+[[forms.operands]]
+name = "disp9"
+kind = "branch"
+bits = "7:0"
 
 [[forms]]
 mnemonic = "bnv"
@@ -812,6 +989,11 @@ value = "0xe900"
 feature = "fr30"
 syntax = "bnv <disp9>"
 
+[[forms.operands]]
+name = "disp9"
+kind = "branch"
+bits = "7:0"
+
 [[forms]]
 mnemonic = "bnv:d"
 size = 2
@@ -820,6 +1002,11 @@ mask = "0xff00"
 value = "0xf900"
 feature = "fr30"
 syntax = "bnv:d <disp9>"
+
+[[forms.operands]]
+name = "disp9"
+kind = "branch"
+bits = "7:0"
 
 [[forms]]
 mnemonic = "blt"
@@ -830,6 +1017,11 @@ value = "0xea00"
 feature = "fr30"
 syntax = "blt <disp9>"
 
+[[forms.operands]]
+name = "disp9"
+kind = "branch"
+bits = "7:0"
+
 [[forms]]
 mnemonic = "blt:d"
 size = 2
@@ -838,6 +1030,11 @@ mask = "0xff00"
 value = "0xfa00"
 feature = "fr30"
 syntax = "blt:d <disp9>"
+
+[[forms.operands]]
+name = "disp9"
+kind = "branch"
+bits = "7:0"
 
 [[forms]]
 mnemonic = "bge"
@@ -848,6 +1045,11 @@ value = "0xeb00"
 feature = "fr30"
 syntax = "bge <disp9>"
 
+[[forms.operands]]
+name = "disp9"
+kind = "branch"
+bits = "7:0"
+
 [[forms]]
 mnemonic = "bge:d"
 size = 2
@@ -856,6 +1058,11 @@ mask = "0xff00"
 value = "0xfb00"
 feature = "fr30"
 syntax = "bge:d <disp9>"
+
+[[forms.operands]]
+name = "disp9"
+kind = "branch"
+bits = "7:0"
 
 [[forms]]
 mnemonic = "ble"
@@ -866,6 +1073,11 @@ value = "0xec00"
 feature = "fr30"
 syntax = "ble <disp9>"
 
+[[forms.operands]]
+name = "disp9"
+kind = "branch"
+bits = "7:0"
+
 [[forms]]
 mnemonic = "ble:d"
 size = 2
@@ -874,6 +1086,11 @@ mask = "0xff00"
 value = "0xfc00"
 feature = "fr30"
 syntax = "ble:d <disp9>"
+
+[[forms.operands]]
+name = "disp9"
+kind = "branch"
+bits = "7:0"
 
 [[forms]]
 mnemonic = "bgt"
@@ -884,6 +1101,11 @@ value = "0xed00"
 feature = "fr30"
 syntax = "bgt <disp9>"
 
+[[forms.operands]]
+name = "disp9"
+kind = "branch"
+bits = "7:0"
+
 [[forms]]
 mnemonic = "bgt:d"
 size = 2
@@ -892,6 +1114,11 @@ mask = "0xff00"
 value = "0xfd00"
 feature = "fr30"
 syntax = "bgt:d <disp9>"
+
+[[forms.operands]]
+name = "disp9"
+kind = "branch"
+bits = "7:0"
 
 [[forms]]
 mnemonic = "bls"
@@ -902,6 +1129,11 @@ value = "0xee00"
 feature = "fr30"
 syntax = "bls <disp9>"
 
+[[forms.operands]]
+name = "disp9"
+kind = "branch"
+bits = "7:0"
+
 [[forms]]
 mnemonic = "bls:d"
 size = 2
@@ -910,6 +1142,11 @@ mask = "0xff00"
 value = "0xfe00"
 feature = "fr30"
 syntax = "bls:d <disp9>"
+
+[[forms.operands]]
+name = "disp9"
+kind = "branch"
+bits = "7:0"
 
 [[forms]]
 mnemonic = "bhi"
@@ -920,6 +1157,11 @@ value = "0xef00"
 feature = "fr30"
 syntax = "bhi <disp9>"
 
+[[forms.operands]]
+name = "disp9"
+kind = "branch"
+bits = "7:0"
+
 [[forms]]
 mnemonic = "bhi:d"
 size = 2
@@ -928,3 +1170,8 @@ mask = "0xff00"
 value = "0xff00"
 feature = "fr30"
 syntax = "bhi:d <disp9>"
+
+[[forms.operands]]
+name = "disp9"
+kind = "branch"
+bits = "7:0"

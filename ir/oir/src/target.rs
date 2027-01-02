@@ -1287,7 +1287,7 @@ impl TargetSpec {
             "xtensaeb" => Self::xtensaeb(),
             "superh" | "sh" | "sh4" => Self::superh(),
             "sheb" | "sh4eb" => Self::superheb(),
-            "nds32" => Self::nds32(),
+            "nds32" | "nds32le" => Self::nds32(),
             "nios2" => Self::nios2(),
             "ns32k" => Self::ns32k(),
             "or1k" | "openrisc" => Self::or1k(),
@@ -2145,6 +2145,10 @@ mod tests {
         );
         assert_eq!(
             TargetSpec::from_triple("nds32-unknown-elf"),
+            Some(TargetSpec::nds32())
+        );
+        assert_eq!(
+            TargetSpec::from_triple("nds32le-elf"),
             Some(TargetSpec::nds32())
         );
         assert_eq!(

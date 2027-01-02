@@ -55,11 +55,38 @@ pub fn encode_with_relocs(mnemonic: &str, operands: &str) -> Result<Encoded> {
 ///
 /// Returns an [`Error`] under exactly the same conditions as [`encode`].
 pub fn encode_full(mnemonic: &str, operands: &str) -> Result<FullEncoded> {
+    encode_with_profile(mnemonic, operands, false, None)
+}
+
+/// Encode using the active XLEN and compressed-instruction option. Unlike the
+/// standalone encoder, this enforces the C mode for explicit compressed forms.
+///
+/// # Errors
+///
+/// Returns an [`Error`] for invalid instructions or forms disabled by this profile.
+pub fn encode_for_target(
+    mnemonic: &str,
+    operands: &str,
+    rv32: bool,
+    rvc: bool,
+) -> Result<FullEncoded> {
+    encode_with_profile(mnemonic, operands, rv32, Some(rvc))
+}
+
+fn encode_with_profile(
+    mnemonic: &str,
+    operands: &str,
+    rv32: bool,
+    rvc: Option<bool>,
+) -> Result<FullEncoded> {
     let name = mnemonic.to_ascii_lowercase();
     let ops = parse(operands)?;
     let mut bytes = Vec::new();
     let mut relocations = Vec::new();
 
+    if rvc.is_some() {
+        compressed::validate_profile(&name, &ops, rv32, rvc == Some(true))?;
+    }
     if name.starts_with("c.") {
         if compressed::try_encode(&name, &ops, &mut bytes, &mut relocations)? {
             return Ok(FullEncoded { bytes, relocations });
@@ -73,8 +100,201 @@ pub fn encode_full(mnemonic: &str, operands: &str) -> Result<FullEncoded> {
         return Err(Error::new(ErrorKind::UnknownMnemonic));
     }
 
-    encode_scalar(&name, &ops, &mut bytes, &mut relocations)?;
+    if name == "li" {
+        encode_li(&ops, &mut bytes, rv32, rvc == Some(true))?;
+    } else {
+        if !encode_address_pair(&name, &ops, rv32, &mut bytes, &mut relocations)? {
+            encode_scalar(&name, &ops, &mut bytes, &mut relocations)?;
+        }
+        // Never shrink a relocation field or hide an invalid scalar operand.
+        if rvc == Some(true) {
+            if let [reloc] = relocations.as_mut_slice() {
+                shorten_branch(&name, &ops, rv32, &mut bytes, reloc);
+            } else {
+                compressed::shorten(&name, &ops, rv32, &mut bytes);
+            }
+        }
+    }
     Ok(FullEncoded { bytes, relocations })
+}
+
+// The low relocation names the AUIPC site, not the final target. The
+// directive engine binds this local name uniquely for each expansion.
+fn encode_address_pair(
+    name: &str,
+    ops: &[Operand],
+    rv32: bool,
+    bytes: &mut Vec<u8>,
+    relocs: &mut Vec<ElfRelocReq>,
+) -> Result<bool> {
+    let Some(Operand::Immediate(expr)) = ops.get(1) else {
+        return Ok(false);
+    };
+    let base = match name {
+        "la" | "lla" | "lga" | "lb" | "lh" | "lw" | "ld" | "lbu" | "lhu" | "lwu" => {
+            expect_count(ops, 2)?;
+            gpr_at(ops, 0)?
+        }
+        "sb" | "sh" | "sw" | "sd" | "flw" | "fld" | "flq" | "fsw" | "fsd" | "fsq" => {
+            expect_count(ops, 3)?;
+            gpr_at(ops, 2)?
+        }
+        _ => return Ok(false),
+    };
+    let (symbol, addend) = symbol_ref(expr).ok_or(Error::new(ErrorKind::UnsupportedForm))?;
+    let rd = base.number();
+    let kind = if name == "lga" {
+        ElfRelocKind::GotHi20
+    } else {
+        ElfRelocKind::PcrelHi20
+    };
+    relocs.push(ElfRelocReq {
+        offset: 0,
+        kind,
+        symbol,
+        addend,
+    });
+    push_word(bytes, utype(0x17, rd, 0));
+    match name {
+        "la" | "lla" => push_word(bytes, itype(0x13, 0, rd, rd, 0)),
+        "lga" => push_word(bytes, itype(0x03, if rv32 { 2 } else { 3 }, rd, rd, 0)),
+        _ => {
+            let reg = ops.first().ok_or(Error::new(ErrorKind::OperandCount))?;
+            encode_scalar(
+                name,
+                &[reg.clone(), Operand::Memory(Mem::base_only(base))],
+                bytes,
+                relocs,
+            )?;
+        }
+    }
+    let store = matches!(name, "sb" | "sh" | "sw" | "sd" | "fsw" | "fsd" | "fsq");
+    relocs.push(ElfRelocReq {
+        offset: 4,
+        kind: if store {
+            ElfRelocKind::PcrelLo12S
+        } else {
+            ElfRelocKind::PcrelLo12I
+        },
+        symbol: String::from(".L0 "),
+        addend: 0,
+    });
+    Ok(true)
+}
+
+fn shorten_branch(
+    name: &str,
+    ops: &[Operand],
+    rv32: bool,
+    bytes: &mut Vec<u8>,
+    reloc: &mut ElfRelocReq,
+) {
+    let hw = match (name, ops) {
+        ("j", _) => 0xa001_u16,
+        ("jal", [_]) if rv32 => 0x2001,
+        ("beqz" | "bnez", [Operand::Register(reg), _])
+        | ("beq" | "bne", [Operand::Register(reg), _, _]) => {
+            if !(8..=15).contains(&reg.number())
+                || !(ops.len() == 2 || gpr_at(ops, 1).is_ok_and(|r| r.number() == 0))
+            {
+                return;
+            }
+            let op = if name.starts_with("beq") {
+                0xc001
+            } else {
+                0xe001
+            };
+            op | (u16::from(reg.number() - 8) << 7)
+        }
+        _ => return,
+    };
+    reloc.kind = if reloc.kind == ElfRelocKind::Branch {
+        ElfRelocKind::RvcBranch
+    } else {
+        ElfRelocKind::RvcJump
+    };
+    bytes.clear();
+    bytes.extend_from_slice(&hw.to_le_bytes());
+}
+
+/// Layout-selected promotion of an initially shortest symbolic control transfer.
+#[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
+pub enum BranchForm {
+    /// No promotion.
+    #[default]
+    Original,
+    /// A single 32-bit B- or J-type instruction.
+    Wide,
+    /// An inverted compressed branch over JAL.
+    FarCompressed,
+    /// An inverted 32-bit branch over JAL.
+    Far,
+}
+
+/// Widen a symbolic conditional branch or jump. Returns the new relocation
+/// kind and the byte offset of the relocated instruction within the expansion.
+///
+/// # Errors
+///
+/// Returns an [`Error`] if the instruction is not a promotable branch.
+pub fn promote_branch(bytes: &mut Vec<u8>, form: BranchForm) -> Result<(ElfRelocKind, u64)> {
+    if form == BranchForm::Original {
+        return Err(Error::new(ErrorKind::UnsupportedForm));
+    }
+    let branch = match bytes.as_slice() {
+        [lo, hi] => {
+            let hw = u16::from_le_bytes([*lo, *hi]);
+            if matches!(hw & 0xe003, 0x2001 | 0xa001) && form == BranchForm::Wide {
+                let rd = u8::from(hw & 0x8000 == 0);
+                bytes.clear();
+                push_word(bytes, jtype(rd, 0));
+                return Ok((ElfRelocKind::Jal, 0));
+            }
+            if !matches!(hw & 0xe003, 0xc001 | 0xe001) {
+                return Err(Error::new(ErrorKind::UnsupportedForm));
+            }
+            if form == BranchForm::FarCompressed {
+                bytes.clear();
+                bytes.extend_from_slice(&((hw ^ 0x2000) | compressed::cb_imm(6)?).to_le_bytes());
+                push_word(bytes, jtype(0, 0));
+                return Ok((ElfRelocKind::Jal, 2));
+            }
+            let rs = 8 + u8::try_from((hw >> 7) & 7).unwrap_or(0);
+            btype(u8::from(hw & 0x2000 != 0), rs, 0, 0)
+        }
+        [a, b, c, d] if *a & 0x7f == 0x63 && form == BranchForm::Far => {
+            u32::from_le_bytes([*a, *b, *c, *d]) & 0x01ff_f07f
+        }
+        _ => return Err(Error::new(ErrorKind::UnsupportedForm)),
+    };
+    bytes.clear();
+    if form == BranchForm::Wide {
+        push_word(bytes, branch);
+        Ok((ElfRelocKind::Branch, 0))
+    } else {
+        push_word(bytes, (branch ^ 0x1000) | btype(0, 0, 0, 8));
+        push_word(bytes, jtype(0, 0));
+        Ok((ElfRelocKind::Jal, 4))
+    }
+}
+
+/// Set the displacement of a compressed branch or jump without changing its registers.
+///
+/// # Errors
+///
+/// Returns an [`Error`] for misaligned or out-of-range displacements.
+pub fn patch_compressed_branch(bytes: &mut [u8], delta: i128) -> Result<()> {
+    let [lo, hi] = bytes else {
+        return Err(Error::new(ErrorKind::UnsupportedForm));
+    };
+    let hw = u16::from_le_bytes([*lo, *hi]);
+    let patched = match hw & 0xe003 {
+        0x2001 | 0xa001 => (hw & 0xe003) | compressed::cj_imm(delta)?,
+        0xc001 | 0xe001 => (hw & 0xe383) | compressed::cb_imm(delta)?,
+        _ => return Err(Error::new(ErrorKind::UnsupportedForm)),
+    };
+    bytes.copy_from_slice(&patched.to_le_bytes());
+    Ok(())
 }
 
 #[derive(Clone, Copy)]
@@ -1414,7 +1634,7 @@ fn encode_scalar(
                     symbol,
                     addend,
                 });
-                0
+                absolute_low(kind, addend)
             } else {
                 imm12(imm_at(ops, 2)?)?
             };
@@ -1439,7 +1659,11 @@ fn encode_scalar(
                     symbol,
                     addend,
                 });
-                0
+                if matches!(kind, ElfRelocKind::Hi20 | ElfRelocKind::TprelHi20) {
+                    lower_20(addend.wrapping_add(0x800) >> 12)
+                } else {
+                    0
+                }
             } else {
                 imm20_upper(imm_at(ops, 1)?)?
             };
@@ -1589,7 +1813,7 @@ fn encode_scalar(
                             symbol,
                             addend,
                         });
-                        0
+                        absolute_low(kind, addend)
                     } else {
                         imm12(imm_at(ops, 2)?)?
                     };
@@ -1621,31 +1845,7 @@ fn encode_scalar(
             push_word(bytes, itype(0x67, 0, link, base, 0));
             return Ok(());
         }
-        "la" | "lla" => {
-            expect_count(ops, 2)?;
-            let rd = gpr_at(ops, 0)?.number();
-            let Some(Operand::Immediate(expr)) = ops.get(1) else {
-                return Err(Error::new(ErrorKind::UnsupportedForm));
-            };
-            let Some((symbol, addend)) = symbol_ref(expr) else {
-                return Err(Error::new(ErrorKind::UnsupportedForm));
-            };
-            relocs.push(ElfRelocReq {
-                offset: 0,
-                kind: ElfRelocKind::PcrelHi20,
-                symbol: symbol.clone(),
-                addend,
-            });
-            relocs.push(ElfRelocReq {
-                offset: 4,
-                kind: ElfRelocKind::PcrelLo12I,
-                symbol,
-                addend: 0,
-            });
-            push_word(bytes, utype(0x17, rd, 0));
-            push_word(bytes, itype(0x13, 0, rd, rd, 0));
-            return Ok(());
-        }
+        "la" | "lla" | "lga" => return Err(Error::new(ErrorKind::UnsupportedForm)),
 
         // Standard integer pseudos
         "mv" => {
@@ -1655,7 +1855,6 @@ fn encode_scalar(
             push_word(bytes, itype(0x13, 0, rd, rs, 0));
             return Ok(());
         }
-        "li" => return encode_li(ops, bytes),
         "not" => {
             expect_count(ops, 2)?;
             let rd = gpr_at(ops, 0)?.number();
@@ -2116,6 +2315,14 @@ fn modifier_reloc_at(
     try_modifier_reloc_at(ops, idx, ctx)?.ok_or(Error::new(ErrorKind::UnsupportedForm))
 }
 
+fn absolute_low(kind: ElfRelocKind, addend: i64) -> u16 {
+    if matches!(kind, ElfRelocKind::Lo12I | ElfRelocKind::Lo12S) {
+        lower_12(addend)
+    } else {
+        0
+    }
+}
+
 fn mem_offset_with_reloc(mem: &Mem, ctx: RelocCtx, relocs: &mut Vec<ElfRelocReq>) -> Result<u16> {
     match mem.offset() {
         Some(expr) => {
@@ -2126,7 +2333,7 @@ fn mem_offset_with_reloc(mem: &Mem, ctx: RelocCtx, relocs: &mut Vec<ElfRelocReq>
                     symbol,
                     addend,
                 });
-                Ok(0)
+                Ok(absolute_low(kind, addend))
             } else {
                 imm12(eval_const(expr)?)
             }
@@ -2184,33 +2391,48 @@ fn symbol_plus_const(symbol: &Expr, constant: &Expr, sign: i64) -> Option<(Strin
     Some((name, base.wrapping_add(sign.wrapping_mul(narrowed))))
 }
 
-fn encode_li(ops: &[Operand], bytes: &mut Vec<u8>) -> Result<()> {
+fn encode_li(ops: &[Operand], bytes: &mut Vec<u8>, rv32: bool, rvc: bool) -> Result<()> {
     expect_count(ops, 2)?;
     let rd = gpr_at(ops, 0)?;
     let value = li_value(imm_at(ops, 1)?)?;
-    emit_li(rd.number(), value, bytes, false);
+    if rv32 && (0xffff_f800..=0xffff_ffff).contains(&value) {
+        push_word(bytes, itype(0x13, 0, rd.number(), 0, lower_12(value)));
+        return Ok(());
+    }
+    emit_li(rd, value, bytes, false, rv32, rvc);
     Ok(())
 }
 
-fn emit_li(rd: u8, value: i64, bytes: &mut Vec<u8>, word_leaf: bool) {
-    if is_int(value, 32) {
+fn emit_li(reg: Register, value: i64, bytes: &mut Vec<u8>, word_leaf: bool, rv32: bool, rvc: bool) {
+    let rd = reg.number();
+    let emit = |bytes: &mut Vec<u8>, name, imm: i64, word| {
+        if !rvc || !compressed::emit_immediate(name, reg, i128::from(imm), bytes) {
+            push_word(bytes, word);
+        }
+    };
+    if rv32 || is_int(value, 32) {
         let hi20 = value.wrapping_add(0x800) >> 12;
         let lo12 = sign_extend(value, 12);
         if hi20 != 0 {
-            push_word(bytes, utype(0x37, rd, lower_20(hi20)));
+            emit(bytes, "c.lui", hi20, utype(0x37, rd, lower_20(hi20)));
         }
         if lo12 != 0 || hi20 == 0 {
-            let opcode = if hi20 == 0 && !word_leaf { 0x13 } else { 0x1b };
-            push_word(
-                bytes,
-                itype(
-                    opcode,
-                    0,
-                    rd,
-                    if hi20 == 0 { 0 } else { rd },
-                    lower_12(lo12),
-                ),
-            );
+            let word = !rv32 && (hi20 != 0 || word_leaf);
+            let opcode = if word { 0x1b } else { 0x13 };
+            let rs1 = if hi20 == 0 { 0 } else { rd };
+            let instruction = itype(opcode, 0, rd, rs1, lower_12(lo12));
+            if word && hi20 == 0 {
+                push_word(bytes, instruction);
+            } else {
+                let name = if hi20 == 0 {
+                    "c.li"
+                } else if word {
+                    "c.addiw"
+                } else {
+                    "c.addi"
+                };
+                emit(bytes, name, lo12, instruction);
+            }
         }
     } else {
         let lo12 = sign_extend(value, 12);
@@ -2220,13 +2442,20 @@ fn emit_li(rd: u8, value: i64, bytes: &mut Vec<u8>, word_leaf: bool) {
             hi52 >> shift.saturating_sub(12),
             64_u32.saturating_sub(shift),
         );
-        emit_li(rd, reduced, bytes, true);
-        push_word(
+        emit_li(reg, reduced, bytes, true, rv32, rvc);
+        emit(
             bytes,
+            "c.slli",
+            i64::from(shift),
             itype(0x13, 0b001, rd, rd, lower_12(i64::from(shift))),
         );
         if lo12 != 0 {
-            push_word(bytes, itype(0x13, 0, rd, rd, lower_12(lo12)));
+            emit(
+                bytes,
+                "c.addi",
+                lo12,
+                itype(0x13, 0, rd, rd, lower_12(lo12)),
+            );
         }
     }
 }
@@ -2423,6 +2652,52 @@ mod tests {
     use crate::reloc::{ElfRelocKind, RelocKind};
 
     const FIXTURES: &str = include_str!("../../../../fixtures/gas/riscv/insn/core.txt");
+
+    #[test]
+    fn compressed_transfers_check_forms_before_modifying_bytes() {
+        use super::{BranchForm, patch_compressed_branch, promote_branch};
+        for (name, operands, form) in [
+            ("nop", "", BranchForm::Far),
+            ("beqz", "a0,0", BranchForm::Wide),
+            ("c.nop", "", BranchForm::Wide),
+            ("c.j", "0", BranchForm::Far),
+            ("c.jal", "0", BranchForm::Original),
+        ] {
+            let mut bytes = encode(name, operands).unwrap();
+            let original = bytes.clone();
+            assert!(promote_branch(&mut bytes, form).is_err());
+            assert_eq!(bytes, original);
+            if matches!(name, "c.j" | "c.jal") {
+                patch_compressed_branch(&mut bytes, 4).unwrap();
+                assert_eq!(bytes, encode(name, "4").unwrap());
+            } else {
+                assert!(patch_compressed_branch(&mut bytes, 4).is_err());
+                assert_eq!(bytes, original);
+            }
+        }
+        for (name, operands, delta) in [("c.jal", "0", 2048), ("c.bnez", "s0,0", -258)] {
+            let mut bytes = encode(name, operands).unwrap();
+            assert!(patch_compressed_branch(&mut bytes, delta).is_err());
+        }
+    }
+
+    #[test]
+    fn compression_keeps_ineligible_and_unresolved_operands_wide() {
+        for (mnemonic, operands) in [
+            ("sext.w", "a1,a0"),
+            ("beq", "a1,a2,target"),
+            ("addi", "a1,a1,%lo(target)"),
+            ("lui", "a1,%hi(target)"),
+        ] {
+            let original = encode_full(mnemonic, operands).unwrap();
+            let selected = super::encode_for_target(mnemonic, operands, false, true).unwrap();
+            assert_eq!(original, selected);
+        }
+        let mut bytes = vec![0; 4];
+        let operands = crate::parse_operands("a0,a0,target").unwrap();
+        super::compressed::shorten("addi", &operands, false, &mut bytes);
+        assert_eq!(bytes, [0; 4]);
+    }
 
     fn decode_hex(hex: &str) -> Vec<u8> {
         let mut out = Vec::new();
@@ -3020,5 +3295,16 @@ mod tests {
         assert_eq!(err("c.addi16sp", "sp, 512"), ErrorKind::ImmediateOutOfRange);
         assert_eq!(err("c.addi16sp", "sp, 8"), ErrorKind::ImmediateOutOfRange);
         assert_eq!(err("c.lui", "zero, 1"), ErrorKind::UnsupportedForm);
+
+        // RV64 profile validation (`rv32 == false`) and symbolic branch shortening edges.
+        let ld64 = super::encode_for_target("ld", "a0, 0(sp)", false, true).unwrap();
+        assert_eq!(ld64.bytes.len(), 2);
+        let slli64 = super::encode_for_target("slli", "a0, a0, 33", false, true).unwrap();
+        assert_eq!(slli64.bytes.len(), 2);
+        let non_rvc_reg_br =
+            super::encode_for_target("beq", "t0, zero, target", false, true).unwrap();
+        assert_eq!(non_rvc_reg_br.bytes.len(), 4);
+        let beqz_short = super::encode_for_target("beqz", "a0, target", false, true).unwrap();
+        assert_eq!(beqz_short.bytes.len(), 2);
     }
 }

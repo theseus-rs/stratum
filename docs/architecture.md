@@ -197,6 +197,48 @@ mid-level intermediate representation built on index arenas (`MirModule`, `MirFu
   exposes `parse`, `verify`, `opt`, `run`, and `raise`, while `stratum-c` supports
   `--emit mir`, `--opt 0|1|2`, and `--layout <preset>`.
 
+## The low-level IR layer (`MIR ↔ LIR → ASM → OIR → Binary`)
+
+Downstream of MIR sits `stratum_lir` (`ir/lir/`), a `#![no_std]` + `alloc` ABI- and
+layout-committed low-level IR built on index arenas (`LirModule`, `LirFunction`, `LirBlock`,
+`VReg`, `FrameLayout`, `LirGlobal`):
+
+- **Staged representation (`Virtual → Allocated → Framed`).** `LirTarget` covers all **83 ISA
+  families** across **103 concrete ABI profiles** (8-, 16-, 32-, and 64-bit little- and
+  big-endian architectures, including x86-64/x86-32, AArch64/ARM32, RISC-V 64/32, WebAssembly
+  32/64, major RISC/CISC ISAs, all 16 native Rust emulator ISAs, and the remaining catalog
+  ISAs). Virtual registers carry machine types (`i8`, `i16`, `i32`, `i64`, `f32`, `f64`, `ptr`),
+  register classes (`Gpr`/`Fpr`), ABI register roles (`General`, `Arg`, `Ret`, `Fixed`), and
+  explicit `Call` clobber sets. Symbolic MIR aggregates, bit-fields, and field projections are
+  committed to concrete `FrameSlot` layouts, byte offsets, and `MemCopy`/`MemMove`/`MemSet`
+  operations; SSA block parameters become explicit edge `ParallelCopy` instructions.
+- **Verification & canonical text IR.** `verify_module` enforces stage invariants across
+  `Virtual`, `Allocated`, and `Framed` modules (types, register classes, call ABI contracts,
+  register allocation completeness, and finalized frame offsets). `dump()` / `dump_compact()`
+  and `parse_module()` provide lossless textual round-tripping preserving debug scopes,
+  variables, and bindings.
+- **Bidirectional bridge (`LirBridge` / `MirLirBridge`).** `lower_from_mir` translates
+  verified MIR into `Virtual` LIR for any supported `LirTarget` (rejecting unsupported
+  `i128`, `f128`, SIMD vectors, `frem`, variadic `va_*`, libm rounding/FMA, 64-bit overflow
+  mul, and exception unwinding with `Error::Unsupported`). `raise_to_mir` lifts any stage of
+  LIR back into verified target-neutral MIR for differential verification.
+- **Lowering pipeline & reference interpreter.** `peephole_optimize` eliminates redundant
+  moves and dead pure instructions; `allocate_registers` runs linear-scan register allocation
+  with spilling and parallel-copy cycle resolution; `finalize_frames` computes concrete
+  frame-pointer offsets, callee-saved register sets, and 16-byte aligned frame sizes.
+  `LirInterpreter` executes `Virtual`, `Allocated`, or `Framed` LIR directly in `#![no_std]`
+  with exact byte-addressed memory and pluggable `LirExternHandler` hooks.
+- **Native code generation & CLI.** Per-ISA instruction-selection modules under
+  `ir/lir/src/isel/` cover all 83 ISA families 1-to-1 with `be/asm/*` (dedicated selectors in
+  `x86/{x86_32,x86_64}`, `aarch64`, `arm`, `riscv`, and `wasm`, plus per-ISA hardware emitters
+  built on `isel/common/{generic,catalog}.rs` for the 9 major RISC/CISC architectures, all
+  16 native Rust emulator ISAs, and the 53 catalog ISAs), emitting canonical
+  `stratum_asm::AsmModule`, lowering through `stratum_asm_targets` + `stratum_oir` +
+  `stratum_object_driver` into native ELF, Mach-O, PE, and WebAssembly binaries, and linking
+  bare-metal flat images for all 16 native Rust emulators. `stratum_lir_driver` (`lir/driver/`,
+  binary `stratum-lir`) exposes `parse`, `verify`, `lower`, `alloc`, `run`, `raise`, `emit-asm`,
+  and `emit-obj`; `stratum-c` supports `--emit lir|asm|obj`, `--target <triple>`, and `-o <path>`.
+
 ## The binary end: OIR and format codecs
 
 The same convergence-seam philosophy that governs the frontend governs the back end. Just as
@@ -374,6 +416,8 @@ flowchart LR
         hir["stratum_hir"]
         mir["stratum_mir"]
         mir_drv["stratum_mir_driver"]
+        lir["stratum_lir"]
+        lir_drv["stratum_lir_driver"]
         oir["stratum_oir"]
         asm["stratum_asm"]
         hir --> arena
@@ -384,6 +428,20 @@ flowchart LR
         mir --> hir
         mir --> utils
         mir_drv --> mir
+        lir --> arena
+        lir --> diag
+        lir --> mir
+        lir --> asm
+        lir --> asm_tgt
+        lir --> oir
+        lir --> elf
+        lir --> macho
+        lir --> pe
+        lir --> wasm
+        lir --> obj_drv
+        lir --> utils
+        lir_drv --> lir
+        lir_drv --> mir
         oir --> arena
         oir --> diag
         asm --> arena
@@ -430,6 +488,7 @@ flowchart LR
         c_drv --> c_br
         c_drv --> hir
         c_drv --> mir
+        c_drv --> lir
     end
 
     subgraph ASMFE["Assembly & Backends"]

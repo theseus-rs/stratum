@@ -841,6 +841,7 @@ dependencies = [
  "stratum_c_sema",
  "stratum_diagnostics",
  "stratum_hir",
+ "stratum_lir",
  "stratum_mir",
 ]
 
@@ -1844,6 +1845,53 @@ dependencies = [
  "stratum_arena",
  "stratum_diagnostics",
  "stratum_utils",
+]
+
+[[package]]
+name = "stratum_lir"
+version = "0.1.0"
+dependencies = [
+ "stratum_arena",
+ "stratum_asm",
+ "stratum_asm_targets",
+ "stratum_c_bridge",
+ "stratum_c_lexer",
+ "stratum_c_parser",
+ "stratum_diagnostics",
+ "stratum_elf",
+ "stratum_emu",
+ "stratum_emu_avr",
+ "stratum_emu_bpf",
+ "stratum_emu_dlx",
+ "stratum_emu_i8085",
+ "stratum_emu_lm32",
+ "stratum_emu_m6800",
+ "stratum_emu_m6805",
+ "stratum_emu_m6809",
+ "stratum_emu_mcs48",
+ "stratum_emu_mcs51",
+ "stratum_emu_mos6502",
+ "stratum_emu_moxie",
+ "stratum_emu_msp430",
+ "stratum_emu_pdp11",
+ "stratum_emu_wdc65816",
+ "stratum_emu_z80",
+ "stratum_hir",
+ "stratum_macho",
+ "stratum_mir",
+ "stratum_object_driver",
+ "stratum_oir",
+ "stratum_pe",
+ "stratum_utils",
+ "stratum_wasm",
+]
+
+[[package]]
+name = "stratum_lir_driver"
+version = "0.1.0"
+dependencies = [
+ "stratum_lir",
+ "stratum_mir",
 ]
 
 [[package]]

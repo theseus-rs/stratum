@@ -23,7 +23,10 @@ mod reg;
 mod reloc;
 mod vector;
 
-pub use encode::{encode, encode_full, encode_with_relocs};
+pub use encode::{
+    BranchForm, encode, encode_for_target, encode_full, encode_with_relocs,
+    patch_compressed_branch, promote_branch,
+};
 pub use error::{Error, ErrorKind, Result};
 pub use operand::{Mem, Operand, parse as parse_operands};
 pub use reg::{RegClass, Register};

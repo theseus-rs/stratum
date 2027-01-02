@@ -14,6 +14,10 @@ and standard GAS pseudo-instructions.
 ## Compatibility
 
 This crate is `#![no_std]` (with `alloc`) and plugs into the `stratum_gas` assembler pipeline.
+The pipeline selects RV32 or RV64 forms and automatically shortens eligible instructions
+under `.option rvc`. Symbolic branches are widened after layout when necessary, retaining
+their ELF relocations. The standalone `encode_full` entry point accepts explicit compressed
+instructions without shortening ordinary mnemonics.
 
 ## License
 

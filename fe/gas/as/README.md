@@ -41,7 +41,11 @@ Supported options (GNU `as` compatible):
 | `--defsym SYM=VAL` | Define `SYM` with integer `VAL` before assembly. |
 | `-g`, `--gdwarf-2..5`, `--gdwarf-sections`, `--gstabs`, `--gstabs+` | Select debug information dialect. |
 | `--compress-debug-sections[=mode]`, `--nocompress-debug-sections` | Select debug section compression policy (`none`, `zlib`, `zlib-gnu`, `zlib-gabi`, `zstd`). |
-| `-march=<val>`, `-mcpu=<val>`, `-mtune=<val>` | Record target architecture and CPU tuning. |
+| `-march=<val>`, `-mcpu=<val>`, `-mtune=<val>` | Set the initial ARM, MIPS or RISC-V architecture or ARM CPU where supported; record other tuning requests. |
+| `-mabi=<val>` | Select a RISC-V ILP32 or LP64 ABI with optional `f` or `d` suffix. |
+| `-mthumb` | Start ARM assembly in Thumb mode. |
+| `-mmcu=avr2`, `-mmcu=avr3`, `-mmcu=avr5` | Select an AVR instruction and ELF profile. |
+| `-mcpu=ck800`, `-mcpu=ck860f` | Select a C-SKY CPU. `-mhard-float` requires CK860F. |
 | `-a[cdghlms]*[=<file>]` | Emit an assembly listing to stdout or `<file>`. |
 | `--listing-lhs-width=<N>`, `--listing-rhs-width=<N>`, `--listing-cont-lines=<N>` | Configure assembly listing geometry. |
 | `-R` | Fold `.data` sections into `.text`. |

@@ -832,6 +832,14 @@ name = "stratum_hir"
 version_group = "stratum"
 
 [[package]]
+name = "stratum_lir"
+version_group = "stratum"
+
+[[package]]
+name = "stratum_lir_driver"
+version_group = "stratum"
+
+[[package]]
 name = "stratum_macho"
 version_group = "stratum"
 
@@ -1076,6 +1084,8 @@ changelog_include = [
     "stratum_gas_z80",
     "stratum_gas_z8k",
     "stratum_hir",
+    "stratum_lir",
+    "stratum_lir_driver",
     "stratum_macho",
     "stratum_mir",
     "stratum_mir_driver",

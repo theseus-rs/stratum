@@ -17,6 +17,10 @@ pub struct Mem {
 }
 
 impl Mem {
+    pub(crate) const fn base_only(base: Register) -> Self {
+        Self { offset: None, base }
+    }
+
     /// Returns the offset expression, if any.
     #[must_use]
     pub const fn offset(&self) -> Option<&Expr> {

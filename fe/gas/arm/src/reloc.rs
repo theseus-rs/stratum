@@ -14,6 +14,8 @@ pub enum RelocKind {
     Jump24,
     /// `R_ARM_THM_JUMP24` (30): a Thumb-32 `b.w` target.
     ThmJump24,
+    /// `R_ARM_THM_JUMP19` (51): a Thumb-32 conditional branch target.
+    ThmJump19,
     /// `R_ARM_THM_JUMP11` (102): a Thumb-16 unconditional `b` target.
     ThmJump11,
     /// `R_ARM_THM_JUMP8` (103): a Thumb-16 conditional `b<cond>` target.
@@ -29,6 +31,7 @@ impl RelocKind {
             Self::Call => 28,
             Self::Jump24 => 29,
             Self::ThmJump24 => 30,
+            Self::ThmJump19 => 51,
             Self::ThmJump11 => 102,
             Self::ThmJump8 => 103,
         }
@@ -69,6 +72,7 @@ mod tests {
             (RelocKind::Call, 28),
             (RelocKind::Jump24, 29),
             (RelocKind::ThmJump24, 30),
+            (RelocKind::ThmJump19, 51),
             (RelocKind::ThmJump11, 102),
             (RelocKind::ThmJump8, 103),
         ];

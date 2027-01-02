@@ -5,6 +5,23 @@ implementation = "handwritten"
 cleanroom_policy = "two-team-black-box"
 notes = "Approved under Stratum two-team clean-room black-box specification policy (adopted 2026-12-02; see docs/provenance/cleanroom/process-log.md). be/asm/mn10200 and its companion frontend encoder crate are publishable with AUDIT.md and THIRD_PARTY_NOTICES.md."
 
+# Derived for the listed forms only, requiring unambiguous mask matches
+# and one byte order for all prefixes. Each prefix spans its mask/value
+# width (1 or 2 bytes); size also counts the trailing byte on disp8 forms.
+# Low byte first puts not (f3e4/fffc, bits 1:0 free) at e4..e7 f3.
+# Those same two bytes match bcs, bhi, bcc or bls with disp8 bits f3.
+# High byte first starts every two-byte prefix with f0 or f3, neither
+# used by a one-byte prefix. Within each group the allowed second bytes
+# do not overlap. This orders opcode bytes only; data endian is unchanged.
+opcode_order = "most-significant-byte-first"
+
+# Single-operand locations only. prefix[hi:lo] labels the unmasked bits
+# of the opcode prefix, inclusive, with bit 0 at its least significant end.
+# For <dn>, size equals prefix width; only ext leaves bits 3:2, not 1:0.
+# For <disp8>, the prefix is fixed and trailing_byte_0 is the sole byte
+# after it. Register mapping, displacement signedness, scale, PC origin,
+# encoding transforms and reserved values are unspecified.
+
 [[sources]]
 name = "Stratum Independent Two-Team Clean-Room Panasonic MN10200 Specification"
 version = "2026-12-01"
@@ -65,6 +82,11 @@ value = "0xb0"
 feature = "mn10200"
 syntax = "extx <dn>"
 
+[[forms.operands]]
+name = "dn"
+kind = "register"
+bits = "prefix[1:0]"
+
 [[forms]]
 mnemonic = "extxu"
 size = 1
@@ -73,6 +95,11 @@ mask = "0xfc"
 value = "0xb4"
 feature = "mn10200"
 syntax = "extxu <dn>"
+
+[[forms.operands]]
+name = "dn"
+kind = "register"
+bits = "prefix[1:0]"
 
 [[forms]]
 mnemonic = "extxb"
@@ -83,6 +110,11 @@ value = "0xb8"
 feature = "mn10200"
 syntax = "extxb <dn>"
 
+[[forms.operands]]
+name = "dn"
+kind = "register"
+bits = "prefix[1:0]"
+
 [[forms]]
 mnemonic = "extxbu"
 size = 1
@@ -91,6 +123,11 @@ mask = "0xfc"
 value = "0xbc"
 feature = "mn10200"
 syntax = "extxbu <dn>"
+
+[[forms.operands]]
+name = "dn"
+kind = "register"
+bits = "prefix[1:0]"
 
 [[forms]]
 mnemonic = "rol"
@@ -101,6 +138,11 @@ value = "0xf330"
 feature = "mn10200"
 syntax = "rol <dn>"
 
+[[forms.operands]]
+name = "dn"
+kind = "register"
+bits = "prefix[1:0]"
+
 [[forms]]
 mnemonic = "ror"
 size = 2
@@ -109,6 +151,11 @@ mask = "0xfffc"
 value = "0xf334"
 feature = "mn10200"
 syntax = "ror <dn>"
+
+[[forms.operands]]
+name = "dn"
+kind = "register"
+bits = "prefix[1:0]"
 
 [[forms]]
 mnemonic = "asr"
@@ -119,6 +166,11 @@ value = "0xf338"
 feature = "mn10200"
 syntax = "asr <dn>"
 
+[[forms.operands]]
+name = "dn"
+kind = "register"
+bits = "prefix[1:0]"
+
 [[forms]]
 mnemonic = "lsr"
 size = 2
@@ -127,6 +179,11 @@ mask = "0xfffc"
 value = "0xf33c"
 feature = "mn10200"
 syntax = "lsr <dn>"
+
+[[forms.operands]]
+name = "dn"
+kind = "register"
+bits = "prefix[1:0]"
 
 [[forms]]
 mnemonic = "ext"
@@ -137,6 +194,11 @@ value = "0xf3c1"
 feature = "mn10200"
 syntax = "ext <dn>"
 
+[[forms.operands]]
+name = "dn"
+kind = "register"
+bits = "prefix[3:2]"
+
 [[forms]]
 mnemonic = "not"
 size = 2
@@ -145,6 +207,11 @@ mask = "0xfffc"
 value = "0xf3e4"
 feature = "mn10200"
 syntax = "not <dn>"
+
+[[forms.operands]]
+name = "dn"
+kind = "register"
+bits = "prefix[1:0]"
 
 [[forms]]
 mnemonic = "blt"
@@ -155,6 +222,11 @@ value = "0xe0"
 feature = "mn10200"
 syntax = "blt <disp8>"
 
+[[forms.operands]]
+name = "disp8"
+kind = "branch"
+bits = "trailing_byte_0"
+
 [[forms]]
 mnemonic = "bgt"
 size = 2
@@ -163,6 +235,11 @@ mask = "0xff"
 value = "0xe1"
 feature = "mn10200"
 syntax = "bgt <disp8>"
+
+[[forms.operands]]
+name = "disp8"
+kind = "branch"
+bits = "trailing_byte_0"
 
 [[forms]]
 mnemonic = "bge"
@@ -173,6 +250,11 @@ value = "0xe2"
 feature = "mn10200"
 syntax = "bge <disp8>"
 
+[[forms.operands]]
+name = "disp8"
+kind = "branch"
+bits = "trailing_byte_0"
+
 [[forms]]
 mnemonic = "ble"
 size = 2
@@ -181,6 +263,11 @@ mask = "0xff"
 value = "0xe3"
 feature = "mn10200"
 syntax = "ble <disp8>"
+
+[[forms.operands]]
+name = "disp8"
+kind = "branch"
+bits = "trailing_byte_0"
 
 [[forms]]
 mnemonic = "bcs"
@@ -191,6 +278,11 @@ value = "0xe4"
 feature = "mn10200"
 syntax = "bcs <disp8>"
 
+[[forms.operands]]
+name = "disp8"
+kind = "branch"
+bits = "trailing_byte_0"
+
 [[forms]]
 mnemonic = "bhi"
 size = 2
@@ -199,6 +291,11 @@ mask = "0xff"
 value = "0xe5"
 feature = "mn10200"
 syntax = "bhi <disp8>"
+
+[[forms.operands]]
+name = "disp8"
+kind = "branch"
+bits = "trailing_byte_0"
 
 [[forms]]
 mnemonic = "bcc"
@@ -209,6 +306,11 @@ value = "0xe6"
 feature = "mn10200"
 syntax = "bcc <disp8>"
 
+[[forms.operands]]
+name = "disp8"
+kind = "branch"
+bits = "trailing_byte_0"
+
 [[forms]]
 mnemonic = "bls"
 size = 2
@@ -217,6 +319,11 @@ mask = "0xff"
 value = "0xe7"
 feature = "mn10200"
 syntax = "bls <disp8>"
+
+[[forms.operands]]
+name = "disp8"
+kind = "branch"
+bits = "trailing_byte_0"
 
 [[forms]]
 mnemonic = "beq"
@@ -227,6 +334,11 @@ value = "0xe8"
 feature = "mn10200"
 syntax = "beq <disp8>"
 
+[[forms.operands]]
+name = "disp8"
+kind = "branch"
+bits = "trailing_byte_0"
+
 [[forms]]
 mnemonic = "bne"
 size = 2
@@ -236,6 +348,11 @@ value = "0xe9"
 feature = "mn10200"
 syntax = "bne <disp8>"
 
+[[forms.operands]]
+name = "disp8"
+kind = "branch"
+bits = "trailing_byte_0"
+
 [[forms]]
 mnemonic = "bra"
 size = 2
@@ -244,3 +361,8 @@ mask = "0xff"
 value = "0xea"
 feature = "mn10200"
 syntax = "bra <disp8>"
+
+[[forms.operands]]
+name = "disp8"
+kind = "branch"
+bits = "trailing_byte_0"

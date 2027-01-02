@@ -262,7 +262,7 @@ pub(crate) fn encode(module: &AsmModule, instruction: &Instruction) -> Result<Ve
     if let Some(bytes) = encode_mem(module, mnemonic, ops, big)? {
         return Ok(bytes);
     }
-    if let Some(bytes) = encode_branch_and_ctrl(module, mnemonic, ops, big)? {
+    if let Some(bytes) = encode_branch_and_ctrl(module, mnemonic, instruction, big)? {
         return Ok(bytes);
     }
     if let Some(bytes) = encode_dsp_and_cop(module, mnemonic, ops, big)? {
@@ -663,9 +663,10 @@ fn try_short_sp_tp_mem(sub: u16, rn: u16, rm: u16, val: i128) -> Option<u16> {
 fn encode_branch_and_ctrl(
     module: &AsmModule,
     mnemonic: &str,
-    ops: &[Operand],
+    instruction: &Instruction,
     big: bool,
 ) -> Result<Option<Vec<u8>>> {
+    let ops = instruction.operands.as_slice();
     if let Some(bytes) = encode_ctrl_ops(module, mnemonic, ops, big)? {
         return Ok(Some(bytes));
     }
@@ -732,7 +733,7 @@ fn encode_branch_and_ctrl(
         let hi = ((abs24 >> 8) & 0xFFFF) as u16;
         return Ok(Some(emit_hw32(big, 0xD808 | lo, hi)));
     }
-    encode_wide_branches(module, mnemonic, ops, big)
+    encode_wide_branches(module, mnemonic, instruction, big)
 }
 
 fn encode_ctrl_ops(
@@ -786,22 +787,25 @@ fn encode_ctrl_ops(
 fn encode_wide_branches(
     module: &AsmModule,
     mnemonic: &str,
-    ops: &[Operand],
+    instruction: &Instruction,
     big: bool,
 ) -> Result<Option<Vec<u8>>> {
+    let ops = instruction.operands.as_slice();
+    // The decoded opcode includes the original operands. Match only the fixed
+    // bits from decode_grp_d/e so operand edits cannot re-enable relaxation.
+    let decoded_hw0 = (instruction.opcode >> 16) as u16;
     for &(name, base) in BCP_OPS {
         if mnemonic.eq_ignore_ascii_case(name) {
             let [o0, o1] = ops else {
                 return Err(Error::Malformed("mep bcp operand count"));
             };
             let u4 = u16_range(plain_imm(module, o0)?, 0, 15, "mep bcp cc")?;
-            let hw = plain_imm(module, o1)? >> 1;
-            return Ok(Some(encode_relaxable_br17(
-                base | (u4 << 4),
-                0x0001,
-                hw,
-                big,
-            )));
+            let hw0 = base | (u4 << 4);
+            let disp = plain_imm(module, o1)?;
+            if decoded_hw0 & 0xFF0F == base {
+                return encode_fixed_br17(hw0, disp, big).map(Some);
+            }
+            return Ok(Some(encode_relaxable_br17(hw0, 0x0001, disp >> 1, big)));
         }
     }
     for &(name, base) in BR_IMM_OPS {
@@ -811,13 +815,12 @@ fn encode_wide_branches(
             };
             let rn = gpr_op(module, o0)?;
             let u4 = u16_range(plain_imm(module, o1)?, 0, 15, "mep br-imm u4")?;
-            let hw = plain_imm(module, o2)? >> 1;
-            return Ok(Some(encode_relaxable_br17(
-                base | (rn << 8) | (u4 << 4),
-                0x0004,
-                hw,
-                big,
-            )));
+            let hw0 = base | (rn << 8) | (u4 << 4);
+            let disp = plain_imm(module, o2)?;
+            if decoded_hw0 & 0xF00F == base {
+                return encode_fixed_br17(hw0, disp, big).map(Some);
+            }
+            return Ok(Some(encode_relaxable_br17(hw0, 0x0004, disp >> 1, big)));
         }
     }
     if mnemonic.eq_ignore_ascii_case("beq") || mnemonic.eq_ignore_ascii_case("bne") {
@@ -945,6 +948,14 @@ fn encode_disp24_hw(base: u16, hw: i128, big: bool) -> Vec<u8> {
     #[expect(clippy::cast_sign_loss, reason = "masked to 16 bits")]
     let hi = ((hw >> 7) & 0xFFFF) as u16;
     emit_hw32(big, base | lo, hi)
+}
+
+fn encode_fixed_br17(hw0: u16, disp: i128, big: bool) -> Result<Vec<u8>> {
+    // A decoded branch has no fixup for the assembler's placeholder jump.
+    if disp & 1 != 0 {
+        return Err(Error::ValueOutOfRange("mep disp17"));
+    }
+    Ok(emit_hw32(big, hw0, disp17_hw_bits(disp >> 1)?))
 }
 
 fn encode_relaxable_br17(hw0: u16, invert_mask: u16, hw: i128, big: bool) -> Vec<u8> {

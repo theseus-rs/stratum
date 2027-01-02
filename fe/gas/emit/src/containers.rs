@@ -717,6 +717,19 @@ fn write_coff_with_limit(module: &AsmModule, layout: &Layout, limit: u64) -> Res
     };
     let profile = coff_profile(spec.arch)?;
     let big_endian = profile.big_endian;
+    // TI COFF addresses and lengths are in target words; file pointers stay in bytes.
+    let word_bytes = match spec.arch {
+        Architecture::Tic4x => 4,
+        Architecture::Tic54x => 2,
+        _ => 1,
+    };
+    let word_address = |offset: u64| {
+        if offset.is_multiple_of(word_bytes) {
+            Ok(u32_bounded(offset / word_bytes))
+        } else {
+            Err(Error::new(ErrorKind::Unsupported))
+        }
+    };
     let raw_sections = materialize_or_default(module, layout, spec.arch, big_endian)?;
     let fixups = merged_fixups_for_container(module, layout);
 
@@ -771,10 +784,13 @@ fn write_coff_with_limit(module: &AsmModule, layout: &Layout, limit: u64) -> Res
                     .copied()
                     .ok_or(Error::new(ErrorKind::DanglingReference))?;
                 let off = resolved_symbol_offset(layout, id, sym.offset);
-                (ord, u32_bounded(off))
+                (ord, word_address(off)?)
             }
             None if sym.flags.undefined => (0, 0),
-            None if sym.flags.common => (0, u32_bounded(sym.size.max(sym.offset))),
+            None if sym.flags.common => (
+                0,
+                u32_bounded(sym.size.max(sym.offset).div_ceil(word_bytes)),
+            ),
             None => (-1, u32_bounded(sym.offset)),
         };
         let sym_type = if sym.kind == SymbolKind::Function {
@@ -804,7 +820,7 @@ fn write_coff_with_limit(module: &AsmModule, layout: &Layout, limit: u64) -> Res
         if !sec_ordinals.contains_key(&fixup.section) {
             return Err(Error::new(ErrorKind::DanglingReference));
         }
-        let vaddr = u32_bounded(resolve_fixup_offset(layout, fixup)?);
+        let vaddr = word_address(resolve_fixup_offset(layout, fixup)?)?;
         let symndx =
             lookup_fixup_symbol(module, &sym_by_id, &sym_by_name, *fixup_id, &fixup.target)?
                 .unwrap_or(0);
@@ -832,7 +848,10 @@ fn write_coff_with_limit(module: &AsmModule, layout: &Layout, limit: u64) -> Res
         if !plan.sec.nobits && !plan.sec.content.is_empty() {
             cursor = align_up_bounded(cursor, 4);
             plan.scnptr = u32_bounded(cursor);
-            cursor = cursor.saturating_add(u64_from_len(plan.sec.content.len()));
+            cursor = cursor.saturating_add(align_up_bounded(
+                u64_from_len(plan.sec.content.len()),
+                word_bytes,
+            ));
         }
         if !plan.relocs.is_empty() {
             plan.relptr = u32_bounded(cursor);
@@ -870,7 +889,11 @@ fn write_coff_with_limit(module: &AsmModule, layout: &Layout, limit: u64) -> Res
         out.extend_from_slice(&plan.name);
         push_u32(&mut out, 0, big_endian);
         push_u32(&mut out, 0, big_endian);
-        push_u32(&mut out, u32_bounded(plan.sec.size), big_endian);
+        push_u32(
+            &mut out,
+            u32_bounded(plan.sec.size.div_ceil(word_bytes)),
+            big_endian,
+        );
         push_u32(&mut out, plan.scnptr, big_endian);
         push_u32(&mut out, plan.relptr, big_endian);
         push_u32(&mut out, 0, big_endian);
@@ -892,6 +915,8 @@ fn write_coff_with_limit(module: &AsmModule, layout: &Layout, limit: u64) -> Res
         if !plan.sec.nobits && !plan.sec.content.is_empty() {
             pad_to_offset(&mut out, usize::try_from(plan.scnptr).unwrap_or(0));
             out.extend_from_slice(&plan.sec.content);
+            let end = align_up_bounded(u64_from_len(out.len()), word_bytes);
+            pad_to_offset(&mut out, usize_bounded(end));
         }
         for &(vaddr, symndx, rtype) in &plan.relocs {
             push_u32(&mut out, vaddr, big_endian);
@@ -1933,6 +1958,68 @@ mod tests {
                 .kind,
             ErrorKind::FieldOverflow
         );
+    }
+
+    #[test]
+    fn ti_coff_counts_words_but_offsets_the_file_in_bytes() {
+        for (spec, words) in [(TargetSpec::tic4x(), 1), (TargetSpec::tic54x(), 2)] {
+            let mut module = AsmModule::new(AsmTarget::from_spec(spec));
+            let name = module.intern(".text").unwrap();
+            let text = module
+                .add_section(AsmSection::new(
+                    name,
+                    SectionKind::Text,
+                    4,
+                    SectionFlags::code(),
+                ))
+                .unwrap();
+            let item = module
+                .add_item(
+                    text,
+                    AsmItem::Data(Data::bytes(vec![1, 2, 3, 4, 5, 6, 7])),
+                    span(),
+                )
+                .unwrap();
+            let name = module.intern("next").unwrap();
+            module
+                .add_symbol(AsmSymbol {
+                    name,
+                    section: Some(text),
+                    offset: 4,
+                    size: 0,
+                    binding: SymbolBinding::Global,
+                    kind: SymbolKind::Function,
+                    flags: SymbolFlags::none(),
+                })
+                .unwrap();
+            let mut fixup = Fixup {
+                section: text,
+                item,
+                offset: 4,
+                width: 2,
+                target: Expr::Integer(0),
+                kind: RelocKind::Other(7),
+                addend: 0,
+            };
+            module.add_fixup(fixup.clone()).unwrap();
+            let bytes = write_coff(&module, &lay_out(&module, &DefaultSizer).unwrap()).unwrap();
+            let ptr = |at| usize::try_from(read_u32(&bytes, at, false)).unwrap();
+            assert_eq!(read_u32(&bytes, 22 + 16, false), words * 2);
+            assert_eq!(
+                bytes.get(ptr(42)..ptr(42) + 8),
+                Some([1, 2, 3, 4, 5, 6, 7, 0].as_slice())
+            );
+            assert_eq!(read_u32(&bytes, ptr(46), false), words);
+            assert_eq!(read_u32(&bytes, ptr(8) + 8, false), words);
+            fixup.offset = 1;
+            module.add_fixup(fixup).unwrap();
+            assert_eq!(
+                write_coff(&module, &lay_out(&module, &DefaultSizer).unwrap())
+                    .unwrap_err()
+                    .kind,
+                ErrorKind::Unsupported
+            );
+        }
     }
 
     #[test]

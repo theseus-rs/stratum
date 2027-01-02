@@ -259,11 +259,10 @@ fn encode_control_and_misc(
             let ri = indirect_reg_only(module, mem)?;
             return Ok(Some(0x9710 | (delay << 11) | ri));
         }
-        let target = imm_val(o0)?;
-        let disp = target - 2;
-        if (disp & 1) != 0 || !(-2048..=2046).contains(&disp) {
-            return Err(Error::ValueOutOfRange("fr30 call target"));
-        }
+        let disp = imm_val(o0)?
+            .checked_sub(2)
+            .filter(|disp| (disp & 1) == 0 && (-2048..=2046).contains(disp))
+            .ok_or(Error::ValueOutOfRange("fr30 call target"))?;
         #[expect(clippy::cast_sign_loss, reason = "masked to 11 bits")]
         let s11 = ((disp >> 1) & 0x7FF) as u16;
         return Ok(Some(0xD000 | (delay << 11) | s11));
@@ -340,11 +339,10 @@ fn encode_branch_mnemonic(mnemonic: &str, ops: &[Operand]) -> Result<Option<u16>
     };
     for (idx, &cc_name) in BRANCH_CC.iter().enumerate() {
         if base_name == cc_name {
-            let target = single_imm(ops)?;
-            let disp = target - 2;
-            if (disp & 1) != 0 || !(-256..=254).contains(&disp) {
-                return Err(Error::ValueOutOfRange("fr30 branch target"));
-            }
+            let disp = single_imm(ops)?
+                .checked_sub(2)
+                .filter(|disp| (disp & 1) == 0 && (-256..=254).contains(disp))
+                .ok_or(Error::ValueOutOfRange("fr30 branch target"))?;
             #[expect(clippy::cast_sign_loss, reason = "masked to 8 bits")]
             let s8 = ((disp >> 1) & 0xFF) as u16;
             #[expect(clippy::cast_possible_truncation, reason = "BRANCH_CC has 16 entries")]
@@ -722,38 +720,36 @@ fn decode_wide(
         let insn = make_insn(module, u32::from(hw0), "ldi:32", ops, raw, true)?;
         return Ok(Some((insn, 6)));
     }
-    if hw0 >= 0x9FC0 {
-        let Some(&[b0, b1, b2, b3, ..]) = bytes.get(..) else {
-            return Ok(None);
-        };
-        let hw1 = u16::from_be_bytes([b2, b3]);
-        let (name, src_cr, dst_cr) = match hw0 & 0xFFF0 {
-            0x9FC0 => ("copop", true, true),
-            0x9FD0 => ("copld", false, true),
-            0x9FE0 => ("copst", true, false),
-            _ => ("copsv", true, false),
-        };
-        let rj = (hw1 >> 4) & 0xF;
-        let ri = hw1 & 0xF;
-        let ops = vec![
-            Operand::Immediate(Expr::Integer(i128::from(hw0 & 0xF))),
-            Operand::Immediate(Expr::Integer(i128::from(hw1 >> 8))),
-            if src_cr {
-                make_cr_op(module, rj)?
-            } else {
-                make_gpr_op(module, rj)?
-            },
-            if dst_cr {
-                make_cr_op(module, ri)?
-            } else {
-                make_gpr_op(module, ri)?
-            },
-        ];
-        let raw = vec![b0, b1, b2, b3];
-        let insn = make_insn(module, u32::from(hw0), name, ops, raw, true)?;
-        return Ok(Some((insn, 4)));
-    }
-    Ok(None)
+    let (name, src_cr, dst_cr) = match hw0 & 0xFFF0 {
+        0x9FC0 => ("copop", true, true),
+        0x9FD0 => ("copld", false, true),
+        0x9FE0 => ("copst", true, false),
+        0x9FF0 => ("copsv", true, false),
+        _ => return Ok(None),
+    };
+    let Some(&[b0, b1, b2, b3, ..]) = bytes.get(..) else {
+        return Ok(None);
+    };
+    let hw1 = u16::from_be_bytes([b2, b3]);
+    let rj = (hw1 >> 4) & 0xF;
+    let ri = hw1 & 0xF;
+    let ops = vec![
+        Operand::Immediate(Expr::Integer(i128::from(hw0 & 0xF))),
+        Operand::Immediate(Expr::Integer(i128::from(hw1 >> 8))),
+        if src_cr {
+            make_cr_op(module, rj)?
+        } else {
+            make_gpr_op(module, rj)?
+        },
+        if dst_cr {
+            make_cr_op(module, ri)?
+        } else {
+            make_gpr_op(module, ri)?
+        },
+    ];
+    let raw = vec![b0, b1, b2, b3];
+    let insn = make_insn(module, u32::from(hw0), name, ops, raw, true)?;
+    Ok(Some((insn, 4)))
 }
 
 fn decode_hw16(module: &mut AsmModule, word: u16, raw: Vec<u8>) -> Result<Instruction> {

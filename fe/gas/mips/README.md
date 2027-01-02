@@ -19,7 +19,7 @@ for Tier 2 clean-room black-box provenance details.
 - **`encode`**: `encode(mnemonic, operands) -> Result<Vec<u8>>` produces the byte-identical
   big-endian 32-bit instruction word.
 - **`encode_with_relocs`**: returns the same bytes plus relocation requests for symbolic
-  `j`/`jal` targets (`R_MIPS_26`).
+  jumps (`R_MIPS_26`), branches (`R_MIPS_PC16`), and split address and GP/GOT operands.
 - **`Register` / `RegClass` / `Mem` / `Operand` / `RelocKind`**: the typed operand and
   relocation model.
 
@@ -45,7 +45,8 @@ reordering, no macro expansion, no `$at` scratch use). Each fixture line is
 - `andi`, `ori`, `xori`: `rt, rs, imm16` (unsigned `0`..`65535`)
 - `lui`: `rt, imm16` (unsigned `0`..`65535`)
 - `j`, `jal`: `target` (absolute aligned target, with `R_MIPS_26` for symbols)
-- `beq`, `bne`: `rs, rt, target` (aligned absolute target matching GAS standalone object bytes)
+- `beq`, `bne`, zero comparisons, and comparison pseudo-branches support symbolic targets.
+  The pipeline resolves same-section local targets and retains external PC16 relocations.
 - `lw`, `sw`, `lb`, `sb`, `lh`, `sh`: `rt, offset($base)` (signed offset `-32768`..`32767`)
 - `jr`: `rs`
 - `jalr`: `rs` (links `$ra`, requires `rs != $ra`) · `rd, rs` (requires `rd != rs`)
@@ -55,8 +56,7 @@ reordering, no macro expansion, no `$at` scratch use). Each fixture line is
 
 ## Deferrals
 
-- Symbolic / PC-relative branches (`beq`, `bne`, `bgez`, ...) and non-`R_MIPS_26` relocation
-  forms are out of scope for this encoder.
+- General instruction scheduling and out-of-range branch relaxation are not implemented.
 - Multi-instruction assembler macros are deferred: `li` for constants outside
   `-32768`..`65535` (which GAS expands to `lui`+`ori` or a single `lui` when the low half is
   zero), and `la`. Only the single-instruction `li` forms above are covered.

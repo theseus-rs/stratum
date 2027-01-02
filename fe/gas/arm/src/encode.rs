@@ -1246,6 +1246,22 @@ mod tests {
         );
 
         let thumb_beq = encode_thumb_with_relocs("beq", "target").unwrap();
+        let wide = encode_thumb_with_relocs("beq.w", "target").unwrap();
+        assert_eq!(wide.bytes, [0x3f, 0xf4, 0xfe, 0xaf]);
+        assert_eq!(wide.relocations.first().unwrap().kind, RelocKind::ThmJump19);
+        assert_eq!(
+            encode_thumb_with_relocs("bne.w", "4").unwrap().bytes,
+            [0x40, 0xf0, 0, 0x80]
+        );
+        assert!(encode_thumb_with_relocs("beq.w", "1048578").is_ok());
+        assert!(encode_thumb_with_relocs("beq.w", "-1048572").is_ok());
+        assert!(encode_thumb_with_relocs("beq.w", "1048580").is_err());
+        assert!(encode_thumb_with_relocs("beq.w", "-1048574").is_err());
+        assert!(encode_thumb_with_relocs("b.n", "2052").is_err());
+        assert_eq!(
+            encode_thumb_with_relocs("b.n", "2050").unwrap().bytes,
+            [0xff, 0xe3]
+        );
         assert_eq!(
             thumb_beq.relocations.first().unwrap().kind,
             RelocKind::ThmJump8

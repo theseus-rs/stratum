@@ -14,6 +14,8 @@ use stratum_gas_conditionals::Environment;
 /// later by active source statements can extend that environment before following conditionals.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Options {
+    /// Initial RISC-V architecture and ABI, before any source directives.
+    pub riscv_profile: Option<stratum_gas_directives::RiscvProfile>,
     /// `name = value` bindings, each of which also marks the name as defined.
     pub defines: Vec<(String, i128)>,
     /// Names marked as defined without an associated value.

@@ -1,0 +1,33 @@
+[package]
+name = "stratum_lir_driver"
+description = "Command-line driver for inspecting, verifying, allocating, interpreting, raising, and emitting code from Stratum LIR"
+authors.workspace = true
+categories = ["compilers", "command-line-utilities"]
+edition.workspace = true
+keywords = ["lir", "codegen", "cli", "compiler", "stratum"]
+license.workspace = true
+repository.workspace = true
+rust-version.workspace = true
+version.workspace = true
+readme = "README.md"
+documentation = "https://docs.rs/stratum_lir_driver"
+
+[features]
+default = ["std"]
+std = []
+
+[[bin]]
+name = "stratum-lir"
+path = "src/main.rs"
+required-features = ["std"]
+doc = false
+
+[dependencies]
+stratum_lir.workspace = true
+stratum_mir.workspace = true
+
+[lints]
+workspace = true
+
+[package.metadata.dist]
+dist = false

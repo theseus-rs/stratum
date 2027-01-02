@@ -3,10 +3,113 @@
 use crate::encode::{branch_sym_or_imm, gpr_at, imm_at, mem_at, reg_at};
 use crate::error::{Error, ErrorKind, Result};
 use crate::operand::Operand;
-use crate::reg::RegClass;
+use crate::reg::{RegClass, Register};
 use crate::reloc::{ElfRelocKind, ElfRelocReq};
 use alloc::vec::Vec;
-use stratum_gas_expr::eval;
+use stratum_gas_expr::{Expr, eval};
+
+pub(crate) fn validate_profile(name: &str, ops: &[Operand], rv32: bool, rvc: bool) -> Result<()> {
+    if !rvc && name.starts_with("c.") {
+        return Err(Error::new(ErrorKind::UnsupportedForm));
+    }
+    match name {
+        "c.flw" | "c.fsw" | "c.flwsp" | "c.fswsp" | "c.jal" if !rv32 => {
+            Err(Error::new(ErrorKind::UnsupportedForm))
+        }
+        "ld" | "sd" | "lwu" | "addiw" | "addw" | "subw" | "sext.w" | "c.ld" | "c.sd" | "c.ldsp"
+        | "c.sdsp" | "c.addw" | "c.subw" | "c.addiw" => {
+            if rv32 {
+                return Err(Error::new(ErrorKind::UnsupportedForm));
+            }
+            Ok(())
+        }
+        "slli" | "srli" | "srai" | "c.slli" | "c.srli" | "c.srai" => {
+            if rv32 && imm_at(ops, ops.len().saturating_sub(1))? > 31 {
+                return Err(Error::new(ErrorKind::ImmediateOutOfRange));
+            }
+            Ok(())
+        }
+        _ => Ok(()),
+    }
+}
+
+fn emit(name: &str, ops: &[Operand], bytes: &mut Vec<u8>) -> bool {
+    // Candidates below have no fixups. The explicit encoder writes only on
+    // success, so a register or range mismatch leaves the full-size form intact.
+    try_encode(name, ops, bytes, &mut Vec::new()) == Ok(true)
+}
+
+pub(crate) fn emit_immediate(name: &str, rd: Register, imm: i128, bytes: &mut Vec<u8>) -> bool {
+    emit(
+        name,
+        &[
+            Operand::Register(rd),
+            Operand::Immediate(Expr::Integer(imm)),
+        ],
+        bytes,
+    )
+}
+
+pub(crate) fn shorten(name: &str, ops: &[Operand], rv32: bool, bytes: &mut Vec<u8>) {
+    use Operand::{Immediate, Memory, Register as Reg};
+    let mut short = Vec::new();
+    let accepted = match (name, ops) {
+        ("nop", _) => emit("c.nop", ops, &mut short),
+        ("ebreak", _) => emit("c.ebreak", ops, &mut short),
+        ("ret", _) => emit("c.jr", &[Reg(Register::RA)], &mut short),
+        ("jr", _) => emit("c.jr", ops, &mut short),
+        ("jalr", [Reg(_)]) => emit("c.jalr", ops, &mut short),
+        ("mv", _) => emit("c.mv", ops, &mut short),
+        ("lui", _) => emit("c.lui", ops, &mut short),
+        ("sext.w", [Reg(rd), Reg(rs)]) if rd == rs => emit_immediate("c.addiw", *rd, 0, &mut short),
+        ("addi", [Reg(rd), Reg(rs), Immediate(_)]) => {
+            let Ok(imm) = imm_at(ops, 2) else { return };
+            match (rd.number(), rs.number(), imm) {
+                (0, 0, 0) => emit("c.nop", &[], &mut short),
+                (_, 0, _) => emit_immediate("c.li", *rd, imm, &mut short),
+                (_, _, 0) => emit("c.mv", &[Reg(*rd), Reg(*rs)], &mut short),
+                (2, 2, _) if !(-32..=31).contains(&imm) => {
+                    emit_immediate("c.addi16sp", *rd, imm, &mut short)
+                }
+                (_, 2, _) if rd != rs => emit("c.addi4spn", ops, &mut short),
+                _ if rd == rs => emit_immediate("c.addi", *rd, imm, &mut short),
+                _ => false,
+            }
+        }
+        ("add", [Reg(rd), Reg(rs), Reg(rt)]) if rs.number() == 0 => {
+            emit("c.mv", &[Reg(*rd), Reg(*rt)], &mut short)
+        }
+        (
+            "add" | "addw" | "sub" | "subw" | "and" | "or" | "xor" | "slli" | "srli" | "srai"
+            | "andi" | "addiw",
+            [rd, rs, rt],
+        ) => {
+            let other = if rd == rs {
+                rt
+            } else if rd == rt && matches!(name, "add" | "addw" | "and" | "or" | "xor") {
+                rs
+            } else {
+                return;
+            };
+            emit(
+                &alloc::format!("c.{name}"),
+                &[rd.clone(), other.clone()],
+                &mut short,
+            )
+        }
+        ("lw" | "sw" | "ld" | "sd" | "fld" | "fsd" | "flw" | "fsw", [_, Memory(mem)]) => {
+            if !rv32 && matches!(name, "flw" | "fsw") {
+                return;
+            }
+            let suffix = if mem.base().number() == 2 { "sp" } else { "" };
+            emit(&alloc::format!("c.{name}{suffix}"), ops, &mut short)
+        }
+        _ => false,
+    };
+    if accepted {
+        *bytes = short;
+    }
+}
 
 fn prime(num: u8) -> Result<u16> {
     if (8..=15).contains(&num) {
@@ -73,7 +176,7 @@ fn cld_imm(imm: u16) -> u16 {
     (((imm >> 3) & 0x7) << 10) | (((imm >> 6) & 0x3) << 5)
 }
 
-fn cj_imm(val: i128) -> Result<u16> {
+pub(crate) fn cj_imm(val: i128) -> Result<u16> {
     if !(-2048..=2046).contains(&val) || val % 2 != 0 {
         return Err(Error::new(ErrorKind::ImmediateOutOfRange));
     }
@@ -88,7 +191,7 @@ fn cj_imm(val: i128) -> Result<u16> {
         | (((imm >> 5) & 1) << 2))
 }
 
-fn cb_imm(val: i128) -> Result<u16> {
+pub(crate) fn cb_imm(val: i128) -> Result<u16> {
     if !(-256..=254).contains(&val) || val % 2 != 0 {
         return Err(Error::new(ErrorKind::ImmediateOutOfRange));
     }
@@ -136,13 +239,23 @@ pub(crate) fn try_encode(
                 | (((imm >> 3) & 1) << 5);
             bits | (rd << 2)
         }
-        "c.lw" | "c.sw" => {
+        "c.lw" | "c.sw" | "c.flw" | "c.fsw" => {
             expect_len(ops, 2)?;
-            let r = prime(gpr_at(ops, 0)?.number())?;
+            let class = if mnemonic.starts_with("c.f") {
+                RegClass::Fpr
+            } else {
+                RegClass::Gpr
+            };
+            let r = prime(reg_at(ops, 0, class)?.number())?;
             let mem = mem_at(ops, 1)?;
             let base = prime(mem.base().number())?;
             let imm = scaled_uimm(mem_off(mem)?, 4, 124, true)?;
-            let op = if mnemonic == "c.lw" { 0x4000 } else { 0xc000 };
+            let op = match mnemonic {
+                "c.lw" => 0x4000,
+                "c.sw" => 0xc000,
+                "c.flw" => 0x6000,
+                _ => 0xe000,
+            };
             op | clw_imm(imm) | (base << 7) | (r << 2)
         }
         "c.ld" | "c.sd" | "c.fld" | "c.fsd" => {
@@ -275,12 +388,13 @@ pub(crate) fn try_encode(
             };
             op | (rd << 7)
         }
-        "c.j" => {
+        "c.j" | "c.jal" => {
             expect_len(ops, 1)?;
             let imm = branch_sym_or_imm(ops, 0, ElfRelocKind::RvcJump, relocs, |v| {
                 cj_imm(v).map(u32::from)
             })?;
-            0xa001 | ((imm & 0xffff) as u16)
+            let op = if mnemonic == "c.j" { 0xa001 } else { 0x2001 };
+            op | ((imm & 0xffff) as u16)
         }
         "c.beqz" | "c.bnez" => {
             expect_len(ops, 2)?;
@@ -291,9 +405,9 @@ pub(crate) fn try_encode(
             let op = if mnemonic == "c.beqz" { 0xc001 } else { 0xe001 };
             op | ((imm & 0xffff) as u16) | (rs1 << 7)
         }
-        "c.lwsp" | "c.ldsp" | "c.fldsp" => {
+        "c.lwsp" | "c.ldsp" | "c.fldsp" | "c.flwsp" => {
             expect_len(ops, 2)?;
-            let rd = if mnemonic == "c.fldsp" {
+            let rd = if mnemonic.starts_with("c.f") {
                 u16::from(reg_at(ops, 0, RegClass::Fpr)?.number())
             } else {
                 nonzero(gpr_at(ops, 0)?.number())?
@@ -302,10 +416,10 @@ pub(crate) fn try_encode(
             if mem.base().number() != 2 {
                 return Err(Error::new(ErrorKind::UnsupportedForm));
             }
-            if mnemonic == "c.lwsp" {
+            if matches!(mnemonic, "c.lwsp" | "c.flwsp") {
                 let imm = scaled_uimm(mem_off(mem)?, 4, 252, true)?;
-                0x4002
-                    | (((imm >> 5) & 1) << 12)
+                let op = if mnemonic == "c.lwsp" { 0x4002 } else { 0x6002 };
+                op | (((imm >> 5) & 1) << 12)
                     | (((imm >> 2) & 0x7) << 4)
                     | (((imm >> 6) & 0x3) << 2)
                     | (rd << 7)
@@ -318,9 +432,9 @@ pub(crate) fn try_encode(
                     | (rd << 7)
             }
         }
-        "c.swsp" | "c.sdsp" | "c.fsdsp" => {
+        "c.swsp" | "c.sdsp" | "c.fsdsp" | "c.fswsp" => {
             expect_len(ops, 2)?;
-            let is_fp = mnemonic == "c.fsdsp";
+            let is_fp = mnemonic.starts_with("c.f");
             let rs2 = u16::from(
                 reg_at(ops, 0, if is_fp { RegClass::Fpr } else { RegClass::Gpr })?.number(),
             );
@@ -328,9 +442,10 @@ pub(crate) fn try_encode(
             if mem.base().number() != 2 {
                 return Err(Error::new(ErrorKind::UnsupportedForm));
             }
-            if mnemonic == "c.swsp" {
+            if matches!(mnemonic, "c.swsp" | "c.fswsp") {
                 let imm = scaled_uimm(mem_off(mem)?, 4, 252, true)?;
-                0xc002 | (((imm >> 2) & 0xf) << 9) | (((imm >> 6) & 0x3) << 7) | (rs2 << 2)
+                let op = if mnemonic == "c.swsp" { 0xc002 } else { 0xe002 };
+                op | (((imm >> 2) & 0xf) << 9) | (((imm >> 6) & 0x3) << 7) | (rs2 << 2)
             } else {
                 let imm = scaled_uimm(mem_off(mem)?, 8, 504, true)?;
                 let op = if mnemonic == "c.sdsp" { 0xe002 } else { 0xa002 };

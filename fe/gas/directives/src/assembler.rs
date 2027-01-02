@@ -367,6 +367,20 @@ pub fn assemble_with_defines_and_incbin(
     defines: &[(String, i128)],
     incbin_loader: Option<&mut (dyn BinaryIncludeLoader + '_)>,
 ) -> AssembleResult {
+    assemble_configured(source, target, encoder, defines, incbin_loader, None)
+}
+
+/// Assemble with an optional initial RISC-V profile selected before the
+/// first section is created. Source-level options can then change modes.
+#[must_use]
+pub fn assemble_configured(
+    source: &str,
+    target: AsmTarget,
+    encoder: &dyn InstructionEncoder,
+    defines: &[(String, i128)],
+    incbin_loader: Option<&mut (dyn BinaryIncludeLoader + '_)>,
+    profile: Option<&RiscvProfile>,
+) -> AssembleResult {
     assemble_with_defines_and_incbin_and_diagnostic_limit(
         source,
         target,
@@ -374,6 +388,7 @@ pub fn assemble_with_defines_and_incbin(
         defines,
         incbin_loader,
         MAX_DIRECTIVE_DIAGNOSTICS,
+        profile,
     )
 }
 
@@ -392,6 +407,7 @@ fn assemble_with_defines_and_diagnostic_limit(
         defines,
         None,
         diagnostic_limit,
+        None,
     )
 }
 
@@ -402,6 +418,7 @@ fn assemble_with_defines_and_incbin_and_diagnostic_limit(
     defines: &[(String, i128)],
     incbin_loader: Option<&mut (dyn BinaryIncludeLoader + '_)>,
     diagnostic_limit: usize,
+    profile: Option<&RiscvProfile>,
 ) -> AssembleResult {
     let file = FileId::from_raw(0);
     let syntax = syntax_for_target(&target);
@@ -426,6 +443,15 @@ fn assemble_with_defines_and_incbin_and_diagnostic_limit(
         incbin_loader,
         diagnostic_limit,
     );
+    if let Some(profile) = profile {
+        let compressed = riscv_arch_uses_compressed(&profile.arch);
+        assembler.riscv.arch = Some(profile.arch.clone());
+        assembler.riscv.options.arch = Some(profile.arch.clone());
+        assembler.riscv.options.rvc = compressed;
+        assembler.riscv.used_rvc = compressed;
+        assembler.riscv.profile = Some(profile.clone());
+        assembler.sync_riscv_instruction_context();
+    }
     for (name, value) in defines {
         // A predefined absolute is always redefinable, so repeated command-line definitions use
         // the last value just as repeated `.set` directives do.
@@ -541,6 +567,12 @@ pub const fn syntax_for_target(target: &AsmTarget) -> Syntax {
         | stratum_asm::IsaFamily::D30v
         | stratum_asm::IsaFamily::H8300
         | stratum_asm::IsaFamily::Mt
+        | stratum_asm::IsaFamily::Rl78
+        | stratum_asm::IsaFamily::Rx
+        | stratum_asm::IsaFamily::S12z
+        | stratum_asm::IsaFamily::Tic54x
+        | stratum_asm::IsaFamily::Xstormy16
+        | stratum_asm::IsaFamily::Z8k
         | stratum_asm::IsaFamily::Z80 => Syntax {
             comment_chars: ";",
             line_comment_chars: "#",
@@ -655,6 +687,114 @@ pub const fn syntax_for_target(target: &AsmTarget) -> Syntax {
     }
 }
 
+/// Recognizes target instruction heads that would otherwise look like labels,
+/// assignments, or multiple tokens. Both passes must split these identically.
+#[must_use]
+pub fn target_instruction_head<'a>(
+    target: &AsmTarget,
+    source: &str,
+    statement: &'a [Token],
+) -> Option<(Token, &'a [Token])> {
+    use stratum_asm::IsaFamily;
+    let (first, args) = statement.split_first()?;
+    let name = first.lexeme(source);
+    let count = match target.family {
+        IsaFamily::Bfin => match first.kind {
+            TokenKind::LBracket | TokenKind::LParen => {
+                statement.iter().position(|t| t.kind == TokenKind::Equal)?
+            }
+            TokenKind::Symbol if args.first()?.kind == TokenKind::Equal => {
+                let reg = name.to_ascii_lowercase();
+                let base = reg
+                    .strip_suffix(".l")
+                    .or_else(|| reg.strip_suffix(".h"))
+                    .unwrap_or(&reg);
+                if base != "cc" && resolve_cfi_register(target, base).is_none() {
+                    return None;
+                }
+                1
+            }
+            _ => return None,
+        },
+        IsaFamily::Mmix if first.kind == TokenKind::Integer => {
+            let suffix = args.first()?;
+            if !matches!(name, "2" | "4" | "8" | "16")
+                || first.span.end() != suffix.span.start()
+                || !suffix.lexeme(source).eq_ignore_ascii_case("addu")
+            {
+                return None;
+            }
+            2
+        }
+        IsaFamily::Sparc if first.kind == TokenKind::Symbol && !name.starts_with('.') => {
+            let mut count = 1;
+            let mut end = first.span.end();
+            for [comma, suffix] in args.as_chunks::<2>().0 {
+                if comma.kind != TokenKind::Comma
+                    || comma.span.start() != end
+                    || comma.span.end() != suffix.span.start()
+                    || !matches!(
+                        suffix.lexeme(source).to_ascii_lowercase().as_str(),
+                        "a" | "pt" | "pn"
+                    )
+                {
+                    break;
+                }
+                end = suffix.span.end();
+                count += 2;
+            }
+            if count == 1 {
+                return None;
+            }
+            count
+        }
+        IsaFamily::Alpha
+        | IsaFamily::D30v
+        | IsaFamily::SuperH
+        | IsaFamily::Wasm
+        | IsaFamily::PaRisc
+        | IsaFamily::Fr30
+        | IsaFamily::M32c => {
+            if first.kind != TokenKind::Symbol || name.starts_with('.') {
+                return None;
+            }
+            let [separator, suffix, ..] = args else {
+                return None;
+            };
+            if first.span.end() != separator.span.start()
+                || separator.span.end() != suffix.span.start()
+            {
+                return None;
+            }
+            let valid = match target.family {
+                IsaFamily::Fr30 => {
+                    separator.kind == TokenKind::Colon
+                        && name.eq_ignore_ascii_case("ldi")
+                        && matches!(suffix.lexeme(source), "8" | "20" | "32")
+                }
+                IsaFamily::M32c => {
+                    separator.kind == TokenKind::Colon
+                        && (name.contains('.') || name.eq_ignore_ascii_case("btst"))
+                        && matches!(suffix.lexeme(source), "g" | "q" | "s" | "G" | "Q" | "S")
+                }
+                IsaFamily::PaRisc => {
+                    separator.kind == TokenKind::Comma && suffix.kind == TokenKind::Symbol
+                }
+                _ => separator.kind == TokenKind::Slash && suffix.kind == TokenKind::Symbol,
+            };
+            valid.then_some(3)?
+        }
+        _ => return None,
+    };
+    let (head, operands) = statement.split_at(count);
+    let span = Span::new(
+        first.span.file(),
+        first.span.start(),
+        head.last()?.span.end(),
+    );
+    Some((Token::new(TokenKind::Symbol, span), operands))
+}
+
 /// One ordered, section-local item recorded during the first pass.
 ///
 /// Labels are kept by GAS name and resolved to an [`AsmSymbolId`] once all symbols are known.
@@ -666,15 +806,11 @@ enum PendingItem {
     },
     Data(Data),
     Align(Align),
-    RiscvRelaxAlign {
-        align: Align,
-        addend: i64,
-    },
+    RiscvRelaxAlign(Vec<u8>),
     DeferredAlign {
         align: Align,
         max_skip: Option<u64>,
         pattern: Option<Vec<u8>>,
-        riscv_relax: bool,
         arm_code: Option<ArmCodeAlignment>,
     },
     DeferredOrg {
@@ -904,6 +1040,7 @@ impl RiscvOptions {
 
 #[derive(Debug)]
 struct RiscvDirectiveState {
+    profile: Option<RiscvProfile>,
     arch: Option<String>,
     stack_align: Option<u64>,
     unaligned_access: Option<u64>,
@@ -922,6 +1059,7 @@ struct MappingSymbolState {
 impl RiscvDirectiveState {
     const fn new() -> Self {
         Self {
+            profile: None,
             arch: None,
             stack_align: None,
             unaligned_access: None,
@@ -1118,6 +1256,8 @@ struct ArmDirectiveState {
     fpu: Option<String>,
     eabi_attributes: BTreeMap<u64, ArmEabiAttributeValue>,
     mode: ArmInstructionMode,
+    used_arm: bool,
+    used_thumb: bool,
     next_thumb_function: bool,
     thumb_functions: BTreeSet<String>,
     active_unwind: Option<ArmUnwindProcedure>,
@@ -1132,6 +1272,8 @@ impl ArmDirectiveState {
             fpu: None,
             eabi_attributes: BTreeMap::new(),
             mode: ArmInstructionMode::Arm,
+            used_arm: false,
+            used_thumb: false,
             next_thumb_function: false,
             thumb_functions: BTreeSet::new(),
             active_unwind: None,
@@ -1698,6 +1840,11 @@ impl<'a, 'b, 'c> Assembler<'a, 'b, 'c> {
 
     fn statement(&mut self, statement: &'a [Token]) {
         let rest = self.consume_labels(statement);
+        if let Some((head, args)) = target_instruction_head(self.module.target(), self.source, rest)
+        {
+            self.instruction(head, args, self.span_over(rest));
+            return;
+        }
         let Some((first, args)) = rest.split_first() else {
             return;
         };
@@ -1751,8 +1898,12 @@ impl<'a, 'b, 'c> Assembler<'a, 'b, 'c> {
             }
             match (rest.first(), rest.get(1)) {
                 (Some(a), Some(b))
-                    if b.kind == TokenKind::Colon
-                        && matches!(a.kind, TokenKind::Symbol | TokenKind::Integer) =>
+                    if (b.kind == TokenKind::Colon
+                        || (self.module.target().family == stratum_asm::IsaFamily::Mmix
+                            && b.lexeme(self.source) == ":"))
+                        && matches!(a.kind, TokenKind::Symbol | TokenKind::Integer)
+                        && target_instruction_head(self.module.target(), self.source, rest)
+                            .is_none() =>
                 {
                     self.define_label_token(*a, *b);
                     rest = rest.get(2..).unwrap_or(&[]);
@@ -1791,6 +1942,9 @@ impl<'a, 'b, 'c> Assembler<'a, 'b, 'c> {
                 self.aarch64_target_directive(name, args, span)
             }
             IsaFamily::Avr if name == ".arch" => self.avr_target_directive(args, span),
+            IsaFamily::Csky if matches!(name, ".arch" | ".cpu") => {
+                self.csky_target_directive(args, span)
+            }
             IsaFamily::PowerPc
                 if matches!(name, ".machine" | ".abiversion" | ".localentry" | ".tc") =>
             {
@@ -1812,6 +1966,20 @@ impl<'a, 'b, 'c> Assembler<'a, 'b, 'c> {
         };
         self.run(result);
         true
+    }
+
+    fn csky_target_directive(&mut self, args: &[Token], span: Span) -> Result<()> {
+        let architecture = self.target_directive_name(args, span)?;
+        if !matches!(architecture.as_str(), "ck800" | "ck860f")
+            || self
+                .instruction_architecture
+                .as_ref()
+                .is_some_and(|active| active != &architecture)
+        {
+            return Err(Error::new(ErrorKind::InvalidArgument, span));
+        }
+        self.instruction_architecture = Some(architecture);
+        Ok(())
     }
 
     fn avr_target_directive(&mut self, args: &[Token], span: Span) -> Result<()> {
@@ -2194,6 +2362,13 @@ impl<'a, 'b, 'c> Assembler<'a, 'b, 'c> {
             ".syntax" => {
                 if self.target_directive_name(args, span)? != "unified" {
                     return Err(Error::new(ErrorKind::InvalidArgument, span));
+                }
+                if !self
+                    .instruction_extensions
+                    .iter()
+                    .any(|ext| ext == "unified")
+                {
+                    self.instruction_extensions.push(String::from("unified"));
                 }
             }
             ".arch" => {
@@ -4013,6 +4188,12 @@ impl<'a, 'b, 'c> Assembler<'a, 'b, 'c> {
             }
         } else if self.module.target().family == stratum_asm::IsaFamily::Mips {
             self.mips.used_gprs |= mips_register_mask(operands_str);
+            if matches!(
+                mnemonic_str.to_ascii_lowercase().as_str(),
+                "blt" | "ble" | "bgt" | "bge" | "bltu" | "bleu" | "bgtu" | "bgeu"
+            ) {
+                self.mips.used_gprs |= 1 << 1; // Implicit $at in slt/sltu.
+            }
         }
         if !operands_str.is_empty() {
             let opaque = self.module.intern(operands_str).unwrap_or_default();
@@ -4022,6 +4203,21 @@ impl<'a, 'b, 'c> Assembler<'a, 'b, 'c> {
         let mut fixups = Vec::new();
         if let Some(mut bytes) = encoded {
             size = u64::try_from(bytes.bytes.len()).unwrap_or(0);
+            if self.module.target().family == stratum_asm::IsaFamily::Arm
+                && self
+                    .instruction_extensions
+                    .iter()
+                    .any(|ext| ext == "unified")
+                && !mnemonic_str.contains('.')
+                && bytes
+                    .fixups
+                    .iter()
+                    .any(|fixup| matches!(fixup.kind, RelocKind::Other(102 | 103)))
+            {
+                instruction
+                    .features
+                    .push(self.module.intern("relax").unwrap_or_default());
+            }
             if bytes
                 .fixups
                 .iter()
@@ -4030,6 +4226,24 @@ impl<'a, 'b, 'c> Assembler<'a, 'b, 'c> {
                 self.ensure_got_symbol();
             }
             for fixup in &mut bytes.fixups {
+                if fixup.symbol == "."
+                    && matches!(
+                        self.module.target().family,
+                        stratum_asm::IsaFamily::Sparc | stratum_asm::IsaFamily::SystemZ
+                    )
+                {
+                    fixup.symbol = format!(".Ldot .{}", span.start());
+                    self.define_label_named(&fixup.symbol, span);
+                }
+                if self.module.target().family == stratum_asm::IsaFamily::Riscv
+                    && matches!(fixup.kind, RelocKind::Other(24 | 25))
+                    && fixup.offset == 4
+                {
+                    // Every paired expansion needs its own AUIPC anchor. A
+                    // space in the name makes it distinct from source labels.
+                    fixup.symbol = format!(".L0 .{}", span.start());
+                    self.define_label_named(&fixup.symbol, span);
+                }
                 if let Some(name) = self.canonical_local_label_reference(&fixup.symbol) {
                     fixup.symbol = name;
                 }
@@ -4066,6 +4280,10 @@ impl<'a, 'b, 'c> Assembler<'a, 'b, 'c> {
         let prefix = match family {
             stratum_asm::IsaFamily::Arm => {
                 let mode = self.arm.mode;
+                match mode {
+                    ArmInstructionMode::Arm => self.arm.used_arm = true,
+                    ArmInstructionMode::Thumb => self.arm.used_thumb = true,
+                }
                 let section = self.current_index();
                 if let Some(section) = self.sections.get_mut(section) {
                     section.alignment = section.alignment.max(match mode {
@@ -4113,6 +4331,16 @@ impl<'a, 'b, 'c> Assembler<'a, 'b, 'c> {
             .sections
             .get(section)
             .map_or_else(String::new, |section| section.key.clone());
+        // RISC-V keeps relocation targets by name. Enter the mapping label
+        // before the first operand reference, just like a source-order label.
+        if self.module.target().family == stratum_asm::IsaFamily::Riscv {
+            let offset = self.current_offset();
+            match self.final_mapping_label(&prefix, &section_name, offset, span) {
+                Ok(item) => self.push_item(item, span, 0),
+                Err(error) => self.emit(error),
+            }
+            return;
+        }
         self.push_item(
             PendingItem::MappingLabel {
                 prefix,
@@ -4711,11 +4939,19 @@ impl<'a, 'b, 'c> Assembler<'a, 'b, 'c> {
         } else {
             1
         };
+        let named_alignment = if name == ".text"
+            && self
+                .riscv
+                .profile
+                .as_ref()
+                .is_some_and(|profile| riscv_arch_uses_compressed(&profile.arch))
+        {
+            2
+        } else {
+            target_named_section_minimum_alignment(self.module.target(), name)
+        };
         let alignment = target_section_minimum_alignment(self.module.target(), flags)
-            .max(target_named_section_minimum_alignment(
-                self.module.target(),
-                name,
-            ))
+            .max(named_alignment)
             .max(arm_mode_alignment);
         self.sections.push(SectionBuild {
             key: key.clone(),
@@ -4775,10 +5011,14 @@ impl<'a, 'b, 'c> Assembler<'a, 'b, 'c> {
         }
         if size != 0
             && pending_item_starts_data_mapping(&item)
-            && self
-                .sections
-                .get(index)
-                .is_some_and(|section| section.flags.execute)
+            && self.sections.get(index).is_some_and(|section| {
+                section.flags.execute
+                    || (section.kind == SectionKind::Bss
+                        && matches!(
+                            self.module.target().family,
+                            stratum_asm::IsaFamily::Arm | stratum_asm::IsaFamily::Aarch64
+                        ))
+            })
         {
             self.ensure_data_mapping_symbol(span);
         }
@@ -6033,10 +6273,31 @@ impl<'a, 'b, 'c> Assembler<'a, 'b, 'c> {
         } else {
             false
         };
-        let riscv_relax = self.module.target().family == stratum_asm::IsaFamily::Riscv
-            && self.riscv.options.relax
+        if self.module.target().family == stratum_asm::IsaFamily::Riscv
+            && executable_section
             && fill_value.is_none()
-            && executable_section;
+            && self.riscv.options.relax
+            && let Some(size) = riscv_relax_padding(boundary, self.riscv.options.rvc)
+        {
+            // An option switch changes the mapping at the next instruction,
+            // not at linker-removable padding in an existing code run.
+            let section = self.current_index();
+            if self.mapping_symbols.last_section != Some(section)
+                || self.mapping_symbols.last_prefix.as_deref() == Some("$d")
+            {
+                self.ensure_code_mapping_symbol(span);
+            }
+            let mut bytes = self.materialization_buffer(size, span)?;
+            if size & 2 != 0 {
+                bytes.extend_from_slice(&[1, 0]);
+            }
+            for _ in 0..size / 4 {
+                bytes.extend_from_slice(&[0x13, 0, 0, 0]);
+            }
+            self.commit_materialization(bytes.len());
+            self.push_item(PendingItem::RiscvRelaxAlign(bytes), span, size);
+            return Ok(());
+        }
         let arm_code = (fill_value.is_none()
             && executable_section
             && self.module.target().family == stratum_asm::IsaFamily::Arm)
@@ -6052,7 +6313,6 @@ impl<'a, 'b, 'c> Assembler<'a, 'b, 'c> {
                 },
                 max_skip,
                 pattern,
-                riscv_relax,
                 arm_code,
             },
             span,
@@ -8036,6 +8296,12 @@ impl<'a, 'b, 'c> Assembler<'a, 'b, 'c> {
             }
         }
         match self.module.target().family {
+            stratum_asm::IsaFamily::Csky
+                if self.instruction_architecture.as_deref() == Some("ck860f") =>
+            {
+                self.module.set_elf_header_flags(0x2100_200b);
+                Ok(())
+            }
             stratum_asm::IsaFamily::Riscv => self.finalize_riscv_metadata(),
             stratum_asm::IsaFamily::Mips => self.finalize_mips_metadata(),
             stratum_asm::IsaFamily::Msp430 => self.finalize_msp430_metadata(),
@@ -8073,8 +8339,11 @@ impl<'a, 'b, 'c> Assembler<'a, 'b, 'c> {
             self.materialization_remaining,
         )?;
         self.commit_materialization(payload.len());
-        self.module
-            .set_elf_header_flags(riscv_header_flags(&arch, self.riscv.used_rvc));
+        let mut flags = riscv_header_flags(&arch, self.riscv.used_rvc);
+        if let Some(profile) = &self.riscv.profile {
+            flags = (flags & !6) | profile.float_abi;
+        }
+        self.module.set_elf_header_flags(flags);
         self.append_synthetic_section(
             ".riscv.attributes",
             SectionKind::Other,
@@ -8137,15 +8406,6 @@ impl<'a, 'b, 'c> Assembler<'a, 'b, 'c> {
                 endian,
             )),
         )?;
-        self.append_synthetic_section(
-            ".gnu.attributes",
-            SectionKind::Other,
-            SectionFlags::none(),
-            ElfSectionType::GnuAttributes,
-            1,
-            0,
-            Data::bytes(mips_gnu_attributes_payload(self.mips.fp_abi, endian)),
-        )?;
         let pdr = self.create_section_with_elf(
             ".pdr",
             SectionKind::Other,
@@ -8183,7 +8443,15 @@ impl<'a, 'b, 'c> Assembler<'a, 'b, 'c> {
                 Data { values },
             )?;
         }
-        Ok(())
+        self.append_synthetic_section(
+            ".gnu.attributes",
+            SectionKind::Other,
+            SectionFlags::none(),
+            ElfSectionType::GnuAttributes,
+            1,
+            0,
+            Data::bytes(mips_gnu_attributes_payload(self.mips.fp_abi, endian)),
+        )
     }
 
     fn finalize_msp430_metadata(&mut self) -> Result<()> {
@@ -8945,14 +9213,22 @@ impl<'a, 'b, 'c> Assembler<'a, 'b, 'c> {
                 .entry(7)
                 .or_insert(ArmEabiAttributeValue::Integer(65));
         }
-        attributes
-            .entry(8)
-            .or_insert(ArmEabiAttributeValue::Integer(1));
-        attributes.entry(9).or_insert_with(|| {
-            ArmEabiAttributeValue::Integer(
-                u64::from(self.arm.architecture.as_deref() == Some("armv7-a")) + 1,
-            )
-        });
+        // With no explicit architecture, report the instruction sets actually used.
+        // Data-only inputs retain the target's default capability attributes.
+        let defaults =
+            self.arm.architecture.is_some() || !(self.arm.used_arm || self.arm.used_thumb);
+        if defaults || self.arm.used_arm {
+            attributes
+                .entry(8)
+                .or_insert(ArmEabiAttributeValue::Integer(1));
+        }
+        if defaults || self.arm.used_thumb {
+            attributes.entry(9).or_insert_with(|| {
+                ArmEabiAttributeValue::Integer(
+                    u64::from(self.arm.architecture.as_deref() == Some("armv7-a")) + 1,
+                )
+            });
+        }
         match self.arm.fpu.as_deref() {
             Some("vfpv3-d16") => {
                 attributes
@@ -9298,7 +9574,7 @@ impl<'a, 'b, 'c> Assembler<'a, 'b, 'c> {
                     PendingItem::Label(_)
                     | PendingItem::MappingLabel { .. }
                     | PendingItem::Align(_)
-                    | PendingItem::RiscvRelaxAlign { .. }
+                    | PendingItem::RiscvRelaxAlign(_)
                     | PendingItem::DeferredAlign { .. }
                     | PendingItem::DeferredOrg { .. }
                     | PendingItem::DeferredLeb128 { .. } => {}
@@ -9345,7 +9621,7 @@ impl<'a, 'b, 'c> Assembler<'a, 'b, 'c> {
                     }
                     PendingItem::MappingLabel { .. }
                     | PendingItem::Align(_)
-                    | PendingItem::RiscvRelaxAlign { .. }
+                    | PendingItem::RiscvRelaxAlign(_)
                     | PendingItem::DeferredAlign { .. }
                     | PendingItem::DeferredOrg { .. }
                     | PendingItem::DeferredLeb128 { .. } => {}
@@ -9808,7 +10084,6 @@ impl<'a, 'b, 'c> Assembler<'a, 'b, 'c> {
                 align,
                 max_skip,
                 pattern,
-                riscv_relax,
                 arm_code,
             } => {
                 let padding = align_padding(offset, align.bytes);
@@ -9831,16 +10106,7 @@ impl<'a, 'b, 'c> Assembler<'a, 'b, 'c> {
                         .finalize_arm_code_alignment(&arm_code, align, offset, padding, span);
                 }
                 let Some(pattern) = pattern else {
-                    let item = if riscv_relax && padding != 0 {
-                        PendingItem::RiscvRelaxAlign {
-                            align,
-                            addend: i64::try_from(padding)
-                                .with_directive_error(ErrorKind::InvalidArgument, span)?,
-                        }
-                    } else {
-                        PendingItem::Align(align)
-                    };
-                    return Ok((vec![item], padding));
+                    return Ok((vec![PendingItem::Align(align)], padding));
                 };
                 let width = u64::try_from(pattern.len()).unwrap_or(u64::MAX);
                 if width == 0 || !padding.is_multiple_of(width) {
@@ -9862,12 +10128,9 @@ impl<'a, 'b, 'c> Assembler<'a, 'b, 'c> {
                 let padding = align_padding(offset, align.bytes);
                 Ok((vec![PendingItem::Align(align)], padding))
             }
-            PendingItem::RiscvRelaxAlign { align, addend } => {
-                let padding = align_padding(offset, align.bytes);
-                Ok((
-                    vec![PendingItem::RiscvRelaxAlign { align, addend }],
-                    padding,
-                ))
+            PendingItem::RiscvRelaxAlign(bytes) => {
+                let size = u64::try_from(bytes.len()).unwrap_or(u64::MAX);
+                Ok((vec![PendingItem::RiscvRelaxAlign(bytes)], size))
             }
             PendingItem::DeferredOrg {
                 expression,
@@ -10370,7 +10633,7 @@ impl<'a, 'b, 'c> Assembler<'a, 'b, 'c> {
                     PendingItem::Label(_)
                     | PendingItem::MappingLabel { .. }
                     | PendingItem::Align(_)
-                    | PendingItem::RiscvRelaxAlign { .. }
+                    | PendingItem::RiscvRelaxAlign(_)
                     | PendingItem::DeferredAlign { .. }
                     | PendingItem::DeferredOrg { .. }
                     | PendingItem::DeferredLeb128 { .. } => {}
@@ -10391,6 +10654,9 @@ impl<'a, 'b, 'c> Assembler<'a, 'b, 'c> {
                 match item {
                     PendingItem::Instruction(_, fixups) => {
                         for fixup in fixups {
+                            if fixup.symbol.is_empty() {
+                                continue;
+                            }
                             let raw_kind = match fixup.kind {
                                 RelocKind::Other(raw) => Some(raw),
                                 _ => None,
@@ -10419,7 +10685,7 @@ impl<'a, 'b, 'c> Assembler<'a, 'b, 'c> {
                     PendingItem::Label(_)
                     | PendingItem::MappingLabel { .. }
                     | PendingItem::Align(_)
-                    | PendingItem::RiscvRelaxAlign { .. }
+                    | PendingItem::RiscvRelaxAlign(_)
                     | PendingItem::DeferredAlign { .. }
                     | PendingItem::DeferredOrg { .. }
                     | PendingItem::DeferredLeb128 { .. } => {}
@@ -10539,10 +10805,11 @@ impl<'a, 'b, 'c> Assembler<'a, 'b, 'c> {
                     PendingItem::Label(name) => AsmItem::Label(symbol_id_for(symbol_ids, &name)),
                     PendingItem::Data(data) => AsmItem::Data(data),
                     PendingItem::Align(align) => AsmItem::Align(align),
-                    PendingItem::RiscvRelaxAlign { align, addend } => {
+                    PendingItem::RiscvRelaxAlign(bytes) => {
+                        let addend = i64::try_from(bytes.len()).unwrap_or(i64::MAX);
                         let item = self
                             .module
-                            .add_item(section_id, AsmItem::Align(align), span)
+                            .add_item(section_id, AsmItem::Data(Data::bytes(bytes)), span)
                             .unwrap_or(stratum_asm::AsmItemId::from_raw(0));
                         let fixup_id = self
                             .module
@@ -10609,9 +10876,7 @@ impl<'a, 'b, 'c> Assembler<'a, 'b, 'c> {
 
 fn provisional_pending_size(item: &PendingItem, offset: u64, stored_size: u64) -> u64 {
     match item {
-        PendingItem::Align(align) | PendingItem::RiscvRelaxAlign { align, .. } => {
-            align_padding(offset, align.bytes)
-        }
+        PendingItem::Align(align) => align_padding(offset, align.bytes),
         PendingItem::DeferredAlign {
             align, max_skip, ..
         } => {
@@ -10624,6 +10889,7 @@ fn provisional_pending_size(item: &PendingItem, offset: u64, stored_size: u64) -
         }
         PendingItem::Label(_)
         | PendingItem::MappingLabel { .. }
+        | PendingItem::RiscvRelaxAlign(_)
         | PendingItem::Data(_)
         | PendingItem::DeferredOrg { .. }
         | PendingItem::DeferredLeb128 { .. }
@@ -11462,6 +11728,87 @@ fn required_target_fields(tokens: &[Token], span: Span) -> Result<[&[Token]; 3]>
     Ok([first, second, third])
 }
 
+/// Initial architecture and ELF floating-point ABI selected by the driver.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct RiscvProfile {
+    arch: String,
+    float_abi: u32,
+}
+
+impl RiscvProfile {
+    /// Select a supported RV32 or RV64 profile and validate its ABI.
+    #[must_use]
+    pub fn new(arch: &str, abi: Option<&str>) -> Option<Self> {
+        let arch = expand_riscv_base(&arch.to_ascii_lowercase())?;
+        let arch = canonical_riscv_arch(&arch)?;
+        let rv32 = arch.starts_with("rv32");
+        let prefix = if rv32 { "ilp32" } else { "lp64" };
+        let has_double = riscv_arch_has_extension(&arch, "d");
+        let float_abi = match abi {
+            None => {
+                if has_double {
+                    4
+                } else {
+                    0
+                }
+            }
+            Some(abi) => match abi.strip_prefix(prefix)? {
+                "" => 0,
+                "f" if riscv_arch_has_extension(&arch, "f") => 2,
+                "d" if has_double => 4,
+                _ => return None,
+            },
+        };
+        Some(Self { arch, float_abi })
+    }
+
+    /// The versioned architecture string used for mapping symbols and attributes.
+    #[must_use]
+    pub fn architecture(&self) -> &str {
+        &self.arch
+    }
+}
+
+// Expand compact base profiles before adding their implied Z extensions.
+fn expand_riscv_base(arch: &str) -> Option<String> {
+    let prefix = arch.get(..4)?;
+    if !matches!(prefix, "rv32" | "rv64") {
+        return None;
+    }
+    let base = arch.get(4..)?;
+    let (letters, general) = if let Some(rest) = base.strip_prefix('g') {
+        (format!("imafd{rest}"), true)
+    } else {
+        (String::from(base), false)
+    };
+    let mut rest = letters.strip_prefix('i')?;
+    let mut canonical = format!("{prefix}i2p1");
+    for (letter, version) in [
+        ('m', "2p0"),
+        ('a', "2p1"),
+        ('f', "2p2"),
+        ('d', "2p2"),
+        ('c', "2p0"),
+    ] {
+        if let Some(tail) = rest.strip_prefix(letter) {
+            rest = tail;
+            canonical.push('_');
+            canonical.push(letter);
+            canonical.push_str(version);
+        }
+    }
+    if !rest.is_empty() || (letters.contains('d') && !letters.contains('f')) {
+        return None;
+    }
+    if letters.contains('f') {
+        canonical.push_str("_zicsr2p0");
+    }
+    if general {
+        canonical.push_str("_zifencei2p0");
+    }
+    Some(canonical)
+}
+
 fn default_riscv_arch(target: &AsmTarget) -> Option<String> {
     if target.family != stratum_asm::IsaFamily::Riscv {
         return None;
@@ -11472,7 +11819,7 @@ fn default_riscv_arch(target: &AsmTarget) -> Option<String> {
     canonical_riscv_arch(if rv32 {
         "rv32i2p1_m2p0_a2p1_f2p2_d2p2_zicsr2p0_zifencei2p0"
     } else {
-        "rv64i2p1_m2p0_a2p1_f2p2_d2p2_zicsr2p0_zifencei2p0"
+        "rv64i2p1_m2p0_a2p1_f2p2_d2p2_zicsr2p0"
     })
 }
 
@@ -11484,6 +11831,9 @@ fn canonical_riscv_arch(arch: &str) -> Option<String> {
             .any(|byte| !(byte.is_ascii_lowercase() || byte.is_ascii_digit() || byte == b'_'))
     {
         return None;
+    }
+    if let Some(expanded) = expand_riscv_base(&canonical) {
+        canonical = expanded;
     }
     let has_m = riscv_arch_has_extension(&canonical, "m");
     let has_a = riscv_arch_has_extension(&canonical, "a");
@@ -11511,6 +11861,13 @@ fn canonical_riscv_arch(arch: &str) -> Option<String> {
     if has_c && has_d && !has_compressed_double_subset {
         canonical.push_str("_zcd1p0");
     }
+    if has_c
+        && canonical.starts_with("rv32")
+        && riscv_arch_has_extension(&canonical, "f")
+        && !riscv_arch_has_extension(&canonical, "zcf")
+    {
+        canonical.push_str("_zcf1p0");
+    }
     Some(canonical)
 }
 
@@ -11529,6 +11886,7 @@ fn riscv_arch_with_compressed(arch: &str, enabled: bool) -> Option<String> {
             !riscv_extension_matches(extension, "c")
                 && !riscv_extension_matches(extension, "zca")
                 && !riscv_extension_matches(extension, "zcd")
+                && !riscv_extension_matches(extension, "zcf")
         });
         for base in extensions.iter_mut().take(1) {
             if base.get(4..).is_some_and(|suffix| {
@@ -11546,8 +11904,18 @@ fn riscv_arch_with_compressed(arch: &str, enabled: bool) -> Option<String> {
     canonical_riscv_arch(&extensions.join("_"))
 }
 
-fn riscv_arch_uses_compressed(arch: &str) -> bool {
+/// Whether the RISC-V architecture string enables the base compressed subset.
+#[must_use]
+pub fn riscv_arch_uses_compressed(arch: &str) -> bool {
     riscv_arch_has_extension(arch, "c") || riscv_arch_has_extension(arch, "zca")
+}
+
+/// The linker can discard all but the required NOPs after relaxing code.
+/// Reserve the largest possible gap in units of the active instruction size.
+#[must_use]
+pub fn riscv_relax_padding(boundary: u64, compressed: bool) -> Option<u64> {
+    let minimum = if compressed { 2 } else { 4 };
+    (boundary > minimum).then(|| boundary - minimum)
 }
 
 fn is_mips_target_directive(name: &str) -> bool {
@@ -12355,7 +12723,8 @@ fn mips_register_mask(operands: &str) -> u32 {
             mask |= 1_u32 << register;
         }
     }
-    mask
+    // The architectural zero register never requires a live GPR.
+    mask & !1
 }
 
 fn integer32(value: u32) -> DataValue {
@@ -12394,7 +12763,9 @@ fn mips_abiflags_payload(
     for _ in 0..2 {
         append_target_u32(&mut payload, 0, endian);
     }
-    append_target_u32(&mut payload, u32::from(odd_spreg), endian);
+    // The ABI flag applies to MIPS32/64, not the original MIPS I-V levels.
+    let odd_registers = odd_spreg && matches!(arch.isa_level, 32 | 64);
+    append_target_u32(&mut payload, u32::from(odd_registers), endian);
     append_target_u32(&mut payload, 0, endian);
     payload
 }
@@ -12499,7 +12870,10 @@ fn split_comma_fields(tokens: &[Token]) -> Option<[Option<&[Token]>; 3]> {
 }
 
 fn relocation_is_tls(family: stratum_asm::IsaFamily, raw: u32) -> bool {
-    family == stratum_asm::IsaFamily::X86 && matches!(raw, 19 | 20 | 22)
+    matches!(
+        (family, raw),
+        (stratum_asm::IsaFamily::X86, 19 | 20 | 22) | (stratum_asm::IsaFamily::Riscv, 29..=32)
+    )
 }
 
 fn relocation_needs_got(family: stratum_asm::IsaFamily, kind: RelocKind) -> bool {
@@ -12645,9 +13019,8 @@ fn rebase_pending_item_offsets(item: &mut PendingItem, section: AsmSectionId, de
 fn pending_item_has_nonzero_initializer(item: &PendingItem, size: u64) -> bool {
     match item {
         PendingItem::Label(_) | PendingItem::MappingLabel { .. } => false,
-        PendingItem::Align(align) | PendingItem::RiscvRelaxAlign { align, .. } => {
-            size != 0 && align.fill.is_some_and(|fill| fill != 0)
-        }
+        PendingItem::RiscvRelaxAlign(_) => true,
+        PendingItem::Align(align) => size != 0 && align.fill.is_some_and(|fill| fill != 0),
         PendingItem::DeferredAlign { align, pattern, .. } => {
             size != 0
                 && pattern.as_ref().map_or_else(
@@ -12683,7 +13056,7 @@ fn pending_item_starts_data_mapping(item: &PendingItem) -> bool {
         PendingItem::Label(_)
         | PendingItem::MappingLabel { .. }
         | PendingItem::Align(_)
-        | PendingItem::RiscvRelaxAlign { .. }
+        | PendingItem::RiscvRelaxAlign(_)
         | PendingItem::Instruction(_, _) => false,
     }
 }
@@ -12696,7 +13069,7 @@ fn pending_item_is_reservation(item: &PendingItem) -> bool {
             DataValue::Integer { value, .. } => matches!(value, AsmExpr::Integer(0)),
         }),
         PendingItem::Align(_)
-        | PendingItem::RiscvRelaxAlign { .. }
+        | PendingItem::RiscvRelaxAlign(_)
         | PendingItem::DeferredAlign { .. }
         | PendingItem::DeferredOrg { .. } => true,
         PendingItem::Label(_)
@@ -14098,6 +14471,40 @@ mod tests {
         AsmTarget::from_spec(TargetSpec::x86_64())
     }
 
+    #[test]
+    fn target_heads_do_not_swallow_labels_or_malformed_suffixes() {
+        for (family, source) in [
+            (IsaFamily::Mmix, "3addu $1,$2,$3"),
+            (IsaFamily::SuperH, "1: nop"),
+            (IsaFamily::SuperH, "bt/1"),
+            (IsaFamily::SuperH, "here:nop"),
+            (IsaFamily::Fr30, "ldi/8"),
+            (IsaFamily::Fr30, "ldi:12"),
+            (IsaFamily::M32c, "mov.b/s"),
+            (IsaFamily::M32c, "label:g"),
+            (IsaFamily::M32c, "mov.b:label"),
+            (IsaFamily::PaRisc, "add,1"),
+            (IsaFamily::PaRisc, "label:nop"),
+            (IsaFamily::Sparc, "be ,pt %xcc,done"),
+            (IsaFamily::Sparc, "be, pt %xcc,done"),
+            (IsaFamily::Sparc, "be,bad %xcc,done"),
+            (IsaFamily::Sparc, "1: nop"),
+            (IsaFamily::Sparc, ".text"),
+        ] {
+            let target = AsmTarget::new(family);
+            let tokens = lex(source, FileId::from_raw(0), syntax_for_target(&target)).unwrap();
+            assert!(
+                super::target_instruction_head(&target, source, &tokens).is_none(),
+                "{source}"
+            );
+        }
+        let target = AsmTarget::new(IsaFamily::M32c);
+        let source = "btst:g #1,r0";
+        let tokens = lex(source, FileId::from_raw(0), syntax_for_target(&target)).unwrap();
+        let (head, _) = super::target_instruction_head(&target, source, &tokens).unwrap();
+        assert_eq!(head.lexeme(source), "btst:g");
+    }
+
     fn build(source: &str) -> AsmModule {
         let result = assemble(source, target());
         assert!(
@@ -15356,9 +15763,17 @@ mod tests {
         }
         assert_eq!(
             super::canonical_riscv_arch("rv64i").as_deref(),
-            Some("rv64i")
+            Some("rv64i2p1")
         );
         assert!(super::canonical_riscv_arch("rv32i_m_a").is_some());
+        assert_eq!(
+            super::canonical_riscv_arch("rv32ic").as_deref(),
+            Some("rv32i2p1_c2p0_zca1p0")
+        );
+        assert_eq!(
+            super::canonical_riscv_arch("rv32ifc_zca1p0_zcf1p0").as_deref(),
+            Some("rv32ifc_zca1p0_zcf1p0")
+        );
         assert!(
             super::default_riscv_arch(&AsmTarget::from_spec(TargetSpec::riscv32()))
                 .is_some_and(|arch| arch.starts_with("rv32"))
@@ -15371,6 +15786,10 @@ mod tests {
         assert!(
             super::riscv_arch_with_compressed("rv64ic", false)
                 .is_some_and(|arch| !super::riscv_arch_has_extension(&arch, "c"))
+        );
+        assert!(
+            super::riscv_arch_with_compressed("rv64ic_zicsr2p0", false)
+                .is_some_and(|arch| arch == "rv64i_zicsr2p0")
         );
         assert_eq!(super::mips_register("bad"), None);
         assert_eq!(super::mips_register("0"), Some(0));
@@ -19020,6 +19439,7 @@ mod tests {
         let recorder = ContextRecorder::default();
         let result = super::assemble_with(
             concat!(
+                ".attribute arch,\"rv64i2p1_m2p0_a2p1_f2p2_d2p2_zicsr2p0_zifencei2p0\"\n",
                 ".option push\n",
                 ".option pic\n",
                 ".option csr-check\n",
@@ -19108,6 +19528,27 @@ mod tests {
     }
 
     #[test]
+    fn riscv_profiles_select_float_abi_and_reject_invalid_extensions() {
+        for (arch, abi, expected) in [
+            ("rv64gc", None, 4),
+            ("rv64im", None, 0),
+            ("rv32if", Some("ilp32f"), 2),
+            ("rv64gc", Some("lp64"), 0),
+        ] {
+            let profile = super::RiscvProfile::new(arch, abi).unwrap();
+            assert_eq!(profile.float_abi, expected);
+        }
+        for arch in ["bad", "arm64", "rv64id", "rv32mi", "rv64gim", "rv64ica"] {
+            assert!(super::RiscvProfile::new(arch, None).is_none());
+        }
+        let result = assemble(
+            ".text\n$d:\n.byte 1\n",
+            AsmTarget::from_spec(TargetSpec::riscv64()),
+        );
+        assert!(result.has_errors());
+    }
+
+    #[test]
     fn riscv_relaxed_code_alignment_emits_scoped_align_fixups() {
         struct FourByte;
         impl super::InstructionEncoder for FourByte {
@@ -19141,18 +19582,15 @@ mod tests {
         assert_eq!(fixups.len(), 1, "unexpected alignment fixups: {fixups:?}");
         let (fixup_id, fixup) = *fixups.first().unwrap();
         assert_eq!(fixup.kind, stratum_oir::RelocKind::Other(43));
-        assert_eq!(fixup.addend, 4);
+        assert_eq!(fixup.addend, 12);
         assert_eq!(fixup.offset, 0);
         assert_eq!(fixup.width, 0);
         assert_eq!(fixup.target, Expr::Integer(0));
         assert_eq!(result.module.fixup_explicit_addend(fixup_id), Some(true));
-        assert!(matches!(
+        assert_eq!(
             result.module.item(fixup.item),
-            AsmItem::Align(Align {
-                bytes: 16,
-                fill: None
-            })
-        ));
+            &AsmItem::Data(Data::bytes([0x13, 0, 0, 0].repeat(3)))
+        );
     }
 
     #[test]
@@ -19220,7 +19658,7 @@ mod tests {
         );
 
         let odd = assemble(
-            ".module oddspreg\n.module fp=xx\n",
+            ".module arch=mips32r2\n.module oddspreg\n.module fp=xx\n",
             AsmTarget::from_spec(TargetSpec::mips()),
         );
         assert!(!odd.has_errors(), "{:?}", odd.diagnostics);
@@ -19234,7 +19672,7 @@ mod tests {
         );
 
         let little = assemble(
-            ".module fp=32\n",
+            ".module arch=mips32\n.module fp=32\n",
             AsmTarget::from_spec(TargetSpec::mipsel()),
         );
         assert!(!little.has_errors(), "{:?}", little.diagnostics);
@@ -19392,7 +19830,7 @@ mod tests {
         assert_eq!(
             section_data_bytes(&result.module, ".MIPS.abiflags"),
             [
-                0, 0, 1, 0, 1, 1, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0
+                0, 0, 1, 0, 1, 1, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0
             ]
         );
         assert_eq!(
@@ -19958,7 +20396,6 @@ mod tests {
                     },
                     max_skip: Some(0),
                     pattern: None,
-                    riscv_relax: false,
                     arm_code: Some(arm_alignment.clone()),
                 },
                 span,
@@ -19980,7 +20417,6 @@ mod tests {
                     },
                     max_skip: Some(0),
                     pattern: None,
-                    riscv_relax: false,
                     arm_code: Some(arm_alignment.clone()),
                 },
                 span,
@@ -19994,13 +20430,7 @@ mod tests {
 
         let (_, size) = arm
             .finalize_pending_item(
-                PendingItem::RiscvRelaxAlign {
-                    align: Align {
-                        bytes: 4,
-                        fill: None,
-                    },
-                    addend: 3,
-                },
+                PendingItem::RiscvRelaxAlign(vec![1, 0, 0x13, 0, 0, 0]),
                 span,
                 arm_section,
                 1,
@@ -20008,7 +20438,7 @@ mod tests {
                 &BTreeMap::new(),
             )
             .unwrap();
-        assert_eq!(size, 3);
+        assert_eq!(size, 6);
         assert!(
             arm.finalize_pending_item(
                 PendingItem::DeferredLeb128 {
@@ -24071,7 +24501,6 @@ mod tests {
                 },
                 max_skip: None,
                 pattern: None,
-                riscv_relax: false,
                 arm_code: None,
             },
             1
@@ -24084,7 +24513,6 @@ mod tests {
                 },
                 max_skip: None,
                 pattern: Some(vec![0, 1]),
-                riscv_relax: false,
                 arm_code: None,
             },
             1
@@ -24524,7 +24952,6 @@ mod tests {
                     },
                     max_skip: Some(0),
                     pattern: None,
-                    riscv_relax: false,
                     arm_code: None,
                 },
                 7,
@@ -24604,7 +25031,6 @@ mod tests {
                 },
                 max_skip: None,
                 pattern: Some(vec![1, 2]),
-                riscv_relax: false,
                 arm_code: None,
             },
             span,
@@ -24668,7 +25094,6 @@ mod tests {
             },
             max_skip: None,
             pattern: Some(vec![1, 2]),
-            riscv_relax: false,
             arm_code: None,
         };
         let error = assembler
@@ -24779,7 +25204,6 @@ mod tests {
                 },
                 max_skip: None,
                 pattern: None,
-                riscv_relax: false,
                 arm_code: None,
             },
             span,
@@ -26819,7 +27243,6 @@ mod tests {
                     },
                     max_skip: None,
                     pattern: Some(Vec::new()),
-                    riscv_relax: false,
                     arm_code: None,
                 },
                 span,
@@ -27099,7 +27522,6 @@ mod tests {
                 },
                 max_skip: None,
                 pattern: None,
-                riscv_relax: false,
                 arm_code: None,
             },
             0,
@@ -27265,5 +27687,34 @@ mod tests {
             target(),
         );
         assert!(!sleb.has_errors(), "{:?}", sleb.diagnostics);
+    }
+
+    #[test]
+    fn fr30_non_symbol_head_and_riscv_relax_align_edge_branches() {
+        let file = FileId::from_raw(0);
+        // target_instruction_head non-symbol first token on FR30
+        let int_tok = Token::new(TokenKind::Integer, Span::new(file, 0, 1));
+        assert!(
+            super::target_instruction_head(&AsmTarget::new(IsaFamily::Fr30), "1", &[int_tok])
+                .is_none()
+        );
+
+        // RISC-V relax alignment after data in the same code section (`$d` -> `$x`)
+        let rv_align_after_data = assemble(
+            ".text\nnop\n.word 0\n.p2align 3\nnop\n",
+            AsmTarget::from_spec(TargetSpec::riscv64()),
+        );
+        assert!(
+            !rv_align_after_data.has_errors(),
+            "{:?}",
+            rv_align_after_data.diagnostics
+        );
+
+        // RISC-V relax alignment in an executable @nobits section rejects nonzero fill
+        let rv_nobits_align = assemble(
+            ".section .mybss,\"ax\",@nobits\n.p2align 3\n",
+            AsmTarget::from_spec(TargetSpec::riscv64()),
+        );
+        assert!(rv_nobits_align.has_errors());
     }
 }

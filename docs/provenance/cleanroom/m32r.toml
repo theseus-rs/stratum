@@ -7,11 +7,17 @@ register_notes = "R0-R15 are 32-bit general registers; R14 is the link register;
 encoding_notes = "Instruction encodings are recorded with the leftmost manual bit as the most-significant bit. A 16-bit form uses bit ranges 15:0; a 32-bit form uses bit ranges 31:0. Instruction fields named dest, src, src1, and src2 are four-bit register numbers unless an operand constraint says control-register."
 compound_constraints = "Instructions are fetched on 32-bit word boundaries as either two 16-bit halfwords or one 32-bit instruction. The MSB of a 32-bit instruction is 1. A 16-bit instruction in the high-order halfword has MSB 0. For the following 16-bit halfword, MSB 0 means sequential execution and MSB 1 marks parallel execution. The manual states that the current implementation allows only NOP as the second instruction for parallel execution, yielding the 0xf000 no-cycle NOP marker. Load/store address-update forms are separate documented instruction forms. Branch targets are word-aligned; register branch forms ignore the low two target-address bits; PC-relative branch displacements are sign-extended and shifted left two bits."
 
+# Bit 0 is the LSB of the 16- or 32-bit form. Inclusive label[a:b] gives
+# instruction_lsb = b, width = a - b + 1. The label names the encoded field.
+# Match <name> by operand name, not table order (displacement forms and mvtc).
+bit_numbering = "lsb0"
+
 [[sources]]
 name = "M32R Family Software Manual"
 version = "Renesas, Rev. 1.20, January 22, 2004"
 rights = "Official vendor-hosted software manual; copyright retained by Renesas. This record contains derived neutral ISA facts only."
-url = "https://www.renesas.cn/zh/document/mah/m32r-family-software-manual"
+url = "https://www.renesas.com/en/document/mas/m32r-family-software-manual"
+sha256 = "25fd27af1527c5ccfd38d204d30b9a811480c1ef1db91d980f56e7f4b102a5f1"
 pages = "Chapter 1.1-1.7 register and addressing model; Chapter 2.1-2.2 instruction overview, branch rules, and instruction formats; Chapter 3.1 operand conventions; Chapter 3.2 instruction descriptions and encodings, pages 3-6 through 3-91; Appendix A instruction list, pages A-2 through A-4"
 
 [[aliases]]

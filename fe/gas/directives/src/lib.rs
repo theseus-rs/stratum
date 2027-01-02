@@ -20,7 +20,8 @@ mod error;
 
 pub use assembler::{
     AssembleResult, BinaryIncludeLoader, EncodedInstruction, InstructionContext,
-    InstructionEncoder, InstructionFixup, assemble, assemble_with, assemble_with_defines,
-    assemble_with_defines_and_incbin, syntax_for_target,
+    InstructionEncoder, InstructionFixup, RiscvProfile, assemble, assemble_configured,
+    assemble_with, assemble_with_defines, assemble_with_defines_and_incbin,
+    riscv_arch_uses_compressed, riscv_relax_padding, syntax_for_target, target_instruction_head,
 };
 pub use error::{Error, ErrorKind, Result};

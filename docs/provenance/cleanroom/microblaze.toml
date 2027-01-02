@@ -4,12 +4,19 @@ source_basis = "public-spec"
 implementation = "handwritten"
 notes = "Approved public-spec record for UG984 2026.1. Records neutral opcode forms for the main 32-bit base subset plus branch, special-register, cache, stream, FPU, atomic, extended-address, 64-bit, and optional-feature instruction families, with operand tables on all recorded forms. Bit numbering follows UG984 diagrams where bits 0..5 are the primary opcode. Hex masks/values express source bit 0 as the most-significant instruction bit. Stream modifier operands record the distinct UG984 get/getd/put/putd diagram positions and spelling order. Extended-address 64-bit branch aliases record both the UG984 navigation page names and the D/L-bit long/delay variants described on those pages. The UG984 bsi and bsli pages define the 32-bit and long bit-field width constraints and canonical assembler-to-field transformations."
 
+# Bit 0 is the instruction word's MSB, independent of byte order. Inclusive
+# a:b gives instruction_lsb = 8 * size - 1 - b, width = b - a + 1.
+# Map comma-separated modifier positions separately (a means a:a). The mods
+# field is not a positional syntax operand. These rules describe placement only.
+bit_numbering = "msb0"
+
 [[sources]]
 name = "MicroBlaze Processor Reference Guide (UG984): Instruction Summary"
 version = "2026.1 English, release date 2026-06-23"
 rights = "Public AMD technical documentation; copyright retained by AMD/Xilinx. Record metadata and derived facts only."
 pages = "Instruction Summary; instruction set nomenclature; Type A and Type B formats; instruction encoding table"
 url = "https://docs.amd.com/r/en-US/ug984-vivado-microblaze-ref/Instruction-Summary"
+sha256 = "e666061d3047d1cf973ff0bf0f7359e8d6dd289b7d3d251308e3849e904e9e61"
 
 [[sources]]
 name = "MicroBlaze Processor Reference Guide (UG984): MicroBlaze 32-bit Instructions"
@@ -17,6 +24,7 @@ version = "2026.1 English, release date 2026-06-23"
 rights = "Public AMD technical documentation; copyright retained by AMD/Xilinx. Record metadata and derived facts only."
 pages = "MicroBlaze 32-bit Instructions; get, getd, put, putd pages for stream modifier positions and spelling; bsi page for bsefi/bsifi width rules"
 url = "https://docs.amd.com/r/en-US/ug984-vivado-microblaze-ref/MicroBlaze-32-bit-Instructions"
+sha256 = "e666061d3047d1cf973ff0bf0f7359e8d6dd289b7d3d251308e3849e904e9e61"
 
 [[sources]]
 name = "MicroBlaze Processor Reference Guide (UG984): MicroBlaze 64-bit Instructions"
@@ -24,6 +32,7 @@ version = "2026.1 English, release date 2026-06-23"
 rights = "Public AMD technical documentation; copyright retained by AMD/Xilinx. Record metadata and derived facts only."
 pages = "MicroBlaze 64-bit Instructions; beaeq/beage/beagt/beale/bealt/beane, brea, breai, bsl, bsli, andl, andnl, orl, xorl instruction pages for alias spellings"
 url = "https://docs.amd.com/r/en-US/ug984-vivado-microblaze-ref/MicroBlaze-64-bit-Instructions"
+sha256 = "e666061d3047d1cf973ff0bf0f7359e8d6dd289b7d3d251308e3849e904e9e61"
 
 [[forms]]
 mnemonic = "add"

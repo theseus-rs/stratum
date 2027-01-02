@@ -2215,6 +2215,56 @@ mod tests {
     }
 
     #[test]
+    fn shift_immediates_normalize_on_decode_and_check_range_on_encode() {
+        let mut module = module(false);
+        for (mnemonic, base) in [
+            ("slli", 0x5165_0000_u32),
+            ("srli", 0x5965_0000),
+            ("srai", 0x5d65_0000),
+        ] {
+            for amount in 0..=31 {
+                let canonical = base | amount;
+                for upper in [0, 0x0020, 0x8000, 0xffe0] {
+                    let word = canonical | upper;
+                    let (mut shift, _) = backend()
+                        .decode_instruction(&mut module, &word.to_be_bytes())
+                        .unwrap()
+                        .unwrap();
+                    assert_eq!(module.resolve(shift.mnemonic).unwrap(), mnemonic);
+                    assert_eq!(
+                        shift.encoding.take().unwrap().canonical,
+                        upper == 0,
+                        "{word:#010x}"
+                    );
+                    assert_eq!(
+                        shift.operands.get(2),
+                        Some(&Operand::Immediate(Expr::Integer(i128::from(amount)))),
+                        "{word:#010x}"
+                    );
+                    assert_eq!(
+                        backend().encode_instruction(&module, &shift).unwrap(),
+                        canonical.to_be_bytes(),
+                        "{word:#010x}"
+                    );
+                }
+            }
+
+            let (mut shift, _) = backend()
+                .decode_instruction(&mut module, &base.to_be_bytes())
+                .unwrap()
+                .unwrap();
+            shift.encoding = None;
+            for amount in [-1, 32, 33, 0x8000, 0xffff, 0x1_0000] {
+                *shift.operands.get_mut(2).unwrap() = Operand::Immediate(Expr::Integer(amount));
+                assert!(
+                    backend().encode_instruction(&module, &shift).is_err(),
+                    "{mnemonic} accepted {amount}"
+                );
+            }
+        }
+    }
+
+    #[test]
     fn backend_rejects_a_module_for_another_family() {
         let mut module = AsmModule::new(AsmTarget::new(IsaFamily::Mips));
         let instruction = instruction(&mut module, 3, "rfe", Vec::new());

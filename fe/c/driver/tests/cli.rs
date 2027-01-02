@@ -281,6 +281,41 @@ fn binary_hir_omits_tentative_generic_selection_and_c23_decimal_literals_emit_mi
     let mir_stdout = String::from_utf8_lossy(&mir_out.stdout);
     assert!(mir_stdout.contains("const i32 22"));
 
+    // `--emit=mir --target=<T>` derives consistent CDataModel and MIR DataLayout from `<T>`.
+    let ptr_input = fixture_path("mir_target_ptr.c");
+    fs::write(
+        &ptr_input,
+        "int main(void) { return (int)sizeof(void *); }\n",
+    )
+    .unwrap();
+    for (triple, layout_pat, ret_pat) in [
+        ("avr", "layout little ptr=2/", "const i16 2"),
+        ("i686-linux-gnu", "layout little ptr=4/", "const i32 4"),
+    ] {
+        let out = Command::new(env!("CARGO_BIN_EXE_stratum-c"))
+            .arg("--emit=mir")
+            .arg(format!("--target={triple}"))
+            .arg("-O2")
+            .arg(&ptr_input)
+            .output()
+            .unwrap();
+        assert!(
+            out.status.success(),
+            "stderr ({triple}): {}",
+            String::from_utf8_lossy(&out.stderr)
+        );
+        let stdout = String::from_utf8_lossy(&out.stdout);
+        assert!(
+            stdout.contains(layout_pat),
+            "expected `{layout_pat}` for {triple}, got:\n{stdout}"
+        );
+        assert!(
+            stdout.contains(ret_pat),
+            "expected `{ret_pat}` for {triple}, got:\n{stdout}"
+        );
+    }
+    fs::remove_file(ptr_input).unwrap();
+
     fs::remove_file(gen_input).unwrap();
     fs::remove_file(c23_input).unwrap();
 }
@@ -306,4 +341,198 @@ fn binary_handles_non_utf8_argv_without_panicking() {
         .unwrap();
     assert_eq!(missing_non_utf8.status.code(), Some(2));
     assert!(String::from_utf8_lossy(&missing_non_utf8.stderr).contains("cannot read"));
+
+    let valid_input = fixture_path("non_utf8_out.c");
+    fs::write(&valid_input, "int main(void) { return 0; }\n").unwrap();
+    let bad_out_non_utf8 = Command::new(bin)
+        .arg("--emit=lir")
+        .arg(OsStr::from_bytes(
+            b"--output=/nonexistent/stratum_\xff/out.lir",
+        ))
+        .arg(&valid_input)
+        .output()
+        .unwrap();
+    fs::remove_file(valid_input).unwrap();
+    assert_eq!(bad_out_non_utf8.status.code(), Some(2));
+    let stderr = String::from_utf8_lossy(&bad_out_non_utf8.stderr);
+    assert!(
+        !stderr.contains("unknown option"),
+        "--output=<non-utf8> must not be rejected as unknown option: {stderr}"
+    );
+    assert!(
+        stderr.contains("cannot write"),
+        "unexpected stderr: {stderr}"
+    );
+}
+
+#[test]
+#[expect(
+    clippy::too_many_lines,
+    reason = "end-to-end CLI codegen verification across formats"
+)]
+fn binary_emits_lir_asm_and_elf_object_files() {
+    let input = fixture_path("codegen.c");
+    let lir_out_path = fixture_path("codegen.lir");
+    let obj_out_path = fixture_path("codegen.o");
+    fs::write(&input, "int add(int a, int b) { return a + b; }\n").unwrap();
+
+    let lir = Command::new(env!("CARGO_BIN_EXE_stratum-c"))
+        .arg("--emit")
+        .arg("lir")
+        .arg("--target")
+        .arg("aarch64-linux-gnu")
+        .arg("-O2")
+        .arg("-o")
+        .arg(&lir_out_path)
+        .arg(&input)
+        .output()
+        .unwrap();
+    assert!(
+        lir.status.success(),
+        "stderr: {}",
+        String::from_utf8_lossy(&lir.stderr)
+    );
+    let lir_text = fs::read_to_string(&lir_out_path).unwrap();
+    assert!(lir_text.contains("target aarch64-linux-gnu"));
+    assert!(lir_text.contains("stage framed"));
+
+    let asm = Command::new(env!("CARGO_BIN_EXE_stratum-c"))
+        .arg("--emit=asm")
+        .arg("--target=x86_64-linux-gnu")
+        .arg("-O2")
+        .arg(&input)
+        .output()
+        .unwrap();
+    assert!(
+        asm.status.success(),
+        "stderr: {}",
+        String::from_utf8_lossy(&asm.stderr)
+    );
+    let asm_text = String::from_utf8_lossy(&asm.stdout);
+    assert!(asm_text.contains(".text"));
+    assert!(asm_text.contains("add"));
+
+    let obj = Command::new(env!("CARGO_BIN_EXE_stratum-c"))
+        .arg("--emit=obj")
+        .arg("--target=riscv64-linux-gnu")
+        .arg("--output")
+        .arg(&obj_out_path)
+        .arg(&input)
+        .output()
+        .unwrap();
+    assert!(
+        obj.status.success(),
+        "stderr: {}",
+        String::from_utf8_lossy(&obj.stderr)
+    );
+    let elf_bytes = fs::read(&obj_out_path).unwrap();
+    assert!(elf_bytes.starts_with(b"\x7fELF"));
+
+    // --emit=obj without -o fails cleanly with exit code 2.
+    let no_out = Command::new(env!("CARGO_BIN_EXE_stratum-c"))
+        .arg("--emit=obj")
+        .arg(&input)
+        .output()
+        .unwrap();
+    assert_eq!(no_out.status.code(), Some(2));
+    assert!(String::from_utf8_lossy(&no_out.stderr).contains("-o <path>"));
+
+    // Unknown --target fails cleanly with exit code 2.
+    let bad_target = Command::new(env!("CARGO_BIN_EXE_stratum-c"))
+        .arg("--target=no-such-isa")
+        .arg(&input)
+        .output()
+        .unwrap();
+    assert_eq!(bad_target.status.code(), Some(2));
+    assert!(String::from_utf8_lossy(&bad_target.stderr).contains("unknown --target"));
+
+    // Win64 target automatically selects LLP64 data model (`sizeof(long) == 4`).
+    let win_input = fixture_path("win64_long.c");
+    fs::write(
+        &win_input,
+        "int sz_long(void) { return (int)sizeof(long); }\n",
+    )
+    .unwrap();
+    let win_lir = Command::new(env!("CARGO_BIN_EXE_stratum-c"))
+        .arg("--emit=lir")
+        .arg("--target=x86_64-windows-msvc")
+        .arg("-O2")
+        .arg(format!("--output={}", lir_out_path.display()))
+        .arg(&win_input)
+        .output()
+        .unwrap();
+    assert!(win_lir.status.success());
+    let win_text = fs::read_to_string(&lir_out_path).unwrap();
+    assert!(win_text.contains("const.int"));
+    assert!(win_text.contains(", 4"));
+
+    // Multi-format native object emission: Wasm32, PE (Win64), Mach-O (Darwin), and ELF (AVR/MIPS64).
+    for (triple, magic) in [
+        ("wasm32", &b"\0asm"[..]),
+        ("x86_64-windows-msvc", &b"MZ"[..]),
+        ("aarch64-apple-darwin", &b"\xCF\xFA\xED\xFE"[..]),
+        ("avr", &b"\x7fELF"[..]),
+        ("mips64", &b"\x7fELF"[..]),
+    ] {
+        let out = Command::new(env!("CARGO_BIN_EXE_stratum-c"))
+            .arg("--emit=obj")
+            .arg(format!("--target={triple}"))
+            .arg("--output")
+            .arg(&obj_out_path)
+            .arg(&input)
+            .output()
+            .unwrap();
+        assert!(
+            out.status.success(),
+            "target {triple} failed: {}",
+            String::from_utf8_lossy(&out.stderr)
+        );
+        let bytes = fs::read(&obj_out_path).unwrap();
+        assert!(
+            bytes.starts_with(magic),
+            "unexpected magic for target {triple}: {:?}",
+            bytes.get(..bytes.len().min(8))
+        );
+    }
+
+    // 8-bit MCS-48 rejects 16-bit C `int` cleanly and emits valid ELF for 8-bit-only C.
+    let mcs48_wide = Command::new(env!("CARGO_BIN_EXE_stratum-c"))
+        .arg("--emit=obj")
+        .arg("--target=mcs48")
+        .arg("--output")
+        .arg(&obj_out_path)
+        .arg(&input)
+        .output()
+        .unwrap();
+    assert!(!mcs48_wide.status.success());
+    assert!(
+        String::from_utf8_lossy(&mcs48_wide.stderr)
+            .contains("scalar type exceeds target native register width")
+    );
+    let mcs48_input = fixture_path("lir_mcs48.c");
+    fs::write(
+        &mcs48_input,
+        "signed char id(signed char x) { return x; }\n",
+    )
+    .unwrap();
+    let mcs48_ok = Command::new(env!("CARGO_BIN_EXE_stratum-c"))
+        .arg("--emit=obj")
+        .arg("--target=mcs48")
+        .arg("--output")
+        .arg(&obj_out_path)
+        .arg(&mcs48_input)
+        .output()
+        .unwrap();
+    assert!(
+        mcs48_ok.status.success(),
+        "target mcs48 (i8) failed: {}",
+        String::from_utf8_lossy(&mcs48_ok.stderr)
+    );
+    assert!(fs::read(&obj_out_path).unwrap().starts_with(b"\x7fELF"));
+    fs::remove_file(mcs48_input).unwrap();
+
+    fs::remove_file(win_input).unwrap();
+    fs::remove_file(input).unwrap();
+    fs::remove_file(lir_out_path).unwrap();
+    fs::remove_file(obj_out_path).unwrap();
 }

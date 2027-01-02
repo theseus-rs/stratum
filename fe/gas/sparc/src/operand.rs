@@ -264,6 +264,12 @@ fn split_sym_addend(text: &str) -> Result<(&str, i64)> {
 }
 
 fn is_valid_symbol(name: &str) -> bool {
+    if let Some(number) = name.strip_suffix(['b', 'f'])
+        && !number.is_empty()
+        && number.bytes().all(|byte| byte.is_ascii_digit())
+    {
+        return number.parse::<u32>().is_ok();
+    }
     let mut chars = name.chars();
     let Some(first) = chars.next() else {
         return false;

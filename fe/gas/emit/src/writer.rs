@@ -132,6 +132,7 @@ pub(crate) struct MaterializedSection {
 enum PlannedSymbolSource {
     Module(AsmSymbolId),
     Section(AsmSectionId),
+    SyntheticSection(u32),
     Group(stratum_arena::Symbol),
 }
 
@@ -355,8 +356,17 @@ fn patch_rel_u32(arch: Architecture, reloc_type: u32, current: u32, addend: i64)
         (Architecture::Mips | Architecture::Mips64, 10) => {
             (current & 0xffff_0000) | (current.wrapping_add(word_delta) & 0x0000_ffff)
         }
-        (Architecture::Mips | Architecture::Mips64, 5 | 6) => {
-            (current & 0xffff_0000) | (current.wrapping_add(byte_delta) & 0x0000_ffff)
+        (Architecture::Mips | Architecture::Mips64, 5..=7 | 9 | 11 | 28 | 29) => {
+            // A signed low half carries into its paired high half.
+            let field = match reloc_type {
+                5 => addend.wrapping_add(0x8000) >> 16,
+                28 => addend.wrapping_add(0x8000_8000) >> 32,
+                29 => addend.wrapping_add(0x8000_8000_8000) >> 48,
+                _ => addend,
+            };
+            let [lo, hi, ..] = field.to_le_bytes();
+            let delta = u32::from(u16::from_le_bytes([lo, hi]));
+            (current & 0xffff_0000) | (current.wrapping_add(delta) & 0x0000_ffff)
         }
         _ => current.wrapping_add(byte_delta),
     }
@@ -1056,7 +1066,16 @@ fn append_reloc(
         relocation_symbol_index(module, symbol_indexes, fixup_id, &fixup.target)?
     };
     let reloc_type = elf_reloc_type(config.arch, fixup.kind, fixup.width)?;
+    // ARM branches and MIPS jumps already contain the implicit addend (and,
+    // for a resolved MIPS section target, the local label offset). Only an
+    // additional projection from a named local still needs to be applied.
+    let embedded = matches!(
+        (config.arch, reloc_type),
+        (Architecture::Arm, 10 | 28..=30 | 51 | 102 | 103) | (Architecture::Mips, 4 | 10)
+    ) && matches!(module.get_item(fixup.item), Some(AsmItem::Instruction(_)))
+        && fixup_id.and_then(|id| module.fixup_explicit_addend(id)) == Some(false);
     let mut addend = match &fixup.target {
+        _ if embedded => 0,
         Expr::SectionOffset { offset, .. } => fixup
             .addend
             .checked_add(i64::try_from(*offset).map_err(map_field_overflow)?)
@@ -1105,6 +1124,16 @@ fn append_reloc(
     Ok(())
 }
 
+// A RISC-V linker can move the label when it relaxes intervening instructions.
+// A section symbol plus the current offset would no longer name that location.
+fn keeps_riscv_label(module: &AsmModule, fixup: &stratum_asm::Fixup) -> bool {
+    module.target().family == stratum_asm::IsaFamily::Riscv
+        && matches!(
+            fixup.kind,
+            stratum_oir::RelocKind::Other(16 | 17 | 19..=32 | 44 | 45)
+        )
+}
+
 fn local_relocation_projection(
     module: &AsmModule,
     layout: &Layout,
@@ -1112,6 +1141,9 @@ fn local_relocation_projection(
     fixup_id: Option<FixupId>,
     fixup: &stratum_asm::Fixup,
 ) -> Option<LocalRelocationProjection> {
+    if keeps_riscv_label(module, fixup) {
+        return None;
+    }
     let Expr::Symbol(target_name) = &fixup.target else {
         return None;
     };
@@ -1169,7 +1201,7 @@ fn planned_symbol_indexes(module: &AsmModule, symbols: &[PlannedSymbol]) -> Plan
             PlannedSymbolSource::Group(signature) => {
                 by_name.entry(signature).or_insert(one_based);
             }
-            PlannedSymbolSource::Section(_) => {}
+            PlannedSymbolSource::Section(_) | PlannedSymbolSource::SyntheticSection(_) => {}
         }
     }
     PlannedSymbolIndexes {
@@ -1248,7 +1280,7 @@ fn default_section(
         section_flags(section.flags, Some(&section.elf))
     });
     let executable = (sh_flags & SHF_EXECINSTR) != 0;
-    let (content, addralign, size) = if nobits {
+    let (mut content, addralign, mut size) = if nobits {
         nobits_section_body(module, layout, absolute_symbols, id, config.big_endian)?
     } else {
         section_body(
@@ -1261,6 +1293,17 @@ fn default_section(
             config.big_endian,
         )?
     };
+    // GNU MIPS pads .text through its final alignment boundary. This is
+    // object padding, not part of the source location counter or symbol sizes.
+    if config.arch == Architecture::Mips && name == ".text" && !nobits {
+        pad_to(&mut content, addralign, 0)?;
+        size = u64_from_usize(content.len());
+    }
+    if matches!(config.arch, Architecture::Riscv32 | Architecture::Riscv64) && executable && !nobits
+    {
+        pad_code(&mut content, addralign, config.arch, config.big_endian)?;
+        size = u64_from_usize(content.len());
+    }
     let size = normalized_merge_storage_size(declared, nobits, size)?;
     Ok(PlannedSection {
         source: id,
@@ -1791,6 +1834,18 @@ fn pad_code(
     }
     if let Some(pattern) = fixed_nop_pattern(arch, big_endian) {
         ensure_materialization(bytes, count)?;
+        if matches!(arch, Architecture::Riscv32 | Architecture::Riscv64) {
+            if count & 1 != 0 {
+                bytes.push(0);
+            }
+            if count & 2 != 0 {
+                bytes.extend_from_slice(&[1, 0]);
+            }
+            for _ in 0..count / 4 {
+                bytes.extend_from_slice(pattern);
+            }
+            return Ok(());
+        }
         let full = count / pattern.len();
         let tail = count % pattern.len();
         for _ in 0..full {
@@ -1975,31 +2030,67 @@ fn plan_symbols_with_budget(
     }
     let mut file_locals = Vec::new();
     let mut locals = Vec::new();
+    let mut metadata_symbols = Vec::new();
     let mut globals = Vec::new();
     let mut represented_group_signatures = BTreeSet::new();
-    for (section_id, _) in module.sections() {
-        if referenced_sections.contains(&section_id) {
-            reserve_planned_symbol_within(
-                &mut encoded_size,
-                "",
-                config.sym_size(),
-                max_symbol_bytes,
-            )?;
-            let sec_idx = section_indexes.get(&section_id).copied().unwrap_or(0);
-            locals.push(PlannedSymbol {
-                source: PlannedSymbolSource::Section(section_id),
-                name: String::new(),
-                info: (STB_LOCAL << 4) | STT_SECTION,
-                other: 0,
-                section: SymbolSection::Section(sec_idx),
-                value: 0,
-                size: 0,
-            });
-        }
+    // These GNU targets retain section symbols even without a relocation.
+    // Target metadata sections are synthesized after source-local symbols.
+    let retain_sections = matches!(
+        config.arch,
+        Architecture::Arm
+            | Architecture::Aarch64
+            | Architecture::Riscv64
+            | Architecture::Riscv32
+            | Architecture::M68k
+            | Architecture::Mips
+    );
+    for (position, section) in sections.iter().enumerate() {
+        let sec_idx = u32_bounded_len(position + 1);
+        let source = match section.source {
+            Some(id) if retain_sections || referenced_sections.contains(&id) => {
+                PlannedSymbolSource::Section(id)
+            }
+            None if retain_sections
+                && matches!(section.name.as_str(), ".text" | ".data" | ".bss") =>
+            {
+                PlannedSymbolSource::SyntheticSection(sec_idx)
+            }
+            _ => continue,
+        };
+        let entries = if retain_sections && section.sh_type == SHT_PROCESSOR_ATTRIBUTES
+            || (config.arch == Architecture::Mips
+                && matches!(
+                    section.name.as_str(),
+                    ".reginfo" | ".MIPS.abiflags" | ".pdr" | ".gnu.attributes"
+                )) {
+            &mut metadata_symbols
+        } else {
+            &mut locals
+        };
+        reserve_planned_symbol_within(&mut encoded_size, "", config.sym_size(), max_symbol_bytes)?;
+        entries.push(PlannedSymbol {
+            source,
+            name: String::new(),
+            info: (STB_LOCAL << 4) | STT_SECTION,
+            other: 0,
+            section: SymbolSection::Section(sec_idx),
+            value: 0,
+            size: 0,
+        });
     }
+    let retained_labels: BTreeSet<_> = fixups
+        .iter()
+        .filter_map(|emitted| match emitted.fixup.target {
+            Expr::Symbol(name) if keeps_riscv_label(module, emitted.fixup) => Some(name),
+            _ => None,
+        })
+        .collect();
     for (id, symbol) in module.symbols() {
         let name = module.resolve(symbol.name).unwrap_or("");
-        if symbol.binding == SymbolBinding::Local && name.starts_with(".L") {
+        if symbol.binding == SymbolBinding::Local
+            && name.starts_with(".L")
+            && !retained_labels.contains(&symbol.name)
+        {
             continue;
         }
         reserve_planned_symbol_within(
@@ -2053,6 +2144,7 @@ fn plan_symbols_with_budget(
         });
     }
     file_locals.extend(locals);
+    file_locals.extend(metadata_symbols);
     file_locals.extend(globals);
     Ok(file_locals)
 }
@@ -2200,6 +2292,72 @@ fn section_index(
         .ok_or(Error::new(ErrorKind::DanglingReference))
 }
 
+// Mapping labels have unique internal names, but the ELF table repeats
+// the reserved spelling and references a shared string.
+fn elf_symbol_name(symbol: &PlannedSymbol, arch: Architecture) -> &str {
+    let name = symbol.name.as_str();
+    if matches!(
+        arch,
+        Architecture::Arm | Architecture::Aarch64 | Architecture::Riscv32 | Architecture::Riscv64
+    ) && symbol.info == (STB_LOCAL << 4) | STT_NOTYPE
+        && matches!(symbol.section, SymbolSection::Section(_))
+    {
+        let prefix = name.rsplit_once('.').map_or(name, |(prefix, suffix)| {
+            if suffix.parse::<u32>().is_ok() {
+                prefix
+            } else {
+                name
+            }
+        });
+        let reserved = match arch {
+            Architecture::Arm => matches!(prefix, "$t" | "$a" | "$d"),
+            Architecture::Aarch64 => matches!(prefix, "$x" | "$d"),
+            _ => matches!(prefix, "$d" | ".L0 ") || prefix.starts_with("$xrv"),
+        };
+        if reserved {
+            return prefix;
+        }
+    }
+    name
+}
+
+// A short name can share the tail of a later name. Sorting by reversed
+// bytes groups each suffix with its possible owners, then the original
+// symbol order determines the positions of the complete strings.
+fn intern_symbol_names(names: &[&str], strtab: &mut Vec<u8>) -> Vec<u32> {
+    let mut sorted = names.to_vec();
+    sorted.sort_unstable_by(|a, b| b.bytes().rev().cmp(a.bytes().rev()));
+    let mut owner = "";
+    let mut owners = BTreeMap::new();
+    for name in sorted {
+        if !owner.ends_with(name) {
+            owner = name;
+        }
+        owners.insert(name, owner);
+    }
+    let mut offsets = BTreeMap::new();
+    for &name in names {
+        if !name.is_empty() && owners.get(name) == Some(&name) {
+            offsets.entry(name).or_insert_with(|| {
+                let offset = u32_bounded_len(strtab.len());
+                strtab.extend_from_slice(name.as_bytes());
+                strtab.push(0);
+                offset
+            });
+        }
+    }
+    names
+        .iter()
+        .map(|&name| {
+            if name.is_empty() {
+                return 0;
+            }
+            let owner = owners.get(name).copied().unwrap_or(name);
+            offsets.get(owner).copied().unwrap_or(0) + u32_bounded_len(owner.len() - name.len())
+        })
+        .collect()
+}
+
 /// Encodes `.symtab`, `.strtab`, and optional `.symtab_shndx`; the leading entry is the null symbol.
 fn encode_symbols(
     symbols: &[PlannedSymbol],
@@ -2239,15 +2397,12 @@ fn encode_symbols(
         symtab_shndx.reserve_exact(shndx_size);
         config.write_u32(&mut symtab_shndx, 0);
     }
-    for symbol in symbols {
-        let name_offset = if symbol.name.is_empty() {
-            0
-        } else {
-            let offset = u32_bounded_len(strtab.len());
-            strtab.extend_from_slice(symbol.name.as_bytes());
-            strtab.push(0);
-            offset
-        };
+    let names = symbols
+        .iter()
+        .map(|symbol| elf_symbol_name(symbol, config.arch))
+        .collect::<Vec<_>>();
+    let offsets = intern_symbol_names(&names, &mut strtab);
+    for (symbol, name_offset) in symbols.iter().zip(offsets) {
         let shndx = symbol.section.st_shndx();
         if config.is_64 {
             config.write_u32(&mut symtab, name_offset);
@@ -7472,6 +7627,9 @@ mod tests {
             tail_buf,
             vec![0xff, 0x1f, 0x20, 0x03, 0xd5, 0x00, 0x00, 0x00]
         );
+        let mut riscv = vec![0xffu8];
+        super::pad_code(&mut riscv, 8, Architecture::Riscv64, false).unwrap();
+        assert_eq!(riscv, [0xff, 0, 1, 0, 0x13, 0, 0, 0]);
 
         // Explicit 0x90 fill on non-x86 emits literal 0x90 bytes instead of x86 multi-byte NOPs
         let mut arm_fill = vec![0x01u8];
@@ -7918,6 +8076,54 @@ mod tests {
                 .kind,
             crate::ErrorKind::OutputTooLarge
         );
+    }
+
+    #[test]
+    fn no_bits_text_keeps_its_storage_size() {
+        for spec in [TargetSpec::mips(), TargetSpec::riscv64()] {
+            let mut module = AsmModule::new(AsmTarget::from_spec(spec));
+            let name = module.intern(".text").unwrap();
+            let mut text = AsmSection::new(name, SectionKind::Text, 16, SectionFlags::code());
+            text.elf.section_type = Some(ElfSectionType::NoBits);
+            let section = module.add_section(text).unwrap();
+            module
+                .add_item(
+                    section,
+                    AsmItem::Data(Data::bytes(vec![0; 3])),
+                    dummy_span(),
+                )
+                .unwrap();
+            let bytes = write_elf(&module, &lay_out(&module, &DefaultSizer).unwrap()).unwrap();
+            let elf = ElfFile::parse(&bytes).unwrap();
+            assert_eq!(
+                elf.section_headers
+                    .iter()
+                    .find(|s| s.name.as_deref() == Some(b".text"))
+                    .unwrap()
+                    .size,
+                3
+            );
+        }
+    }
+
+    #[test]
+    fn mips_split_implicit_addends_carry_without_changing_the_register() {
+        for (kind, addend, half) in [
+            (5, 0x1234_7fff, 0x1234),
+            (5, 0x1234_8000, 0x1235),
+            (5, -0x8001, 0xffff),
+            (28, 0x1234_7fff_8000, 0x1235),
+            (29, 0x1234_7fff_7fff_8000, 0x1235),
+            (6, -2, 0xfffe),
+            (7, -4, 0xfffc),
+            (9, -8, 0xfff8),
+            (11, 0x1_1234, 0x1234),
+        ] {
+            assert_eq!(
+                super::patch_rel_u32(Architecture::Mips, kind, 0x3c02_0000, addend),
+                0x3c02_0000 | half
+            );
+        }
     }
 
     #[test]

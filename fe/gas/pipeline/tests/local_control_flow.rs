@@ -347,6 +347,82 @@ fn arm_and_aarch64_local_branches_resolve_without_relocations() {
 }
 
 #[test]
+fn thumb_branches_preserve_explicit_widths_and_project_cross_section_addends() {
+    let source = concat!(
+        ".syntax unified\n.syntax unified\n.arch armv7-a\n.thumb\n.text\n",
+        "entry.thumb:\n",
+        "bl .Lcross\nb .Lcross\n",
+        "b.n ext\nbeq.n ext\n",
+        ".section .text.cold,\"ax\"\nnop\n.Lcross:\nbx lr\n",
+    );
+    let result = assemble_for(source, TargetSpec::arm());
+    let object = must(
+        stratum_gas_emit::write_elf(&result.module, &result.layout),
+        "writing Thumb ELF",
+    );
+    let elf = must(ElfFile::parse(&object), "parsing Thumb ELF");
+    assert_eq!(elf.relocations.len(), 4);
+    assert!(
+        elf.symbols
+            .iter()
+            .any(|sym| sym.name.as_deref() == Some(b"entry.thumb"))
+    );
+    let text = must_some(
+        elf.section_headers
+            .iter()
+            .find(|header| header.name.as_deref() == Some(b".text")),
+        "missing .text",
+    );
+    let data = must_some(
+        elf.sections
+            .iter()
+            .find(|section| section.header_index == text.index),
+        "missing text data",
+    );
+    assert_eq!(
+        data.data,
+        [
+            0xff, 0xf7, 0xff, 0xff, 0xff, 0xf7, 0xff, 0xbf, 0xfe, 0xe7, 0xfe, 0xd0
+        ]
+    );
+
+    for branch in ["b", "b.n", "beq.n"] {
+        let syntax = if branch == "b" {
+            ""
+        } else {
+            ".syntax unified\n"
+        };
+        let source = format!("{syntax}.thumb\n{branch} far\n.space 4096\nfar: bx lr\n");
+        let result = assemble(
+            &source,
+            AsmTarget::from_spec(TargetSpec::arm()),
+            &Options::new(),
+        );
+        assert!(result.has_errors(), "{branch} silently changed width");
+    }
+}
+
+#[test]
+fn thumb_widening_recomputes_intervening_branches_and_symbol_sizes() {
+    let result = assemble_for(
+        concat!(
+            ".syntax unified\n.arch armv7-a\n.thumb\n.text\n",
+            "start: beq .Lend\nb external\n.space 254\n.Lend: bx lr\n",
+            ".size start,.-start\n",
+        ),
+        TargetSpec::arm(),
+    );
+    assert_eq!(
+        instruction_bytes(&result),
+        [0, 0xf0, 0x81, 0x80, 0xff, 0xf7, 0xfe, 0xbf, 0x70, 0x47]
+    );
+    assert_eq!(result.module.fixup_count(), 1);
+    assert!(result.module.symbols().any(|(_, sym)| {
+        result.module.resolve(sym.name).ok() == Some("start") && sym.size == 264
+    }));
+}
+
+#[test]
 fn fixed_width_location_counter_branches_keep_each_architectures_pc_base() {
     for (target, source, expected) in [
         (
@@ -386,6 +462,123 @@ fn fixed_width_location_counter_branches_keep_each_architectures_pc_base() {
         let object = lower(&result);
         assert_eq!(text_bytes(&object), expected, "{target:?}");
         assert_eq!(object.relocations().count(), 0, "{target:?}");
+    }
+}
+
+#[test]
+fn scaled_local_branches_resolve_with_addends_and_split_fields() {
+    let power = ".text\nfirst: bl last+4\nbeq first\nlast: b first\n";
+    for (target, source, expected) in [
+        (
+            TargetSpec::powerpc(),
+            power,
+            &[
+                0x48, 0, 0, 13, 0x41, 0x82, 0xff, 0xfc, 0x4b, 0xff, 0xff, 0xf8,
+            ][..],
+        ),
+        (
+            TargetSpec::powerpc64le(),
+            power,
+            &[
+                13, 0, 0, 0x48, 0xfc, 0xff, 0x82, 0x41, 0xf8, 0xff, 0xff, 0x4b,
+            ][..],
+        ),
+        (
+            TargetSpec::sparc64(),
+            ".text\n1: call 2f\nbne 1b\nbe,pt %xcc,2f+4\nbrz %g1,1b\n2: bne,a,pn %icc,.+8\n",
+            &[
+                0x40, 0, 0, 4, 0x12, 0xbf, 0xff, 0xff, 2, 0x68, 0, 3, 2, 0xf8, 0x7f, 0xfd, 0x32,
+                0x40, 0, 2,
+            ][..],
+        ),
+        (
+            TargetSpec::s390x(),
+            ".text\n1: j 2f\njg 1b\n2: cgrje %r1,%r2,1b\nlarl %r1,.+6\n",
+            &[
+                0xa7, 0xf4, 0, 5, 0xc0, 0xf4, 0xff, 0xff, 0xff, 0xfe, 0xec, 0x12, 0xff, 0xfb, 0x80,
+                0x64, 0xc0, 0x10, 0, 0, 0, 3,
+            ][..],
+        ),
+    ] {
+        let result = assemble_for(source, target);
+        assert_eq!(instruction_bytes(&result), expected, "{target:?}");
+        assert_eq!(result.module.fixup_count(), 0);
+        let bytes = must(
+            stratum_gas_emit::write_elf(&result.module, &result.layout),
+            "writing ELF",
+        );
+        let elf = must(ElfFile::parse(&bytes), "reading ELF");
+        assert_eq!(elf.relocations, [] as [stratum_elf::ElfRelocation; 0]);
+        assert!(!elf.symbols.iter().any(|s| s.name.as_deref() == Some(b".")));
+    }
+}
+
+#[test]
+fn local_plt_references_still_require_the_linker() {
+    for (target, source, expected) in [
+        (TargetSpec::powerpc(), "bl here@plt", 18),
+        (TargetSpec::sparc64(), "call here@plt", 18),
+        (TargetSpec::s390x(), "bras %r14,here@PLT", 18),
+    ] {
+        let result = assemble_for(&format!(".text\nhere: {source}\n"), target);
+        let kinds = result
+            .module
+            .fixups()
+            .map(|(_, fixup)| fixup.kind)
+            .collect::<Vec<_>>();
+        assert_eq!(kinds, [RelocKind::Other(expected)]);
+    }
+}
+
+#[test]
+fn label_suffixes_do_not_turn_ordinary_names_into_numeric_references() {
+    for (target, mnemonic) in [(TargetSpec::sparc(), "bne"), (TargetSpec::s390x(), "j")] {
+        let source = format!(".text\nf: {mnemonic} leaf\nleaf: {mnemonic} f\n");
+        let result = assemble_for(&source, target);
+        assert_eq!(result.module.fixup_count(), 0);
+    }
+}
+
+#[test]
+fn scaled_local_branches_reject_unrepresentable_targets() {
+    for (target, source) in [
+        (TargetSpec::powerpc(), "beq here+32768"),
+        (TargetSpec::powerpc64le(), "bl here-2"),
+        (TargetSpec::sparc(), "bne here+2"),
+        (TargetSpec::sparc64(), "brz %g1,here-131076"),
+        (TargetSpec::s390x(), "j here+65536"),
+        (TargetSpec::s390x(), "jg here-1"),
+        (TargetSpec::s390x(), "j 4294967296f"),
+        (TargetSpec::sparc(), "call 4294967296b"),
+    ] {
+        let result = assemble(
+            &format!(".text\nhere: {source}\n"),
+            AsmTarget::from_spec(target),
+            &Options::new(),
+        );
+        assert!(result.has_errors(), "{target:?}: {source}");
+    }
+}
+
+#[test]
+fn mips_pc16_checks_alignment_and_range_after_layout() {
+    let result = assemble_for(
+        ".set noreorder\n.text\nhere: beq $8,$9,there+4\nnop\nthere: b here\nnop\n",
+        TargetSpec::mipsel(),
+    );
+    assert_eq!(
+        instruction_bytes(&result),
+        [2, 0, 9, 0x11, 0, 0, 0, 0, 0xfd, 0xff, 0, 0x10, 0, 0, 0, 0]
+    );
+    assert_eq!(result.module.fixup_count(), 0);
+    for bytes in [2, 131_072] {
+        let source = format!(".set noreorder\n.text\nbeq $8,$9,far\n.space {bytes}\nfar:\n");
+        let result = assemble(
+            &source,
+            AsmTarget::from_spec(TargetSpec::mips()),
+            &Options::new(),
+        );
+        assert!(result.has_errors(), "invalid branch displacement {bytes}");
     }
 }
 

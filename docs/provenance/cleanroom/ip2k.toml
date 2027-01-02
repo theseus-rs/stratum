@@ -1,4 +1,11 @@
+# Partial normalization of the approved syntax and masks, not full ISA coverage.
+# Each operand table locates one variable placeholder in the sole contiguous
+# unmasked field (inclusive, lsb0). A literal w stays in syntax only; its value
+# is unspecified. The masks do not divide <fr>,<bit3> into separate fields.
+# Register classes, signedness, scaling and address calculations remain unknown.
+
 family = "ip2k"
+bit_numbering = "lsb0"
 status = "approved"
 source_basis = "approved-black-box"
 implementation = "handwritten"
@@ -155,6 +162,11 @@ value = "0x0200"
 feature = "ip2k"
 syntax = "mov <fr>,w"
 
+[[forms.operands]]
+name = "fr"
+kind = "register"
+bits = "8:0"
+
 [[forms]]
 mnemonic = "cmp"
 size = 2
@@ -163,6 +175,11 @@ mask = "0xfe00"
 value = "0x0400"
 feature = "ip2k"
 syntax = "cmp w,<fr>"
+
+[[forms.operands]]
+name = "fr"
+kind = "register"
+bits = "8:0"
 
 [[forms]]
 mnemonic = "clr"
@@ -173,6 +190,11 @@ value = "0x0600"
 feature = "ip2k"
 syntax = "clr <fr>"
 
+[[forms.operands]]
+name = "fr"
+kind = "register"
+bits = "8:0"
+
 [[forms]]
 mnemonic = "sub"
 size = 2
@@ -181,6 +203,11 @@ mask = "0xfe00"
 value = "0x0800"
 feature = "ip2k"
 syntax = "sub w,<fr>"
+
+[[forms.operands]]
+name = "fr"
+kind = "register"
+bits = "8:0"
 
 [[forms]]
 mnemonic = "sub"
@@ -191,6 +218,11 @@ value = "0x0a00"
 feature = "ip2k"
 syntax = "sub <fr>,w"
 
+[[forms.operands]]
+name = "fr"
+kind = "register"
+bits = "8:0"
+
 [[forms]]
 mnemonic = "dec"
 size = 2
@@ -199,6 +231,11 @@ mask = "0xfe00"
 value = "0x0c00"
 feature = "ip2k"
 syntax = "dec w,<fr>"
+
+[[forms.operands]]
+name = "fr"
+kind = "register"
+bits = "8:0"
 
 [[forms]]
 mnemonic = "dec"
@@ -209,6 +246,11 @@ value = "0x0e00"
 feature = "ip2k"
 syntax = "dec <fr>"
 
+[[forms.operands]]
+name = "fr"
+kind = "register"
+bits = "8:0"
+
 [[forms]]
 mnemonic = "or"
 size = 2
@@ -217,6 +259,11 @@ mask = "0xfe00"
 value = "0x1000"
 feature = "ip2k"
 syntax = "or w,<fr>"
+
+[[forms.operands]]
+name = "fr"
+kind = "register"
+bits = "8:0"
 
 [[forms]]
 mnemonic = "or"
@@ -227,6 +274,11 @@ value = "0x1200"
 feature = "ip2k"
 syntax = "or <fr>,w"
 
+[[forms.operands]]
+name = "fr"
+kind = "register"
+bits = "8:0"
+
 [[forms]]
 mnemonic = "and"
 size = 2
@@ -235,6 +287,11 @@ mask = "0xfe00"
 value = "0x1400"
 feature = "ip2k"
 syntax = "and w,<fr>"
+
+[[forms.operands]]
+name = "fr"
+kind = "register"
+bits = "8:0"
 
 [[forms]]
 mnemonic = "and"
@@ -245,6 +302,11 @@ value = "0x1600"
 feature = "ip2k"
 syntax = "and <fr>,w"
 
+[[forms.operands]]
+name = "fr"
+kind = "register"
+bits = "8:0"
+
 [[forms]]
 mnemonic = "xor"
 size = 2
@@ -253,6 +315,11 @@ mask = "0xfe00"
 value = "0x1800"
 feature = "ip2k"
 syntax = "xor w,<fr>"
+
+[[forms.operands]]
+name = "fr"
+kind = "register"
+bits = "8:0"
 
 [[forms]]
 mnemonic = "xor"
@@ -263,6 +330,11 @@ value = "0x1a00"
 feature = "ip2k"
 syntax = "xor <fr>,w"
 
+[[forms.operands]]
+name = "fr"
+kind = "register"
+bits = "8:0"
+
 [[forms]]
 mnemonic = "add"
 size = 2
@@ -271,6 +343,11 @@ mask = "0xfe00"
 value = "0x1c00"
 feature = "ip2k"
 syntax = "add w,<fr>"
+
+[[forms.operands]]
+name = "fr"
+kind = "register"
+bits = "8:0"
 
 [[forms]]
 mnemonic = "add"
@@ -281,6 +358,11 @@ value = "0x1e00"
 feature = "ip2k"
 syntax = "add <fr>,w"
 
+[[forms.operands]]
+name = "fr"
+kind = "register"
+bits = "8:0"
+
 [[forms]]
 mnemonic = "mov"
 size = 2
@@ -289,6 +371,11 @@ mask = "0xfe00"
 value = "0x2000"
 feature = "ip2k"
 syntax = "mov w,<fr>"
+
+[[forms.operands]]
+name = "fr"
+kind = "register"
+bits = "8:0"
 
 [[forms]]
 mnemonic = "test"
@@ -299,6 +386,11 @@ value = "0x2200"
 feature = "ip2k"
 syntax = "test <fr>"
 
+[[forms.operands]]
+name = "fr"
+kind = "register"
+bits = "8:0"
+
 [[forms]]
 mnemonic = "not"
 size = 2
@@ -307,6 +399,11 @@ mask = "0xfe00"
 value = "0x2400"
 feature = "ip2k"
 syntax = "not w,<fr>"
+
+[[forms.operands]]
+name = "fr"
+kind = "register"
+bits = "8:0"
 
 [[forms]]
 mnemonic = "not"
@@ -317,6 +414,11 @@ value = "0x2600"
 feature = "ip2k"
 syntax = "not <fr>"
 
+[[forms.operands]]
+name = "fr"
+kind = "register"
+bits = "8:0"
+
 [[forms]]
 mnemonic = "inc"
 size = 2
@@ -325,6 +427,11 @@ mask = "0xfe00"
 value = "0x2800"
 feature = "ip2k"
 syntax = "inc w,<fr>"
+
+[[forms.operands]]
+name = "fr"
+kind = "register"
+bits = "8:0"
 
 [[forms]]
 mnemonic = "inc"
@@ -335,6 +442,11 @@ value = "0x2a00"
 feature = "ip2k"
 syntax = "inc <fr>"
 
+[[forms.operands]]
+name = "fr"
+kind = "register"
+bits = "8:0"
+
 [[forms]]
 mnemonic = "decsz"
 size = 2
@@ -343,6 +455,11 @@ mask = "0xfe00"
 value = "0x2c00"
 feature = "ip2k"
 syntax = "decsz w,<fr>"
+
+[[forms.operands]]
+name = "fr"
+kind = "register"
+bits = "8:0"
 
 [[forms]]
 mnemonic = "decsz"
@@ -353,6 +470,11 @@ value = "0x2e00"
 feature = "ip2k"
 syntax = "decsz <fr>"
 
+[[forms.operands]]
+name = "fr"
+kind = "register"
+bits = "8:0"
+
 [[forms]]
 mnemonic = "rr"
 size = 2
@@ -361,6 +483,11 @@ mask = "0xfe00"
 value = "0x3000"
 feature = "ip2k"
 syntax = "rr w,<fr>"
+
+[[forms.operands]]
+name = "fr"
+kind = "register"
+bits = "8:0"
 
 [[forms]]
 mnemonic = "rr"
@@ -371,6 +498,11 @@ value = "0x3200"
 feature = "ip2k"
 syntax = "rr <fr>"
 
+[[forms.operands]]
+name = "fr"
+kind = "register"
+bits = "8:0"
+
 [[forms]]
 mnemonic = "rl"
 size = 2
@@ -379,6 +511,11 @@ mask = "0xfe00"
 value = "0x3400"
 feature = "ip2k"
 syntax = "rl w,<fr>"
+
+[[forms.operands]]
+name = "fr"
+kind = "register"
+bits = "8:0"
 
 [[forms]]
 mnemonic = "rl"
@@ -389,6 +526,11 @@ value = "0x3600"
 feature = "ip2k"
 syntax = "rl <fr>"
 
+[[forms.operands]]
+name = "fr"
+kind = "register"
+bits = "8:0"
+
 [[forms]]
 mnemonic = "swap"
 size = 2
@@ -397,6 +539,11 @@ mask = "0xfe00"
 value = "0x3800"
 feature = "ip2k"
 syntax = "swap w,<fr>"
+
+[[forms.operands]]
+name = "fr"
+kind = "register"
+bits = "8:0"
 
 [[forms]]
 mnemonic = "swap"
@@ -407,6 +554,11 @@ value = "0x3a00"
 feature = "ip2k"
 syntax = "swap <fr>"
 
+[[forms.operands]]
+name = "fr"
+kind = "register"
+bits = "8:0"
+
 [[forms]]
 mnemonic = "incsz"
 size = 2
@@ -415,6 +567,11 @@ mask = "0xfe00"
 value = "0x3c00"
 feature = "ip2k"
 syntax = "incsz w,<fr>"
+
+[[forms.operands]]
+name = "fr"
+kind = "register"
+bits = "8:0"
 
 [[forms]]
 mnemonic = "incsz"
@@ -425,6 +582,11 @@ value = "0x3e00"
 feature = "ip2k"
 syntax = "incsz <fr>"
 
+[[forms.operands]]
+name = "fr"
+kind = "register"
+bits = "8:0"
+
 [[forms]]
 mnemonic = "csne"
 size = 2
@@ -433,6 +595,11 @@ mask = "0xfe00"
 value = "0x4000"
 feature = "ip2k"
 syntax = "csne w,<fr>"
+
+[[forms.operands]]
+name = "fr"
+kind = "register"
+bits = "8:0"
 
 [[forms]]
 mnemonic = "cse"
@@ -443,6 +610,11 @@ value = "0x4200"
 feature = "ip2k"
 syntax = "cse w,<fr>"
 
+[[forms.operands]]
+name = "fr"
+kind = "register"
+bits = "8:0"
+
 [[forms]]
 mnemonic = "push"
 size = 2
@@ -451,6 +623,11 @@ mask = "0xfe00"
 value = "0x4400"
 feature = "ip2k"
 syntax = "push <fr>"
+
+[[forms.operands]]
+name = "fr"
+kind = "register"
+bits = "8:0"
 
 [[forms]]
 mnemonic = "pop"
@@ -461,6 +638,11 @@ value = "0x4600"
 feature = "ip2k"
 syntax = "pop <fr>"
 
+[[forms.operands]]
+name = "fr"
+kind = "register"
+bits = "8:0"
+
 [[forms]]
 mnemonic = "subc"
 size = 2
@@ -469,6 +651,11 @@ mask = "0xfe00"
 value = "0x4800"
 feature = "ip2k"
 syntax = "subc w,<fr>"
+
+[[forms.operands]]
+name = "fr"
+kind = "register"
+bits = "8:0"
 
 [[forms]]
 mnemonic = "subc"
@@ -479,6 +666,11 @@ value = "0x4a00"
 feature = "ip2k"
 syntax = "subc <fr>,w"
 
+[[forms.operands]]
+name = "fr"
+kind = "register"
+bits = "8:0"
+
 [[forms]]
 mnemonic = "decsnz"
 size = 2
@@ -487,6 +679,11 @@ mask = "0xfe00"
 value = "0x4c00"
 feature = "ip2k"
 syntax = "decsnz w,<fr>"
+
+[[forms.operands]]
+name = "fr"
+kind = "register"
+bits = "8:0"
 
 [[forms]]
 mnemonic = "decsnz"
@@ -497,6 +694,11 @@ value = "0x4e00"
 feature = "ip2k"
 syntax = "decsnz <fr>"
 
+[[forms.operands]]
+name = "fr"
+kind = "register"
+bits = "8:0"
+
 [[forms]]
 mnemonic = "mulu"
 size = 2
@@ -505,6 +707,11 @@ mask = "0xfe00"
 value = "0x5000"
 feature = "ip2k"
 syntax = "mulu w,<fr>"
+
+[[forms.operands]]
+name = "fr"
+kind = "register"
+bits = "8:0"
 
 [[forms]]
 mnemonic = "muls"
@@ -515,6 +722,11 @@ value = "0x5400"
 feature = "ip2k"
 syntax = "muls w,<fr>"
 
+[[forms.operands]]
+name = "fr"
+kind = "register"
+bits = "8:0"
+
 [[forms]]
 mnemonic = "incsnz"
 size = 2
@@ -523,6 +735,11 @@ mask = "0xfe00"
 value = "0x5800"
 feature = "ip2k"
 syntax = "incsnz w,<fr>"
+
+[[forms.operands]]
+name = "fr"
+kind = "register"
+bits = "8:0"
 
 [[forms]]
 mnemonic = "incsnz"
@@ -533,6 +750,11 @@ value = "0x5a00"
 feature = "ip2k"
 syntax = "incsnz <fr>"
 
+[[forms.operands]]
+name = "fr"
+kind = "register"
+bits = "8:0"
+
 [[forms]]
 mnemonic = "addc"
 size = 2
@@ -541,6 +763,11 @@ mask = "0xfe00"
 value = "0x5c00"
 feature = "ip2k"
 syntax = "addc w,<fr>"
+
+[[forms.operands]]
+name = "fr"
+kind = "register"
+bits = "8:0"
 
 [[forms]]
 mnemonic = "addc"
@@ -551,6 +778,11 @@ value = "0x5e00"
 feature = "ip2k"
 syntax = "addc <fr>,w"
 
+[[forms.operands]]
+name = "fr"
+kind = "register"
+bits = "8:0"
+
 [[forms]]
 mnemonic = "loadh"
 size = 2
@@ -559,6 +791,11 @@ mask = "0xff00"
 value = "0x7000"
 feature = "ip2k"
 syntax = "loadh <imm8>"
+
+[[forms.operands]]
+name = "imm8"
+kind = "immediate"
+bits = "7:0"
 
 [[forms]]
 mnemonic = "loadl"
@@ -569,6 +806,11 @@ value = "0x7100"
 feature = "ip2k"
 syntax = "loadl <imm8>"
 
+[[forms.operands]]
+name = "imm8"
+kind = "immediate"
+bits = "7:0"
+
 [[forms]]
 mnemonic = "mulu"
 size = 2
@@ -577,6 +819,11 @@ mask = "0xff00"
 value = "0x7200"
 feature = "ip2k"
 syntax = "mulu w,<imm8>"
+
+[[forms.operands]]
+name = "imm8"
+kind = "immediate"
+bits = "7:0"
 
 [[forms]]
 mnemonic = "muls"
@@ -587,6 +834,11 @@ value = "0x7300"
 feature = "ip2k"
 syntax = "muls w,<imm8>"
 
+[[forms.operands]]
+name = "imm8"
+kind = "immediate"
+bits = "7:0"
+
 [[forms]]
 mnemonic = "push"
 size = 2
@@ -595,6 +847,11 @@ mask = "0xff00"
 value = "0x7400"
 feature = "ip2k"
 syntax = "push <imm8>"
+
+[[forms.operands]]
+name = "imm8"
+kind = "immediate"
+bits = "7:0"
 
 [[forms]]
 mnemonic = "csne"
@@ -605,6 +862,11 @@ value = "0x7600"
 feature = "ip2k"
 syntax = "csne w,<imm8>"
 
+[[forms.operands]]
+name = "imm8"
+kind = "immediate"
+bits = "7:0"
+
 [[forms]]
 mnemonic = "cse"
 size = 2
@@ -613,6 +875,11 @@ mask = "0xff00"
 value = "0x7700"
 feature = "ip2k"
 syntax = "cse w,<imm8>"
+
+[[forms.operands]]
+name = "imm8"
+kind = "immediate"
+bits = "7:0"
 
 [[forms]]
 mnemonic = "retw"
@@ -623,6 +890,11 @@ value = "0x7800"
 feature = "ip2k"
 syntax = "retw <imm8>"
 
+[[forms.operands]]
+name = "imm8"
+kind = "immediate"
+bits = "7:0"
+
 [[forms]]
 mnemonic = "cmp"
 size = 2
@@ -631,6 +903,11 @@ mask = "0xff00"
 value = "0x7900"
 feature = "ip2k"
 syntax = "cmp w,<imm8>"
+
+[[forms.operands]]
+name = "imm8"
+kind = "immediate"
+bits = "7:0"
 
 [[forms]]
 mnemonic = "sub"
@@ -641,6 +918,11 @@ value = "0x7a00"
 feature = "ip2k"
 syntax = "sub w,<imm8>"
 
+[[forms.operands]]
+name = "imm8"
+kind = "immediate"
+bits = "7:0"
+
 [[forms]]
 mnemonic = "add"
 size = 2
@@ -649,6 +931,11 @@ mask = "0xff00"
 value = "0x7b00"
 feature = "ip2k"
 syntax = "add w,<imm8>"
+
+[[forms.operands]]
+name = "imm8"
+kind = "immediate"
+bits = "7:0"
 
 [[forms]]
 mnemonic = "mov"
@@ -659,6 +946,11 @@ value = "0x7c00"
 feature = "ip2k"
 syntax = "mov w,<imm8>"
 
+[[forms.operands]]
+name = "imm8"
+kind = "immediate"
+bits = "7:0"
+
 [[forms]]
 mnemonic = "or"
 size = 2
@@ -667,6 +959,11 @@ mask = "0xff00"
 value = "0x7d00"
 feature = "ip2k"
 syntax = "or w,<imm8>"
+
+[[forms.operands]]
+name = "imm8"
+kind = "immediate"
+bits = "7:0"
 
 [[forms]]
 mnemonic = "and"
@@ -677,6 +974,11 @@ value = "0x7e00"
 feature = "ip2k"
 syntax = "and w,<imm8>"
 
+[[forms.operands]]
+name = "imm8"
+kind = "immediate"
+bits = "7:0"
+
 [[forms]]
 mnemonic = "xor"
 size = 2
@@ -685,6 +987,11 @@ mask = "0xff00"
 value = "0x7f00"
 feature = "ip2k"
 syntax = "xor w,<imm8>"
+
+[[forms.operands]]
+name = "imm8"
+kind = "immediate"
+bits = "7:0"
 
 [[forms]]
 mnemonic = "clrb"
@@ -731,6 +1038,11 @@ value = "0xc000"
 feature = "ip2k"
 syntax = "call <addr13>"
 
+[[forms.operands]]
+name = "addr13"
+kind = "branch"
+bits = "12:0"
+
 [[forms]]
 mnemonic = "jmp"
 size = 2
@@ -740,6 +1052,11 @@ value = "0xe000"
 feature = "ip2k"
 syntax = "jmp <addr13>"
 
+[[forms.operands]]
+name = "addr13"
+kind = "branch"
+bits = "12:0"
+
 [[forms]]
 mnemonic = "page"
 size = 2
@@ -748,3 +1065,8 @@ mask = "0xfff8"
 value = "0x0010"
 feature = "ip2k"
 syntax = "page <imm3>"
+
+[[forms.operands]]
+name = "imm3"
+kind = "immediate"
+bits = "2:0"

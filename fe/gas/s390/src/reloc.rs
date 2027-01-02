@@ -15,9 +15,9 @@ pub enum RelocKind {
     Pc32,
     /// `R_390_GOT12` (6): 12-bit GOT offset (`@GOT`).
     Got12,
-    /// `R_390_PC16DBL` (16): 16-bit PC-relative halfword displacement.
+    /// `R_390_PC16DBL` (17): 16-bit PC-relative halfword displacement.
     Pc16Dbl,
-    /// `R_390_PLT16DBL` (17): 16-bit PLT-relative halfword displacement (`@PLT`).
+    /// `R_390_PLT16DBL` (18): 16-bit PLT-relative halfword displacement (`@PLT`).
     Plt16Dbl,
     /// `R_390_PC32DBL` (19): 32-bit PC-relative halfword displacement (`@PCDBL`).
     Pc32Dbl,
@@ -48,8 +48,8 @@ impl RelocKind {
             Self::Abs32 => 4,
             Self::Pc32 => 5,
             Self::Got12 => 6,
-            Self::Pc16Dbl => 16,
-            Self::Plt16Dbl => 17,
+            Self::Pc16Dbl => 17,
+            Self::Plt16Dbl => 18,
             Self::Pc32Dbl => 19,
             Self::Plt32Dbl => 20,
             Self::GotPcDbl => 21,
@@ -97,8 +97,8 @@ mod tests {
             (RelocKind::Abs32, 4),
             (RelocKind::Pc32, 5),
             (RelocKind::Got12, 6),
-            (RelocKind::Pc16Dbl, 16),
-            (RelocKind::Plt16Dbl, 17),
+            (RelocKind::Pc16Dbl, 17),
+            (RelocKind::Plt16Dbl, 18),
             (RelocKind::Pc32Dbl, 19),
             (RelocKind::Plt32Dbl, 20),
             (RelocKind::GotPcDbl, 21),
